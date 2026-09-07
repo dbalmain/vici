@@ -1,0 +1,124 @@
+name: Release
+
+# Push a `v<major>.<minor>.<patch>` tag and both registries get whatever their
+# manifest says — the crate from `crates/vici/Cargo.toml`, the package from
+# `js/package.json`. Each side is skipped if that exact version is already
+# published, so a JavaScript-only patch does not force a crate release and a
+# re-run of a failed job cannot double-publish.
+#
+# Neither registry needs a stored token: both authenticate with GitHub's OIDC
+# identity, which is why every publishing job asks for `id-token: write`.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: versions
+    runs-on: ubuntu-latest
+    outputs:
+      crate: ${{ steps.versions.outputs.crate }}
+      js: ${{ steps.versions.outputs.js }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - id: versions
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          if [ -n "$TAG" ]; then
+            node scripts/versions.mjs --check --tag "$TAG" --format=github >> "$GITHUB_OUTPUT"
+          else
+            node scripts/versions.mjs --check --format=github >> "$GITHUB_OUTPUT"
+          fi
+
+  gates:
+    name: gates
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+
+  crate:
+    name: crates.io
+    needs: [verify, gates]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Is this version already published?
+        id: state
+        env:
+          VERSION: ${{ needs.verify.outputs.crate }}
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H 'User-Agent: vici release pipeline (github.com/dbalmain/vici)' \
+            "https://crates.io/api/v1/crates/vici/$VERSION")
+          case "$code" in
+            404) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            200)
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "vici $VERSION was already on crates.io." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            # Anything else is crates.io being unwell; guessing at it risks a
+            # silent skip of a release that should have gone out.
+            *) echo "crates.io answered $code"; exit 1 ;;
+          esac
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+        if: steps.state.outputs.publish == 'true'
+      - name: cargo publish
+        if: steps.state.outputs.publish == 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish -p vici
+
+  npm:
+    name: npm
+    needs: [verify, gates]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: js
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          # No cache in a release build: what gets published should come from
+          # the lockfile and the registry, not from a restored directory.
+          # Node 24 ships an npm past the 11.5.1 that trusted publishing needs.
+          package-manager-cache: false
+      - run: npm ci
+      - name: Is this version already published?
+        id: state
+        env:
+          VERSION: ${{ needs.verify.outputs.js }}
+        run: |
+          if npm view "@dbalmain/vici@$VERSION" version > /dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "@dbalmain/vici $VERSION was already on npm." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      # `prepack` typechecks and regenerates types/ as part of this, so the
+      # tarball cannot ship declarations that disagree with the source.
+      - name: npm publish
+        if: steps.state.outputs.publish == 'true'
+        run: npm publish --access public

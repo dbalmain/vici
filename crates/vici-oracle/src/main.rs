@@ -61,9 +61,11 @@ fn replay(path: &str) -> Result<String, String> {
         match run_case(&case) {
             Ok(block) => out.push_str(&block),
             // A generator that emits unparseable notation should hear about it
-            // in the diff rather than in a failed process.
+            // in the diff rather than in a failed process. `threw:` is the word
+            // the fuzzer's other two engines use when a key script is rejected,
+            // and the block is only ever read as a diff against those.
             Err(error) => {
-                let _ = writeln!(out, "== {} ==\ninvalid keys: {error}\n", case.name);
+                let _ = writeln!(out, "== {} ==\nthrew: {error}\n", case.name);
             }
         }
     }

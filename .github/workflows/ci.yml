@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # `release.yml` runs these same gates before it publishes anything, so the
+  # thing that ships is the thing that was tested.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  versions:
+    name: release line
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      # The crate and the package must agree on major.minor. Catching a
+      # hand-edited manifest here is the whole point: by release time the
+      # mismatch is a published version that cannot be taken back.
+      - run: node scripts/versions.mjs --check
+
+  rust:
+    name: cargo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  js:
+    name: node
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: js
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      # The fuzzer's default oracle is beetle's WASM build, which lives in a
+      # sibling checkout. `--oracle rust` diffs against vici-oracle instead:
+      # every generated case in one process, so 5000 of them cost seconds.
+      - run: cargo build --quiet -p vici-oracle
+        working-directory: .
+      - run: npm run fuzz -- --oracle rust --cases 5000 --seed 1

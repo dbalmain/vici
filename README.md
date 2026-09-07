@@ -145,10 +145,10 @@ and JavaScript both have to produce the same snapshot block for every one of its
 cases. A new keybind is one change: the case, the Rust side, the JS side, both
 suites green.
 
-| Host        | Implementation                                       |
-| ----------- | ---------------------------------------------------- |
-| TUI / Tauri | the `vici` crate — this one is the reference         |
-| Web         | [`js/`](js/README.md), published to npm as `vici.js` |
+| Host        | Implementation                                              |
+| ----------- | ----------------------------------------------------------- |
+| TUI / Tauri | the `vici` crate — this one is the reference                |
+| Web         | [`js/`](js/README.md), published to npm as `@dbalmain/vici` |
 
 `js/` is a second implementation, not a binding: plain ESM, no runtime
 dependencies, a UTF-8 byte gap buffer so the contract's byte offsets need no
@@ -165,12 +165,30 @@ cargo run -q -p vici-oracle -- --text 'one two' --keys dw
 
 cd js
 npm install
-npm test                          # every fixture case, plus layer tests
-npm run fuzz -- --cases 5000      # random scripts, diffed against the crate
+npm test                                        # every fixture case, plus layer tests
+npm run fuzz -- --oracle rust --cases 5000      # random scripts, diffed against the crate
 ```
 
 Search is the one documented split: Rust stays literal/smartcase, JS may grow a
 JS-regex path later. Everything else has to match.
+
+## Releasing
+
+The two packages share a release line: **`vici` on crates.io and
+`@dbalmain/vici` on npm must agree on major.minor**, so one version number names
+one set of behaviour. Patch numbers are free to differ — a fix in one engine is
+not a reason to publish the other.
+
+```sh
+node scripts/versions.mjs                 # what is set now
+node scripts/versions.mjs --check         # what CI runs on every push
+node scripts/versions.mjs --set 0.2.0     # bump both, and Cargo.lock with them
+```
+
+Pushing a `v0.2.0` tag runs the gates and then publishes each side only if that
+exact version is not already on its registry, so a JavaScript-only patch and a
+re-run of a half-failed release both do the right thing. Neither registry holds
+a token here: both authenticate the workflow itself over OIDC.
 
 ## Status
 

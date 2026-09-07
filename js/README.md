@@ -1,11 +1,15 @@
-# vici.js
+# @dbalmain/vici
 
 A headless vi editing core for JavaScript. Modes, motions, operators, counts,
 text objects, visual mode, undo, dot-repeat, macros, marks and surround — with
 no view attached.
 
+```sh
+npm install @dbalmain/vici
+```
+
 ```js
-import { Editor } from "vici.js";
+import { Editor } from "@dbalmain/vici";
 
 const editor = new Editor("select id, name\nfrom users");
 editor.typeKeys("cwSELECT<Esc>");
@@ -119,12 +123,12 @@ npm run fuzz -- --campaign soup --until
 npm run fuzz -- --oracle rust --cases 200   # native `vici-oracle`, needs cargo
 ```
 
-Campaigns (`--campaign`, or all of them by default): a hand-picked corpus,
-a cartesian grid of edge buffers × scripts, random key-soup, structured
+Campaigns (`--campaign`, or all of them by default): a hand-picked corpus, a
+cartesian grid of edge buffers × scripts, random key-soup, structured
 operator/visual/surround/mark/indent/search families, and fixture mutations.
-Failing cases are shrunk to the shortest disagreeing key prefix and written
-in `editor.vici` format, so they paste straight into the fixture file.
-The generator is seeded, so a reported seed reproduces a run exactly.
+Failing cases are shrunk to the shortest disagreeing key prefix and written in
+`editor.vici` format, so they paste straight into the fixture file. The
+generator is seeded, so a reported seed reproduces a run exactly.
 
 Both mechanisms read the same block from the same code: `vici::fixtures` holds
 one parser and one renderer, used by the crate's snapshot test and by
@@ -219,8 +223,18 @@ are where to look first if one turns up.
 
 ## Next
 
-- Publishing: the package is `vici.js` on npm; a first-party WASM entry point
-  can land later. The fuzzer currently loads the sibling `beetle` WASM artefact.
+- A first-party WASM entry point in this same package; the fuzzer currently
+  loads the sibling `beetle` WASM artefact.
+
+## Releases
+
+The package is [`@dbalmain/vici`](https://www.npmjs.com/package/@dbalmain/vici)
+on npm and the crate is `vici` on crates.io. **They share a release line:
+major.minor must match**, so a fixture case that lands in both is reachable from
+one version number; patch is free to differ, because a bug in one engine is not
+a reason to publish the other. `node scripts/versions.mjs` reports both and
+`--check` fails when they drift; CI runs that check on every push. Pushing a
+`v*` tag publishes whichever side is not already on its registry.
 
 ## License
 
