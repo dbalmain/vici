@@ -50,9 +50,13 @@ function read(path, pattern) {
  */
 function write(path, pattern, version) {
   const before = readFileSync(path, 'utf8');
+  // The guard is for a pattern that matched nothing — a manifest whose shape has
+  // moved out from under it. Re-setting a version that is already correct has to
+  // stay a no-op, because that is exactly what re-running a half-finished
+  // release does.
+  if (!pattern.test(before)) throw new Error(`${path}: no version found`);
   const after = before.replace(pattern, (_, open, _old, close) => `${open}${version}${close}`);
-  if (after === before) throw new Error(`${path}: version unchanged`);
-  writeFileSync(path, after);
+  if (after !== before) writeFileSync(path, after);
 }
 
 /**
@@ -72,11 +76,28 @@ function line(version, what) {
  * Cargo.lock records every workspace member's version, so a bump that skips it
  * leaves `cargo publish` complaining about a dirty tree.
  */
-function refreshLock() {
+function refreshCargoLock() {
   try {
     execFileSync('cargo', ['update', '--workspace', '--quiet'], { cwd: ROOT, stdio: 'inherit' });
   } catch {
     console.error('note: could not run `cargo update --workspace`; refresh Cargo.lock by hand');
+  }
+}
+
+/**
+ * package-lock.json carries the package's own version twice. `npm ci` tolerates
+ * the mismatch, so nothing fails loudly — the lockfile just ships a version the
+ * package has not been for two releases. `--package-lock-only` rewrites it
+ * without touching node_modules.
+ */
+function refreshNpmLock() {
+  try {
+    execFileSync('npm', ['install', '--package-lock-only', '--silent'], {
+      cwd: `${ROOT}js`,
+      stdio: 'inherit',
+    });
+  } catch {
+    console.error('note: could not run `npm install --package-lock-only`; refresh the lockfile by hand');
   }
 }
 
@@ -95,18 +116,20 @@ function main() {
     line(set, '--set');
     write(CRATE, CRATE_VERSION, set);
     write(PACKAGE, PACKAGE_VERSION, set);
-    refreshLock();
+    refreshCargoLock();
+    refreshNpmLock();
   } else {
     const setCrate = flag('--set-crate');
     const setJs = flag('--set-js');
     if (setCrate) {
       line(setCrate, '--set-crate');
       write(CRATE, CRATE_VERSION, setCrate);
-      refreshLock();
+      refreshCargoLock();
     }
     if (setJs) {
       line(setJs, '--set-js');
       write(PACKAGE, PACKAGE_VERSION, setJs);
+      refreshNpmLock();
     }
   }
 
