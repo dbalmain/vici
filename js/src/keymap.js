@@ -249,6 +249,7 @@ export function vim() {
   map.bind(L_NORMAL, '<C-r>', cmd({ c: C.REDO }));
   // Normal-layer bindings. Insert-mode `<C-o>` remains deliberately unbound.
   map.bind(L_NORMAL, '<C-o>', cmd({ c: C.JUMP_BACK }));
+  // Parses to `<Tab>`: one key, whichever way a host spells it.
   map.bind(L_NORMAL, '<C-i>', cmd({ c: C.JUMP_FORWARD }));
   map.bind(L_NORMAL, '.', cmd({ c: C.REPEAT }));
   map.bind(L_NORMAL, 'q', { b: C.B_AWAIT, await: C.AWAIT_RECORD });
@@ -285,6 +286,7 @@ export function vim() {
   map.bind(L_VISUAL, 'u', { b: C.B_OPERATOR, operator: C.LOWER });
   map.bind(L_VISUAL, 'U', { b: C.B_OPERATOR, operator: C.UPPER });
   map.bind(L_VISUAL, '~', { b: C.B_OPERATOR, operator: C.SWAP });
+  map.bind(L_VISUAL, 'J', cmd({ c: C.JOIN_SELECTION }));
   map.bind(L_VISUAL, 'S', { b: C.B_AWAIT, await: C.AWAIT_SURROUND_SELECTION });
   map.bind(L_VISUAL, 'v', cmd({ c: C.ENTER_VISUAL, kind: C.VISUAL }));
   map.bind(L_VISUAL, 'V', cmd({ c: C.ENTER_VISUAL, kind: C.VISUAL_LINE }));

@@ -110,6 +110,11 @@ impl fmt::Debug for Mods {
 /// uppercase characters, browsers generally do not. Without normalisation a
 /// keymap entry for `D` matches on one platform and not the other — a bug that
 /// only shows up on the platform you didn't develop on.
+///
+/// `<C-i>` is likewise folded into [`KeyCode::Tab`], because the two are one
+/// byte on a terminal and vi has always treated them as one key. The rest of
+/// that family needs no rule: a terminal collapses `<C-[>` and `<C-h>` into
+/// `Esc` and `Backspace`, which are the keys hosts already report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Key {
     pub code: KeyCode,
@@ -119,10 +124,23 @@ pub struct Key {
 impl Key {
     #[must_use]
     pub fn new(code: KeyCode, mods: Mods) -> Self {
+        let (code, mods) = match code {
+            KeyCode::Char(ch) if mods.contains(Mods::SHIFT) => (
+                KeyCode::Char(ch.to_ascii_uppercase()),
+                mods.without(Mods::SHIFT),
+            ),
+            _ => (code, mods),
+        };
         match code {
-            KeyCode::Char(ch) if mods.contains(Mods::SHIFT) => Self {
-                code: KeyCode::Char(ch.to_ascii_uppercase()),
-                mods: mods.without(Mods::SHIFT),
+            // Ctrl and `i` is the byte a terminal sends for Tab, so no terminal
+            // host can tell them apart and crossterm reports the Tab. Collapsing
+            // them here is what vi does — `:map <C-i>` prints `<Tab>` — and it is
+            // what lets one binding answer a terminal's Tab and a browser's real
+            // Ctrl+I alike. Any further modifier keeps the pair distinct, since
+            // then the terminal is not sending a bare 0x09 either.
+            KeyCode::Char('i' | 'I') if mods == Mods::CTRL => Self {
+                code: KeyCode::Tab,
+                mods: Mods::NONE,
             },
             _ => Self { code, mods },
         }
@@ -342,6 +360,23 @@ mod tests {
         assert_eq!(key("<S-a>"), Ok(Key::char('A')));
         assert_eq!(key("A"), Ok(Key::char('A')));
         assert_eq!(key("<S-Tab>"), Ok(Key::new(KeyCode::Tab, Mods::SHIFT)));
+    }
+
+    #[test]
+    fn ctrl_i_is_tab_however_it_arrives() {
+        // A terminal sends one byte for both, so a binding written either way
+        // has to answer both — and `render` has to agree on which name wins.
+        assert_eq!(key("<C-i>"), Ok(Key::code(KeyCode::Tab)));
+        assert_eq!(key("<C-I>"), Ok(Key::code(KeyCode::Tab)));
+        assert_eq!(key("<C-S-i>"), Ok(Key::code(KeyCode::Tab)));
+        assert_eq!(Key::ctrl('i'), Key::code(KeyCode::Tab));
+        assert_eq!(render(&[Key::ctrl('i')]), "<Tab>");
+        // A second modifier is a key the terminal is not collapsing, so the
+        // fold must not reach it.
+        assert_eq!(
+            key("<C-M-i>"),
+            Ok(Key::new(KeyCode::Char('i'), Mods::CTRL | Mods::ALT))
+        );
     }
 
     #[test]

@@ -71,8 +71,9 @@ Normal, insert, replace and visual (character and line) modes. Motions
 `d c y > <` over motions, doubled (`dd`, `>>`, `<<`), and text objects
 `iw aw i( a( i" a" ip` and friends. Counts, including the multiplication in
 `2d3w`. `x X r ~ J p P`, all six insert entries, undo, redo, dot-repeat and
-macros. Surround supports `cs{from}{to}`, `ds{delim}`, and visual `S{delim}`
-with nvim-surround's spacing convention.
+macros — with `J` in visual mode joining every selected row onto one. Surround
+supports `cs{from}{to}`, `ds{delim}`, and visual `S{delim}` with nvim-surround's
+spacing convention.
 
 Shifting has to know what an indent is worth, so the host supplies an `Indent`:
 shift width, tab width, and whether to render tabs. That is the one place

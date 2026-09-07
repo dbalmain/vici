@@ -253,6 +253,11 @@ export class Editor {
    * @returns {Effect[]}
    */
   handleKey(key) {
+    // Rust folds `<C-i>` into `<Tab>` inside `Key::new`, which every key it
+    // builds goes through. Keys here are plain strings a host may write by
+    // hand, so this is the equivalent door — and it has to be before the
+    // recorder, or a macro would store a spelling the keymap never answers.
+    if (key === '<C-i>') key = '<Tab>';
     // A bare `q` stops recording, so it must be caught before the parser can
     // treat it as "await a register". Recording is editor state, which is why
     // the parser cannot decide this.
@@ -540,6 +545,10 @@ export class Editor {
 
       case C.JOIN_ROWS:
         this.#joinRows(Math.max(repeat, 2), effects);
+        break;
+
+      case C.JOIN_SELECTION:
+        this.#joinSelection(effects);
         break;
 
       case C.PUT:
@@ -1257,6 +1266,29 @@ export class Editor {
   }
 
   /**
+   * Visual `J`: every selected row is joined onto the first, and the selection
+   * is spent. A selection that never leaves one row still joins it with the row
+   * below, so `VJ` means what `J` means. The count is deliberately ignored: the
+   * selection already says how many rows this is about.
+   * @param {Effect[]} effects
+   */
+  #joinSelection(effects) {
+    if (this.anchor === null) {
+      effects.push(BELL);
+      return;
+    }
+    const buf = this.buffer;
+    const first = buf.rowOf(Math.min(this.anchor, this.cursor));
+    const last = buf.rowOf(Math.max(this.anchor, this.cursor));
+    this.#rememberVisualSelection();
+    // Join from the top of the selection downwards: `joinRows` works from
+    // wherever the caret sits, and in visual mode that is either end.
+    this.cursor = buf.rowStart(first);
+    this.#joinRows(Math.max(last - first + 1, 2), effects);
+    this.#leaveVisual(false, effects);
+  }
+
+  /**
    * @param {boolean} before
    * @param {number} repeat
    * @param {Effect[]} effects
@@ -1327,7 +1359,8 @@ export class Editor {
     // as `Vj>` — the same two rows, from wherever the caret now is.
     const visual =
       (command.c === C.OPERATE && command.target.t === C.T_SELECTION) ||
-      command.c === C.SURROUND_SELECTION;
+      command.c === C.SURROUND_SELECTION ||
+      command.c === C.JOIN_SELECTION;
     /** @type {Key[]} */
     let script = [];
     if (visual) {
@@ -1359,6 +1392,7 @@ export class Editor {
       c === C.DELETE_SURROUND ||
       c === C.SURROUND_SELECTION ||
       c === C.JOIN_ROWS ||
+      c === C.JOIN_SELECTION ||
       c === C.PUT ||
       c === C.SWAP_CASE;
     if (oneShot) this.lastChange = script;

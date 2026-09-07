@@ -1,4 +1,4 @@
-// Layer tests, for the seams the 411 editor cases cannot see: key notation
+// Layer tests, for the seams the 418 editor cases cannot see: key notation
 // errors, buffer geometry, history bracketing, and the row index's pending
 // shift — which no small fixture would ever stress.
 
@@ -29,6 +29,24 @@ test('shift normalises characters but not key codes', () => {
   assert.equal(key('<S-a>'), 'A');
   assert.equal(key('A'), 'A');
   assert.equal(key('<S-Tab>'), '<S-Tab>');
+});
+
+test('<C-i> is <Tab> however it arrives', () => {
+  // A terminal sends one byte for both, so a binding written either way has to
+  // answer both — and one interned spelling has to win.
+  assert.equal(key('<C-i>'), '<Tab>');
+  assert.equal(key('<C-I>'), '<Tab>');
+  assert.equal(key('<C-S-i>'), '<Tab>');
+  assert.equal(render([key('<C-i>')]), '<Tab>');
+  // A second modifier is a key the terminal is not collapsing, so the fold must
+  // not reach it.
+  assert.equal(key('<C-M-i>'), '<C-M-i>');
+  // Keys are strings, so a host can hand-write one without parsing it. The
+  // editor's own door has to fold it too, or the binding is unreachable.
+  const editor = new Editor('a\nb\nc');
+  editor.handleKeys(keys('G<C-o>'));
+  editor.handleKey('<C-i>');
+  assert.equal(editor.cursorPoint().row, 2);
 });
 
 test('malformed notation reports parse errors', () => {

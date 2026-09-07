@@ -626,6 +626,8 @@ impl Editor {
 
             Command::JoinRows => self.join_rows(repeat.max(2), &mut effects),
 
+            Command::JoinSelection => self.join_selection(&mut effects),
+
             Command::Put { before } => self.put(before, repeat, &mut effects),
 
             Command::Undo => {
@@ -1462,6 +1464,28 @@ impl Editor {
         self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
     }
 
+    /// Visual `J`: every selected row is joined onto the first, and the
+    /// selection is spent.
+    ///
+    /// A selection that never leaves one row still joins it with the row below,
+    /// so `VJ` means what `J` means. The count is deliberately ignored: the
+    /// selection already says how many rows this is about.
+    fn join_selection(&mut self, effects: &mut Vec<Effect>) {
+        let Some(anchor) = self.anchor else {
+            effects.push(Effect::Bell);
+            return;
+        };
+        let buf = self.buffer();
+        let first = buf.byte_to_point(anchor.min(self.cursor)).row;
+        let last = buf.byte_to_point(anchor.max(self.cursor)).row;
+        self.remember_visual_selection();
+        // Join from the top of the selection downwards: `join_rows` works from
+        // wherever the caret sits, and in visual mode that is either end.
+        self.cursor = self.buffer().row_range(first).start;
+        self.join_rows((last - first + 1).max(2), effects);
+        self.leave_visual(false, effects);
+    }
+
     fn put(&mut self, before: bool, repeat: usize, effects: &mut Vec<Effect>) {
         if self.register.text.is_empty() {
             effects.push(Effect::Bell);
@@ -1544,7 +1568,8 @@ impl Editor {
                 target: Target::Selection,
                 ..
             }
-            | Command::SurroundSelection(_) => core::mem::take(&mut self.visual_keys),
+            | Command::SurroundSelection(_)
+            | Command::JoinSelection => core::mem::take(&mut self.visual_keys),
             _ => Vec::new(),
         };
         script.extend_from_slice(consumed);
@@ -1581,6 +1606,7 @@ impl Editor {
             | Command::DeleteSurround(_)
             | Command::SurroundSelection(_)
             | Command::JoinRows
+            | Command::JoinSelection
             | Command::Put { .. }
             | Command::SwapCase
                 if self.change_keys.is_none() =>

@@ -301,6 +301,8 @@ pub enum Command {
     SurroundSelection(char),
     /// `J`
     JoinRows,
+    /// Visual `J` — join every selected row onto one.
+    JoinSelection,
     /// `p` / `P`
     Put {
         before: bool,
@@ -323,7 +325,7 @@ pub enum Command {
 
     /// `<C-o>` — go to the older entry in the jump list.
     JumpBack,
-    /// `<C-i>` — go to the newer entry in the jump list.
+    /// `<C-i>`, which is `<Tab>` — go to the newer entry in the jump list.
     JumpForward,
 
     Scroll(Scroll),

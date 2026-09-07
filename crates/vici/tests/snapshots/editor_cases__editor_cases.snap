@@ -1582,6 +1582,99 @@ effects:
   edit 15..16 -> 16; (0,15)..(1,0) -> (0,16)
   edit 26..27 -> 27; (0,26)..(1,0) -> (0,27)
 
+== join-selection ==
+text: "one two three four\nfive"
+cursor: 13 @ 0:13
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:18, [:3, ]:13]
+pending: ""; last-change: "VjjjJ"; recording: -
+effects:
+  mode Visual(Line)
+  edit 3..4 -> 4; (0,3)..(1,0) -> (0,4)
+  edit 7..8 -> 8; (0,7)..(1,0) -> (0,8)
+  edit 13..14 -> 14; (0,13)..(1,0) -> (0,14)
+  mode Normal
+
+== join-selection-one-row ==
+text: "one two\nthree"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:3, [:3, ]:3]
+pending: ""; last-change: "VJ"; recording: -
+effects:
+  mode Visual(Line)
+  edit 3..4 -> 4; (0,3)..(1,0) -> (0,4)
+  mode Normal
+
+== join-selection-upwards ==
+text: "one two three"
+cursor: 7 @ 0:7
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:12, [:3, ]:7]
+pending: ""; last-change: "VkkJ"; recording: -
+effects:
+  mode Visual(Line)
+  edit 3..4 -> 4; (0,3)..(1,0) -> (0,4)
+  edit 7..8 -> 8; (0,7)..(1,0) -> (0,8)
+  mode Normal
+
+== join-selection-charwise ==
+text: "one two three\nfour"
+cursor: 7 @ 0:7
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:8, [:3, ]:7]
+pending: ""; last-change: "vjjJ"; recording: -
+effects:
+  mode Visual(Char)
+  edit 3..4 -> 4; (0,3)..(1,0) -> (0,4)
+  edit 7..8 -> 8; (0,7)..(1,0) -> (0,8)
+  mode Normal
+
+== join-selection-last-row ==
+text: "one\ntwo"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: [0]
+marks: [<:3, >:6]
+pending: ""; last-change: "VJ"; recording: -
+effects:
+  mode Visual(Line)
+  bell
+  mode Normal
+
+== join-selection-repeat ==
+text: "one two three four five\nsix"
+cursor: 18 @ 0:18
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [<:0, >:23, [:13, ]:18]
+pending: ""; last-change: "VjjJ"; recording: -
+effects:
+  mode Visual(Line)
+  edit 3..4 -> 4; (0,3)..(1,0) -> (0,4)
+  edit 7..8 -> 8; (0,7)..(1,0) -> (0,8)
+  mode Normal
+  mode Visual(Line)
+  edit 13..14 -> 14; (0,13)..(1,0) -> (0,14)
+  edit 18..19 -> 19; (0,18)..(1,0) -> (0,19)
+  mode Normal
+
 == insert-before ==
 text: "Xselect id, name\nfrom users\nwhere id = 1"
 cursor: 0 @ 0:0
@@ -4163,6 +4256,17 @@ pending: ""; last-change: ""; recording: -
 effects:
 
 == jumps-forward-after-going-back ==
+text: "one\ntwo\nthree"
+cursor: 8 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: [0, 8]
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+
+== jumps-forward-by-tab ==
 text: "one\ntwo\nthree"
 cursor: 8 @ 2:0
 mode: Normal; selection: -

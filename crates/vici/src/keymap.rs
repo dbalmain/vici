@@ -322,6 +322,7 @@ impl Keymap {
             // These are normal-layer bindings. Insert-mode `<C-o>` remains
             // deliberately unbound.
             .bind_spec(Layer::Normal, "<C-o>", Cmd(C::JumpBack))
+            // Parses to `<Tab>`: one key, whichever way a host spells it.
             .bind_spec(Layer::Normal, "<C-i>", Cmd(C::JumpForward))
             .bind_spec(Layer::Normal, ".", Cmd(C::Repeat))
             .bind_spec(Layer::Normal, "q", Await(AwaitChar::RecordMacro))
@@ -357,6 +358,7 @@ impl Keymap {
             .bind_spec(Layer::Visual, "u", Op(Operator::Lower))
             .bind_spec(Layer::Visual, "U", Op(Operator::Upper))
             .bind_spec(Layer::Visual, "~", Op(Operator::SwapCase))
+            .bind_spec(Layer::Visual, "J", Cmd(C::JoinSelection))
             .bind_spec(Layer::Visual, "S", Await(AwaitChar::SurroundSelection))
             .bind_spec(Layer::Visual, "v", Cmd(C::EnterVisual(VisualKind::Char)))
             .bind_spec(Layer::Visual, "V", Cmd(C::EnterVisual(VisualKind::Line)));
