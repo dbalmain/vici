@@ -137,8 +137,20 @@ export class Editor {
     this.lastSearch = null;
     /** @type {Key[]} Keys of the last buffer-changing command, for `.`. */
     this.lastChange = [];
+    /**
+     * Where the edit begins in `lastChange`, past the keys that shaped the
+     * selection it ran on. Zero when the change had no selection.
+     * @type {number}
+     */
+    this.lastChangeEdit = 0;
     /** @type {Key[] | null} Keys accumulated while an insert session is open. */
     this.changeKeys = null;
+    /**
+     * `lastChangeEdit` for the session `changeKeys` is collecting, since a
+     * visual `c` opens one and the seam has to outlive it.
+     * @type {number}
+     */
+    this.changeEdit = 0;
     /** @type {Key[]} Keys that have shaped the current visual selection, for `.` to replay. */
     this.visualKeys = [];
     /** @type {{ register: string, script: Key[] } | null} */
@@ -565,7 +577,22 @@ export class Editor {
 
       case C.REPEAT: {
         const script = this.lastChange;
-        if (script.length === 0) effects.push(BELL);
+        if (C.isVisual(this.mode)) {
+          // In visual mode `.` repeats the *edit* against the selection in
+          // hand, so the keys that shaped the old one are dropped: `viwS)`
+          // then `viw.` surrounds the second word too. A change with no
+          // selection behind it has no edit to lift out of it, and replaying
+          // the whole of `dw` here would leave a stray motion after the
+          // operator.
+          if (this.lastChangeEdit === 0 || this.lastChangeEdit >= script.length) {
+            effects.push(BELL);
+          } else {
+            // The selection is spent by the first application, so a count
+            // could only repeat the tail in normal mode afterwards — not what
+            // asking for it means.
+            for (const effect of this.#replay(script.slice(this.lastChangeEdit), 1)) effects.push(effect);
+          }
+        } else if (script.length === 0) effects.push(BELL);
         else for (const effect of this.#replay(script, repeat)) effects.push(effect);
         break;
       }
@@ -1367,16 +1394,20 @@ export class Editor {
       script = this.visualKeys;
       this.visualKeys = [];
     }
+    // Where the operator starts, so visual `.` can replay that half alone.
+    const edit = script.length;
     for (const key of consumed) script.push(key);
 
     const c = command.c;
     if (c === C.ENTER_INSERT || c === C.ENTER_REPLACE || (c === C.OPERATE && command.operator === C.CHANGE)) {
       this.changeKeys = script;
+      this.changeEdit = edit;
       return;
     }
     if (c === C.ENTER_NORMAL) {
       if (this.changeKeys !== null) {
         this.lastChange = this.changeKeys;
+        this.lastChangeEdit = this.changeEdit;
         this.changeKeys = null;
       }
       return;
@@ -1395,7 +1426,10 @@ export class Editor {
       c === C.JOIN_SELECTION ||
       c === C.PUT ||
       c === C.SWAP_CASE;
-    if (oneShot) this.lastChange = script;
+    if (oneShot) {
+      this.lastChange = script;
+      this.lastChangeEdit = edit;
+    }
   }
 }
 

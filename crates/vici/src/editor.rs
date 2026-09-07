@@ -94,8 +94,14 @@ pub struct Editor {
     last_search: Option<(String, bool)>,
     /// Keys of the last buffer-changing command, for `.`.
     last_change: Vec<Key>,
+    /// Where the edit begins in [`Self::last_change`], past the keys that shaped
+    /// the selection it ran on. Zero when the change had no selection.
+    last_change_edit: usize,
     /// Keys accumulated while an insert session is open.
     change_keys: Option<Vec<Key>>,
+    /// [`Self::last_change_edit`] for the session [`Self::change_keys`] is
+    /// collecting, since a visual `c` opens one and the seam has to outlive it.
+    change_edit: usize,
     /// Keys that have shaped the current visual selection, for `.` to replay.
     visual_keys: Vec<Key>,
     recording: Option<(char, Vec<Key>)>,
@@ -141,7 +147,9 @@ impl Editor {
             last_find: None,
             last_search: None,
             last_change: Vec::new(),
+            last_change_edit: 0,
             change_keys: None,
+            change_edit: 0,
             visual_keys: Vec::new(),
             recording: None,
             macros: BTreeMap::new(),
@@ -642,7 +650,26 @@ impl Editor {
 
             Command::Repeat => {
                 let script = self.last_change.clone();
-                if script.is_empty() {
+                if self.mode.is_visual() {
+                    // In visual mode `.` repeats the *edit* against the selection
+                    // in hand, so the keys that shaped the old one are dropped:
+                    // `viwS)` then `viw.` surrounds the second word too. Reading
+                    // through `get` rather than `script[at..]` keeps this sound
+                    // without depending on the invariant that a recorded change
+                    // always ends with the operator that closed it.
+                    match script.get(self.last_change_edit..) {
+                        // A change with no selection behind it has no edit to
+                        // lift out of it, and replaying the whole of `dw` here
+                        // would leave a stray motion after the operator.
+                        Some(edit) if self.last_change_edit > 0 => {
+                            // The selection is spent by the first application, so
+                            // a count could only repeat the tail in normal mode
+                            // afterwards — not what asking for it means.
+                            effects.extend(self.replay(edit, 1));
+                        }
+                        _ => effects.push(Effect::Bell),
+                    }
+                } else if script.is_empty() {
                     effects.push(Effect::Bell);
                 } else {
                     effects.extend(self.replay(&script, repeat));
@@ -1572,6 +1599,8 @@ impl Editor {
             | Command::JoinSelection => core::mem::take(&mut self.visual_keys),
             _ => Vec::new(),
         };
+        // Where the operator starts, so visual `.` can replay that half alone.
+        let edit = script.len();
         script.extend_from_slice(consumed);
 
         match command {
@@ -1582,10 +1611,12 @@ impl Editor {
                 ..
             } => {
                 self.change_keys = Some(script);
+                self.change_edit = edit;
             }
             Command::EnterNormal => {
                 if let Some(script) = self.change_keys.take() {
                     self.last_change = script;
+                    self.last_change_edit = self.change_edit;
                 }
             }
             // One-shot changes record immediately — but only outside a session,
@@ -1612,6 +1643,7 @@ impl Editor {
                 if self.change_keys.is_none() =>
             {
                 self.last_change = script;
+                self.last_change_edit = edit;
             }
             _ => {}
         }

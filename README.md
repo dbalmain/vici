@@ -90,6 +90,10 @@ wrong screen.
 
 Dot-repeat and macros are both implemented as key replay, so they cost almost
 nothing and behave correctly for free — including `.` after an insert session.
+A recorded visual change keeps the seam between the keys that made the
+selection and the edit that ran on it, so `.` in normal mode replays the whole
+`viwS)` while `.` pressed inside visual mode applies just the `S)` to the
+selection in hand.
 
 Search is literal and wraps around the buffer. Its smartcase policy is simple:
 an all-lowercase pattern matches case-insensitively, while any uppercase letter

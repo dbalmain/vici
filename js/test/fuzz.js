@@ -132,6 +132,8 @@ const COUNTS = ['', '', '', '', '2', '3', '10'];
 const VISUAL_ACTIONS = [
   'd', 'c<Esc>', 'y', '>', '<lt>', 'u', 'U', '~', 'S)', 'S(', 'S"', 'x', 's<Esc>',
   '<Esc>', 'p', 'P', 'J', 'ra', 'o<Esc>', 'O<Esc>', 'I<Esc>', 'A<Esc>', 'R<Esc>',
+  // `.` in visual mode repeats the edit alone, against this selection.
+  '.',
 ];
 
 const PENDING_SCRIPTS = [

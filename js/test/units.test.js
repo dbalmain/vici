@@ -1,4 +1,4 @@
-// Layer tests, for the seams the 418 editor cases cannot see: key notation
+// Layer tests, for the seams the 426 editor cases cannot see: key notation
 // errors, buffer geometry, history bracketing, and the row index's pending
 // shift — which no small fixture would ever stress.
 
