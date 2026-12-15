@@ -195,8 +195,9 @@ editor.typeKeys("u"); // then the typing: ''
 ```
 
 - **Offsets** are UTF-8 byte offsets into the buffer as it stands before the
-  call, like every other offset here. An LSP `TextEdit` is in UTF-16 by default;
-  convert, or negotiate `positionEncoding: "utf-8"`.
+  call, like every other offset here. An LSP `TextEdit` gives a line and a
+  UTF-16 column by default: convert with `buffer.rowStart(line)` plus the
+  column's UTF-8 length, or negotiate `positionEncoding: "utf-8"`.
 - **One undo step**, separate from the insert before it — and from an insert
   still open: the typing before and after the call undo separately.
 - **The caret stays on its character.** An insertion exactly at it pushes it

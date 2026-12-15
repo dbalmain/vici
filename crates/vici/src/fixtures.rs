@@ -13,11 +13,12 @@
 //!
 //! Edits are `from..to=text`, separated by `;`, with `text` escaped like a
 //! `text` line (so it cannot hold a `;`); `\s` is a space, for one that would
-//! otherwise end the line. Leading `join` and `cursor=N` words
-//! set [`ApplyOptions`]. A refused batch shows as a `refused:` line among the
-//! effects. Rust and JS both consume
-//! this format; a fuzzer that finds drift should emit another case, not a
-//! one-off assert.
+//! otherwise end the line. Leading `join` and `cursor=N` words set
+//! [`ApplyOptions`]. A refused batch shows as a `refused:` line among the
+//! effects.
+//!
+//! Rust and JS both consume this format; a fuzzer that finds drift should emit
+//! another case, not a one-off assert.
 
 use std::collections::BTreeSet;
 use std::fmt::Write;
