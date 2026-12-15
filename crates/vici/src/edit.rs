@@ -175,7 +175,10 @@ impl fmt::Display for EditError {
         match self {
             Self::Reversed(edit) => write!(f, "edit {edit:?} ends before it starts"),
             Self::PastEnd { edit, len } => {
-                write!(f, "edit {edit:?} is past the end of the buffer ({len} bytes)")
+                write!(
+                    f,
+                    "edit {edit:?} is past the end of the buffer ({len} bytes)"
+                )
             }
             Self::SplitsChar { edit, at } => {
                 write!(f, "edit {edit:?} splits a character at byte {at}")

@@ -5,7 +5,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
-import { Editor, TextBuffer, Document, keys, key, render, vim, L_NORMAL } from '../src/index.js';
+import { Editor, EditError, TextBuffer, Document, keys, key, render, vim, L_NORMAL } from '../src/index.js';
 import { KeyError } from '../src/keys.js';
 import * as M from '../src/motion.js';
 
@@ -232,4 +232,19 @@ test('effects carry edits in tree-sitter shape', () => {
       'startPoint',
     ]);
   }
+});
+
+test('outside edits that are not offsets and a string are refused whole', () => {
+  // The fixtures cover every refusal Rust's types allow; these are the ones
+  // only a JavaScript caller can make.
+  const editor = new Editor('cart total');
+  for (const bad of [
+    [{ from: 0, to: 1, text: 'C' }, { from: 1.5, to: 2, text: 'x' }],
+    [{ from: 0, to: 1, text: 'C' }, { from: -1, to: 0, text: 'x' }],
+    [{ from: 0, to: 1, text: 'C' }, { from: 4, to: 4, text: undefined }],
+  ]) {
+    assert.throws(() => editor.applyEdits(/** @type {any} */ (bad)), EditError);
+  }
+  assert.equal(editor.text(), 'cart total');
+  assert.equal(editor.doc.undoDepth, 0);
 });

@@ -1870,4 +1870,25 @@ mod tests {
         assert_eq!(editor.jumps(), []);
         assert_eq!(editor.mark('a'), None);
     }
+
+    #[test]
+    fn refused_outside_edits_say_which_and_change_nothing() {
+        // The fixtures pin the messages; this pins the variants a host matches.
+        let mut editor = Editor::from_text("cart total");
+        let edits = [TextEdit::new(0..4, "basket"), TextEdit::new(2..6, "x")];
+        assert_eq!(
+            editor.apply_edits(&edits, ApplyOptions::default()),
+            Err(EditError::Overlap(0..4, 2..6))
+        );
+        let edits = [TextEdit::new(0..1, "C"), TextEdit::new(11..11, "!")];
+        assert_eq!(
+            editor.apply_edits(&edits, ApplyOptions::default()),
+            Err(EditError::PastEnd {
+                edit: 11..11,
+                len: 10
+            })
+        );
+        assert_eq!(editor.buffer().to_string(), "cart total");
+        assert_eq!(editor.document().history().undo_depth(), 0);
+    }
 }
