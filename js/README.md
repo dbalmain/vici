@@ -18,7 +18,7 @@ editor.text(); // 'SELECT id, name\nfrom users'
 
 This is a second implementation of the [Rust core](../README.md) in the same
 repository, not a binding to it. The Rust crate is the behavioural oracle: this
-engine passes all **411** of its fixture cases, rendering the same state block
+engine passes all **450** of its fixture cases, rendering the same state block
 character for character, and a differential fuzzer keeps it that way.
 
 ## Why not WASM
@@ -104,7 +104,7 @@ downloads. Same pipeline for both. See [reports/size.md](reports/size.md).
 
 Two mechanisms, both cheap to run.
 
-**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 411 cases
+**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 450 cases
 and `tests/snapshots/` holds the state each one produces. `npm test` runs every
 case through this engine and compares the rendered block — text, cursor, mode,
 selection, register, history depth, jumps, marks, pending keys, last change,
@@ -138,7 +138,7 @@ one parser and one renderer, used by the crate's snapshot test and by
 
 ```sh
 npm install
-npm test           # 411 oracle cases + layer tests, no dependencies at runtime
+npm test           # 450 oracle cases + layer tests, no dependencies at runtime
 npm run check      # typecheck the JSDoc types
 npm run types      # emit types/*.d.ts
 npm run bench      # speed, to stdout
@@ -167,9 +167,56 @@ editor.register.text; // decoded on demand
 editor.mark("a"); // byte offset | null
 editor.setViewport({ topRow, height }); // whenever the host renders or resizes
 editor.setIndent({ shiftWidth, tabWidth, useTabs });
-editor.setText(text);
+editor.pendingKeys(); // keys of a half-typed command, for a showcmd indicator
+editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row), pointAt(offset), textIn(start, end)
+editor.setText(text); // resets caret, marks, jumps and mode
 editor.jumpTo(offset); // host-side navigation, clamped
+editor.applyEdits([{ from, to, text }], { cursor, joinInsert }); // → Effect[]; throws EditError
 ```
+
+Fields such as `cursor`, `mode` and `buffer` are for reading. Assigning one, or
+editing `buffer` or the document directly, skips the bookkeeping that keeps
+marks, the jump list and undo in step; `jumpTo` and `applyEdits` are the ways in.
+
+### Edits from outside
+
+A formatter, a language server or a completion hands back text edits.
+`applyEdits` applies them without resetting anything, which `setText` does:
+
+```js
+editor.typeKeys("ix=1<Esc>");
+editor.applyEdits([
+  { from: 1, to: 1, text: " " },
+  { from: 2, to: 2, text: " " },
+]);
+editor.text(); // 'x = 1'
+editor.typeKeys("u"); // the formatting, alone: 'x=1'
+editor.typeKeys("u"); // then the typing: ''
+```
+
+- **Offsets** are UTF-8 byte offsets into the buffer as it stands before the
+  call, like every other offset here. An LSP `TextEdit` is in UTF-16 by default;
+  convert, or negotiate `positionEncoding: "utf-8"`.
+- **One undo step**, separate from the insert before it — and from an insert
+  still open: the typing before and after the call undo separately.
+- **The caret stays on its character.** An insertion exactly at it pushes it
+  along; a replacement covering it pulls it to the replacement's start. A
+  single edit replacing the whole buffer therefore sends it to the top, so
+  hand over minimal edits rather than the whole new text.
+- **Marks, the jump list and a visual anchor** are carried through, as for any
+  edit. `[` and `]` mark the extent of the edits.
+- **`.` and macros never see the edits.** `.` repeats the user's last change.
+- **Refusal is whole.** Overlapping edits, a range that ends before it starts,
+  or an offset past the buffer or inside a character throws an `EditError` and
+  changes nothing. Edits may touch, and several may start at one offset if all
+  but the last are insertions (LSP's rule); those land in list order.
+- **Options.** `joinInsert: true` records the edits in the open insert
+  session's undo step instead — an accepted completion is part of the typing.
+  `cursor` places the caret at a post-edit offset rather than carrying it.
+
+The returned effects are one `edit` per edit, applied last to first, so each is
+in the coordinates of the buffer it was applied to — feed them to tree-sitter in
+order.
 
 Effects are the things the core cannot do itself. Everything else — cursor,
 mode, selection — is queryable, so it is not duplicated into the stream:

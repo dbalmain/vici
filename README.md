@@ -88,6 +88,29 @@ whenever the host renders or resizes lets page moves carry the caret and makes
 `H`/`M`/`L` meaningful; stale viewport facts make those motions answer for the
 wrong screen.
 
+Edits made outside the editor — a formatter's, a language server's — go through
+`apply_edits` rather than `set_text`, which resets the caret and the history:
+
+```rust
+use vici::{ApplyOptions, Editor, TextEdit};
+
+let mut ed = Editor::from_text("");
+ed.type_keys("ix=1<Esc>").unwrap();
+let format = [TextEdit::new(1..1, " "), TextEdit::new(2..2, " ")];
+ed.apply_edits(&format, ApplyOptions::default()).unwrap();
+assert_eq!(ed.buffer().to_string(), "x = 1");
+ed.type_keys("u").unwrap(); // the formatting, alone
+assert_eq!(ed.buffer().to_string(), "x=1");
+```
+
+The edits are one undo step of their own, even during an insert session, so a
+second `u` takes back the typing. The caret stays on the character it was on;
+marks, the jump list and a visual anchor are carried through like any edit; `.`
+still repeats the user's last change. Overlapping edits, or offsets past the
+buffer or inside a character, are refused whole with an `EditError`.
+`ApplyOptions` covers the completion case: `join_insert` records the edits in
+the open insert session's step instead, and `cursor` places the caret.
+
 Dot-repeat and macros are both implemented as key replay, so they cost almost
 nothing and behave correctly for free — including `.` after an insert session.
 A recorded visual change keeps the seam between the keys that made the

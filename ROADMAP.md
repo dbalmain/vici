@@ -67,6 +67,14 @@ shift entries through each applied `Edit`; `set_text` clears them because it
 replaces the whole buffer. Normal-mode `<C-o>`/`<C-i>` navigate the jump list,
 and `Editor::jump_to(offset)` is the public host landing move.
 
+Edits a host makes on the user's behalf — a formatter run on `<Esc>`, an
+accepted completion — go through `Editor::apply_edits`, which shifts the same
+store and carries the caret, rather than `set_text`, which clears it. The edits
+are their own undo step (decision D52: the first `u` takes back the formatting,
+the second the typing) unless `ApplyOptions::join_insert` folds them into the
+open insert session. They never enter `.` or a macro. `editor.vici` drives them
+with `apply` lines, so both engines are held to the same semantics.
+
 Marks landed in the next slice: `Editor` holds a named-position table alongside
 the jump list, shifts both through the same edit helper, and clears both in
 `set_text`. `m{a-z}`, `` `a `` and `'a` are the grammar; mark motions become a
