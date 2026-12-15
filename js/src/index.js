@@ -6,7 +6,7 @@
 // selection are queryable, so they are not duplicated into effects; effects
 // are only the things the core genuinely cannot do itself.
 
-export { Editor } from './editor.js';
+export { Editor, EditError } from './editor.js';
 export { TextBuffer, shift, invertEdit } from './buffer.js';
 export { Document } from './document.js';
 export { Keymap, vim, L_NORMAL, L_OPERATOR, L_VISUAL, L_INSERT } from './keymap.js';

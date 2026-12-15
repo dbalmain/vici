@@ -39,6 +39,14 @@ const AUTO_MARKS = '<>[]^';
  *   { type: 'recordingStopped', register: string }} Effect
  */
 
+/**
+ * A replacement of `[from, to)` by `text`, made outside the editor.
+ * @typedef {{ from: number, to: number, text: string }} TextEdit
+ */
+
+/** Outside edits that cannot be applied as given; nothing was changed. */
+export class EditError extends Error {}
+
 /** @type {Effect} */
 const BELL = { type: 'bell' };
 
@@ -244,6 +252,87 @@ export class Editor {
     this.jumpAt = 0;
     this.marks.fill(null);
     return edit;
+  }
+
+  /**
+   * Apply edits made outside the editor — a formatter's, a language server's —
+   * as one undo step of their own.
+   *
+   * Offsets are UTF-8 byte offsets into the buffer as it stands now, like
+   * every other offset here. The edits must not overlap; they may touch, and
+   * several may start at the same offset if all but the last are insertions
+   * (LSP's rule), in which case they land in list order. Anything else, or an
+   * offset past the buffer or inside a character, throws an {@link EditError}
+   * and changes nothing.
+   *
+   * The caret stays on the character it was on: an insertion exactly at it
+   * pushes it along, and a replacement that covers it pulls it to the
+   * replacement's start. Marks, the jump list and a visual anchor are carried
+   * through the edits by {@link shift}, as for any edit. `.` and macros never
+   * see them.
+   *
+   * During an insert session the edits still get their own undo step, so the
+   * typing before them and after them undo separately — unless `joinInsert`
+   * asks for them to belong to the session, as an accepted completion does.
+   * `cursor` places the caret at a post-edit offset instead of carrying it.
+   *
+   * @param {readonly TextEdit[]} edits
+   * @param {{ cursor?: number, joinInsert?: boolean }} [options]
+   * @returns {Effect[]} one edit effect per edit, applied last to first, so
+   *   each is in the coordinates of the buffer it was applied to
+   */
+  applyEdits(edits, options = {}) {
+    const order = this.#checkEdits(edits);
+    /** @type {Effect[]} */
+    const effects = [];
+    if (order.length === 0 && options.cursor === undefined) return effects;
+    const split = this.insertGroup && !options.joinInsert && order.length > 0;
+    if (split) this.#closeInsertGroup();
+    this.doc.beginGroup(this.cursor);
+    let cursor = this.cursor;
+    for (let i = order.length - 1; i >= 0; i -= 1) {
+      const { from, to, text } = order[i];
+      this.#edit(from, to, text, effects);
+      const edit = /** @type {{ edit: Edit }} */ (effects[effects.length - 1]).edit;
+      cursor = from === to && cursor === from ? edit.newEndByte : shift(edit, cursor);
+      if (this.anchor !== null) this.anchor = shift(edit, this.anchor);
+    }
+    this.#rememberChange(effects);
+    this.#place(options.cursor ?? cursor);
+    this.doc.endGroup(this.cursor);
+    if (split) this.#openInsertGroup();
+    return effects;
+  }
+
+  /**
+   * Validate outside edits before any of them is applied, and return them
+   * ordered by start, ties in list order.
+   * @param {readonly TextEdit[]} edits
+   * @returns {TextEdit[]}
+   */
+  #checkEdits(edits) {
+    const buf = this.buffer;
+    const size = buf.length;
+    for (const { from, to, text } of edits) {
+      if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || typeof text !== 'string') {
+        throw new EditError(`edit ${from}..${to} needs two byte offsets and a string`);
+      }
+      if (to < from) throw new EditError(`edit ${from}..${to} ends before it starts`);
+      if (to > size) throw new EditError(`edit ${from}..${to} is past the end of the buffer (${size} bytes)`);
+      for (const at of [from, to]) {
+        if (at < size && (buf.byteAt(at) & 0xc0) === 0x80) {
+          throw new EditError(`edit ${from}..${to} splits a character at byte ${at}`);
+        }
+      }
+    }
+    // `sort` is stable, which is what keeps same-start edits in list order.
+    const order = [...edits].sort((a, b) => a.from - b.from);
+    for (let i = 1; i < order.length; i += 1) {
+      const a = order[i - 1];
+      const b = order[i];
+      if (b.from < a.to) throw new EditError(`edits ${a.from}..${a.to} and ${b.from}..${b.to} overlap`);
+    }
+    return order.filter(({ from, to, text }) => from !== to || text !== '');
   }
 
   /** @param {{ topRow: number, height: number }} viewport */
