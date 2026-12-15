@@ -3,19 +3,22 @@
 //! A case is a buffer, a key script, and optional host settings. Running one
 //! produces the snapshot block `editor_cases` pins.
 //!
-//! After the first `keys` line, further `keys` and `apply` lines run in order.
-//! `apply` hands the editor outside edits, as a formatter would:
+//! After the first `keys` line, further `keys`, `apply` and `diff` lines run
+//! in order. `apply` hands the editor outside edits, as a formatter would:
 //!
 //! ```text
 //! apply 1..1=\s;2..2=\s
-//! apply join cursor=4 0..3=SELECT
+//! apply join after=0 0..3=SELECT
 //! ```
 //!
 //! Edits are `from..to=text`, separated by `;`, with `text` escaped like a
 //! `text` line (so it cannot hold a `;`); `\s` is a space, for one that would
-//! otherwise end the line. Leading `join` and `cursor=N` words set
-//! [`ApplyOptions`]. A refused batch shows as a `refused:` line among the
-//! effects.
+//! otherwise end the line. Leading `join` and `after=N` words set
+//! [`ApplyOptions`] (`after` is `cursor_after`). A refused batch shows as a
+//! `refused:` line among the effects.
+//!
+//! `diff text` applies [`edits_between`] the buffer and `text`, escaped like a
+//! `text` line: a formatter that answers with the whole document.
 //!
 //! Rust and JS both consume this format; a fuzzer that finds drift should emit
 //! another case, not a one-off assert.
@@ -24,7 +27,8 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use crate::{
-    ApplyOptions, EditError, Editor, Effect, Indent, ParseError, TextEdit, Viewport, render,
+    ApplyOptions, EditError, Editor, Effect, Indent, ParseError, TextEdit, Viewport, edits_between,
+    render,
 };
 
 #[derive(Default, Clone, Debug)]
@@ -48,6 +52,8 @@ pub struct Case {
 pub enum Step {
     Keys(String),
     Apply(Vec<TextEdit>, ApplyOptions),
+    /// Apply the edits between the buffer and this text.
+    Diff(String),
 }
 
 /// Parse the `editor.vici` grammar. Panics on a malformed fixture — that is a
@@ -89,6 +95,16 @@ pub fn parse_cases(fixture: &str) -> Vec<Case> {
             } else if let Some(value) = line.strip_prefix("apply") {
                 assert!(keys.is_some(), "{name}: apply before keys");
                 then.push(parse_apply(value, name));
+            } else if let Some(value) = line.strip_prefix("diff") {
+                assert!(keys.is_some(), "{name}: diff before keys");
+                assert!(
+                    value.is_empty() || value.starts_with(' '),
+                    "{name}: malformed diff"
+                );
+                then.push(Step::Diff(unescape(
+                    value.strip_prefix(' ').unwrap_or_default(),
+                    name,
+                )));
             } else if let Some(value) = line.strip_prefix("with ") {
                 assert!(settings.is_none(), "{name}: duplicate with");
                 settings = Some(parse_settings(value, name));
@@ -143,7 +159,7 @@ pub fn unescape(value: &str, name: &str) -> String {
     out
 }
 
-/// `[join] [cursor=N] from..to=text;from..to=text`, after the `apply` prefix.
+/// `[join] [after=N] from..to=text;from..to=text`, after the `apply` prefix.
 #[must_use]
 pub fn parse_apply(value: &str, name: &str) -> Step {
     let mut options = ApplyOptions::default();
@@ -154,9 +170,9 @@ pub fn parse_apply(value: &str, name: &str) -> Step {
     loop {
         let (word, tail) = rest.split_once(' ').unwrap_or((rest, ""));
         if word == "join" {
-            options.join_insert = true;
-        } else if let Some(at) = word.strip_prefix("cursor=") {
-            options.cursor = Some(number(at, name));
+            options = options.join_insert();
+        } else if let Some(index) = word.strip_prefix("after=") {
+            options = options.cursor_after(number(index, name));
         } else {
             break;
         }
@@ -243,6 +259,13 @@ pub fn run_case(case: &Case) -> Result<String, ParseError> {
                 Ok(effects) => events.extend(effects.iter().map(render_effect)),
                 Err(error) => events.push(render_refusal(&error)),
             },
+            Step::Diff(text) => {
+                let edits = edits_between(&editor.buffer().to_string(), text);
+                let effects = editor
+                    .apply_edits(&edits, ApplyOptions::default())
+                    .expect("edits_between yields edits that apply");
+                events.extend(effects.iter().map(render_effect));
+            }
         }
     }
     let mut snapshot = String::new();
@@ -394,13 +417,14 @@ pub fn format_case(case: &Case) -> String {
     for step in &case.then {
         match step {
             Step::Keys(keys) => write!(out, "\nkeys {keys}"),
+            Step::Diff(text) => write!(out, "\ndiff {}", escape_text(text)),
             Step::Apply(edits, options) => {
                 out.push_str("\napply");
                 if options.join_insert {
                     out.push_str(" join");
                 }
-                if let Some(cursor) = options.cursor {
-                    write!(out, " cursor={cursor}").expect("writing to a String cannot fail");
+                if let Some(index) = options.cursor_after {
+                    write!(out, " after={index}").expect("writing to a String cannot fail");
                 }
                 let edits: Vec<_> = edits
                     .iter()

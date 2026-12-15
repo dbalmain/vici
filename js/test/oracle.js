@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { Editor, EditError } from '../src/index.js';
+import { Editor, EditError, editsBetween } from '../src/index.js';
 import * as C from '../src/command.js';
 import { render } from '../src/keys.js';
 
@@ -20,8 +20,9 @@ export const FIXTURE = `${ROOT}fixtures/editor.vici`;
 export const SNAPSHOT = `${ROOT}snapshots/editor_cases__editor_cases.snap`;
 
 /**
- * A step after a case's first key script: more keys, or outside edits.
- * @typedef {{ keys: string } | { edits: import('../src/editor.js').TextEdit[], options: { cursor?: number, joinInsert?: boolean } }} Step
+ * A step after a case's first key script: more keys, outside edits, or a
+ * whole new text to diff against.
+ * @typedef {{ keys: string } | { diff: string } | { edits: import('../src/editor.js').TextEdit[], options: { cursorAfter?: number, joinInsert?: boolean } }} Step
  */
 /** @typedef {{ name: string, text: string, keys: string, then?: Step[], viewport: any, indent: any }} Case */
 
@@ -39,19 +40,19 @@ function unescape(value, name) {
 }
 
 /**
- * `[join] [cursor=N] from..to=text;from..to=text`, after the `apply` prefix.
+ * `[join] [after=N] from..to=text;from..to=text`, after the `apply` prefix.
  * @param {string} value
  * @param {string} name
  * @returns {Step}
  */
 function parseApply(value, name) {
   if (value !== '' && !value.startsWith(' ')) throw new Error(`${name}: malformed apply`);
-  /** @type {{ cursor?: number, joinInsert?: boolean }} */
+  /** @type {{ cursorAfter?: number, joinInsert?: boolean }} */
   const options = {};
   const words = value.slice(1).split(' ');
   while (words.length > 0) {
     if (words[0] === 'join') options.joinInsert = true;
-    else if (words[0].startsWith('cursor=')) options.cursor = Number(words[0].slice(7));
+    else if (words[0].startsWith('after=')) options.cursorAfter = Number(words[0].slice(6));
     else break;
     words.shift();
   }
@@ -127,6 +128,9 @@ export function parseCases(fixture) {
       } else if (line.startsWith('apply')) {
         if (!keys) throw new Error(`${name}: apply before keys`);
         then.push(parseApply(line.slice(5), name));
+      } else if (line === 'diff' || line.startsWith('diff ')) {
+        if (!keys) throw new Error(`${name}: diff before keys`);
+        then.push({ diff: unescape(line.slice(5), name) });
       } else if (line.startsWith('with ')) {
         parseSettings(line.slice(5), entry, name);
       } else {
@@ -240,6 +244,10 @@ export function runCase(entry) {
   for (const step of entry.then ?? []) {
     if ('keys' in step) {
       events.push(...editor.typeKeys(step.keys).map(renderEffect));
+      continue;
+    }
+    if ('diff' in step) {
+      events.push(...editor.applyEdits(editsBetween(editor.text(), step.diff)).map(renderEffect));
       continue;
     }
     try {

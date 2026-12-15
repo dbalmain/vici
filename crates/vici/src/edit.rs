@@ -158,22 +158,31 @@ impl TextEdit {
 }
 
 /// Why [`crate::Editor::apply_edits`] refused a batch. Nothing was changed.
+///
+/// The JS `EditError` carries the same variant name as its `kind`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EditError {
     /// The range ends before it starts.
-    Reversed(Range<usize>),
+    Reversed { edit: Range<usize> },
     /// The range reaches past the buffer, which is `len` bytes long.
     PastEnd { edit: Range<usize>, len: usize },
     /// An end of the range falls inside a multi-byte character, at byte `at`.
     SplitsChar { edit: Range<usize>, at: usize },
     /// Two edits cover some of the same text, ordered by start.
-    Overlap(Range<usize>, Range<usize>),
+    Overlap {
+        first: Range<usize>,
+        second: Range<usize>,
+    },
+    /// [`crate::ApplyOptions::cursor_after`] names edit `index`, but the batch
+    /// has only `count`.
+    NoSuchEdit { index: usize, count: usize },
 }
 
 impl fmt::Display for EditError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Reversed(edit) => write!(f, "edit {edit:?} ends before it starts"),
+            Self::Reversed { edit } => write!(f, "edit {edit:?} ends before it starts"),
             Self::PastEnd { edit, len } => {
                 write!(
                     f,
@@ -183,7 +192,12 @@ impl fmt::Display for EditError {
             Self::SplitsChar { edit, at } => {
                 write!(f, "edit {edit:?} splits a character at byte {at}")
             }
-            Self::Overlap(first, second) => write!(f, "edits {first:?} and {second:?} overlap"),
+            Self::Overlap { first, second } => {
+                write!(f, "edits {first:?} and {second:?} overlap")
+            }
+            Self::NoSuchEdit { index, count } => {
+                write!(f, "no edit {index} to put the caret after ({count} edits)")
+            }
         }
     }
 }

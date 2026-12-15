@@ -16,7 +16,8 @@
 import * as C from './command.js';
 import * as M from './motion.js';
 import { Document } from './document.js';
-import { shift, Register } from './buffer.js';
+import { shift, encode, Register } from './buffer.js';
+import { commonEnds, decodeMiddle, utf8Length } from './diff.js';
 import { keys as parseKeys } from './keys.js';
 import { vim } from './keymap.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
@@ -44,8 +45,74 @@ const AUTO_MARKS = '<>[]^';
  * @typedef {{ from: number, to: number, text: string }} TextEdit
  */
 
-/** Outside edits that cannot be applied as given; nothing was changed. */
-export class EditError extends Error {}
+/**
+ * Which rule a refused batch broke. All but `Malformed` are the Rust
+ * `EditError` variants of the same name; `Malformed` is an argument Rust's
+ * types cannot express (not an array, not an edit, not integer offsets).
+ * @typedef {'Malformed' | 'Reversed' | 'PastEnd' | 'SplitsChar' | 'Overlap' | 'NoSuchEdit'} EditErrorKind
+ */
+
+/**
+ * Outside edits that cannot be applied as given; nothing was changed. The
+ * fields beside `kind` are those of the Rust variant: `edit` for every
+ * single-edit refusal, `len` for `PastEnd`, `at` for `SplitsChar`, `first` and
+ * `second` for `Overlap`, `index` and `count` for `NoSuchEdit`, and `index`
+ * (`null` when `edits` is not an array) for `Malformed`.
+ */
+export class EditError extends Error {
+  /**
+   * @param {EditErrorKind} kind
+   * @param {string} message
+   * @param {{ edit?: Range, len?: number, at?: number, first?: Range,
+   *   second?: Range, index?: number | null, count?: number }} fields
+   */
+  constructor(kind, message, fields) {
+    super(message);
+    this.name = 'EditError';
+    this.kind = kind;
+    this.edit = fields.edit;
+    this.len = fields.len;
+    this.at = fields.at;
+    this.first = fields.first;
+    this.second = fields.second;
+    this.index = fields.index;
+    this.count = fields.count;
+  }
+}
+
+/** @typedef {{ from: number, to: number }} Range */
+
+/**
+ * Throw unless `value` can be a byte offset. `jumpTo` and `applyEdits` are the
+ * only ways a host offset reaches the caret, and both check theirs, so a
+ * fractional or string caret cannot be stored.
+ * @param {unknown} value
+ * @returns {number}
+ */
+function byteOffset(value) {
+  if (!Number.isSafeInteger(value) || /** @type {number} */ (value) < 0) {
+    throw new TypeError(`not a byte offset: ${String(value)}`);
+  }
+  return /** @type {number} */ (value);
+}
+
+/**
+ * Where edit `index`'s text ends once the whole batch is applied, given the
+ * batch's order by start. Edits before it in that order shift it by their
+ * change in length; edits after it cannot reach it.
+ * @param {readonly TextEdit[]} edits
+ * @param {number[]} order
+ * @param {number} index
+ * @returns {number}
+ */
+function endAfterEdits(edits, order, index) {
+  let end = edits[index].from + utf8Length(edits[index].text);
+  for (const earlier of order) {
+    if (earlier === index) break;
+    end += utf8Length(edits[earlier].text) - (edits[earlier].to - edits[earlier].from);
+  }
+  return end;
+}
 
 /** @type {Effect} */
 const BELL = { type: 'bell' };
@@ -232,6 +299,7 @@ export class Editor {
    * @param {number} offset
    */
   jumpTo(offset) {
+    byteOffset(offset);
     this.#pushJump();
     this.#place(offset);
   }
@@ -261,78 +329,172 @@ export class Editor {
    * Offsets are UTF-8 byte offsets into the buffer as it stands now, like
    * every other offset here. The edits must not overlap; they may touch, and
    * several may start at the same offset if all but the last are insertions
-   * (LSP's rule), in which case they land in list order. Anything else, or an
-   * offset past the buffer or inside a character, throws an {@link EditError}
-   * and changes nothing.
+   * (LSP's rule), in which case they land in list order. Anything else, an
+   * offset past the buffer or inside a character, or a `cursorAfter` that
+   * names no edit, throws an {@link EditError} and changes nothing.
+   *
+   * Each edit is first trimmed to the bytes it actually changes, so an edit
+   * that rewrites a whole row or the whole buffer with mostly the same text
+   * touches only what differs, and one that changes nothing is dropped. A
+   * batch that changes nothing returns no effects and leaves no undo step. To
+   * turn a formatter's whole-text answer into edits, see `editsBetween`.
    *
    * The caret stays on the character it was on: an insertion exactly at it
    * pushes it along, and a replacement that covers it pulls it to the
-   * replacement's start. Marks, the jump list and a visual anchor are carried
-   * through the edits by {@link shift}, as for any edit. `.` and macros never
-   * see them.
+   * replacement's start. A visual anchor follows the same rule. Marks and the
+   * jump list are carried through by {@link shift}, as for any edit. The
+   * remembered column for `j`/`k` survives unless the caret's row or column
+   * changed. `.` and macros never see the edits.
    *
    * During an insert session the edits still get their own undo step, so the
    * typing before them and after them undo separately — unless `joinInsert`
    * asks for them to belong to the session, as an accepted completion does.
-   * `cursor` places the caret at a post-edit offset instead of carrying it.
+   * `cursorAfter: i` puts the caret at the end of `edits[i]`'s text instead of
+   * carrying it.
    *
    * @param {readonly TextEdit[]} edits
-   * @param {{ cursor?: number, joinInsert?: boolean }} [options]
-   * @returns {Effect[]} one edit effect per edit, applied last to first, so
-   *   each is in the coordinates of the buffer it was applied to
+   * @param {{ cursorAfter?: number, joinInsert?: boolean }} [options]
+   * @returns {Effect[]} one edit effect per changed edit, applied last to
+   *   first, so each is in the coordinates of the buffer it was applied to
    */
   applyEdits(edits, options = {}) {
     const order = this.#checkEdits(edits);
+    const { cursorAfter, joinInsert = false } = options ?? {};
+    let placed = null;
+    if (cursorAfter !== undefined && cursorAfter !== null) {
+      if (!Number.isSafeInteger(cursorAfter) || cursorAfter < 0 || cursorAfter >= edits.length) {
+        throw new EditError(
+          'NoSuchEdit',
+          `no edit ${cursorAfter} to put the caret after (${edits.length} edits)`,
+          { index: cursorAfter, count: edits.length },
+        );
+      }
+      placed = endAfterEdits(edits, order, cursorAfter);
+    }
+    /** @type {TextEdit[]} */
+    const changes = [];
+    for (const index of order) {
+      const change = this.#trimEdit(edits[index]);
+      if (change !== null) changes.push(change);
+    }
     /** @type {Effect[]} */
     const effects = [];
-    if (order.length === 0 && options.cursor === undefined) return effects;
-    const split = this.insertGroup && !options.joinInsert && order.length > 0;
+    if (changes.length === 0) {
+      if (placed !== null) this.#place(placed);
+      return effects;
+    }
+    const split = this.insertGroup && !joinInsert;
     if (split) this.#closeInsertGroup();
+    const before = this.#caretSpot();
     this.doc.beginGroup(this.cursor);
     let cursor = this.cursor;
-    for (let i = order.length - 1; i >= 0; i -= 1) {
-      const { from, to, text } = order[i];
+    for (let i = changes.length - 1; i >= 0; i -= 1) {
+      const { from, to, text } = changes[i];
       this.#edit(from, to, text, effects);
       const edit = /** @type {{ edit: Edit }} */ (effects[effects.length - 1]).edit;
-      cursor = from === to && cursor === from ? edit.newEndByte : shift(edit, cursor);
-      if (this.anchor !== null) this.anchor = shift(edit, this.anchor);
+      // On its character: an insertion exactly here goes before it.
+      /** @param {number} at */
+      const carry = (at) => (from === to && at === from ? edit.newEndByte : shift(edit, at));
+      cursor = carry(cursor);
+      if (this.anchor !== null) this.anchor = carry(this.anchor);
     }
     this.#rememberChange(effects);
-    this.#place(options.cursor ?? cursor);
+    if (placed !== null) this.#place(placed);
+    else this.#carryCursor(cursor, before);
     this.doc.endGroup(this.cursor);
     if (split) this.#openInsertGroup();
     return effects;
   }
 
   /**
-   * Validate outside edits before any of them is applied, and return them
-   * ordered by start, ties in list order.
+   * Validate outside edits before any of them is applied, and return their
+   * indices ordered by start, ties in list order.
    * @param {readonly TextEdit[]} edits
-   * @returns {TextEdit[]}
+   * @returns {number[]}
    */
   #checkEdits(edits) {
+    if (!Array.isArray(edits)) {
+      throw new EditError('Malformed', 'edits must be an array of { from, to, text }', { index: null });
+    }
     const buf = this.buffer;
     const size = buf.length;
-    for (const { from, to, text } of edits) {
-      if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || typeof text !== 'string') {
-        throw new EditError(`edit ${from}..${to} needs two byte offsets and a string`);
+    for (let index = 0; index < edits.length; index += 1) {
+      const edit = edits[index];
+      if (edit === null || typeof edit !== 'object') {
+        throw new EditError('Malformed', `edit ${index} is not { from, to, text }`, { index });
       }
-      if (to < from) throw new EditError(`edit ${from}..${to} ends before it starts`);
-      if (to > size) throw new EditError(`edit ${from}..${to} is past the end of the buffer (${size} bytes)`);
+      const { from, to, text } = edit;
+      if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || typeof text !== 'string') {
+        throw new EditError('Malformed', `edit ${from}..${to} needs two byte offsets and a string`, { index });
+      }
+      const range = { from, to };
+      if (to < from) throw new EditError('Reversed', `edit ${from}..${to} ends before it starts`, { edit: range });
+      if (to > size) {
+        throw new EditError('PastEnd', `edit ${from}..${to} is past the end of the buffer (${size} bytes)`, {
+          edit: range,
+          len: size,
+        });
+      }
       for (const at of [from, to]) {
         if (at < size && (buf.byteAt(at) & 0xc0) === 0x80) {
-          throw new EditError(`edit ${from}..${to} splits a character at byte ${at}`);
+          throw new EditError('SplitsChar', `edit ${from}..${to} splits a character at byte ${at}`, {
+            edit: range,
+            at,
+          });
         }
       }
     }
     // `sort` is stable, which is what keeps same-start edits in list order.
-    const order = [...edits].sort((a, b) => a.from - b.from);
+    const order = edits.map((_, index) => index).sort((a, b) => edits[a].from - edits[b].from);
     for (let i = 1; i < order.length; i += 1) {
-      const a = order[i - 1];
-      const b = order[i];
-      if (b.from < a.to) throw new EditError(`edits ${a.from}..${a.to} and ${b.from}..${b.to} overlap`);
+      const a = edits[order[i - 1]];
+      const b = edits[order[i]];
+      if (b.from < a.to) {
+        throw new EditError('Overlap', `edits ${a.from}..${a.to} and ${b.from}..${b.to} overlap`, {
+          first: { from: a.from, to: a.to },
+          second: { from: b.from, to: b.to },
+        });
+      }
     }
-    return order.filter(({ from, to, text }) => from !== to || text !== '');
+    return order;
+  }
+
+  /**
+   * The part of a validated edit that changes something, or `null` if it
+   * changes nothing. Trimming only moves a start right and an end left, so
+   * trimmed edits stay in order and cannot overlap.
+   * @param {TextEdit} edit
+   * @returns {TextEdit | null}
+   */
+  #trimEdit({ from, to, text }) {
+    const bytes = encode(text);
+    const [prefix, suffix] = commonEnds(this.buffer.slice(from, to), bytes);
+    if (prefix + suffix === to - from && prefix + suffix === bytes.length) return null;
+    const trimmed = prefix === 0 && suffix === 0 ? text : decodeMiddle(bytes, prefix, suffix);
+    return { from: from + prefix, to: to - suffix, text: trimmed };
+  }
+
+  /** The caret's row and grapheme column, as the remembered column sees it. @returns {[number, number]} */
+  #caretSpot() {
+    return [this.buffer.rowOf(this.cursor), M.graphemeCol(this.buffer, this.cursor)];
+  }
+
+  /**
+   * Put the caret where outside edits carried it. The remembered column for
+   * `j`/`k` is refreshed only if the caret's row or column changed, and `$`
+   * survives while the caret is still at its row's end: an edit elsewhere must
+   * not change where the next `j` goes.
+   * @param {number} byte
+   * @param {[number, number]} before
+   */
+  #carryCursor(byte, before) {
+    const sticky = this.sticky;
+    this.#place(byte);
+    const [row, col] = this.#caretSpot();
+    const rowEnd = M.clamp(this.buffer, this.buffer.rowContentEnd(row), this.#bound());
+    if ((row === before[0] && col === before[1]) || (sticky === M.STICKY_END && this.cursor === rowEnd)) {
+      this.sticky = sticky;
+    }
   }
 
   /** @param {{ topRow: number, height: number }} viewport */

@@ -18,7 +18,7 @@ editor.text(); // 'SELECT id, name\nfrom users'
 
 This is a second implementation of the [Rust core](../README.md) in the same
 repository, not a binding to it. The Rust crate is the behavioural oracle: this
-engine passes all **450** of its fixture cases, rendering the same state block
+engine passes all **474** of its fixture cases, rendering the same state block
 character for character, and a differential fuzzer keeps it that way.
 
 ## Why not WASM
@@ -104,7 +104,7 @@ downloads. Same pipeline for both. See [reports/size.md](reports/size.md).
 
 Two mechanisms, both cheap to run.
 
-**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 450 cases
+**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 474 cases
 and `tests/snapshots/` holds the state each one produces. `npm test` runs every
 case through this engine and compares the rendered block — text, cursor, mode,
 selection, register, history depth, jumps, marks, pending keys, last change,
@@ -138,7 +138,7 @@ one parser and one renderer, used by the crate's snapshot test and by
 
 ```sh
 npm install
-npm test           # 450 oracle cases + layer tests, no dependencies at runtime
+npm test           # 474 oracle cases + layer tests, no dependencies at runtime
 npm run check      # typecheck the JSDoc types
 npm run types      # emit types/*.d.ts
 npm run bench      # speed, to stdout
@@ -170,8 +170,9 @@ editor.setIndent({ shiftWidth, tabWidth, useTabs });
 editor.pendingKeys(); // keys of a half-typed command, for a showcmd indicator
 editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row), pointAt(offset), textIn(start, end), byteAt(offset)
 editor.setText(text); // resets caret, marks, jumps and mode
-editor.jumpTo(offset); // host-side navigation, clamped
-editor.applyEdits([{ from, to, text }], { cursor, joinInsert }); // → Effect[]; throws EditError
+editor.jumpTo(offset); // host-side navigation, clamped; throws TypeError unless a non-negative integer
+editor.applyEdits([{ from, to, text }], { cursorAfter, joinInsert }); // → Effect[]; throws EditError
+editsBetween(oldText, newText); // → [{ from, to, text }], minimal edits for applyEdits
 ```
 
 Fields such as `cursor`, `mode` and `buffer` are for reading. Assigning one, or
@@ -200,24 +201,60 @@ editor.typeKeys("u"); // then the typing: ''
   column's UTF-8 length, or negotiate `positionEncoding: "utf-8"`.
 - **One undo step**, separate from the insert before it — and from an insert
   still open: the typing before and after the call undo separately.
-- **The caret stays on its character.** An insertion exactly at it pushes it
-  along; a replacement covering it pulls it to the replacement's start. A
-  single edit replacing the whole buffer therefore sends it to the top, so
-  hand over minimal edits rather than the whole new text.
-- **Marks, the jump list and a visual anchor** are carried through, as for any
-  edit. `[` and `]` mark the extent of the edits.
+- **Edits are trimmed** to the bytes that actually differ (common prefix and
+  suffix, on character boundaries), and edits that change nothing are dropped.
+  Identical or over-wide edits leave the caret, marks and jumps alone; a batch
+  that changes nothing returns no effects and leaves no undo step.
+- **The caret stays on its character**, and so does a visual anchor. An
+  insertion exactly at it pushes it along; a replacement covering it pulls it
+  to the replacement's start.
+- **The remembered column** for `j`/`k` is refreshed only when the caret's row
+  or column changed, and `$` survives while the caret is still at its row's
+  end, so an edit elsewhere doesn't change where the next `j` lands.
+- **Marks and the jump list** are carried through as for any edit (`shift`).
+  `[` and `]` mark the extent of the edits.
 - **`.` and macros never see the edits.** `.` repeats the user's last change.
-- **Refusal is whole.** Overlapping edits, a range that ends before it starts,
-  or an offset past the buffer or inside a character throws an `EditError` and
-  changes nothing. Edits may touch, and several may start at one offset if all
-  but the last are insertions (LSP's rule); those land in list order.
+- **Refusal is whole.** Anything wrong throws an `EditError` before anything
+  changes. Its `name` is `'EditError'` and its `kind` names the rule, matching
+  the Rust variants, with the offending ranges as fields:
+
+  | `kind`       | When                                                                             | Fields                           |
+  | ------------ | -------------------------------------------------------------------------------- | -------------------------------- |
+  | `Malformed`  | not an array, an element not `{from,to,text}`, offsets not non-negative integers | `index` (`null` for a non-array) |
+  | `Reversed`   | a range ends before it starts                                                    | `edit: {from, to}`               |
+  | `PastEnd`    | a range reaches past the buffer                                                  | `edit`, `len`                    |
+  | `SplitsChar` | an end falls inside a character                                                  | `edit`, `at`                     |
+  | `Overlap`    | two edits cover the same text                                                    | `first`, `second`                |
+  | `NoSuchEdit` | `cursorAfter` is not an index into `edits`                                       | `index`, `count`                 |
+
+  Edits may touch, and several may start at one offset if all but the last
+  are insertions (LSP's rule); those land in list order. A host applying a
+  range computed before the latest keystroke should catch `EditError`.
 - **Options.** `joinInsert: true` records the edits in the open insert
   session's undo step instead — an accepted completion is part of the typing.
-  `cursor` places the caret at a post-edit offset rather than carrying it.
+  `cursorAfter: i` puts the caret at the end of `edits[i]`'s text, wherever the
+  other edits moved it — for a completion, the index of the completion's own
+  edit, even with an auto-import inserted above it.
 
-The returned effects are one `edit` per edit, applied last to first, so each is
-in the coordinates of the buffer it was applied to — feed them to tree-sitter in
-order.
+The returned effects are one `edit` per changed edit, applied last to first, so
+each is in the coordinates of the buffer it was applied to — feed them to
+tree-sitter in order.
+
+A formatter that answers with the whole new text needs edits first.
+`editsBetween(oldText, newText)` diffs lines (Myers), then trims each changed run
+to the bytes that differ, so a caret between two distant changes stays put:
+
+```js
+const editor = new Editor("x=1\nkeep\ny=2");
+editor.typeKeys("j"); // caret on `keep`
+editor.applyEdits(editsBetween(editor.text(), "x = 1\nkeep\ny = 2"));
+editor.cursor; // 6, still on `keep`
+```
+
+It costs `O((N + M) · D)` for `D` lines inserted plus deleted. On a 10,000-line
+document (Node, one machine) it takes about 10 ms for 10 scattered changes and
+14 ms for 400; past `D` = 1000 it returns one edit over the changed region, in
+about 17 ms. `applyEdits` then takes a few milliseconds.
 
 Effects are the things the core cannot do itself. Everything else — cursor,
 mode, selection — is queryable, so it is not duplicated into the stream:

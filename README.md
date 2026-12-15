@@ -104,12 +104,38 @@ assert_eq!(ed.buffer().to_string(), "x=1");
 ```
 
 The edits are one undo step of their own, even during an insert session, so a
-second `u` takes back the typing. The caret stays on the character it was on;
-marks, the jump list and a visual anchor are carried through like any edit; `.`
-still repeats the user's last change. Overlapping edits, or offsets past the
-buffer or inside a character, are refused whole with an `EditError`.
-`ApplyOptions` covers the completion case: `join_insert` records the edits in
-the open insert session's step instead, and `cursor` places the caret.
+second `u` takes back the typing. Each edit is trimmed to the bytes it really
+changes, so identical or over-wide edits leave the caret, marks and jumps alone,
+and a batch that changes nothing leaves no undo step. The caret and a visual
+anchor stay on the character they were on; marks and the jump list are carried
+through like any edit; the remembered `j`/`k` column (including `$`) survives
+an edit that doesn't move the caret; `.` still repeats the user's last change.
+Overlapping edits, offsets past the buffer or inside a character, or a
+`cursor_after` that names no edit are refused whole with an `EditError`, which is
+`#[non_exhaustive]`.
+
+`ApplyOptions` covers the completion case, built from its default:
+`ApplyOptions::default().join_insert().cursor_after(0)` records the edits in the
+open insert session's step and puts the caret at the end of edit 0's text.
+
+A formatter that answers with the whole new text needs edits first:
+`edits_between(old, new)` diffs lines, then trims each changed run to the bytes
+that differ, so a caret between two distant changes stays put:
+
+```rust
+use vici::{ApplyOptions, Editor, edits_between};
+
+let mut ed = Editor::from_text("x=1\nkeep\ny=2");
+ed.type_keys("j").unwrap();
+let edits = edits_between(&ed.buffer().to_string(), "x = 1\nkeep\ny = 2");
+ed.apply_edits(&edits, ApplyOptions::default()).unwrap();
+assert_eq!(ed.cursor(), 6); // still on `keep`
+```
+
+It costs `O((N + M) · D)` for `D` lines inserted plus deleted. On a 10,000-line
+document (release build, one machine) it takes about 2 ms for 10 scattered
+changes and 5 ms for 400. Past `D` = 1000 it returns one edit over the changed
+region, in about 7 ms.
 
 Dot-repeat and macros are both implemented as key replay, so they cost almost
 nothing and behave correctly for free — including `.` after an insert session.

@@ -1,13 +1,14 @@
-// Layer tests, for the seams the 426 editor cases cannot see: key notation
+// Layer tests, for the seams the 474 editor cases cannot see: key notation
 // errors, buffer geometry, history bracketing, and the row index's pending
 // shift — which no small fixture would ever stress.
 
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
-import { Editor, EditError, TextBuffer, Document, keys, key, render, vim, L_NORMAL } from '../src/index.js';
+import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL } from '../src/index.js';
 import { KeyError } from '../src/keys.js';
 import * as M from '../src/motion.js';
+import { utf8Length } from '../src/diff.js';
 
 test('aliases parse to their canonical keys', () => {
   for (const [spec, expected] of [
@@ -234,17 +235,93 @@ test('effects carry edits in tree-sitter shape', () => {
   }
 });
 
-test('outside edits that are not offsets and a string are refused whole', () => {
-  // The fixtures cover every refusal Rust's types allow; these are the ones
-  // only a JavaScript caller can make.
-  const editor = new Editor('cart total');
-  for (const bad of [
-    [{ from: 0, to: 1, text: 'C' }, { from: 1.5, to: 2, text: 'x' }],
-    [{ from: 0, to: 1, text: 'C' }, { from: -1, to: 0, text: 'x' }],
-    [{ from: 0, to: 1, text: 'C' }, { from: 4, to: 4, text: undefined }],
-  ]) {
-    assert.throws(() => editor.applyEdits(/** @type {any} */ (bad)), EditError);
+test('every refusal is an EditError with its kind and ranges, and changes nothing', () => {
+  // The fixtures pin the messages; this pins what a host matches on. Each
+  // batch starts with a valid edit, so applying as it checks would leave
+  // "Cart" behind. `Malformed` is the one kind Rust's types rule out.
+  const valid = { from: 0, to: 1, text: 'C' };
+  /** @type {[any, any, Record<string, unknown>][]} */
+  const cases = [
+    ['not an array', undefined, { kind: 'Malformed', index: null }],
+    [[valid, null], undefined, { kind: 'Malformed', index: 1 }],
+    [[valid, { from: 1.5, to: 2, text: 'x' }], undefined, { kind: 'Malformed', index: 1 }],
+    [[valid, { from: '4', to: 4, text: 'x' }], undefined, { kind: 'Malformed', index: 1 }],
+    [[valid, { from: -1, to: 0, text: 'x' }], undefined, { kind: 'Malformed', index: 1 }],
+    [[valid, { from: 4, to: 4, text: undefined }], undefined, { kind: 'Malformed', index: 1 }],
+    [[valid, { from: 6, to: 4, text: 'x' }], undefined, { kind: 'Reversed', edit: { from: 6, to: 4 } }],
+    [[valid, { from: 13, to: 13, text: '!' }], undefined, { kind: 'PastEnd', edit: { from: 13, to: 13 }, len: 12 }],
+    // Only the end is inside `é`: a check of the start alone passes it.
+    [[valid, { from: 5, to: 11, text: 'e' }], undefined, { kind: 'SplitsChar', edit: { from: 5, to: 11 }, at: 11 }],
+    [
+      [valid, { from: 5, to: 9, text: 'x' }, { from: 2, to: 6, text: 'y' }],
+      undefined,
+      { kind: 'Overlap', first: { from: 2, to: 6 }, second: { from: 5, to: 9 } },
+    ],
+    [[valid], { cursorAfter: 1 }, { kind: 'NoSuchEdit', index: 1, count: 1 }],
+    [[valid], { cursorAfter: 0.5 }, { kind: 'NoSuchEdit', index: 0.5, count: 1 }],
+    [[valid], { cursorAfter: '0' }, { kind: 'NoSuchEdit', index: '0', count: 1 }],
+  ];
+  for (const [edits, options, expected] of cases) {
+    const editor = new Editor('cart totalé');
+    /** @type {any} */
+    let caught = null;
+    try {
+      editor.applyEdits(edits, options);
+    } catch (thrown) {
+      caught = thrown;
+    }
+    assert.ok(caught instanceof EditError);
+    assert.equal(caught.name, 'EditError');
+    for (const [field, value] of Object.entries(expected)) assert.deepEqual(caught[field], value, field);
+    assert.equal(editor.text(), 'cart totalé');
+    assert.equal(editor.doc.undoDepth, 0);
   }
-  assert.equal(editor.text(), 'cart total');
-  assert.equal(editor.doc.undoDepth, 0);
+});
+
+test('the caret never takes a fractional or string offset', () => {
+  const editor = new Editor('hello world');
+  for (const bad of [2.5, '3', -1, NaN, null]) {
+    assert.throws(() => editor.jumpTo(/** @type {any} */ (bad)), TypeError);
+  }
+  assert.equal(editor.cursor, 0);
+  assert.deepEqual(editor.jumps, []);
+  editor.typeKeys('ll');
+  assert.equal(editor.cursor, 2);
+});
+
+test('editsBetween rebuilds the new text and keeps unchanged rows out of its edits', () => {
+  const pairs = [
+    ['', ''],
+    ['', 'a\n'],
+    ['a\n', ''],
+    ['a\nb\nc\n', 'a\nc\n'],
+    ['a\nb', 'a\nb\n'],
+    ['one\ntwo\nthree\n', 'zero\none\nthree\nfour\n'],
+    ['é\nx\n', 'è\nx\ny'],
+    ['a\nb\na\nb\n', 'b\na\nb\na\n'],
+    ['🇦🇺 x=1\n', '🇦🇺 x = 1\n'],
+  ];
+  for (const [before, after] of pairs) {
+    const editor = new Editor(before);
+    editor.applyEdits(editsBetween(before, after));
+    assert.equal(editor.text(), after, `${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+  }
+  // é and è share their first byte: a byte-wise trim would split it.
+  assert.deepEqual(editsBetween('café\n', 'cafè\n'), [{ from: 3, to: 5, text: 'è' }]);
+  // Past the limit, one edit covers the changed region.
+  const rows = (/** @type {string} */ tail) => Array.from({ length: 1200 }, (_, i) => `${i}${tail}\n`).join('');
+  const before = `head\n${rows('')}tail\n`;
+  const after = `head\n${rows('x')}tail\n`;
+  const edits = editsBetween(before, after);
+  assert.equal(edits.length, 1);
+  const editor = new Editor(before);
+  editor.applyEdits(edits);
+  assert.equal(editor.text(), after);
+});
+
+test('utf8Length agrees with TextEncoder, lone surrogates included', () => {
+  const encoder = new TextEncoder();
+  for (const text of ['', 'abc', 'é', '€', '🇦🇺', 'a\ud800b', '\udc00', 'x\ud83d']) {
+    assert.equal(utf8Length(text), encoder.encode(text).length, JSON.stringify(text));
+  }
 });

@@ -5712,7 +5712,7 @@ effects:
   edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
   edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
   mode Normal
-  edit 3..4 -> 5; (0,3)..(0,4) -> (0,5)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
   edit 5..8 -> 5; (0,5)..(0,8) -> (0,5)
   mode Insert
   edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
@@ -5945,7 +5945,7 @@ effects:
   edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
 
 == apply-replacement-past-cursor-collapses-it ==
-text: "foobar"
+text: "FOOBAR"
 cursor: 0 @ 0:0
 mode: Insert; selection: -
 register: char ""
@@ -5959,17 +5959,334 @@ effects:
   edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
   edit 0..5 -> 6; (0,0)..(0,5) -> (0,6)
 
-== apply-cursor-option-places-the-caret ==
+== apply-trims-a-completion-to-what-it-adds ==
+text: "foobar"
+cursor: 3 @ 0:3
+mode: Insert; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: [[:2, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+
+== apply-cursor-after-places-the-caret-past-the-trimmed-suffix ==
 text: "foobar"
 cursor: 6 @ 0:6
 mode: Insert; selection: -
 register: char ""
 history: undo=0 redo=0
 jumps: []
-marks: [[:0, ]:5]
+marks: [[:2, ]:2]
 pending: ""; last-change: ""; recording: -
 effects:
   mode Insert
   edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
   edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
-  edit 0..5 -> 6; (0,0)..(0,5) -> (0,6)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+
+== apply-cursor-after-counts-edits-in-list-order ==
+text: "use y\nuse x\nfoobar"
+cursor: 18 @ 2:6
+mode: Insert; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: [0]
+marks: [[:0, ]:17]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Insert
+  edit 8..8 -> 12; (1,2)..(1,2) -> (1,6)
+  edit 0..0 -> 6; (0,0)..(0,0) -> (1,0)
+
+== apply-cursor-after-moves-the-caret-when-nothing-changes ==
+text: "one two"
+cursor: 7 @ 0:7
+mode: Insert; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Insert
+
+== apply-refuses-cursor-after-past-the-edits ==
+text: "one two"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  refused: no edit 1 to put the caret after (1 edits)
+
+== apply-identical-text-leaves-caret-and-marks ==
+text: "fn main() {}\n"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: [a:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  bell
+
+== apply-trims-a-whole-buffer-edit-to-what-differs ==
+text: "let a = 1\nlet b = 2\n"
+cursor: 14 @ 1:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [a:14, [:5, ]:7]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 5..6 -> 8; (0,5)..(0,6) -> (0,8)
+
+== apply-trims-to-character-boundaries ==
+text: "cafè"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:3, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 3..5 -> 5; (0,3)..(0,5) -> (0,5)
+
+== apply-trims-a-shared-last-byte-to-a-character-boundary ==
+text: "a©"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 1..3 -> 3; (0,1)..(0,3) -> (0,3)
+
+== apply-reopens-the-insert-after-a-split ==
+text: ">one"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=1
+jumps: []
+marks: [[:4, ]:3, ^:4]
+pending: ""; last-change: "ione!?<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  mode Normal
+  edit 5..6 -> 5; (0,5)..(0,6) -> (0,5)
+  edit 4..5 -> 4; (0,4)..(0,5) -> (0,4)
+
+== apply-replacement-at-cursor-keeps-it-at-the-start ==
+text: "one TWO"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:4, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 4..7 -> 7; (0,4)..(0,7) -> (0,7)
+
+== apply-undo-restores-a-distant-caret ==
+text: "one two three"
+cursor: 12 @ 0:12
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== apply-no-op-keeps-the-insert-whole ==
+text: ""
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "ione!<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  mode Normal
+  edit 3..4 -> 3; (0,3)..(0,4) -> (0,3)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== apply-refuses-split-at-the-end-only ==
+text: "café"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  refused: edit 3..4 splits a character at byte 4
+
+== apply-refreshes-sticky-when-the-caret-moves ==
+text: "x = 1\nlonger line"
+cursor: 10 @ 1:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+
+== apply-keeps-dollar-sticky-for-an-edit-elsewhere ==
+text: "abcdef\nabcdefghijkl\nXab"
+cursor: 18 @ 1:11
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:20, ]:20]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 20..20 -> 21; (2,0)..(2,0) -> (2,1)
+
+== apply-keeps-a-long-sticky-column-for-an-edit-elsewhere ==
+text: "Xabcdefghijkl\nab\nabcdefghijkl"
+cursor: 26 @ 2:9
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== apply-keeps-dollar-sticky-while-the-caret-ends-its-row ==
+text: "XYabc\nabcdefgh"
+cursor: 13 @ 1:7
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== apply-drops-dollar-sticky-once-the-caret-leaves-its-row-end ==
+text: "XabcY\nabcdefgh"
+cursor: 9 @ 1:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== apply-cursor-after-refreshes-sticky ==
+text: "abcdeF\nabcdefghij"
+cursor: 12 @ 1:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:5, ]:5]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 5..6 -> 6; (0,5)..(0,6) -> (0,6)
+
+== apply-anchor-on-the-left-stays-on-its-character ==
+text: "ab__cdef"
+cursor: 5 @ 0:5
+mode: Visual(Char); selection: 4..6
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  edit 2..2 -> 4; (0,2)..(0,2) -> (0,4)
+
+== apply-anchor-on-the-right-stays-on-its-character ==
+text: "ab__cdef"
+cursor: 4 @ 0:4
+mode: Visual(Char); selection: 4..6
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  edit 2..2 -> 4; (0,2)..(0,2) -> (0,4)
+
+== diff-keeps-a-caret-between-distant-changes ==
+text: "x = 1\nkeep\ny = 2"
+cursor: 6 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [a:6, [:1, ]:14]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 10..11 -> 13; (2,1)..(2,2) -> (2,4)
+  edit 1..2 -> 4; (0,1)..(0,2) -> (0,4)
+
+== diff-of-identical-text-changes-nothing ==
+text: "one\ntwo"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+
+== diff-replaces-changed-rows-only ==
+text: "a\nB\nc\nd\ne"
+cursor: 6 @ 3:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:2, ]:8]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 7..7 -> 9; (3,1)..(3,1) -> (4,1)
+  edit 2..3 -> 3; (1,0)..(1,1) -> (1,1)

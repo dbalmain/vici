@@ -39,6 +39,7 @@
 
 mod buffer;
 mod command;
+mod diff;
 mod document;
 mod edit;
 mod editor;
@@ -55,6 +56,7 @@ pub use command::{
     AwaitChar, Command, InsertAt, Mode, Motion, ObjectScope, Operator, Scroll, Target, TextObject,
     VisualKind,
 };
+pub use diff::edits_between;
 pub use document::Document;
 pub use edit::{Change, Edit, EditError, Point, TextEdit};
 pub use editor::{ApplyOptions, Editor, Effect, Register};

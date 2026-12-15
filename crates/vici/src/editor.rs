@@ -22,6 +22,7 @@ use std::ops::Range;
 
 use crate::buffer::Buffer;
 use crate::command::{Command, InsertAt, Mode, Motion, Operator, Scroll, Target, VisualKind};
+use crate::diff::common_ends;
 use crate::document::Document;
 use crate::edit::{Edit, EditError, Point, TextEdit};
 use crate::history::Step;
@@ -70,15 +71,58 @@ pub struct Register {
 }
 
 /// How [`Editor::apply_edits`] treats the caret and an open insert session.
+///
+/// Build one from [`ApplyOptions::default`]:
+/// `ApplyOptions::default().join_insert().cursor_after(0)`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ApplyOptions {
-    /// Place the caret here, a post-edit offset, instead of carrying it
-    /// through the edits. Clamped like any host-supplied position.
-    pub cursor: Option<usize>,
+    /// Put the caret at the end of this edit's text, counting edits in the
+    /// order given, instead of carrying it through the edits.
+    pub cursor_after: Option<usize>,
     /// While an insert session is open, record the edits in its undo step
     /// rather than their own — what an accepted completion wants. Has no effect
     /// outside one.
     pub join_insert: bool,
+}
+
+impl ApplyOptions {
+    /// Set [`Self::join_insert`].
+    #[must_use]
+    pub const fn join_insert(mut self) -> Self {
+        self.join_insert = true;
+        self
+    }
+
+    /// Set [`Self::cursor_after`] to edit `index`.
+    #[must_use]
+    pub const fn cursor_after(mut self, index: usize) -> Self {
+        self.cursor_after = Some(index);
+        self
+    }
+}
+
+/// Carry a caret-like position through `edit` so it stays on its character:
+/// an insertion exactly at it (`insertion`, the edit's start when it removed
+/// nothing) goes before it, unlike [`Edit::shift`].
+fn stay_on_char(edit: &Edit, insertion: Option<usize>, at: usize) -> usize {
+    if insertion == Some(at) {
+        edit.new_end_byte
+    } else {
+        edit.shift(at)
+    }
+}
+
+/// Where edit `index`'s text ends once the whole batch is applied, given the
+/// batch's order by start. Edits before it in that order shift it by their
+/// change in length; edits after it cannot reach it.
+fn end_after_edits(edits: &[TextEdit], order: &[usize], index: usize) -> usize {
+    let mut end = edits[index].range.start + edits[index].text.len();
+    for &earlier in order.iter().take_while(|&&earlier| earlier != index) {
+        let edit = &edits[earlier];
+        end = end + edit.text.len() - edit.range.len();
+    }
+    end
 }
 
 /// A vi-like editor over a [`Document`].
@@ -412,52 +456,82 @@ impl Editor {
     /// all but the last are insertions (LSP's rule), in which case they land in
     /// list order.
     ///
+    /// Each edit is first trimmed to the bytes it actually changes, so an edit
+    /// that rewrites a whole row or the whole buffer with mostly the same text
+    /// touches only what differs, and one that changes nothing is dropped. A
+    /// batch that changes nothing returns no effects and leaves no undo step.
+    /// To turn a formatter's whole-text answer into edits, see
+    /// [`crate::edits_between`].
+    ///
     /// The caret stays on the character it was on: an insertion exactly at it
     /// pushes it along, and a replacement that covers it pulls it to the
-    /// replacement's start. Marks, the jump list and a visual anchor are carried
-    /// through by [`Edit::shift`], as for any edit. `.` and macros never see
-    /// the edits.
+    /// replacement's start. A visual anchor follows the same rule. Marks and the
+    /// jump list are carried through by [`Edit::shift`], as for any edit. The
+    /// remembered column for `j`/`k` survives unless the caret's row or column
+    /// changed. `.` and macros never see the edits.
     ///
     /// During an insert session the edits still get their own undo step, so the
     /// typing before and after them undo separately, unless
     /// [`ApplyOptions::join_insert`] asks for them to belong to the session.
     ///
-    /// Returns one [`Effect::Edit`] per edit, applied last to first, so each is
-    /// in the coordinates of the buffer it was applied to.
+    /// Returns one [`Effect::Edit`] per changed edit, applied last to first, so
+    /// each is in the coordinates of the buffer it was applied to.
     ///
     /// # Errors
     /// If a range ends before it starts, reaches past the buffer, splits a
-    /// character, or overlaps another. Nothing is changed.
+    /// character, or overlaps another, or [`ApplyOptions::cursor_after`] names
+    /// no edit. Nothing is changed.
     pub fn apply_edits(
         &mut self,
         edits: &[TextEdit],
         options: ApplyOptions,
     ) -> Result<Vec<Effect>, EditError> {
         let order = self.check_edits(edits)?;
+        let placed = match options.cursor_after {
+            Some(index) if index >= edits.len() => {
+                return Err(EditError::NoSuchEdit {
+                    index,
+                    count: edits.len(),
+                });
+            }
+            Some(index) => Some(end_after_edits(edits, &order, index)),
+            None => None,
+        };
+        let changes: Vec<_> = order
+            .iter()
+            .filter_map(|&index| self.trim_edit(&edits[index]))
+            .collect();
         let mut effects = Vec::new();
-        if order.is_empty() && options.cursor.is_none() {
+        if changes.is_empty() {
+            if let Some(at) = placed {
+                self.place_cursor(at);
+            }
             return Ok(effects);
         }
-        let split = self.insert_group && !options.join_insert && !order.is_empty();
+        let split = self.insert_group && !options.join_insert;
         if split {
             self.close_insert_group();
         }
+        let before = self.caret_spot();
         self.doc.history_mut().begin_group(Some(self.cursor));
         let mut cursor = self.cursor;
-        for edit in order.iter().rev() {
-            self.edit(edit.range.clone(), &edit.text, &mut effects);
+        for (range, text) in changes.iter().rev() {
+            self.edit(range.clone(), text, &mut effects);
             let Some(&Effect::Edit(applied)) = effects.last() else {
                 continue;
             };
-            cursor = if edit.range.is_empty() && cursor == edit.range.start {
-                applied.new_end_byte
-            } else {
-                applied.shift(cursor)
-            };
-            self.anchor = self.anchor.map(|anchor| applied.shift(anchor));
+            let insertion = range.is_empty().then_some(range.start);
+            cursor = stay_on_char(&applied, insertion, cursor);
+            self.anchor = self
+                .anchor
+                .map(|anchor| stay_on_char(&applied, insertion, anchor));
         }
         self.remember_change(&effects);
-        self.place_cursor(options.cursor.unwrap_or(cursor));
+        if let Some(at) = placed {
+            self.place_cursor(at);
+        } else {
+            self.carry_cursor(cursor, before);
+        }
         self.doc.history_mut().end_group(Some(self.cursor));
         if split {
             self.open_insert_group();
@@ -465,14 +539,16 @@ impl Editor {
         Ok(effects)
     }
 
-    /// Validate outside edits before any is applied, and return the ones that
-    /// change something ordered by start, ties in list order.
-    fn check_edits<'a>(&self, edits: &'a [TextEdit]) -> Result<Vec<&'a TextEdit>, EditError> {
+    /// Validate outside edits before any is applied, and return their indices
+    /// ordered by start, ties in list order.
+    fn check_edits(&self, edits: &[TextEdit]) -> Result<Vec<usize>, EditError> {
         let buf = self.buffer();
         let len = buf.len_bytes();
         for TextEdit { range, .. } in edits {
             if range.end < range.start {
-                return Err(EditError::Reversed(range.clone()));
+                return Err(EditError::Reversed {
+                    edit: range.clone(),
+                });
             }
             if range.end > len {
                 return Err(EditError::PastEnd {
@@ -490,18 +566,54 @@ impl Editor {
             }
         }
         // A stable sort, which is what keeps same-start edits in list order.
-        let mut order: Vec<_> = edits.iter().collect();
-        order.sort_by_key(|edit| edit.range.start);
+        let mut order: Vec<usize> = (0..edits.len()).collect();
+        order.sort_by_key(|&index| edits[index].range.start);
         for pair in order.windows(2) {
-            if pair[1].range.start < pair[0].range.end {
-                return Err(EditError::Overlap(
-                    pair[0].range.clone(),
-                    pair[1].range.clone(),
-                ));
+            let (first, second) = (&edits[pair[0]].range, &edits[pair[1]].range);
+            if second.start < first.end {
+                return Err(EditError::Overlap {
+                    first: first.clone(),
+                    second: second.clone(),
+                });
             }
         }
-        order.retain(|edit| !edit.range.is_empty() || !edit.text.is_empty());
         Ok(order)
+    }
+
+    /// The part of a validated edit that changes something, or `None` if it
+    /// changes nothing. Trimming only moves a start right and an end left, so
+    /// trimmed edits stay in order and cannot overlap.
+    fn trim_edit<'a>(&self, edit: &'a TextEdit) -> Option<(Range<usize>, &'a str)> {
+        let old = self.buffer().text_in(edit.range.clone());
+        let text = edit.text.as_str();
+        let (prefix, suffix) = common_ends(&old, text);
+        let range = edit.range.start + prefix..edit.range.end - suffix;
+        let text = &text[prefix..text.len() - suffix];
+        (!range.is_empty() || !text.is_empty()).then_some((range, text))
+    }
+
+    /// The caret's row and grapheme column, as the remembered column sees it.
+    fn caret_spot(&self) -> (usize, usize) {
+        let row = self.buffer().byte_to_point(self.cursor).row;
+        (row, motion::grapheme_col(self.buffer(), self.cursor))
+    }
+
+    /// Put the caret where outside edits carried it. The remembered column for
+    /// `j`/`k` is refreshed only if the caret's row or column changed, and `$`
+    /// survives while the caret is still at its row's end: an edit elsewhere
+    /// must not change where the next `j` goes.
+    fn carry_cursor(&mut self, byte: usize, before: (usize, usize)) {
+        let sticky = self.sticky;
+        self.place_cursor(byte);
+        let row = self.buffer().byte_to_point(self.cursor).row;
+        let row_end = motion::clamp(
+            self.buffer(),
+            self.buffer().row_content_range(row).end,
+            self.bound(),
+        );
+        if self.caret_spot() == before || (sticky == STICKY_END && self.cursor == row_end) {
+            self.sticky = sticky;
+        }
     }
 
     // -- execution -------------------------------------------------------
@@ -1872,23 +1984,63 @@ mod tests {
     }
 
     #[test]
-    fn refused_outside_edits_say_which_and_change_nothing() {
+    fn every_refusal_names_its_variant_and_changes_nothing() {
         // The fixtures pin the messages; this pins the variants a host matches.
-        let mut editor = Editor::from_text("cart total");
-        let edits = [TextEdit::new(0..4, "basket"), TextEdit::new(2..6, "x")];
-        assert_eq!(
-            editor.apply_edits(&edits, ApplyOptions::default()),
-            Err(EditError::Overlap(0..4, 2..6))
-        );
-        let edits = [TextEdit::new(0..1, "C"), TextEdit::new(11..11, "!")];
-        assert_eq!(
-            editor.apply_edits(&edits, ApplyOptions::default()),
-            Err(EditError::PastEnd {
-                edit: 11..11,
-                len: 10
-            })
-        );
-        assert_eq!(editor.buffer().to_string(), "cart total");
-        assert_eq!(editor.document().history().undo_depth(), 0);
+        // Each batch starts with a valid edit, so applying as it checks would
+        // leave "Cart" behind.
+        let valid = || TextEdit::new(0..1, "C");
+        // Built from bounds, since a literal `6..4` is a lint error.
+        let (six, four) = (6, 4);
+        let reversed = six..four;
+        let cases = [
+            (
+                vec![valid(), TextEdit::new(reversed.clone(), "x")],
+                ApplyOptions::default(),
+                EditError::Reversed { edit: reversed },
+            ),
+            (
+                vec![valid(), TextEdit::new(13..13, "!")],
+                ApplyOptions::default(),
+                EditError::PastEnd {
+                    edit: 13..13,
+                    len: 12,
+                },
+            ),
+            // Only the end is inside `é`: a check of the start alone passes it.
+            (
+                vec![valid(), TextEdit::new(5..11, "e")],
+                ApplyOptions::default(),
+                EditError::SplitsChar {
+                    edit: 5..11,
+                    at: 11,
+                },
+            ),
+            (
+                vec![valid(), TextEdit::new(5..9, "x"), TextEdit::new(2..6, "y")],
+                ApplyOptions::default(),
+                EditError::Overlap {
+                    first: 2..6,
+                    second: 5..9,
+                },
+            ),
+            (
+                vec![valid()],
+                ApplyOptions::default().cursor_after(1),
+                EditError::NoSuchEdit { index: 1, count: 1 },
+            ),
+        ];
+        for (edits, options, error) in cases {
+            let mut editor = Editor::from_text("cart totalé");
+            assert_eq!(editor.apply_edits(&edits, options), Err(error));
+            assert_eq!(editor.buffer().to_string(), "cart totalé");
+            assert_eq!(editor.document().history().undo_depth(), 0);
+        }
+    }
+
+    #[test]
+    fn options_build_from_the_default() {
+        let options = ApplyOptions::default().join_insert().cursor_after(2);
+        assert!(options.join_insert);
+        assert_eq!(options.cursor_after, Some(2));
     }
 }
