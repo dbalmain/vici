@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { Editor } from '../src/index.js';
+import { Editor, EditError } from '../src/index.js';
 import * as C from '../src/command.js';
 import { render } from '../src/keys.js';
 
@@ -19,7 +19,11 @@ const ROOT = fileURLToPath(new URL('../../crates/vici/tests/', import.meta.url))
 export const FIXTURE = `${ROOT}fixtures/editor.vici`;
 export const SNAPSHOT = `${ROOT}snapshots/editor_cases__editor_cases.snap`;
 
-/** @typedef {{ name: string, text: string, keys: string, viewport: any, indent: any }} Case */
+/**
+ * A step after a case's first key script: more keys, or outside edits.
+ * @typedef {{ keys: string } | { edits: import('../src/editor.js').TextEdit[], options: { cursor?: number, joinInsert?: boolean } }} Step
+ */
+/** @typedef {{ name: string, text: string, keys: string, then?: Step[], viewport: any, indent: any }} Case */
 
 /**
  * @param {string} value
@@ -28,10 +32,38 @@ export const SNAPSHOT = `${ROOT}snapshots/editor_cases__editor_cases.snap`;
  */
 function unescape(value, name) {
   return value.replace(/\\(.)/g, (_, ch) => {
-    const mapped = { n: '\n', r: '\r', t: '\t', '\\': '\\' }[ch];
+    const mapped = { n: '\n', r: '\r', t: '\t', s: ' ', '\\': '\\' }[ch];
     if (mapped === undefined) throw new Error(`${name}: unsupported escape \\${ch}`);
     return mapped;
   });
+}
+
+/**
+ * `[join] [cursor=N] from..to=text;from..to=text`, after the `apply` prefix.
+ * @param {string} value
+ * @param {string} name
+ * @returns {Step}
+ */
+function parseApply(value, name) {
+  if (value !== '' && !value.startsWith(' ')) throw new Error(`${name}: malformed apply`);
+  /** @type {{ cursor?: number, joinInsert?: boolean }} */
+  const options = {};
+  const words = value.slice(1).split(' ');
+  while (words.length > 0) {
+    if (words[0] === 'join') options.joinInsert = true;
+    else if (words[0].startsWith('cursor=')) options.cursor = Number(words[0].slice(7));
+    else break;
+    words.shift();
+  }
+  const rest = words.join(' ');
+  const edits = rest === ''
+    ? []
+    : rest.split(';').map((edit) => {
+        const match = /^(\d+)\.\.(\d+)=(.*)$/s.exec(edit);
+        if (match === null) throw new Error(`${name}: edit needs from..to=text: ${edit}`);
+        return { from: Number(match[1]), to: Number(match[2]), text: unescape(match[3], name) };
+      });
+  return { edits, options };
 }
 
 /**
@@ -77,7 +109,10 @@ export function parseCases(fixture) {
     if (seen.has(name)) throw new Error(`${name}: duplicate case name`);
     seen.add(name);
     /** @type {Case} */
-    const entry = { name, text: '', keys: '', viewport: null, indent: null };
+    /** @type {Step[]} */
+    const then = [];
+    /** @type {Case} */
+    const entry = { name, text: '', keys: '', then, viewport: null, indent: null };
     let text = false;
     let keys = false;
     for (const line of lines.slice(1)) {
@@ -86,9 +121,12 @@ export function parseCases(fixture) {
         text = true;
         entry.text = unescape(line.slice(5), name);
       } else if (line.startsWith('keys ')) {
-        if (keys) throw new Error(`${name}: duplicate keys`);
+        if (keys) then.push({ keys: line.slice(5) });
+        else entry.keys = line.slice(5);
         keys = true;
-        entry.keys = line.slice(5);
+      } else if (line.startsWith('apply')) {
+        if (!keys) throw new Error(`${name}: apply before keys`);
+        then.push(parseApply(line.slice(5), name));
       } else if (line.startsWith('with ')) {
         parseSettings(line.slice(5), entry, name);
       } else {
@@ -161,10 +199,10 @@ const MARK_NAMES = [...'abcdefghijklmnopqrstuvwxyz<>[]^'];
 /**
  * @param {string} name
  * @param {Editor} editor
- * @param {import('../src/editor.js').Effect[]} effects
+ * @param {string[]} events the case's effects already rendered, with any refusals among them
  * @returns {string}
  */
-export function renderCase(name, editor, effects) {
+export function renderCase(name, editor, events) {
   const selection = editor.selection();
   const point = editor.cursorPoint();
   // The automatic marks are as much state as the named ones; leaving them out
@@ -186,7 +224,7 @@ export function renderCase(name, editor, effects) {
     )}; recording: ${editor.recording === null ? '-' : editor.recording.register}`,
     'effects:',
   ];
-  for (const effect of effects) lines.push(`  ${renderEffect(effect)}`);
+  for (const event of events) lines.push(`  ${event}`);
   return `${lines.join('\n')}\n\n`;
 }
 
@@ -198,7 +236,20 @@ export function runCase(entry) {
   const editor = new Editor(entry.text);
   if (entry.viewport) editor.setViewport(entry.viewport);
   if (entry.indent) editor.setIndent(entry.indent);
-  return renderCase(entry.name, editor, editor.typeKeys(entry.keys));
+  const events = editor.typeKeys(entry.keys).map(renderEffect);
+  for (const step of entry.then ?? []) {
+    if ('keys' in step) {
+      events.push(...editor.typeKeys(step.keys).map(renderEffect));
+      continue;
+    }
+    try {
+      events.push(...editor.applyEdits(step.edits, step.options).map(renderEffect));
+    } catch (error) {
+      if (!(error instanceof EditError)) throw error;
+      events.push(`refused: ${error.message}`);
+    }
+  }
+  return renderCase(entry.name, editor, events);
 }
 
 /** @returns {Case[]} */

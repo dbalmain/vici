@@ -1,6 +1,7 @@
 //! Change geometry: what moved, where, in both byte and (row, column) space.
 
-use core::ops::RangeInclusive;
+use core::fmt;
+use core::ops::{Range, RangeInclusive};
 
 /// A position in the buffer.
 ///
@@ -135,3 +136,53 @@ impl Change {
         self.removed == self.inserted
     }
 }
+
+/// A replacement of `range` by `text`, made outside the editor — a formatter's,
+/// a language server's. See [`crate::Editor::apply_edits`].
+///
+/// `range` is in bytes, like every other offset in this crate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextEdit {
+    pub range: Range<usize>,
+    pub text: String,
+}
+
+impl TextEdit {
+    #[must_use]
+    pub fn new(range: Range<usize>, text: impl Into<String>) -> Self {
+        Self {
+            range,
+            text: text.into(),
+        }
+    }
+}
+
+/// Why [`crate::Editor::apply_edits`] refused a batch. Nothing was changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditError {
+    /// The range ends before it starts.
+    Reversed(Range<usize>),
+    /// The range reaches past the buffer, which is `len` bytes long.
+    PastEnd { edit: Range<usize>, len: usize },
+    /// An end of the range falls inside a multi-byte character, at byte `at`.
+    SplitsChar { edit: Range<usize>, at: usize },
+    /// Two edits cover some of the same text, ordered by start.
+    Overlap(Range<usize>, Range<usize>),
+}
+
+impl fmt::Display for EditError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Reversed(edit) => write!(f, "edit {edit:?} ends before it starts"),
+            Self::PastEnd { edit, len } => {
+                write!(f, "edit {edit:?} is past the end of the buffer ({len} bytes)")
+            }
+            Self::SplitsChar { edit, at } => {
+                write!(f, "edit {edit:?} splits a character at byte {at}")
+            }
+            Self::Overlap(first, second) => write!(f, "edits {first:?} and {second:?} overlap"),
+        }
+    }
+}
+
+impl core::error::Error for EditError {}

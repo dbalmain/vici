@@ -1,14 +1,30 @@
 //! The `editor.vici` contract.
 //!
 //! A case is a buffer, a key script, and optional host settings. Running one
-//! produces the snapshot block `editor_cases` pins. Rust and JS both consume
+//! produces the snapshot block `editor_cases` pins.
+//!
+//! After the first `keys` line, further `keys` and `apply` lines run in order.
+//! `apply` hands the editor outside edits, as a formatter would:
+//!
+//! ```text
+//! apply 1..1=\s;2..2=\s
+//! apply join cursor=4 0..3=SELECT
+//! ```
+//!
+//! Edits are `from..to=text`, separated by `;`, with `text` escaped like a
+//! `text` line (so it cannot hold a `;`); `\s` is a space, for one that would
+//! otherwise end the line. Leading `join` and `cursor=N` words
+//! set [`ApplyOptions`]. A refused batch shows as a `refused:` line among the
+//! effects. Rust and JS both consume
 //! this format; a fuzzer that finds drift should emit another case, not a
 //! one-off assert.
 
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
-use crate::{Editor, Effect, Indent, ParseError, Viewport, render};
+use crate::{
+    ApplyOptions, EditError, Editor, Effect, Indent, ParseError, TextEdit, Viewport, render,
+};
 
 #[derive(Default, Clone, Debug)]
 pub struct Settings {
@@ -21,7 +37,16 @@ pub struct Case {
     pub name: String,
     pub text: String,
     pub keys: String,
+    /// Steps after `keys`, in order.
+    pub then: Vec<Step>,
     pub settings: Settings,
+}
+
+/// A step after a case's first key script.
+#[derive(Clone, Debug)]
+pub enum Step {
+    Keys(String),
+    Apply(Vec<TextEdit>, ApplyOptions),
 }
 
 /// Parse the `editor.vici` grammar. Panics on a malformed fixture — that is a
@@ -45,6 +70,7 @@ pub fn parse_cases(fixture: &str) -> Vec<Case> {
         let mut text = None;
         let mut keys = None;
         let mut settings = None;
+        let mut then = Vec::new();
         for line in &lines[1..] {
             if let Some(value) = line.strip_prefix("text") {
                 assert!(
@@ -54,8 +80,14 @@ pub fn parse_cases(fixture: &str) -> Vec<Case> {
                 assert!(text.is_none(), "{name}: duplicate text");
                 text = Some(unescape(value.strip_prefix(' ').unwrap_or_default(), name));
             } else if let Some(value) = line.strip_prefix("keys ") {
-                assert!(keys.is_none(), "{name}: duplicate keys");
-                keys = Some(value.to_owned());
+                if keys.is_none() {
+                    keys = Some(value.to_owned());
+                } else {
+                    then.push(Step::Keys(value.to_owned()));
+                }
+            } else if let Some(value) = line.strip_prefix("apply") {
+                assert!(keys.is_some(), "{name}: apply before keys");
+                then.push(parse_apply(value, name));
             } else if let Some(value) = line.strip_prefix("with ") {
                 assert!(settings.is_none(), "{name}: duplicate with");
                 settings = Some(parse_settings(value, name));
@@ -70,6 +102,7 @@ pub fn parse_cases(fixture: &str) -> Vec<Case> {
             name: name.to_owned(),
             text: text.unwrap_or_default(),
             keys: keys.unwrap_or_default(),
+            then,
             settings: settings.unwrap_or_default(),
         });
     }
@@ -100,12 +133,50 @@ pub fn unescape(value: &str, name: &str) -> String {
             Some('n') => out.push('\n'),
             Some('r') => out.push('\r'),
             Some('t') => out.push('\t'),
+            Some('s') => out.push(' '),
             Some('\\') => out.push('\\'),
             Some(other) => panic!("{name}: unsupported escape \\{other}"),
             None => panic!("{name}: unsupported trailing backslash"),
         }
     }
     out
+}
+
+/// `[join] [cursor=N] from..to=text;from..to=text`, after the `apply` prefix.
+#[must_use]
+pub fn parse_apply(value: &str, name: &str) -> Step {
+    let mut options = ApplyOptions::default();
+    let mut rest = value.strip_prefix(' ').unwrap_or_else(|| {
+        assert!(value.is_empty(), "{name}: malformed apply");
+        value
+    });
+    loop {
+        let (word, tail) = rest.split_once(' ').unwrap_or((rest, ""));
+        if word == "join" {
+            options.join_insert = true;
+        } else if let Some(at) = word.strip_prefix("cursor=") {
+            options.cursor = Some(number(at, name));
+        } else {
+            break;
+        }
+        rest = tail;
+    }
+    let edits = if rest.is_empty() {
+        Vec::new()
+    } else {
+        rest.split(';')
+            .map(|edit| {
+                let (range, text) = edit
+                    .split_once('=')
+                    .unwrap_or_else(|| panic!("{name}: edit needs from..to=text: {edit}"));
+                let (from, to) = range
+                    .split_once("..")
+                    .unwrap_or_else(|| panic!("{name}: edit needs from..to=text: {edit}"));
+                TextEdit::new(number(from, name)..number(to, name), unescape(text, name))
+            })
+            .collect()
+    };
+    Step::Apply(edits, options)
 }
 
 /// Settings are space-separated, their values comma-separated:
@@ -159,13 +230,27 @@ pub fn run_case(case: &Case) -> Result<String, ParseError> {
     if let Some(indent) = case.settings.indent {
         editor.set_indent(indent);
     }
-    let effects = editor.type_keys(&case.keys)?;
+    let mut events: Vec<String> = editor
+        .type_keys(&case.keys)?
+        .iter()
+        .map(render_effect)
+        .collect();
+    for step in &case.then {
+        match step {
+            Step::Keys(keys) => events.extend(editor.type_keys(keys)?.iter().map(render_effect)),
+            Step::Apply(edits, options) => match editor.apply_edits(edits, *options) {
+                Ok(effects) => events.extend(effects.iter().map(render_effect)),
+                Err(error) => events.push(render_refusal(&error)),
+            },
+        }
+    }
     let mut snapshot = String::new();
-    render_case(&mut snapshot, &case.name, &editor, &effects);
+    render_case(&mut snapshot, &case.name, &editor, &events);
     Ok(snapshot)
 }
 
-pub fn render_case(snapshot: &mut String, name: &str, editor: &Editor, effects: &[Effect]) {
+/// `events` are the case's effects already rendered, with any refusals among them.
+pub fn render_case(snapshot: &mut String, name: &str, editor: &Editor, events: &[String]) {
     let selection = editor.selection().map_or_else(
         || "-".to_owned(),
         |range| format!("{}..{}", range.start, range.end),
@@ -216,9 +301,9 @@ pub fn render_case(snapshot: &mut String, name: &str, editor: &Editor, effects: 
         last_change = render(editor.last_change()),
     )
     .expect("writing to a String cannot fail");
-    for effect in effects {
+    for event in events {
         snapshot.push_str("  ");
-        snapshot.push_str(&render_effect(effect));
+        snapshot.push_str(event);
         snapshot.push('\n');
     }
     snapshot.push('\n');
@@ -246,6 +331,11 @@ pub fn render_effect(effect: &Effect) -> String {
         Effect::RecordingStarted(register) => format!("recording @{register}"),
         Effect::RecordingStopped(register) => format!("recorded @{register}"),
     }
+}
+
+#[must_use]
+pub fn render_refusal(error: &EditError) -> String {
+    format!("refused: {error}")
 }
 
 /// Escape a buffer so it can sit on a `text` line in `editor.vici`.
@@ -298,6 +388,37 @@ pub fn format_case(case: &Case) -> String {
             indent.tab_width,
             if indent.use_tabs { "tabs" } else { "spaces" }
         )
+        .expect("writing to a String cannot fail");
+    }
+    for step in &case.then {
+        match step {
+            Step::Keys(keys) => write!(out, "\nkeys {keys}"),
+            Step::Apply(edits, options) => {
+                out.push_str("\napply");
+                if options.join_insert {
+                    out.push_str(" join");
+                }
+                if let Some(cursor) = options.cursor {
+                    write!(out, " cursor={cursor}").expect("writing to a String cannot fail");
+                }
+                let edits: Vec<_> = edits
+                    .iter()
+                    .map(|edit| {
+                        format!(
+                            "{}..{}={}",
+                            edit.range.start,
+                            edit.range.end,
+                            escape_text(&edit.text)
+                        )
+                    })
+                    .collect();
+                if edits.is_empty() {
+                    Ok(())
+                } else {
+                    write!(out, " {}", edits.join(";"))
+                }
+            }
+        }
         .expect("writing to a String cannot fail");
     }
     out.push('\n');

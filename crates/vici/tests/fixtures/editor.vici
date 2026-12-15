@@ -1730,3 +1730,130 @@ keys cs({
 case surround-leaves-register-untouched
 text seed (foo)
 keys yiwf(cs({
+---
+# Outside edits: `apply` hands the editor a formatter's edits (see fixtures.rs)
+case apply-formats-after-insert
+text
+keys ix=1<Esc>
+apply 1..1=\s;2..2=\s
+---
+case apply-undo-reverts-only-the-edits
+text
+keys ix=1<Esc>
+apply 1..1=\s;2..2=\s
+keys u
+---
+case apply-second-undo-reverts-the-insert
+text
+keys ix=1<Esc>
+apply 1..1=\s;2..2=\s
+keys uu
+---
+case apply-redo-reapplies-the-edits
+text
+keys ix=1<Esc>
+apply 1..1=\s;2..2=\s
+keys u<C-r>
+---
+case apply-dot-repeats-the-user-change
+text one two
+keys ciwONE<Esc>
+apply 3..4=\s\s
+keys w.
+---
+case apply-before-cursor-mark-and-jump
+text one two\nthree
+keys wmaG
+apply 0..3=1
+---
+case apply-after-cursor-mark-and-jump
+text one two\nthree
+keys wmaG
+apply 9..13=X
+---
+case apply-spanning-cursor-mark-and-jump
+text one two\nthree
+keys wmaG
+apply 2..9=-
+---
+case apply-insert-at-cursor-keeps-its-character
+text one two three
+keys wma
+apply 4..4=X
+---
+case apply-carries-the-visual-anchor
+text one two
+keys wvl
+apply 0..0=>>
+---
+case apply-multibyte-offsets
+text café ok
+keys w
+apply 3..5=e
+---
+case apply-clamps-the-cursor-in-normal-mode
+text ab
+keys $
+apply 1..2=
+---
+case apply-same-start-insertions-keep-list-order
+text ab
+keys l
+apply 1..1=X;1..1=Y
+---
+case apply-insertion-before-replacement-at-one-start
+text one two
+keys w
+apply 0..0=B;0..3=A
+---
+case apply-refuses-overlap
+text one two
+keys w
+apply 0..4=x;2..6=y
+---
+case apply-refuses-replacement-before-insertion-at-one-start
+text one two
+keys w
+apply 0..3=A;0..0=B
+---
+case apply-refuses-past-end-and-applies-nothing
+text one two
+keys w
+apply 0..1=X;9..9=Y
+---
+case apply-refuses-split-character
+text café
+keys 0
+apply 4..5=e
+---
+case apply-refuses-reversed-range
+text one two
+keys 0
+apply 3..1=x
+---
+case apply-nothing-changes-nothing
+text one two
+keys w
+apply
+---
+case apply-splits-an-open-insert
+text
+keys ione
+apply 0..0=>
+keys !<Esc>u
+---
+case apply-join-belongs-to-the-insert
+text
+keys ione
+apply join 0..0=>
+keys !<Esc>u
+---
+case apply-replacement-past-cursor-collapses-it
+text bar
+keys ifo
+apply join 0..5=foobar
+---
+case apply-cursor-option-places-the-caret
+text bar
+keys ifo
+apply join cursor=6 0..5=foobar

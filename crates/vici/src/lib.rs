@@ -56,8 +56,8 @@ pub use command::{
     VisualKind,
 };
 pub use document::Document;
-pub use edit::{Change, Edit, Point};
-pub use editor::{Editor, Effect, Register};
+pub use edit::{Change, Edit, EditError, Point, TextEdit};
+pub use editor::{ApplyOptions, Editor, Effect, Register};
 pub use history::{LinearHistory, Step};
 pub use host::{Indent, Viewport};
 pub use key::{Key, KeyCode, Mods, ParseError, key, keys, render};

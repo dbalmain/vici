@@ -5612,3 +5612,364 @@ pending: ""; last-change: "cs({"; recording: -
 effects:
   edit 9..10 -> 11; (0,9)..(0,10) -> (0,11)
   edit 5..6 -> 7; (0,5)..(0,6) -> (0,7)
+
+== apply-formats-after-insert ==
+text: "x = 1"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:1, ]:3, ^:3]
+pending: ""; last-change: "ix=1<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+
+== apply-undo-reverts-only-the-edits ==
+text: "x=1"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=1
+jumps: []
+marks: [[:1, ]:1, ^:2]
+pending: ""; last-change: "ix=1<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+
+== apply-second-undo-reverts-the-insert ==
+text: ""
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=2
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "ix=1<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== apply-redo-reapplies-the-edits ==
+text: "x = 1"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:1, ]:3, ^:3]
+pending: ""; last-change: "ix=1<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+
+== apply-dot-repeats-the-user-change ==
+text: "ONE  ONE"
+cursor: 7 @ 0:7
+mode: Normal; selection: -
+register: char "two"
+history: undo=3 redo=0
+jumps: []
+marks: [[:5, ]:7, ^:7]
+pending: ""; last-change: "ciwONE<Esc>"; recording: -
+effects:
+  edit 0..3 -> 0; (0,0)..(0,3) -> (0,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+  edit 3..4 -> 5; (0,3)..(0,4) -> (0,5)
+  edit 5..8 -> 5; (0,5)..(0,8) -> (0,5)
+  mode Insert
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  edit 7..7 -> 8; (0,7)..(0,7) -> (0,8)
+  mode Normal
+
+== apply-before-cursor-mark-and-jump ==
+text: "1 two\nthree"
+cursor: 6 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [2]
+marks: [a:2, [:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 0..3 -> 1; (0,0)..(0,3) -> (0,1)
+
+== apply-after-cursor-mark-and-jump ==
+text: "one two\ntX"
+cursor: 8 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [4]
+marks: [a:4, [:9, ]:9]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 9..13 -> 10; (1,1)..(1,5) -> (1,2)
+
+== apply-spanning-cursor-mark-and-jump ==
+text: "on-hree"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [2]
+marks: [a:2, [:2, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 2..9 -> 3; (0,2)..(1,1) -> (0,3)
+
+== apply-insert-at-cursor-keeps-its-character ==
+text: "one Xtwo three"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [a:4, [:4, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+
+== apply-carries-the-visual-anchor ==
+text: ">>one two"
+cursor: 7 @ 0:7
+mode: Visual(Char); selection: 6..8
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== apply-multibyte-offsets ==
+text: "cafe ok"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:3, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 3..5 -> 4; (0,3)..(0,5) -> (0,4)
+
+== apply-clamps-the-cursor-in-normal-mode ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+
+== apply-same-start-insertions-keep-list-order ==
+text: "aXYb"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+
+== apply-insertion-before-replacement-at-one-start ==
+text: "BA two"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 0..3 -> 1; (0,0)..(0,3) -> (0,1)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== apply-refuses-overlap ==
+text: "one two"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  refused: edits 0..4 and 2..6 overlap
+
+== apply-refuses-replacement-before-insertion-at-one-start ==
+text: "one two"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  refused: edits 0..3 and 0..0 overlap
+
+== apply-refuses-past-end-and-applies-nothing ==
+text: "one two"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  refused: edit 9..9 is past the end of the buffer (7 bytes)
+
+== apply-refuses-split-character ==
+text: "café"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  refused: edit 4..5 splits a character at byte 4
+
+== apply-refuses-reversed-range ==
+text: "one two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  refused: edit 3..1 ends before it starts
+
+== apply-nothing-changes-nothing ==
+text: "one two"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+
+== apply-splits-an-open-insert ==
+text: ">one"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=1
+jumps: []
+marks: [[:4, ]:3, ^:4]
+pending: ""; last-change: "ione!<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  mode Normal
+  edit 4..5 -> 4; (0,4)..(0,5) -> (0,4)
+
+== apply-join-belongs-to-the-insert ==
+text: ""
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "ione!<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  mode Normal
+  edit 4..5 -> 4; (0,4)..(0,5) -> (0,4)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== apply-replacement-past-cursor-collapses-it ==
+text: "foobar"
+cursor: 0 @ 0:0
+mode: Insert; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: [[:0, ]:5]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 0..5 -> 6; (0,0)..(0,5) -> (0,6)
+
+== apply-cursor-option-places-the-caret ==
+text: "foobar"
+cursor: 6 @ 0:6
+mode: Insert; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: [[:0, ]:5]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 0..5 -> 6; (0,0)..(0,5) -> (0,6)

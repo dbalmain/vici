@@ -21,7 +21,9 @@ import { fileURLToPath } from 'node:url';
 import { keys as parseKeys, render as renderKeys } from '../src/keys.js';
 import { cases as fixtureCases, runCase } from './oracle.js';
 
-const FIXTURES = fixtureCases();
+// Only key-script cases: the other engines run a buffer and one key script, so
+// a case with `apply` steps has nothing to compare against there.
+const FIXTURES = fixtureCases().filter((entry) => (entry.then ?? []).length === 0);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CRATE = join(HERE, '../..');
 const DEFAULT_WASM = join(HERE, '../../../beetle/packages/vici-wasm/pkg/vici_wasm.cjs');

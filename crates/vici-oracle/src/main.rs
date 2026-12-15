@@ -84,6 +84,7 @@ fn one_case(args: &[String]) -> Result<String, String> {
         name,
         text,
         keys,
+        then: Vec::new(),
         settings,
     };
     run_case(&case).map_err(|error| error.to_string())
