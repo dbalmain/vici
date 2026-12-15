@@ -168,7 +168,7 @@ editor.mark("a"); // byte offset | null
 editor.setViewport({ topRow, height }); // whenever the host renders or resizes
 editor.setIndent({ shiftWidth, tabWidth, useTabs });
 editor.pendingKeys(); // keys of a half-typed command, for a showcmd indicator
-editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row), pointAt(offset), textIn(start, end)
+editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row), pointAt(offset), textIn(start, end), byteAt(offset)
 editor.setText(text); // resets caret, marks, jumps and mode
 editor.jumpTo(offset); // host-side navigation, clamped
 editor.applyEdits([{ from, to, text }], { cursor, joinInsert }); // → Effect[]; throws EditError
