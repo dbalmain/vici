@@ -385,7 +385,7 @@ export class Editor {
     }
     const split = this.insertGroup && !joinInsert;
     if (split) this.#closeInsertGroup();
-    const before = this.#caretSpot();
+    const before = M.graphemeCol(this.buffer, this.cursor);
     this.doc.beginGroup(this.cursor);
     let cursor = this.cursor;
     for (let i = changes.length - 1; i >= 0; i -= 1) {
@@ -474,25 +474,21 @@ export class Editor {
     return { from: from + prefix, to: to - suffix, text: trimmed };
   }
 
-  /** The caret's row and grapheme column, as the remembered column sees it. @returns {[number, number]} */
-  #caretSpot() {
-    return [this.buffer.rowOf(this.cursor), M.graphemeCol(this.buffer, this.cursor)];
-  }
-
   /**
    * Put the caret where outside edits carried it. The remembered column for
-   * `j`/`k` is refreshed only if the caret's row or column changed, and `$`
-   * survives while the caret is still at its row's end: an edit elsewhere must
-   * not change where the next `j` goes.
+   * `j`/`k` is refreshed only if the caret's grapheme column (`before` was it)
+   * changed, and `$` survives while the caret is still at its row's end: an
+   * edit elsewhere, including a line added or removed above, must not change
+   * where the next `j` goes.
    * @param {number} byte
-   * @param {[number, number]} before
+   * @param {number} before
    */
   #carryCursor(byte, before) {
     const sticky = this.sticky;
     this.#place(byte);
-    const [row, col] = this.#caretSpot();
+    const row = this.buffer.rowOf(this.cursor);
     const rowEnd = M.clamp(this.buffer, this.buffer.rowContentEnd(row), this.#bound());
-    if ((row === before[0] && col === before[1]) || (sticky === M.STICKY_END && this.cursor === rowEnd)) {
+    if (M.graphemeCol(this.buffer, this.cursor) === before || (sticky === M.STICKY_END && this.cursor === rowEnd)) {
       this.sticky = sticky;
     }
   }
@@ -990,19 +986,14 @@ export class Editor {
     for (const effect of effects) if (effect.type === 'edit') edits.push(effect.edit);
     if (edits.length === 0) return;
     // Shifting edits run from bottom to top, and each edit's coordinates are in
-    // the buffer as it stood when that one happened, so carry its endpoints
-    // through later edits before comparing the command's final extent.
-    let start = Infinity;
-    let end = 0;
-    for (let i = 0; i < edits.length; i += 1) {
-      let from = edits[i].startByte;
-      let to = edits[i].newEndByte;
-      for (let later = i + 1; later < edits.length; later += 1) {
-        from = shift(edits[later], from);
-        to = shift(edits[later], to);
-      }
-      start = Math.min(start, from);
-      end = Math.max(end, to);
+    // the buffer as it stood when that one happened, so carry the extent so far
+    // through each later edit before widening it. `shift` never reorders two
+    // offsets, so carrying only the extent's ends is exact, and linear.
+    let start = edits[0].startByte;
+    let end = edits[0].newEndByte;
+    for (const edit of edits.slice(1)) {
+      start = Math.min(shift(edit, start), edit.startByte);
+      end = Math.max(shift(edit, end), edit.newEndByte);
     }
     this.#setMark('[', start);
     this.#setMark(']', this.#previousGrapheme(end));

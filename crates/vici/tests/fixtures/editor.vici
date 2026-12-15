@@ -1973,6 +1973,43 @@ text abcdef
 keys lllvh
 apply 2..2=__
 ---
+case apply-keeps-a-long-sticky-column-for-a-line-added-above
+text abcdefghijkl\nab\nabcdefghijkl
+keys 9lj
+apply 0..0=use\sy\n
+keys j
+---
+case diff-keeps-a-long-sticky-column-for-a-line-added-above
+text abcdefghijkl\nab\nabcdefghijkl
+keys 9lj
+diff use y;\nabcdefghijkl\nab\nabcdefghijkl
+keys j
+---
+case diff-keeps-the-caret-on-its-character-through-a-reindent
+text fn f() {\nlet a = 1;\nlet b = 2;\nlet c = 3;\n}\n
+keys 3Gw
+diff fn f() {\n    let a = 1;\n    let b = 2;\n    let c = 3;\n}\n
+---
+case diff-keeps-the-caret-on-its-character-through-crlf-to-lf
+text one\r\ntwo\r\nthree\r\n
+keys 3Gl
+diff one\ntwo\nthree\n
+---
+case diff-keeps-the-caret-on-its-character-when-every-line-gains-a-semicolon
+text let a = 1\nlet b = 2\nlet c = 3\n
+keys 3Gw
+diff let a = 1;\nlet b = 2;\nlet c = 3;\n
+---
+case diff-pairs-reindented-lines-around-a-rewrap
+text {\nlet total = sum + tax;\nlet a = 1;\n}\n
+keys 3Gw
+diff {\n    let total = sum\n        + tax;\n    let a = 1;\n}\n
+---
+case diff-pairs-a-reindented-line-with-itself-not-its-position
+text {\nlet x = 0;\nlet a = 1;\nlet b = 2;\n}
+keys 4Gw
+diff {\n    let a = 1;\n    let b = 2;\n    let c = 3;\n}
+---
 case diff-keeps-a-caret-between-distant-changes
 text x=1\nkeep\ny=2
 keys jma

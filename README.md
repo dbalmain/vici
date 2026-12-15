@@ -109,7 +109,8 @@ changes, so identical or over-wide edits leave the caret, marks and jumps alone,
 and a batch that changes nothing leaves no undo step. The caret and a visual
 anchor stay on the character they were on; marks and the jump list are carried
 through like any edit; the remembered `j`/`k` column (including `$`) survives
-an edit that doesn't move the caret; `.` still repeats the user's last change.
+an edit that leaves the caret's column alone, even one that adds or removes rows
+above it; `.` still repeats the user's last change.
 Overlapping edits, offsets past the buffer or inside a character, or a
 `cursor_after` that names no edit are refused whole with an `EditError`, which is
 `#[non_exhaustive]`.
@@ -132,10 +133,30 @@ ed.apply_edits(&edits, ApplyOptions::default()).unwrap();
 assert_eq!(ed.cursor(), 6); // still on `keep`
 ```
 
-It costs `O((N + M) · D)` for `D` lines inserted plus deleted. On a 10,000-line
-document (release build, one machine) it takes about 2 ms for 10 scattered
-changes and 5 ms for 400. Past `D` = 1000 it returns one edit over the changed
-region, in about 7 ms.
+Within a changed run it pairs lines, so a caret inside a re-indented block,
+a CRLF-to-LF conversion or a run that gained a `;` on every line keeps its row
+and character. Lines pair when they differ only in whitespace, even if the run
+also gained or lost lines; the rest of a run pairs line for line when its two
+sides have as many lines, and stays one edit when they don't. So a caret on a
+line the formatter re-wrapped goes to the start of that line's edit, and a
+caret on a re-indented line next to it stays put.
+
+It costs `O((N + M) · D)` for `D` lines inserted plus deleted, once on the
+lines and once more, inside the changed runs, with whitespace ignored. Past
+`D` = 1000 a pass gives up and treats its whole changed region as one run. So
+an answer that changes more than about 1000 lines beyond their whitespace and
+also adds or removes a line is one edit, and a caret inside it goes to its
+start (the re-wrapped row below). On a 10,000-line document
+(release build, one machine, median of 15):
+
+| Change                        | `edits_between` | Edits  | `apply_edits` | `u`      |
+| ----------------------------- | --------------- | ------ | ------------- | -------- |
+| 10 scattered lines            | 2.4 ms          | 10     | < 0.1 ms      | < 0.1 ms |
+| 400 lines                     | 5.3 ms          | 400    | 0.5 ms        | 0.1 ms   |
+| 1000 lines (past the limit)   | 15 ms           | 1000   | 1.0 ms        | 0.3 ms   |
+| 1000 lines and one re-wrapped | 14 ms           | 1      | 0.4 ms        | 0.2 ms   |
+| every line re-indented        | 12 ms           | 10,000 | 10 ms         | 4 ms     |
+| every line gains a `;`        | 18 ms           | 10,000 | 8 ms          | 2 ms     |
 
 Dot-repeat and macros are both implemented as key replay, so they cost almost
 nothing and behave correctly for free — including `.` after an insert session.

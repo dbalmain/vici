@@ -160,6 +160,38 @@ impl TextEdit {
 /// Why [`crate::Editor::apply_edits`] refused a batch. Nothing was changed.
 ///
 /// The JS `EditError` carries the same variant name as its `kind`.
+///
+/// It is `#[non_exhaustive]`, so a match outside the crate needs a wildcard arm:
+///
+/// ```compile_fail,E0004
+/// use vici::EditError;
+///
+/// fn name(error: &EditError) -> &'static str {
+///     match error {
+///         EditError::Reversed { .. } => "Reversed",
+///         EditError::PastEnd { .. } => "PastEnd",
+///         EditError::SplitsChar { .. } => "SplitsChar",
+///         EditError::Overlap { .. } => "Overlap",
+///         EditError::NoSuchEdit { .. } => "NoSuchEdit",
+///     }
+/// }
+/// ```
+///
+/// ```
+/// use vici::EditError;
+///
+/// fn name(error: &EditError) -> &'static str {
+///     match error {
+///         EditError::Reversed { .. } => "Reversed",
+///         EditError::PastEnd { .. } => "PastEnd",
+///         EditError::SplitsChar { .. } => "SplitsChar",
+///         EditError::Overlap { .. } => "Overlap",
+///         EditError::NoSuchEdit { .. } => "NoSuchEdit",
+///         _ => "other",
+///     }
+/// }
+/// assert_eq!(name(&EditError::NoSuchEdit { index: 1, count: 1 }), "NoSuchEdit");
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum EditError {

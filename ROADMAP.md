@@ -76,7 +76,12 @@ open insert session. They never enter `.` or a macro. Since 0.4.0 each edit is
 trimmed to the bytes it changes, so a formatter's identical or whole-row edits
 leave positions alone; `cursor_after` names an edit rather than an absolute
 offset; the caret's sticky column survives edits that don't move it; and
-`edits_between` turns a whole-text formatter answer into minimal edits.
+`edits_between` turns a whole-text formatter answer into minimal edits. Since
+0.4.1 the sticky column survives any edit that leaves the caret's column alone,
+including rows added above it, and `edits_between` pairs the lines of a changed
+run, so a caret inside a re-indented or otherwise rewritten block keeps its
+row. A run past the diff limit that also changed its line count is still one
+edit.
 `editor.vici` drives them with `apply` and `diff` lines, so both engines are
 held to the same semantics.
 

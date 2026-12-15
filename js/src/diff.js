@@ -9,9 +9,10 @@ import { encode } from './buffer.js';
 /** @typedef {import('./editor.js').TextEdit} TextEdit */
 
 /**
- * Beyond this many lines inserted plus deleted the diff gives up and replaces the whole
- * changed region in one edit. It bounds the cost at `O((N + M) · LIMIT)` time
- * and `O(LIMIT²)` memory; a change that big has no caret worth keeping.
+ * Beyond this many lines inserted plus deleted a pass gives up and treats the
+ * whole changed region as one run. It bounds the cost at `O((N + M) · LIMIT)`
+ * time and `O(LIMIT²)` memory. A run that big is still split by the
+ * whitespace-blind pass, which is what keeps a whole-file re-indent cheap.
  */
 const LIMIT = 1000;
 
@@ -80,15 +81,20 @@ export function decodeMiddle(bytes, prefix, suffix) {
  * The edits that turn `oldText` into `newText`, for `Editor.applyEdits`, in
  * UTF-8 byte offsets like every offset here.
  *
- * Lines are diffed first (Myers' algorithm), then each run of changed lines
- * becomes one edit trimmed to the bytes that differ. So a caret between two
- * distant changes is outside both edits and stays where it is, which a single
- * whole-text replacement cannot give.
+ * Lines are diffed first (Myers' algorithm). Each run of changed lines is then
+ * split so that a caret inside it keeps its row where the formatter kept the
+ * line: the run's lines are diffed again ignoring whitespace, so a re-indented
+ * or CRLF-to-LF line is paired with the line it became, and the lines left over
+ * are paired one to one when as many went out as came in (a semicolon added
+ * to every line). Only lines whose count changed (a re-wrap) stay one edit.
+ * Every edit is trimmed to the bytes that differ, so a caret between two
+ * changes, or on a re-indented line, stays on its character.
  *
  * Cost is `O((N + M) · D)` for `N` and `M` lines and `D` lines inserted
  * plus deleted (a rewritten line counts twice), after the common first and
- * last lines are skipped. Past `D` = 1000 it returns one edit over the whole
- * changed region instead.
+ * last lines are skipped, and the same again for the whitespace-blind pass
+ * over the changed lines. Past `D` = 1000 a pass treats its whole changed
+ * region as one run.
  * @param {string} oldText
  * @param {string} newText
  * @returns {TextEdit[]}
@@ -96,10 +102,48 @@ export function decodeMiddle(bytes, prefix, suffix) {
 export function editsBetween(oldText, newText) {
   const oldLines = lines(oldText);
   const newLines = lines(newText);
+  const exact = interner();
+  const a = oldLines.map(exact);
+  const b = newLines.map(exact);
+  const oldAt = starts(oldLines);
+  const loose = interner();
+  /** @param {string} line */
+  const key = (line) => loose(withoutSpace(line));
+  /** @type {TextEdit[]} */
+  const edits = [];
+  for (const hunk of lineHunks(a, b)) {
+    const ka = oldLines.slice(hunk.oldStart, hunk.oldEnd).map(key);
+    const kb = newLines.slice(hunk.newStart, hunk.newEnd).map(key);
+    for (const piece of pieces(hunk, ka, kb)) {
+      const from = oldAt[piece.oldStart];
+      const to = oldAt[piece.oldEnd];
+      const old = encode(oldLines.slice(piece.oldStart, piece.oldEnd).join(''));
+      const text = encode(newLines.slice(piece.newStart, piece.newEnd).join(''));
+      const [prefix, suffix] = commonEnds(old, text);
+      if (prefix + suffix === old.length && prefix + suffix === text.length) continue;
+      const edit = { from: from + prefix, to: to - suffix, text: decodeMiddle(text, prefix, suffix) };
+      // Pieces that touch once trimmed (a paired line and the line inserted
+      // after it) are one edit: two at one offset say less.
+      const last = edits[edits.length - 1];
+      if (last !== undefined && last.to === edit.from) {
+        last.to = edit.to;
+        last.text += edit.text;
+      } else {
+        edits.push(edit);
+      }
+    }
+  }
+  return edits;
+}
+
+/**
+ * Line ids: equal lines get equal ids.
+ * @returns {(line: string) => number}
+ */
+function interner() {
   /** @type {Map<string, number>} */
   const ids = new Map();
-  /** @param {string} line */
-  const intern = (line) => {
+  return (line) => {
     let id = ids.get(line);
     if (id === undefined) {
       id = ids.size;
@@ -107,21 +151,60 @@ export function editsBetween(oldText, newText) {
     }
     return id;
   };
-  const a = oldLines.map(intern);
-  const b = newLines.map(intern);
-  const oldAt = starts(oldLines);
-  /** @type {TextEdit[]} */
-  const edits = [];
-  for (const hunk of lineHunks(a, b)) {
-    const from = oldAt[hunk.oldStart];
-    const to = oldAt[hunk.oldEnd];
-    const old = encode(oldLines.slice(hunk.oldStart, hunk.oldEnd).join(''));
-    const text = encode(newLines.slice(hunk.newStart, hunk.newEnd).join(''));
-    const [prefix, suffix] = commonEnds(old, text);
-    if (prefix + suffix === old.length && prefix + suffix === text.length) continue;
-    edits.push({ from: from + prefix, to: to - suffix, text: decodeMiddle(text, prefix, suffix) });
+}
+
+/**
+ * `line` without ASCII whitespace, the key for the whitespace-blind pass.
+ * @param {string} line
+ * @returns {string}
+ */
+function withoutSpace(line) {
+  return line.replace(/[ \t\r\n\v\f]/g, '');
+}
+
+/**
+ * Split a hunk of changed lines into the runs that become edits. `ka` and `kb`
+ * are the whitespace-blind keys of its old and new lines. Lines whose keys
+ * match pair one to one; so do the lines of a leftover run with as many old
+ * lines as new; any other leftover run stays whole.
+ * @param {Hunk} hunk
+ * @param {number[]} ka
+ * @param {number[]} kb
+ * @returns {Hunk[]}
+ */
+function pieces(hunk, ka, kb) {
+  /** @type {Hunk[]} */
+  const out = [];
+  /**
+   * @param {number} oldStart
+   * @param {number} oldEnd
+   * @param {number} newStart
+   */
+  const pair = (oldStart, oldEnd, newStart) => {
+    for (let x = oldStart; x < oldEnd; x += 1) {
+      const y = newStart + x - oldStart;
+      out.push({ oldStart: x, oldEnd: x + 1, newStart: y, newEnd: y + 1 });
+    }
+  };
+  let x = 0;
+  let y = 0;
+  for (const run of lineHunks(ka, kb)) {
+    pair(hunk.oldStart + x, hunk.oldStart + run.oldStart, hunk.newStart + y);
+    if (run.oldEnd - run.oldStart === run.newEnd - run.newStart) {
+      pair(hunk.oldStart + run.oldStart, hunk.oldStart + run.oldEnd, hunk.newStart + run.newStart);
+    } else {
+      out.push({
+        oldStart: hunk.oldStart + run.oldStart,
+        oldEnd: hunk.oldStart + run.oldEnd,
+        newStart: hunk.newStart + run.newStart,
+        newEnd: hunk.newStart + run.newEnd,
+      });
+    }
+    x = run.oldEnd;
+    y = run.newEnd;
   }
-  return edits;
+  pair(hunk.oldStart + x, hunk.oldEnd, hunk.newStart + y);
+  return out;
 }
 
 /**

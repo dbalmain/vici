@@ -1,4 +1,4 @@
-// Layer tests, for the seams the 474 editor cases cannot see: key notation
+// Layer tests, for the seams the 481 editor cases cannot see: key notation
 // errors, buffer geometry, history bracketing, and the row index's pending
 // shift — which no small fixture would ever stress.
 
@@ -308,15 +308,24 @@ test('editsBetween rebuilds the new text and keeps unchanged rows out of its edi
   }
   // é and è share their first byte: a byte-wise trim would split it.
   assert.deepEqual(editsBetween('café\n', 'cafè\n'), [{ from: 3, to: 5, text: 'è' }]);
-  // Past the limit, one edit covers the changed region.
-  const rows = (/** @type {string} */ tail) => Array.from({ length: 1200 }, (_, i) => `${i}${tail}\n`).join('');
-  const before = `head\n${rows('')}tail\n`;
-  const after = `head\n${rows('x')}tail\n`;
-  const edits = editsBetween(before, after);
-  assert.equal(edits.length, 1);
-  const editor = new Editor(before);
-  editor.applyEdits(edits);
-  assert.equal(editor.text(), after);
+  // Past the limit (D = 2400), a run that kept its line count still pairs line
+  // to line, so the caret keeps its row; one whose count changed is one edit.
+  const rows = (/** @type {number} */ count, /** @type {string} */ tail) =>
+    Array.from({ length: count }, (_, i) => `${i}${tail}\n`).join('');
+  for (const [count, edited] of [
+    [1200, 1200],
+    [1201, 1],
+  ]) {
+    const before = `head\n${rows(1200, '')}tail\n`;
+    const after = `head\n${rows(count, 'x')}tail\n`;
+    const edits = editsBetween(before, after);
+    assert.equal(edits.length, edited);
+    const editor = new Editor(before);
+    editor.typeKeys('500G');
+    editor.applyEdits(edits);
+    assert.equal(editor.text(), after);
+    assert.equal(editor.cursorPoint().row, count === 1200 ? 499 : 1);
+  }
 });
 
 test('utf8Length agrees with TextEncoder, lone surrogates included', () => {

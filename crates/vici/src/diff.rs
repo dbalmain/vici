@@ -9,9 +9,10 @@ use std::ops::Range;
 
 use crate::TextEdit;
 
-/// Beyond this many lines inserted plus deleted the diff gives up and replaces the whole
-/// changed region in one edit. It bounds the cost at `O((N + M) · LIMIT)` time
-/// and `O(LIMIT²)` memory; a change that big has no caret worth keeping.
+/// Beyond this many lines inserted plus deleted a pass gives up and treats the
+/// whole changed region as one run. It bounds the cost at `O((N + M) · LIMIT)`
+/// time and `O(LIMIT²)` memory. A run that big is still split by the
+/// whitespace-blind pass, which is what keeps a whole-file re-indent cheap.
 const LIMIT: usize = 1000;
 
 /// The lengths of the longest common prefix and suffix of `old` and `new`,
@@ -38,26 +39,27 @@ pub(crate) fn common_ends(old: &str, new: &str) -> (usize, usize) {
 
 /// The edits that turn `old` into `new`, for [`crate::Editor::apply_edits`].
 ///
-/// Lines are diffed first (Myers' algorithm), then each run of changed lines
-/// becomes one edit trimmed to the bytes that differ. So a caret between two
-/// distant changes is outside both edits and stays where it is, which a single
-/// whole-text replacement cannot give.
+/// Lines are diffed first (Myers' algorithm). Each run of changed lines is then
+/// split so that a caret inside it keeps its row where the formatter kept the
+/// line: the run's lines are diffed again ignoring whitespace, so a re-indented
+/// or CRLF-to-LF line is paired with the line it became, and the lines left over
+/// are paired one to one when as many went out as came in (a semicolon added
+/// to every line). Only lines whose count changed (a re-wrap) stay one edit.
+/// Every edit is trimmed to the bytes that differ, so a caret between two
+/// changes, or on a re-indented line, stays on its character.
 ///
 /// Cost is `O((N + M) · D)` for `N` and `M` lines and `D` lines inserted
 /// plus deleted (a rewritten line counts twice), after the common first and
-/// last lines are skipped. Past `D` = 1000 it returns one edit over the whole
-/// changed region instead.
+/// last lines are skipped, and the same again for the whitespace-blind pass
+/// over the changed lines. Past `D` = 1000 a pass treats its whole changed
+/// region as one run.
 #[must_use]
 pub fn edits_between(old: &str, new: &str) -> Vec<TextEdit> {
     let old_lines: Vec<&str> = old.split_inclusive('\n').collect();
     let new_lines: Vec<&str> = new.split_inclusive('\n').collect();
-    let mut ids = HashMap::new();
-    let mut intern = |line: &str| {
-        let next = ids.len();
-        *ids.entry(line.to_owned()).or_insert(next)
-    };
-    let a: Vec<usize> = old_lines.iter().map(|line| intern(line)).collect();
-    let b: Vec<usize> = new_lines.iter().map(|line| intern(line)).collect();
+    let mut exact = Interner::default();
+    let a: Vec<usize> = old_lines.iter().map(|line| exact.id(line)).collect();
+    let b: Vec<usize> = new_lines.iter().map(|line| exact.id(line)).collect();
     let starts = |lines: &[&str]| {
         let mut at = vec![0];
         for line in lines {
@@ -66,20 +68,99 @@ pub fn edits_between(old: &str, new: &str) -> Vec<TextEdit> {
         at
     };
     let (old_at, new_at) = (starts(&old_lines), starts(&new_lines));
-    let mut edits = Vec::new();
+    let mut loose = Interner::default();
+    let mut edits: Vec<TextEdit> = Vec::new();
     for hunk in line_hunks(&a, &b) {
-        let range = old_at[hunk.old.start]..old_at[hunk.old.end];
-        let text = &new[new_at[hunk.new.start]..new_at[hunk.new.end]];
-        let (prefix, suffix) = common_ends(&old[range.clone()], text);
-        if prefix + suffix == range.len() && prefix + suffix == text.len() {
-            continue;
+        let ka: Vec<usize> = old_lines[hunk.old.clone()]
+            .iter()
+            .map(|line| loose.id(&without_space(line)))
+            .collect();
+        let kb: Vec<usize> = new_lines[hunk.new.clone()]
+            .iter()
+            .map(|line| loose.id(&without_space(line)))
+            .collect();
+        for piece in pieces(&hunk, &ka, &kb) {
+            let range = old_at[piece.old.start]..old_at[piece.old.end];
+            let text = &new[new_at[piece.new.start]..new_at[piece.new.end]];
+            let (prefix, suffix) = common_ends(&old[range.clone()], text);
+            if prefix + suffix == range.len() && prefix + suffix == text.len() {
+                continue;
+            }
+            let range = range.start + prefix..range.end - suffix;
+            let text = &text[prefix..text.len() - suffix];
+            // Pieces that touch once trimmed (a paired line and the line
+            // inserted after it) are one edit: two at one offset say less.
+            match edits.last_mut() {
+                Some(last) if last.range.end == range.start => {
+                    last.range.end = range.end;
+                    last.text.push_str(text);
+                }
+                _ => edits.push(TextEdit::new(range, text)),
+            }
         }
-        edits.push(TextEdit::new(
-            range.start + prefix..range.end - suffix,
-            &text[prefix..text.len() - suffix],
-        ));
     }
     edits
+}
+
+/// Line ids: equal lines get equal ids.
+#[derive(Default)]
+struct Interner(HashMap<String, usize>);
+
+impl Interner {
+    fn id(&mut self, line: &str) -> usize {
+        let next = self.0.len();
+        *self.0.entry(line.to_owned()).or_insert(next)
+    }
+}
+
+/// `line` without ASCII whitespace, the key for the whitespace-blind pass.
+fn without_space(line: &str) -> String {
+    line.chars()
+        .filter(|ch| !matches!(ch, ' ' | '\t' | '\r' | '\n' | '\x0b' | '\x0c'))
+        .collect()
+}
+
+/// Split a hunk of changed lines into the runs that become edits. `ka` and
+/// `kb` are the whitespace-blind keys of its old and new lines. Lines whose
+/// keys match pair one to one; so do the lines of a leftover run with as many
+/// old lines as new; any other leftover run stays whole.
+fn pieces(hunk: &Hunk, ka: &[usize], kb: &[usize]) -> Vec<Hunk> {
+    let mut out = Vec::new();
+    let pair = |out: &mut Vec<Hunk>, old: Range<usize>, new: usize| {
+        for (offset, x) in old.enumerate() {
+            out.push(Hunk {
+                old: x..x + 1,
+                new: new + offset..new + offset + 1,
+            });
+        }
+    };
+    let (mut x, mut y) = (0, 0);
+    for run in line_hunks(ka, kb) {
+        pair(
+            &mut out,
+            hunk.old.start + x..hunk.old.start + run.old.start,
+            hunk.new.start + y,
+        );
+        if run.old.len() == run.new.len() {
+            pair(
+                &mut out,
+                hunk.old.start + run.old.start..hunk.old.start + run.old.end,
+                hunk.new.start + run.new.start,
+            );
+        } else {
+            out.push(Hunk {
+                old: hunk.old.start + run.old.start..hunk.old.start + run.old.end,
+                new: hunk.new.start + run.new.start..hunk.new.start + run.new.end,
+            });
+        }
+        (x, y) = (run.old.end, run.new.end);
+    }
+    pair(
+        &mut out,
+        hunk.old.start + x..hunk.old.end,
+        hunk.new.start + y,
+    );
+    out
 }
 
 /// A run of changed lines: `old` lines replaced by `new` lines.
@@ -248,18 +329,62 @@ mod tests {
         assert_eq!(edits_between("a\nb\n", "a\nb\n"), []);
     }
 
+    fn rows(count: usize, line: impl Fn(usize) -> String) -> String {
+        (0..count).map(line).collect()
+    }
+
     #[test]
-    fn past_the_limit_one_edit_covers_the_changed_region() {
-        let rows = |tail: &str| -> String {
-            (0..1200)
-                .flat_map(|i| [i.to_string(), tail.to_owned()])
-                .collect()
-        };
-        let (old, new) = (rows("\n"), rows("x\n"));
-        let (old, new) = (format!("head\n{old}tail\n"), format!("head\n{new}tail\n"));
+    fn past_the_limit_a_reindent_is_still_one_edit_per_line() {
+        // Every line changed: the exact pass gives up (D = 2400) and the
+        // whitespace-blind pass pairs each line with the one it became.
+        let old = rows(1200, |i| format!("{i}\n"));
+        let new = rows(1200, |i| format!("    {i}\n"));
         let edits = edits_between(&old, &new);
-        // Under the limit this would be 1200 edits, one per row.
+        assert_eq!(edits.len(), 1200);
+        assert_eq!(edits[1], TextEdit::new(2..2, "    "));
+        assert_eq!(apply(&old, &edits), new);
+    }
+
+    #[test]
+    fn past_the_limit_a_changed_line_count_is_one_edit() {
+        let old = rows(1200, |i| format!("{i}\n"));
+        let new = rows(1201, |i| format!("{i}x\n"));
+        let edits = edits_between(&old, &new);
         assert_eq!(edits.len(), 1);
         assert_eq!(apply(&old, &edits), new);
+    }
+
+    #[test]
+    fn a_changed_run_pairs_lines_one_to_one_when_its_count_holds() {
+        // Semicolons: nothing matches ignoring whitespace, but three lines went
+        // out and three came in, so each pairs with its own row.
+        let old = "let a = 1\nlet b = 2\nlet c = 3\n";
+        let new = "let a = 1;\nlet b = 2;\nlet c = 3;\n";
+        assert_eq!(
+            edits_between(old, new),
+            [
+                TextEdit::new(9..9, ";"),
+                TextEdit::new(19..19, ";"),
+                TextEdit::new(29..29, ";"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_rewrapped_line_stays_whole_while_its_reindented_neighbours_pair() {
+        // One line becomes two and the rest are re-indented, so the run's line
+        // count changes: pairing by position would put `let a` against the
+        // rewrap's second half. The whitespace-blind pass pairs it with itself.
+        let old = "{\nlet total = sum + tax;\nlet a = 1;\n}\n";
+        let new = "{\n    let total = sum\n        + tax;\n    let a = 1;\n}\n";
+        let edits = edits_between(old, new);
+        assert_eq!(
+            edits,
+            [
+                TextEdit::new(2..17, "    let total = sum\n       "),
+                TextEdit::new(25..25, "    "),
+            ]
+        );
+        assert_eq!(apply(old, &edits), new);
     }
 }

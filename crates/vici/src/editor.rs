@@ -73,7 +73,20 @@ pub struct Register {
 /// How [`Editor::apply_edits`] treats the caret and an open insert session.
 ///
 /// Build one from [`ApplyOptions::default`]:
-/// `ApplyOptions::default().join_insert().cursor_after(0)`.
+///
+/// ```
+/// use vici::ApplyOptions;
+///
+/// let options = ApplyOptions::default().join_insert().cursor_after(0);
+/// assert_eq!(options.cursor_after, Some(0));
+/// ```
+///
+/// It is `#[non_exhaustive]`, so a new option is not a breaking change, and a
+/// struct literal outside the crate does not compile:
+///
+/// ```compile_fail,E0639
+/// let options = vici::ApplyOptions { cursor_after: None, join_insert: false };
+/// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ApplyOptions {
@@ -512,7 +525,7 @@ impl Editor {
         if split {
             self.close_insert_group();
         }
-        let before = self.caret_spot();
+        let before = motion::grapheme_col(self.buffer(), self.cursor);
         self.doc.history_mut().begin_group(Some(self.cursor));
         let mut cursor = self.cursor;
         for (range, text) in changes.iter().rev() {
@@ -592,17 +605,12 @@ impl Editor {
         (!range.is_empty() || !text.is_empty()).then_some((range, text))
     }
 
-    /// The caret's row and grapheme column, as the remembered column sees it.
-    fn caret_spot(&self) -> (usize, usize) {
-        let row = self.buffer().byte_to_point(self.cursor).row;
-        (row, motion::grapheme_col(self.buffer(), self.cursor))
-    }
-
     /// Put the caret where outside edits carried it. The remembered column for
-    /// `j`/`k` is refreshed only if the caret's row or column changed, and `$`
-    /// survives while the caret is still at its row's end: an edit elsewhere
-    /// must not change where the next `j` goes.
-    fn carry_cursor(&mut self, byte: usize, before: (usize, usize)) {
+    /// `j`/`k` is refreshed only if the caret's grapheme column (`before` was
+    /// it) changed, and `$` survives while the caret is still at its row's end:
+    /// an edit elsewhere, including a line added or removed above, must not
+    /// change where the next `j` goes.
+    fn carry_cursor(&mut self, byte: usize, before: usize) {
         let sticky = self.sticky;
         self.place_cursor(byte);
         let row = self.buffer().byte_to_point(self.cursor).row;
@@ -611,7 +619,8 @@ impl Editor {
             self.buffer().row_content_range(row).end,
             self.bound(),
         );
-        if self.caret_spot() == before || (sticky == STICKY_END && self.cursor == row_end) {
+        let col = motion::grapheme_col(self.buffer(), self.cursor);
+        if col == before || (sticky == STICKY_END && self.cursor == row_end) {
             self.sticky = sticky;
         }
     }
@@ -1072,20 +1081,14 @@ impl Editor {
             return;
         }
         // `shift_rows` edits from bottom to top. Each edit's coordinates are in
-        // the buffer as it stood when that one happened, so carry its endpoints
-        // through later edits before comparing the command's final extent.
-        let mut start = usize::MAX;
-        let mut end = 0;
-        for (index, edit) in edits.iter().enumerate() {
-            let later = &edits[index + 1..];
-            let edit_start = later
-                .iter()
-                .fold(edit.start_byte, |offset, later| later.shift(offset));
-            let edit_end = later
-                .iter()
-                .fold(edit.new_end_byte, |offset, later| later.shift(offset));
-            start = start.min(edit_start);
-            end = end.max(edit_end);
+        // the buffer as it stood when that one happened, so carry the extent so
+        // far through each later edit before widening it. `shift` never
+        // reorders two offsets, so carrying only the extent's ends is exact,
+        // and linear.
+        let (mut start, mut end) = (edits[0].start_byte, edits[0].new_end_byte);
+        for edit in &edits[1..] {
+            start = edit.shift(start).min(edit.start_byte);
+            end = edit.shift(end).max(edit.new_end_byte);
         }
         self.set_mark('[', start);
         self.set_mark(']', self.previous_grapheme(end));

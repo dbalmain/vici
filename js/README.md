@@ -18,7 +18,7 @@ editor.text(); // 'SELECT id, name\nfrom users'
 
 This is a second implementation of the [Rust core](../README.md) in the same
 repository, not a binding to it. The Rust crate is the behavioural oracle: this
-engine passes all **474** of its fixture cases, rendering the same state block
+engine passes all **481** of its fixture cases, rendering the same state block
 character for character, and a differential fuzzer keeps it that way.
 
 ## Why not WASM
@@ -104,12 +104,18 @@ downloads. Same pipeline for both. See [reports/size.md](reports/size.md).
 
 Two mechanisms, both cheap to run.
 
-**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 474 cases
+**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 481 cases
 and `tests/snapshots/` holds the state each one produces. `npm test` runs every
 case through this engine and compares the rendered block — text, cursor, mode,
 selection, register, history depth, jumps, marks, pending keys, last change,
 recording, and the full effect stream. Nothing is skipped and there is no
 allowlist, so a divergence in any observable fails the suite.
+
+`editsBetween` has its own: `crates/vici/tests/diff_cases.rs` diffs 600 seeded
+random text pairs (line rewrites, CRLF, multi-byte characters), checks that each
+answer rebuilds the new text through `apply_edits`, and snapshots the edits;
+`test/diff.test.js` regenerates the same pairs and must match that snapshot
+line for line.
 
 **The differential fuzzer.** `npm run fuzz` generates buffers and keystroke
 scripts, runs them through a WASM build of the Rust core (the sibling `beetle`
@@ -138,7 +144,7 @@ one parser and one renderer, used by the crate's snapshot test and by
 
 ```sh
 npm install
-npm test           # 474 oracle cases + layer tests, no dependencies at runtime
+npm test           # 481 oracle cases, 600 diff pairs + layer tests, no dependencies at runtime
 npm run check      # typecheck the JSDoc types
 npm run types      # emit types/*.d.ts
 npm run bench      # speed, to stdout
@@ -208,9 +214,10 @@ editor.typeKeys("u"); // then the typing: ''
 - **The caret stays on its character**, and so does a visual anchor. An
   insertion exactly at it pushes it along; a replacement covering it pulls it
   to the replacement's start.
-- **The remembered column** for `j`/`k` is refreshed only when the caret's row
-  or column changed, and `$` survives while the caret is still at its row's
-  end, so an edit elsewhere doesn't change where the next `j` lands.
+- **The remembered column** for `j`/`k` is refreshed only when the caret's
+  column changed, and `$` survives while the caret is still at its row's end,
+  so an edit elsewhere, even one that adds or removes rows above the caret,
+  doesn't change where the next `j` lands.
 - **Marks and the jump list** are carried through as for any edit (`shift`).
   `[` and `]` mark the extent of the edits.
 - **`.` and macros never see the edits.** `.` repeats the user's last change.
@@ -251,10 +258,30 @@ editor.applyEdits(editsBetween(editor.text(), "x = 1\nkeep\ny = 2"));
 editor.cursor; // 6, still on `keep`
 ```
 
-It costs `O((N + M) · D)` for `D` lines inserted plus deleted. On a 10,000-line
-document (Node, one machine) it takes about 10 ms for 10 scattered changes and
-14 ms for 400; past `D` = 1000 it returns one edit over the changed region, in
-about 17 ms. `applyEdits` then takes a few milliseconds.
+Within a changed run it pairs lines, so a caret inside a re-indented block,
+a CRLF-to-LF conversion or a run that gained a `;` on every line keeps its row
+and character. Lines pair when they differ only in whitespace, even if the run
+also gained or lost lines; the rest of a run pairs line for line when its two
+sides have as many lines, and stays one edit when they don't. So a caret on a
+line the formatter re-wrapped goes to the start of that line's edit, and a
+caret on a re-indented line next to it stays put.
+
+It costs `O((N + M) · D)` for `D` lines inserted plus deleted, once on the
+lines and once more, inside the changed runs, with whitespace ignored. Past
+`D` = 1000 a pass gives up and treats its whole changed region as one run. So
+an answer that changes more than about 1000 lines beyond their whitespace and
+also adds or removes a line is one edit, and a caret inside it goes to its
+start (the re-wrapped row below). On a 10,000-line document
+(Node, one machine, median of 15):
+
+| Change                        | `editsBetween` | Edits  | `applyEdits` | `u`      |
+| ----------------------------- | -------------- | ------ | ------------ | -------- |
+| 10 scattered lines            | 8 ms           | 10     | 0.1 ms       | < 0.1 ms |
+| 400 lines                     | 14 ms          | 400    | 2 ms         | 0.2 ms   |
+| 1000 lines (past the limit)   | 42 ms          | 1000   | 4 ms         | 0.3 ms   |
+| 1000 lines and one re-wrapped | 35 ms          | 1      | 1 ms         | 0.5 ms   |
+| every line re-indented        | 36 ms          | 10,000 | 43 ms        | 2 ms     |
+| every line gains a `;`        | 43 ms          | 10,000 | 41 ms        | 2 ms     |
 
 Effects are the things the core cannot do itself. Everything else — cursor,
 mode, selection — is queryable, so it is not duplicated into the stream:
