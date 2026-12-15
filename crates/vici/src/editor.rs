@@ -1755,7 +1755,7 @@ mod tests {
         assert_eq!(editor.jumps().len(), MAX_JUMPS);
         assert!(editor.jumps().iter().all(|&jump| jump == 1));
         editor.set_text("new");
-        assert!(editor.jumps().is_empty());
+        assert_eq!(editor.jumps(), []);
         assert_eq!(editor.mark('a'), None);
     }
 }
