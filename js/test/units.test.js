@@ -4,11 +4,14 @@
 
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
+import { once } from 'node:events';
+import { Worker } from 'node:worker_threads';
 
 import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL } from '../src/index.js';
 import { KeyError } from '../src/keys.js';
 import * as M from '../src/motion.js';
-import { utf8Length } from '../src/diff.js';
+import { anchored, stripCuts, utf8Length } from '../src/diff.js';
+import { parseCases } from './oracle.js';
 
 test('aliases parse to their canonical keys', () => {
   for (const [spec, expected] of [
@@ -309,7 +312,8 @@ test('editsBetween rebuilds the new text and keeps unchanged rows out of its edi
   // é and è share their first byte: a byte-wise trim would split it.
   assert.deepEqual(editsBetween('café\n', 'cafè\n'), [{ from: 3, to: 5, text: 'è' }]);
   // Past the limit (D = 2400), a run that kept its line count still pairs line
-  // to line, so the caret keeps its row; one whose count changed is one edit.
+  // to line, so the caret keeps its row; one whose count changed and that shares
+  // no token is one edit.
   const rows = (/** @type {number} */ count, /** @type {string} */ tail) =>
     Array.from({ length: count }, (_, i) => `${i}${tail}\n`).join('');
   for (const [count, edited] of [
@@ -326,11 +330,324 @@ test('editsBetween rebuilds the new text and keeps unchanged rows out of its edi
     assert.equal(editor.text(), after);
     assert.equal(editor.cursorPoint().row, count === 1200 ? 499 : 1);
   }
+  // Every line gains a `;` and one is re-wrapped: lines, tokens and the
+  // whitespace-blind pass all pass the limit and the count changed, so the run
+  // is diffed by token anchored on the names found once on each side.
+  const before = rows(1200, '').replace(/(\d+)\n/g, 'let v$1 = $1\n');
+  const after = before.replace(/(\d+)\n/g, '$1;\n').replace('let v2 = 2;', 'let v2 =\n  2;');
+  const edits = editsBetween(before, after);
+  assert.equal(edits.length, 1201);
+  const editor = new Editor(before);
+  editor.typeKeys('500Gw');
+  editor.applyEdits(edits);
+  assert.equal(editor.text(), after);
+  assert.deepEqual(editor.cursorPoint(), { row: 500, col: 4 });
 });
 
 test('utf8Length agrees with TextEncoder, lone surrogates included', () => {
   const encoder = new TextEncoder();
   for (const text of ['', 'abc', 'é', '€', '🇦🇺', 'a\ud800b', '\udc00', 'x\ud83d']) {
     assert.equal(utf8Length(text), encoder.encode(text).length, JSON.stringify(text));
+  }
+});
+
+test('anchoring scans a bounded number of ids however many levels it finds', () => {
+  // Sol's family: each level's pad differs and holds the next level's id, so
+  // anchoring finds one new anchor per level and would rescan what is left each
+  // time (about 48 million ids at 4000 levels); 501 differing tails keep every
+  // level past the limit. The budget caps the scan at 4 times what lies
+  // between the common ends (the 50,000 shared ids in front buy nothing), and
+  // the strips after it still find the minimal script.
+  /** @type {number[]} */
+  const a = Array(50_000).fill(4);
+  /** @type {number[]} */
+  const b = Array(50_000).fill(4);
+  for (let i = 0; i < 4000; i += 1) {
+    a.push(0);
+    b.push(1);
+    if (i + 1 < 4000) {
+      a.push(10 + i + 1);
+      b.push(10 + i + 1);
+    }
+    a.push(10 + i);
+    b.push(10 + i);
+  }
+  for (let i = 0; i < 501; i += 1) {
+    a.push(2);
+    b.push(3);
+  }
+  const { hunks, work } = anchored(a, b, null);
+  assert.ok(work <= 4 * (a.length + b.length - 100_000), String(work));
+  assert.equal(hunks.length, 4001);
+  assert.equal(
+    hunks.reduce((sum, h) => sum + h.oldEnd - h.oldStart, 0),
+    4000 + 501,
+  );
+  let x = 0;
+  let y = 0;
+  for (const hunk of [...hunks, { oldStart: a.length, oldEnd: a.length, newStart: b.length, newEnd: b.length }]) {
+    assert.deepEqual(a.slice(x, hunk.oldStart), b.slice(y, hunk.newStart));
+    x = hunk.oldEnd;
+    y = hunk.newEnd;
+  }
+});
+
+test('anchoring runs in a small stack however many levels it finds', async () => {
+  // The family above as text, 600 levels deep, then 220,000 lines both sides
+  // share so the budget has room for every level. Each level is found only
+  // once the level above it is anchored; diffed by recursion, each would be a
+  // stack frame, and a 0.3 MB stack holds about 250 of them (f3f90e2 throws
+  // RangeError here from 300 levels). The worker drives the public API.
+  const levels = 600;
+  /** @type {string[]} */
+  const old = [];
+  /** @type {string[]} */
+  const next = [];
+  for (let i = 0; i < levels; i += 1) {
+    old.push('oldPad');
+    next.push('newPad');
+    for (const side of [old, next]) {
+      if (i + 1 < levels) side.push(`u${i + 1}`);
+      side.push(`u${i}`);
+    }
+  }
+  old.push(...Array(501).fill('oldTail'));
+  next.push(...Array(501).fill('newTail'));
+  for (let i = 0; i < 220_000; i += 1) for (const side of [old, next]) side.push(`k${i}`);
+  old.push('oldEnd');
+  next.push('newEnd');
+  const source = `
+    const { workerData, parentPort } = require('node:worker_threads');
+    import(workerData.index).then(({ Editor, editsBetween }) => {
+      try {
+        const edits = editsBetween(workerData.old, workerData.next);
+        const editor = new Editor(workerData.old);
+        editor.applyEdits(edits);
+        parentPort.postMessage({ edits: edits.length, rebuilt: editor.text() === workerData.next });
+      } catch (error) {
+        parentPort.postMessage({ error: String(error) });
+      }
+    });
+  `;
+  const worker = new Worker(source, {
+    eval: true,
+    workerData: { index: new URL('../src/index.js', import.meta.url).href, old: lines(old), next: lines(next) },
+    resourceLimits: { stackSizeMb: 0.3 },
+  });
+  const [answer] = await once(worker, 'message');
+  await worker.terminate();
+  assert.deepEqual(answer, { edits: levels + 502, rebuilt: true });
+});
+
+/**
+ * `i` spelled in `width` words of `x` and `y`: lines that are unique while
+ * their words repeat, so only line anchors can align them.
+ * @param {number} i
+ * @param {number} width
+ */
+const spell = (i, width) => Array.from({ length: width }, (_, bit) => ((i >> bit) & 1 ? 'x' : 'y')).join(' ');
+const lines = (/** @type {string[]} */ rows) => rows.map((row) => `${row}\n`).join('');
+/**
+ * @param {string} old
+ * @param {string} next
+ */
+const rebuilt = (old, next) => {
+  const edits = editsBetween(old, next);
+  const editor = new Editor(old);
+  editor.applyEdits(edits);
+  assert.equal(editor.text(), next);
+  return edits;
+};
+
+test('past the limit unique lines anchor a run whose words repeat', () => {
+  // The first 550 lines gain three `;`, later ones one in fifty gain one, and
+  // line 900 goes. The drift is uneven and no word is unique, so without line
+  // anchors the run is diffed in misaligned strips.
+  const old = lines(Array.from({ length: 1200 }, (_, i) => spell(i, 11)));
+  const next = lines(
+    Array.from({ length: 1200 }, (_, i) => i)
+      .filter((i) => i !== 900)
+      .map((i) => spell(i, 11) + (i < 550 ? ' ; ; ;' : i % 50 === 0 ? ' ;' : '')),
+  );
+  const edits = rebuilt(old, next);
+  assert.equal(edits.length, 563);
+  const replacing = edits.filter((edit) => edit.from !== edit.to);
+  assert.equal(replacing.length, 1);
+  assert.equal(old.slice(replacing[0].from, replacing[0].to).trim(), spell(900, 11));
+});
+
+test('past the limit an id unique only between anchors anchors too', () => {
+  // Two gaps each hold a line `r` and a block `q` of 300 lines, both found in
+  // each gap, so neither anchors the whole; the unique lines around the gaps
+  // split them, and inside each gap `r` and `q` are unique. Each gap's 1500
+  // `tick()` lines become 100 different ones, so without that second look
+  // strips cut `q` apart and replace it.
+  /** @type {string[]} */
+  const old = [];
+  /** @type {string[]} */
+  const next = [];
+  let unique = 0;
+  const both = (/** @type {number} */ count) => {
+    for (let i = 0; i < count; i += 1) {
+      old.push(spell(2048 + unique, 12));
+      next.push(spell(2048 + unique, 12));
+      unique += 1;
+    }
+  };
+  both(100);
+  for (let gap = 0; gap < 2; gap += 1) {
+    for (let i = 0; i < 1500; i += 1) old.push('tick()');
+    for (let i = 0; i < 100; i += 1) next.push('tick(); ;');
+    old.push('x x x x x x x x x x x x x');
+    next.push('x x x x x x x x x x x x x');
+    for (let i = 0; i < 300; i += 1) {
+      old.push(spell(i, 11));
+      next.push(spell(i, 11) + (i % 40 === 0 ? ' ;' : ''));
+    }
+    next.push(spell(299, 11));
+    both(100);
+  }
+  const before = lines(old);
+  for (const edit of rebuilt(before, lines(next))) {
+    const gone = before.slice(edit.from, edit.to);
+    assert.match(gone, /^[tick();\n]*$/, `${JSON.stringify(edit)} replaces ${JSON.stringify(gone)}`);
+  }
+});
+
+test('past the limit sections of repeated lines keep every word', () => {
+  // Unique headers, then bodies of `tick()` that each gain `;`, uneven in size,
+  // some gaining a line: every edit is an insertion.
+  /** @type {string[]} */
+  const old = [];
+  /** @type {string[]} */
+  const next = [];
+  for (let s = 0; s < 60; s += 1) {
+    old.push(`${spell(s, 11)} {`);
+    next.push(`${spell(s, 11)} {`);
+    const body = s % 7 === 3 ? 120 : 6;
+    for (let i = 0; i < body; i += 1) {
+      old.push('  tick()');
+      next.push('  tick();');
+    }
+    if (s % 5 === 1) next.push('  tick();');
+    old.push('}');
+    next.push('}');
+  }
+  const edits = rebuilt(lines(old), lines(next));
+  assert.equal(edits.length, 1386);
+  assert.deepEqual(
+    edits.filter((edit) => edit.from !== edit.to),
+    [],
+  );
+});
+
+/**
+ * @param {string[]} rows
+ * @returns {number[]}
+ */
+const lineStarts = (rows) => {
+  /** @type {number[]} */
+  const at = [];
+  let byte = 0;
+  for (const row of rows) {
+    at.push(byte);
+    byte += utf8Length(row) + 1;
+  }
+  return at;
+};
+
+/**
+ * @param {string[]} oldRows
+ * @param {string[]} newRows
+ * @param {number} step
+ * @param {(row: number) => number} align
+ */
+const assertCarets = (oldRows, newRows, step, align) => {
+  const old = lines(oldRows);
+  const next = lines(newRows);
+  const edits = editsBetween(old, next);
+  const oldAt = lineStarts(oldRows);
+  const newAt = lineStarts(newRows);
+  let checked = 0;
+  for (let row = 0; row < oldRows.length; row += step) {
+    const editor = new Editor(old);
+    editor.jumpTo(oldAt[row] + oldRows[row].search(/\w/));
+    editor.applyEdits(edits);
+    if (checked === 0) assert.equal(editor.text(), next);
+    const want = align(row);
+    assert.equal(editor.cursor, newAt[want] + newRows[want].search(/\w/), `row ${row} -> expected row ${want}`);
+    checked += 1;
+  }
+  assert.ok(checked > 0);
+};
+
+const repeatedBlock = () => {
+  const old = Array.from({ length: 3000 }, (_, i) => (i % 4 === 0 ? '  value()' : i % 4 === 1 ? 'A()' : i % 4 === 2 ? 'B()' : 'C()'));
+  const next = old.map((row) => row.replace('  value', '    value')).toSpliced(1500, 0, ...Array(600).fill(''));
+  return { old, next };
+};
+
+test('repeated rows keep every caret through a re-indent and blank insertion', () => {
+  // 750 repeats of four rows, re-indenting `value()` and inserting 600 blank
+  // lines at row 1500: no line is unique, so without the whitespace-blind
+  // alignment before strips, proportional cuts shift carets off their
+  // occurrence (f3f90e2 kept 62/429).
+  const { old, next } = repeatedBlock();
+  assertCarets(old, next, 7, (row) => (row < 1500 ? row : row + 600));
+});
+
+test('budget-exhausted re-indent with uneven insertion keeps every caret', () => {
+  // Embed the repeated block at row 9,000 of the nested indent family:
+  // anchoring exhausts its budget on the outer levels with uneven lengths
+  // remaining (15,488 vs 16,088), and whitespace-blind alignment still keeps
+  // every sampled caret on its exact occurrence (f3f90e2: 338/419).
+  /** @type {string[]} */
+  const old = [];
+  /** @type {string[]} */
+  const next = [];
+  for (let i = 0; i < 4000; i += 1) {
+    old.push('oldPad');
+    next.push('  oldPad');
+    for (const side of [old, next]) {
+      if (i + 1 < 4000) side.push(`u${i + 1}`);
+      side.push(`u${i}`);
+    }
+  }
+  old.push(...Array(501).fill('oldTail'));
+  next.push(...Array(501).fill('  oldTail'));
+  const flat = repeatedBlock();
+  const middle = 9000;
+  old.splice(middle, 0, ...flat.old);
+  next.splice(middle, 0, ...flat.next);
+  assertCarets(old, next, 370, (row) => (row < middle + 1500 ? row : row + 600));
+});
+
+test('stripCuts matches exact floor past 2^53 without precision loss', () => {
+  // Includes Astra's 32-bit overflow parameters and Number.MAX_SAFE_INTEGER - 3,
+  // where naive Math.floor((c * len) / count) loses precision past 2^53.
+  for (const [len, count] of [
+    [0, 5],
+    [3, 5],
+    [100, 1],
+    [2_100_000, 2105],
+    [1_500_002, 3007],
+    [Number.MAX_SAFE_INTEGER - 3, 3007],
+  ]) {
+    const next = stripCuts(len, count);
+    const bigLen = BigInt(len);
+    const bigCount = BigInt(count);
+    for (let c = 0; c < count; c += 1) {
+      const start = Number((BigInt(c) * bigLen) / bigCount);
+      const end = Number((BigInt(c + 1) * bigLen) / bigCount);
+      assert.deepEqual(next(), [start, end], `len=${len} count=${count} c=${c}`);
+    }
+  }
+});
+
+test('fixture reader accepts uppercase unicode escapes and rejects surrogates', () => {
+  const parsed = parseCases('case upper\ntext \\u{FEFF}a\\u{1f600}\\u{1F600}\nkeys l\n');
+  assert.equal(parsed[0].text, '\uFEFFa\u{1f600}\u{1f600}');
+  for (const bad of ['\\u{d800}', '\\u{DFFF}', '\\u{110000}', '\\u{+41}', '\\u{}']) {
+    assert.throws(() => parseCases(`case bad\ntext ${bad}\nkeys l\n`), /malformed/, bad);
   }
 });

@@ -14,7 +14,7 @@
 import { graphemeStarts } from './unicode.js';
 
 const ENCODER = new TextEncoder();
-const DECODER = new TextDecoder();
+const DECODER = new TextDecoder('utf-8', { ignoreBOM: true });
 const LF = 0x0a;
 const CR = 0x0d;
 

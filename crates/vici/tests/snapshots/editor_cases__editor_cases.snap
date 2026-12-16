@@ -6331,7 +6331,8 @@ marks: [[:2, ]:40]
 pending: ""; last-change: ""; recording: -
 effects:
   edit 25..25 -> 29; (2,0)..(2,0) -> (2,4)
-  edit 2..17 -> 29; (1,0)..(1,15) -> (2,7)
+  edit 17..17 -> 25; (1,15)..(1,15) -> (2,7)
+  edit 2..2 -> 6; (1,0)..(1,0) -> (1,4)
 
 == diff-pairs-a-reindented-line-with-itself-not-its-position ==
 text: "{\n    let a = 1;\n    let b = 2;\n    let c = 3;\n}"
@@ -6340,12 +6341,310 @@ mode: Normal; selection: -
 register: char ""
 history: undo=1 redo=0
 jumps: [0]
-marks: [[:2, ]:46]
+marks: [[:2, ]:44]
 pending: ""; last-change: ""; recording: -
 effects:
-  edit 35..35 -> 50; (4,0)..(4,0) -> (5,0)
+  edit 33..33 -> 48; (3,9)..(3,9) -> (4,13)
   edit 24..24 -> 28; (3,0)..(3,0) -> (3,4)
-  edit 2..13 -> 6; (1,0)..(2,0) -> (1,4)
+  edit 6..17 -> 6; (1,4)..(2,4) -> (1,4)
+  edit 2..2 -> 6; (1,0)..(1,0) -> (1,4)
+
+== diff-keeps-the-caret-through-semicolons-and-a-rewrap ==
+text: "let v0 = f(0, 0);\nlet v1 = f(1, 1);\nlet v2 = f(\n  2, 2);\nlet v3 = f(3, 3);\nlet v4 = f(4, 4);\nlet v5 = f(5, 5);\nlet v6 = f(6, 6);\nlet v7 = f(7, 7);\nlet v8 = f(8, 8);\nlet v9 = f(9, 9);\nlet v10 = f(10, 10);\nlet v11 = f(11, 11);\n"
+cursor: 169 @ 10:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:16, ]:223]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 209..209 -> 210; (11,19)..(11,19) -> (11,20)
+  edit 189..189 -> 190; (10,19)..(10,19) -> (10,20)
+  edit 169..169 -> 170; (9,16)..(9,16) -> (9,17)
+  edit 152..152 -> 153; (8,16)..(8,16) -> (8,17)
+  edit 135..135 -> 136; (7,16)..(7,16) -> (7,17)
+  edit 118..118 -> 119; (6,16)..(6,16) -> (6,17)
+  edit 101..101 -> 102; (5,16)..(5,16) -> (5,17)
+  edit 84..84 -> 85; (4,16)..(4,16) -> (4,17)
+  edit 67..67 -> 68; (3,16)..(3,16) -> (3,17)
+  edit 50..50 -> 51; (2,16)..(2,16) -> (2,17)
+  edit 45..45 -> 48; (2,11)..(2,11) -> (3,2)
+  edit 33..33 -> 34; (1,16)..(1,16) -> (1,17)
+  edit 16..16 -> 17; (0,16)..(0,16) -> (0,17)
+
+== diff-keeps-the-caret-through-semicolons-and-a-blank-line-added ==
+text: "let v0 = 0;\nlet v1 = 1;\nlet v2 = 2;\n\nlet v3 = 3;\nlet v4 = 4;\nlet v5 = 5;\nlet v6 = 6;\nlet v7 = 7;\nlet v8 = 8;\nlet v9 = 9;\nlet v10 = 10;\nlet v11 = 11;\n"
+cursor: 113 @ 10:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:10, ]:147]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 135..135 -> 136; (11,12)..(11,12) -> (11,13)
+  edit 122..122 -> 123; (10,12)..(10,12) -> (10,13)
+  edit 109..109 -> 110; (9,10)..(9,10) -> (9,11)
+  edit 98..98 -> 99; (8,10)..(8,10) -> (8,11)
+  edit 87..87 -> 88; (7,10)..(7,10) -> (7,11)
+  edit 76..76 -> 77; (6,10)..(6,10) -> (6,11)
+  edit 65..65 -> 66; (5,10)..(5,10) -> (5,11)
+  edit 54..54 -> 55; (4,10)..(4,10) -> (4,11)
+  edit 43..43 -> 44; (3,10)..(3,10) -> (3,11)
+  edit 32..32 -> 34; (2,10)..(2,10) -> (3,0)
+  edit 21..21 -> 22; (1,10)..(1,10) -> (1,11)
+  edit 10..10 -> 11; (0,10)..(0,10) -> (0,11)
+
+== diff-keeps-the-caret-through-semicolons-and-a-blank-line-removed ==
+text: "let v0 = 0;\nlet v1 = 1;\nlet v2 = 2;\nlet v4 = 4;\nlet v5 = 5;\nlet v6 = 6;\nlet v7 = 7;\nlet v8 = 8;\nlet v9 = 9;\nlet v10 = 10;\nlet v11 = 11;\n"
+cursor: 100 @ 8:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:10, ]:134]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 125..125 -> 126; (11,12)..(11,12) -> (11,13)
+  edit 112..112 -> 113; (10,12)..(10,12) -> (10,13)
+  edit 99..99 -> 100; (9,10)..(9,10) -> (9,11)
+  edit 88..88 -> 89; (8,10)..(8,10) -> (8,11)
+  edit 77..77 -> 78; (7,10)..(7,10) -> (7,11)
+  edit 66..66 -> 67; (6,10)..(6,10) -> (6,11)
+  edit 55..55 -> 56; (5,10)..(5,10) -> (5,11)
+  edit 44..44 -> 45; (4,10)..(4,10) -> (4,11)
+  edit 32..33 -> 33; (2,10)..(3,0) -> (2,11)
+  edit 21..21 -> 22; (1,10)..(1,10) -> (1,11)
+  edit 10..10 -> 11; (0,10)..(0,10) -> (0,11)
+
+== diff-keeps-the-caret-through-semicolons-and-a-duplicated-line ==
+text: "x();\nx();\ny();\nlet v9 = 9;\nz();\n"
+cursor: 19 @ 3:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:3, ]:30]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 22..22 -> 23; (3,3)..(3,3) -> (3,4)
+  edit 18..18 -> 19; (2,10)..(2,10) -> (2,11)
+  edit 7..7 -> 8; (1,3)..(1,3) -> (1,4)
+  edit 3..3 -> 9; (0,3)..(0,3) -> (1,4)
+
+== diff-keeps-the-caret-through-a-prettier-style-reformat ==
+text: "import a from 'a';\nimport b from 'b';\n\nexport function total(items) {\n  const sum = items.reduce(\n    (acc, item) => acc + item.price * item.quantity,\n    0,\n  );\n  const tax = sum * 0.1;\n  const shipping = sum > 100 ? 0 : 10;\n  const discount = applyDiscount(sum);\n  return sum + tax + shipping - discount;\n}\n"
+cursor: 235 @ 10:8
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:17, ]:306]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 287..287 -> 288; (8,40)..(8,40) -> (8,41)
+  edit 246..246 -> 247; (7,37)..(7,37) -> (7,38)
+  edit 208..208 -> 209; (6,37)..(6,37) -> (6,38)
+  edit 170..170 -> 171; (5,23)..(5,23) -> (5,24)
+  edit 146..146 -> 147; (4,78)..(4,78) -> (4,79)
+  edit 145..145 -> 149; (4,77)..(4,77) -> (5,2)
+  edit 143..143 -> 147; (4,75)..(4,75) -> (5,3)
+  edit 95..95 -> 100; (4,27)..(4,27) -> (5,4)
+  edit 35..35 -> 36; (1,17)..(1,17) -> (1,18)
+  edit 17..17 -> 18; (0,17)..(0,17) -> (0,18)
+
+== diff-keeps-the-caret-when-a-reindent-matches-a-brace-to-the-wrong-one ==
+text: "export function evalGroupExpr(\n  e: Expr,\n  members: readonly Ctx[],\n  run: Run,\n): Value {\n  switch (name) {\n    case \"any\": {\n    }\n    case \"first\":\n  }\n}\n"
+cursor: 143 @ 8:9
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:30, ]:153]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 159..161 -> 159; (5,2)..(5,4) -> (5,2)
+  edit 139..143 -> 139; (4,4)..(4,8) -> (4,4)
+  edit 129..133 -> 129; (3,4)..(3,8) -> (3,4)
+  edit 107..111 -> 107; (2,4)..(2,8) -> (2,4)
+  edit 85..87 -> 85; (1,2)..(1,4) -> (1,2)
+  edit 72..72 -> 74; (0,72)..(0,72) -> (1,0)
+  edit 63..63 -> 65; (0,63)..(0,63) -> (1,1)
+  edit 38..38 -> 40; (0,38)..(0,38) -> (1,1)
+  edit 30..30 -> 33; (0,30)..(0,30) -> (1,2)
+
+== diff-keeps-the-caret-when-a-rewrap-recreates-a-line-found-elsewhere ==
+text: "function renderDiff(text) {\n  for (const line of text.split(\"\\n\")) {\n    const kind = line.startsWith(\"+\")\n      ? \"add\"\n      : line.startsWith(\"-\")\n        ? \"del\"\n        : line.startsWith(\"@@\")\n          ? \"hunk\"\n          : null;\n  }\n  if (state.showDiff) {\n    verdictEl.append(\n      el(\"b\", null, \"excluded\"),\n      document.createTextNode(` — ${item.excluded}`),\n    );\n  }\n  if (!review) {\n  }\n  verdictEl.append(\n    document.createTextNode(` — ${review.reason} `),\n    el(\n      \"span\",\n      \"hint\",\n      `${review.reviewed_by}, ${review.reviewed_at.slice(0, 10)}`,\n    ),\n  );\n}\nfunction select(item) {}\n"
+cursor: 267 @ 11:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:30, ]:594]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 532..532 -> 533; (12,5)..(12,5) -> (12,6)
+  edit 529..531 -> 529; (12,2)..(12,4) -> (12,2)
+  edit 524..524 -> 530; (11,86)..(11,86) -> (12,4)
+  edit 464..464 -> 470; (11,26)..(11,26) -> (12,5)
+  edit 456..456 -> 462; (11,18)..(11,18) -> (12,5)
+  edit 449..449 -> 456; (11,11)..(11,11) -> (12,6)
+  edit 442..446 -> 442; (11,4)..(11,8) -> (11,4)
+  edit 383..387 -> 383; (10,4)..(10,8) -> (10,4)
+  edit 359..361 -> 359; (9,2)..(9,4) -> (9,2)
+  edit 353..355 -> 353; (8,2)..(8,4) -> (8,2)
+  edit 334..336 -> 334; (7,2)..(7,4) -> (7,2)
+  edit 328..330 -> 328; (6,2)..(6,4) -> (6,2)
+  edit 325..325 -> 326; (5,101)..(5,101) -> (5,102)
+  edit 324..324 -> 330; (5,100)..(5,100) -> (6,4)
+  edit 275..275 -> 281; (5,51)..(5,51) -> (6,5)
+  edit 249..249 -> 256; (5,25)..(5,25) -> (6,6)
+  edit 228..232 -> 228; (5,4)..(5,8) -> (5,4)
+  edit 200..202 -> 200; (4,2)..(4,4) -> (4,2)
+  edit 194..196 -> 194; (3,2)..(3,4) -> (3,2)
+  edit 191..191 -> 192; (2,120)..(2,120) -> (2,121)
+  edit 184..184 -> 194; (2,113)..(2,113) -> (3,9)
+  edit 175..175 -> 185; (2,104)..(2,104) -> (3,9)
+  edit 151..151 -> 159; (2,80)..(2,80) -> (3,7)
+  edit 143..143 -> 151; (2,72)..(2,72) -> (3,7)
+  edit 120..120 -> 126; (2,49)..(2,49) -> (3,5)
+  edit 112..112 -> 118; (2,41)..(2,41) -> (3,5)
+  edit 75..79 -> 75; (2,4)..(2,8) -> (2,4)
+  edit 30..32 -> 30; (1,2)..(1,4) -> (1,2)
+
+== diff-pairs-lines-one-to-one-when-no-token-survives ==
+text: "1e5\n2e5\n3e5\n"
+cursor: 9 @ 2:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:9]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 9..10 -> 10; (2,1)..(2,2) -> (2,2)
+  edit 5..6 -> 6; (1,1)..(1,2) -> (1,2)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+
+== diff-keeps-a-byte-order-mark-inserted-mid-line ==
+text: "  a = \u{feff}x;\n"
+cursor: 9 @ 0:9
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 4..4 -> 7; (0,4)..(0,4) -> (0,7)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== diff-keeps-a-byte-order-mark-inserted-at-the-start ==
+text: "\u{feff}a\n"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 0..0 -> 3; (0,0)..(0,0) -> (0,3)
+
+== text-keeps-a-leading-byte-order-mark ==
+text: "\u{feff}a = \n"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char "1"
+history: undo=1 redo=0
+jumps: []
+marks: [[:7, ]:6]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 7..8 -> 7; (0,7)..(0,8) -> (0,7)
+
+== diff-keeps-a-re-indented-blank-row-its-own-edit ==
+text: "  x();\n \n  y();\n"
+cursor: 9 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:2, ]:10]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 15..17 -> 15; (2,2)..(2,4) -> (2,2)
+  edit 10..12 -> 10; (1,1)..(1,3) -> (1,1)
+  edit 2..4 -> 2; (0,2)..(0,4) -> (0,2)
+
+== diff-keeps-an-added-blank-row-apart-from-the-indent-below-it ==
+text: "  x();\n\n    y();\n"
+cursor: 8 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:2, ]:11]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 11..11 -> 13; (1,2)..(1,2) -> (1,4)
+  edit 9..9 -> 10; (1,0)..(1,0) -> (2,0)
+  edit 2..4 -> 2; (0,2)..(0,4) -> (0,2)
+
+== diff-keeps-a-blank-row-through-crlf-to-lf ==
+text: "alpha();\n\nbeta();\n"
+cursor: 9 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:8, ]:16]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 19..20 -> 19; (2,7)..(2,8) -> (2,7)
+  edit 10..11 -> 10; (1,0)..(1,1) -> (1,0)
+  edit 8..9 -> 8; (0,8)..(0,9) -> (0,8)
+
+== diff-inserts-a-semicolon-before-the-one-kept ==
+text: "; ;\n"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== diff-keeps-rows-whose-words-all-changed-around-a-kept-operator ==
+text: "z = first\nt = second\n"
+cursor: 10 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:19]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 12..15 -> 18; (1,4)..(1,7) -> (1,10)
+  edit 8..9 -> 9; (1,0)..(1,1) -> (1,1)
+  edit 4..7 -> 9; (0,4)..(0,7) -> (0,9)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+
+== diff-keeps-the-caret-on-a-word-that-gains-spaces-on-both-sides ==
+text: "import { MarkdownEditor } from \"./markdown.js\";\n"
+cursor: 9 @ 0:9
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:8, ]:23]
+pending: ""; last-change: ""; recording: -
+effects:
+  edit 22..22 -> 23; (0,22)..(0,22) -> (0,23)
+  edit 8..8 -> 9; (0,8)..(0,8) -> (0,9)
 
 == diff-keeps-a-caret-between-distant-changes ==
 text: "x = 1\nkeep\ny = 2"
@@ -6357,8 +6656,10 @@ jumps: []
 marks: [a:6, [:1, ]:14]
 pending: ""; last-change: ""; recording: -
 effects:
-  edit 10..11 -> 13; (2,1)..(2,2) -> (2,4)
-  edit 1..2 -> 4; (0,1)..(0,2) -> (0,4)
+  edit 11..11 -> 12; (2,2)..(2,2) -> (2,3)
+  edit 10..10 -> 11; (2,1)..(2,1) -> (2,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
 
 == diff-of-identical-text-changes-nothing ==
 text: "one\ntwo"

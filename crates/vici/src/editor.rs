@@ -1084,10 +1084,11 @@ impl Editor {
         // the buffer as it stood when that one happened, so carry the extent so
         // far through each later edit before widening it. `shift` never
         // reorders two offsets, so carrying only the extent's ends is exact,
-        // and linear.
+        // and linear. The start needs no carrying: `shift` leaves an offset
+        // before an edit alone and moves one past it to no less than its start.
         let (mut start, mut end) = (edits[0].start_byte, edits[0].new_end_byte);
         for edit in &edits[1..] {
-            start = edit.shift(start).min(edit.start_byte);
+            start = start.min(edit.start_byte);
             end = edit.shift(end).max(edit.new_end_byte);
         }
         self.set_mark('[', start);

@@ -2010,6 +2010,90 @@ text {\nlet x = 0;\nlet a = 1;\nlet b = 2;\n}
 keys 4Gw
 diff {\n    let a = 1;\n    let b = 2;\n    let c = 3;\n}
 ---
+case diff-keeps-the-caret-through-semicolons-and-a-rewrap
+text let v0 = f(0, 0)\nlet v1 = f(1, 1)\nlet v2 = f(2, 2)\nlet v3 = f(3, 3)\nlet v4 = f(4, 4)\nlet v5 = f(5, 5)\nlet v6 = f(6, 6)\nlet v7 = f(7, 7)\nlet v8 = f(8, 8)\nlet v9 = f(9, 9)\nlet v10 = f(10, 10)\nlet v11 = f(11, 11)\n
+keys 10Gw
+diff let v0 = f(0, 0);\nlet v1 = f(1, 1);\nlet v2 = f(\n  2, 2);\nlet v3 = f(3, 3);\nlet v4 = f(4, 4);\nlet v5 = f(5, 5);\nlet v6 = f(6, 6);\nlet v7 = f(7, 7);\nlet v8 = f(8, 8);\nlet v9 = f(9, 9);\nlet v10 = f(10, 10);\nlet v11 = f(11, 11);\n
+---
+case diff-keeps-the-caret-through-semicolons-and-a-blank-line-added
+text let v0 = 0\nlet v1 = 1\nlet v2 = 2\nlet v3 = 3\nlet v4 = 4\nlet v5 = 5\nlet v6 = 6\nlet v7 = 7\nlet v8 = 8\nlet v9 = 9\nlet v10 = 10\nlet v11 = 11\n
+keys 10Gw
+diff let v0 = 0;\nlet v1 = 1;\nlet v2 = 2;\n\nlet v3 = 3;\nlet v4 = 4;\nlet v5 = 5;\nlet v6 = 6;\nlet v7 = 7;\nlet v8 = 8;\nlet v9 = 9;\nlet v10 = 10;\nlet v11 = 11;\n
+---
+case diff-keeps-the-caret-through-semicolons-and-a-blank-line-removed
+text let v0 = 0\nlet v1 = 1\nlet v2 = 2\n\nlet v4 = 4\nlet v5 = 5\nlet v6 = 6\nlet v7 = 7\nlet v8 = 8\nlet v9 = 9\nlet v10 = 10\nlet v11 = 11\n
+keys 10Gw
+diff let v0 = 0;\nlet v1 = 1;\nlet v2 = 2;\nlet v4 = 4;\nlet v5 = 5;\nlet v6 = 6;\nlet v7 = 7;\nlet v8 = 8;\nlet v9 = 9;\nlet v10 = 10;\nlet v11 = 11;\n
+---
+case diff-keeps-the-caret-through-semicolons-and-a-duplicated-line
+text x()\ny()\nlet v9 = 9\nz()\n
+keys 3Gw
+diff x();\nx();\ny();\nlet v9 = 9;\nz();\n
+---
+case diff-keeps-the-caret-through-a-prettier-style-reformat
+text import a from 'a'\nimport b from 'b'\n\nexport function total(items) {\n  const sum = items.reduce((acc, item) => acc + item.price * item.quantity, 0)\n  const tax = sum * 0.1\n  const shipping = sum > 100 ? 0 : 10\n  const discount = applyDiscount(sum)\n  return sum + tax + shipping - discount\n}\n
+keys 8Gw
+diff import a from 'a';\nimport b from 'b';\n\nexport function total(items) {\n  const sum = items.reduce(\n    (acc, item) => acc + item.price * item.quantity,\n    0,\n  );\n  const tax = sum * 0.1;\n  const shipping = sum > 100 ? 0 : 10;\n  const discount = applyDiscount(sum);\n  return sum + tax + shipping - discount;\n}\n
+---
+case diff-keeps-the-caret-when-a-reindent-matches-a-brace-to-the-wrong-one
+text export function evalGroupExpr(e: Expr, members: readonly Ctx[], run: Run): Value {\n    switch (name) {\n        case "any": {\n        }\n        case "first":\n    }\n}\n
+keys 5Gw
+diff export function evalGroupExpr(\n  e: Expr,\n  members: readonly Ctx[],\n  run: Run,\n): Value {\n  switch (name) {\n    case "any": {\n    }\n    case "first":\n  }\n}\n
+---
+case diff-keeps-the-caret-when-a-rewrap-recreates-a-line-found-elsewhere
+text function renderDiff(text) {\n    for (const line of text.split("\\n")) {\n        const kind = line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : line.startsWith("@@") ? "hunk" : null\n    }\n    if (state.showDiff) {\n        verdictEl.append(el("b", null, "excluded"), document.createTextNode(` — ${item.excluded}`))\n    }\n    if (!review) {\n    }\n    verdictEl.append(\n        document.createTextNode(` — ${review.reason} `),\n        el("span", "hint", `${review.reviewed_by}, ${review.reviewed_at.slice(0, 10)}`),\n    )\n}\nfunction select(item) {}\n
+keys 6G
+diff function renderDiff(text) {\n  for (const line of text.split("\\n")) {\n    const kind = line.startsWith("+")\n      ? "add"\n      : line.startsWith("-")\n        ? "del"\n        : line.startsWith("@@")\n          ? "hunk"\n          : null;\n  }\n  if (state.showDiff) {\n    verdictEl.append(\n      el("b", null, "excluded"),\n      document.createTextNode(` — ${item.excluded}`),\n    );\n  }\n  if (!review) {\n  }\n  verdictEl.append(\n    document.createTextNode(` — ${review.reason} `),\n    el(\n      "span",\n      "hint",\n      `${review.reviewed_by}, ${review.reviewed_at.slice(0, 10)}`,\n    ),\n  );\n}\nfunction select(item) {}\n
+---
+case diff-pairs-lines-one-to-one-when-no-token-survives
+text 1E5\n2E5\n3E5\n
+keys 2jl
+diff 1e5\n2e5\n3e5\n
+---
+case diff-keeps-a-byte-order-mark-inserted-mid-line
+text a = x;\n
+keys fx
+diff \s\sa = \u{feff}x;\n
+---
+case diff-keeps-a-byte-order-mark-inserted-at-the-start
+text a\n
+keys l
+diff \u{feff}a\n
+---
+case text-keeps-a-leading-byte-order-mark
+text \u{feff}a = 1\n
+keys $x
+---
+case diff-keeps-a-re-indented-blank-row-its-own-edit
+text \s\s\s\sx();\n\s\s\s\n\s\s\s\sy();\n
+keys 3G0
+diff \s\sx();\n\s\n\s\sy();\n
+---
+case diff-keeps-an-added-blank-row-apart-from-the-indent-below-it
+text \s\s\s\sx();\n\s\sy();\n
+keys 2G0
+diff \s\sx();\n\n\s\s\s\sy();\n
+---
+case diff-keeps-a-blank-row-through-crlf-to-lf
+text alpha();\r\n\r\nbeta();\r\n
+keys j
+diff alpha();\n\nbeta();\n
+---
+case diff-inserts-a-semicolon-before-the-one-kept
+text \s;\n
+keys l
+diff ;\s;\n
+---
+case diff-keeps-rows-whose-words-all-changed-around-a-kept-operator
+text x = one\ny = two\n
+keys j
+diff z = first\nt = second\n
+---
+case diff-keeps-the-caret-on-a-word-that-gains-spaces-on-both-sides
+text import {MarkdownEditor} from "./markdown.js";\n
+keys fM
+diff import { MarkdownEditor } from "./markdown.js";\n
+---
 case diff-keeps-a-caret-between-distant-changes
 text x=1\nkeep\ny=2
 keys jma

@@ -988,11 +988,13 @@ export class Editor {
     // Shifting edits run from bottom to top, and each edit's coordinates are in
     // the buffer as it stood when that one happened, so carry the extent so far
     // through each later edit before widening it. `shift` never reorders two
-    // offsets, so carrying only the extent's ends is exact, and linear.
+    // offsets, so carrying only the extent's ends is exact, and linear. The
+    // start needs no carrying: `shift` leaves an offset before an edit alone and
+    // moves one past it to no less than its start.
     let start = edits[0].startByte;
     let end = edits[0].newEndByte;
     for (const edit of edits.slice(1)) {
-      start = Math.min(shift(edit, start), edit.startByte);
+      start = Math.min(start, edit.startByte);
       end = Math.max(shift(edit, end), edit.newEndByte);
     }
     this.#setMark('[', start);

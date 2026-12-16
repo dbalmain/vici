@@ -79,11 +79,22 @@ offset; the caret's sticky column survives edits that don't move it; and
 `edits_between` turns a whole-text formatter answer into minimal edits. Since
 0.4.1 the sticky column survives any edit that leaves the caret's column alone,
 including rows added above it, and `edits_between` pairs the lines of a changed
-run, so a caret inside a re-indented or otherwise rewritten block keeps its
-row. A run past the diff limit that also changed its line count is still one
-edit.
-`editor.vici` drives them with `apply` and `diff` lines, so both engines are
-held to the same semantics.
+run, so a caret inside a re-indented or otherwise rewritten block keeps its row.
+Since 0.4.2 it diffs the tokens of a changed run, whitespace aside, so the caret
+also keeps its place when the run gained or lost lines (a re-wrap, a blank line,
+a duplicated line), best effort where byte trimming crosses a token boundary or
+distinct lines share a whitespace-blind key; past the diff limit, lines and
+tokens found once on each side anchor the diff iteratively, with charged spans capped at four times the trimmed input plus
+an `O(K log K)` LIS search over `K` candidates. When an interval's remaining
+budget cannot cover it (before trying the direct diff or anchor search for that
+interval) or has no unique anchor, lines first try whitespace-blind alignment
+within the 1000-step limit, and otherwise fall back to proportional strips. Once
+strips are used — whatever the trigger — caret preservation is best effort, and
+unevenly shifted runs can lose exact-occurrence alignment (in 3,000 repeated
+lines with 600 bunched lines: 70–83% same spelling, 0–4% exact occurrence; in a
+real Prettier bunched-wrapping case: 13,237/14,400 same spelling, 430/14,400
+exact occurrence). `editor.vici` drives them with `apply` and `diff` lines, so
+both engines are held to the same semantics.
 
 Marks landed in the next slice: `Editor` holds a named-position table alongside
 the jump list, shifts both through the same edit helper, and clears both in

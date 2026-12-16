@@ -13,7 +13,8 @@
 //!
 //! Edits are `from..to=text`, separated by `;`, with `text` escaped like a
 //! `text` line (so it cannot hold a `;`); `\s` is a space, for one that would
-//! otherwise end the line. Leading `join` and `after=N` words set
+//! otherwise end the line, and `\u{feff}` is a character by its hex code point,
+//! for one that would be invisible. Leading `join` and `after=N` words set
 //! [`ApplyOptions`] (`after` is `cursor_after`). A refused batch shows as a
 //! `refused:` line among the effects.
 //!
@@ -152,6 +153,21 @@ pub fn unescape(value: &str, name: &str) -> String {
             Some('t') => out.push('\t'),
             Some('s') => out.push(' '),
             Some('\\') => out.push('\\'),
+            Some('u') => {
+                let rest = chars.as_str();
+                let code = rest
+                    .strip_prefix('{')
+                    .and_then(|rest| rest.split_once('}'))
+                    .filter(|(hex, _)| {
+                        !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit())
+                    })
+                    .and_then(|(hex, _)| u32::from_str_radix(hex, 16).ok())
+                    .and_then(char::from_u32)
+                    .unwrap_or_else(|| panic!("{name}: malformed \\u{{…}} escape"));
+                out.push(code);
+                let close = rest.find('}').expect("checked above");
+                chars = rest[close + 1..].chars();
+            }
             Some(other) => panic!("{name}: unsupported escape \\{other}"),
             None => panic!("{name}: unsupported trailing backslash"),
         }
@@ -448,4 +464,22 @@ pub fn format_case(case: &Case) -> String {
     }
     out.push('\n');
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unicode_escape_accepts_both_cases_and_rejects_surrogates() {
+        let parsed = parse_cases("case upper\ntext \\u{FEFF}a\\u{1f600}\\u{1F600}\nkeys l\n");
+        assert_eq!(parsed[0].text, "\u{feff}a\u{1f600}\u{1f600}");
+        for bad in ["\\u{d800}", "\\u{DFFF}", "\\u{110000}", "\\u{+41}", "\\u{}"] {
+            let input = format!("case bad\ntext {bad}\nkeys l\n");
+            assert!(
+                std::panic::catch_unwind(|| parse_cases(&input)).is_err(),
+                "expected {bad} to fail"
+            );
+        }
+    }
 }

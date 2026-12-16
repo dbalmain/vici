@@ -258,30 +258,72 @@ editor.applyEdits(editsBetween(editor.text(), "x = 1\nkeep\ny = 2"));
 editor.cursor; // 6, still on `keep`
 ```
 
-Within a changed run it pairs lines, so a caret inside a re-indented block,
-a CRLF-to-LF conversion or a run that gained a `;` on every line keeps its row
-and character. Lines pair when they differ only in whitespace, even if the run
-also gained or lost lines; the rest of a run pairs line for line when its two
-sides have as many lines, and stays one edit when they don't. So a caret on a
-line the formatter re-wrapped goes to the start of that line's edit, and a
-caret on a re-indented line next to it stays put.
+Within a changed run it diffs tokens rather than lines, with whitespace set
+aside: a token is a word (letters, digits, `_` and any non-ASCII character) or
+any other single character, and whatever differs between two tokens the
+formatter kept becomes an edit. So a caret normally keeps its token through a
+re-indent, a re-wrap, a CRLF-to-LF conversion, a `;` added to every line, or a
+line added, removed or duplicated, however short or long the run. Changed runs
+separated only by a blank line, a `}` or any single line are diffed together,
+because a line diff matches those for free and, under a re-indent, often to the
+wrong one. Over 56,644 word-start caret positions in 39 files reformatted by
+Prettier and rustfmt, every caret stayed on its word.
 
-It costs `O((N + M) · D)` for `D` lines inserted plus deleted, once on the
-lines and once more, inside the changed runs, with whitespace ignored. Past
-`D` = 1000 a pass gives up and treats its whole changed region as one run. So
-an answer that changes more than about 1000 lines beyond their whitespace and
-also adds or removes a line is one edit, and a caret inside it goes to its
-start (the re-wrapped row below). On a 10,000-line document
-(Node, one machine, median of 15):
+It costs `O((N + M) · D)` for `D` lines inserted plus deleted, once on the lines
+and once more on the tokens of the changed runs, with `D` at most 1000. (A
+pure insertion or deletion skips the search at any size; in a pass whose
+trimmed sides exceed 1,000 ids and share no id, that pass also yields one hunk
+without running Myers, though a line-pass hunk is still refined by tokens or
+paired by line afterward.) Past it, the lines found once on
+each side anchor the diff (as in patience diff), and the stretches between
+anchors are anchored again on what is unique within them. The charged spans
+across those anchoring passes are capped at four times the trimmed input (what
+lies between the common ends), plus an `O(K log K)` term for the
+longest-increasing-subsequence search over `K` unique-match candidates in a
+pass. An interval whose remaining budget cannot cover it skips the direct diff
+and anchor search for that interval (even if unique matches exist) and, like an
+interval with nothing unique, tries aligning lines on whitespace-blind keys
+within the 1000-step limit of the Myers search before falling back to
+proportional strips of under 1000 ids, each diffed on its own. A run whose
+tokens differ past the limit, or keep none across more than one line, is diffed
+line by line first, its tokens anchored the same way. A line changed by at most
+one token is emitted without a token diff, so one change in a megabyte of
+minified code costs what comparing the two lines does.
+
+A caret goes to the start of an edit on a token that has no counterpart in the
+new text (including a moved line, which is a deletion plus insertion). Caret
+preservation is best effort in three cases. When byte trimming on the
+single-line fast path crosses a token boundary (`"foo foobar"` to `"foobar"`,
+say, which trims to deleting `" foo"` at `3..7` and moves a caret at byte 4 to
+3 rather than 0), 0.4.1 does the same. Where several distinct lines share a
+whitespace-blind key (`log("ab")` and `log("a b")`, say), the alignment can pair
+the wrong occurrence; 0.4.1 does the same. And once proportional strips are used
+— whatever the trigger, absent anchors or too little budget — strips align
+unevenly shifted runs only roughly. On 3,000 identical changed lines with 600
+lines bunched in one place, 70 to 83% of sampled carets kept the same word
+spelling, while exact-occurrence survival was much lower (600 inserted at top:
+357/429 same spelling, 0/429 exact; 600 inserted in the middle: 358/429 same
+spelling, 18/429 exact; 600 deleted in the middle: 363/515 same spelling, 19/430
+surviving exact). On a real Prettier bunched-wrapping case (1,500 `tick()`
+calls, 600 identical calls wrapped across multiple lines, and 1,500 `tick()`
+calls), 13,237/14,400 carets (91.9%) kept the same spelling and 430/14,400
+(3.0%) kept the exact occurrence (0.4.1 kept 1).
+
+`editsBetween` runs on the calling thread and is not interruptible. On a
+10,000-line document it takes about 10 to 65 ms (this engine, Node, one machine,
+median of 15), the high end when every line changed, bounded past that by the 4×
+charged-span cap, the `O(K log K)` anchor search, and the 1000-step strip
+ceiling. A caller on a UI thread that formats large files may want to run it on
+a worker and pass the edits back.
 
 | Change                        | `editsBetween` | Edits  | `applyEdits` | `u`      |
 | ----------------------------- | -------------- | ------ | ------------ | -------- |
-| 10 scattered lines            | 8 ms           | 10     | 0.1 ms       | < 0.1 ms |
-| 400 lines                     | 14 ms          | 400    | 2 ms         | 0.2 ms   |
-| 1000 lines (past the limit)   | 42 ms          | 1000   | 4 ms         | 0.3 ms   |
-| 1000 lines and one re-wrapped | 35 ms          | 1      | 1 ms         | 0.5 ms   |
-| every line re-indented        | 36 ms          | 10,000 | 43 ms        | 2 ms     |
-| every line gains a `;`        | 43 ms          | 10,000 | 41 ms        | 2 ms     |
+| 10 scattered lines            | 10 ms          | 10     | 0.1 ms       | < 0.1 ms |
+| 400 lines                     | 15 ms          | 400    | 2 ms         | 0.2 ms   |
+| 1000 lines (past the limit)   | 18 ms          | 1000   | 4 ms         | 0.3 ms   |
+| 1000 lines and one re-wrapped | 17 ms          | 1001   | 4 ms         | 0.3 ms   |
+| every line re-indented        | 41 ms          | 10,000 | 42 ms        | 2 ms     |
+| every line gains a `;`        | 63 ms          | 10,000 | 42 ms        | 2 ms     |
 
 Effects are the things the core cannot do itself. Everything else — cursor,
 mode, selection — is queryable, so it is not duplicated into the stream:

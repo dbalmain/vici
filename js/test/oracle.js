@@ -32,11 +32,33 @@ export const SNAPSHOT = `${ROOT}snapshots/editor_cases__editor_cases.snap`;
  * @returns {string}
  */
 function unescape(value, name) {
-  return value.replace(/\\(.)/g, (_, ch) => {
-    const mapped = { n: '\n', r: '\r', t: '\t', s: ' ', '\\': '\\' }[ch];
-    if (mapped === undefined) throw new Error(`${name}: unsupported escape \\${ch}`);
-    return mapped;
-  });
+  let out = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+    if (ch !== '\\') {
+      out += ch;
+      continue;
+    }
+    if (i + 1 >= value.length) throw new Error(`${name}: unsupported trailing backslash`);
+    i += 1;
+    const esc = value[i];
+    if (esc === 'u') {
+      const rest = value.slice(i + 1);
+      const match = /^\{([0-9a-fA-F]+)\}/.exec(rest);
+      if (match === null) throw new Error(`${name}: malformed \\u{…} escape`);
+      const code = Number.parseInt(match[1], 16);
+      if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+        throw new Error(`${name}: malformed \\u{…} escape`);
+      }
+      out += String.fromCodePoint(code);
+      i += match[0].length;
+      continue;
+    }
+    const mapped = { n: '\n', r: '\r', t: '\t', s: ' ', '\\': '\\' }[esc];
+    if (mapped === undefined) throw new Error(`${name}: unsupported escape \\${esc}`);
+    out += mapped;
+  }
+  return out;
 }
 
 /**
