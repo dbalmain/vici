@@ -70,10 +70,16 @@ Normal, insert, replace and visual (character and line) modes. Motions
 `h j k l 0 ^ $ w W b B e E f F t T ; , / ? n N G gg H M L % { }`. Operators
 `d c y > <` over motions, doubled (`dd`, `>>`, `<<`), and text objects
 `iw aw i( a( i" a" ip` and friends. Counts, including the multiplication in
-`2d3w`. `x X r ~ J p P`, all six insert entries, undo, redo, dot-repeat and
-macros — with `J` in visual mode joining every selected row onto one. Surround
-supports `cs{from}{to}`, `ds{delim}`, and visual `S{delim}` with nvim-surround's
-spacing convention.
+`2d3w`. `x X r ~ J p P`, all six insert entries with their counts, undo, redo,
+dot-repeat and macros — with `J` in visual mode joining every selected row onto
+one. Surround supports `cs{from}{to}`, `ds{delim}`, and visual `S{delim}` with
+nvim-surround's spacing convention.
+
+A count stops at 999,999,999, as in vim, and one keystroke repeats at most
+16 MiB of text or about 131,000 replayed keys. A `p`, `r`, `>`, `.` or macro that
+would go past that does nothing and rings the bell: the caret, the selection and
+what `.` repeats stay as they were. An insert keeps its text once. One `p` typed
+without a count is not limited, and `>` counts what it gives to all its rows.
 
 Shifting has to know what an indent is worth, so the host supplies an `Indent`:
 shift width, tab width, and whether to render tabs. That is the one place
@@ -88,8 +94,12 @@ whenever the host renders or resizes lets page moves carry the caret and makes
 `H`/`M`/`L` meaningful; stale viewport facts make those motions answer for the
 wrong screen.
 
+`set_text` replaces the whole buffer. The caret, marks, jump list and mode start
+over, and an open insert session ends first. The undo history is kept, with the
+replacement as a step of its own, so `u` brings back the old text.
+
 Edits made outside the editor — a formatter's, a language server's — go through
-`apply_edits` rather than `set_text`, which resets the caret and the history:
+`apply_edits` instead, which keeps the user's place:
 
 ```rust
 use vici::{ApplyOptions, Editor, TextEdit};

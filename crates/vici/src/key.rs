@@ -111,10 +111,12 @@ impl fmt::Debug for Mods {
 /// keymap entry for `D` matches on one platform and not the other — a bug that
 /// only shows up on the platform you didn't develop on.
 ///
-/// `<C-i>` is likewise folded into [`KeyCode::Tab`], because the two are one
-/// byte on a terminal and vi has always treated them as one key. The rest of
-/// that family needs no rule: a terminal collapses `<C-[>` and `<C-h>` into
-/// `Esc` and `Backspace`, which are the keys hosts already report.
+/// `<C-i>` is folded into [`KeyCode::Tab`] and `<C-[>` into [`KeyCode::Esc`],
+/// because each pair is one byte on a terminal and vi has always treated them
+/// as one key. Browser hosts report them distinctly, so folding here lets one
+/// binding answer terminals and browsers alike. `<C-h>` is bound alongside
+/// `<BS>` in the insert layer rather than folded globally, so normal-mode
+/// keymaps can still distinguish it from `<BS>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Key {
     pub code: KeyCode,
@@ -132,14 +134,19 @@ impl Key {
             _ => (code, mods),
         };
         match code {
-            // Ctrl and `i` is the byte a terminal sends for Tab, so no terminal
-            // host can tell them apart and crossterm reports the Tab. Collapsing
-            // them here is what vi does — `:map <C-i>` prints `<Tab>` — and it is
-            // what lets one binding answer a terminal's Tab and a browser's real
-            // Ctrl+I alike. Any further modifier keeps the pair distinct, since
-            // then the terminal is not sending a bare 0x09 either.
+            // Ctrl and `i` is the byte a terminal sends for Tab, and Ctrl and
+            // `[` is the byte it sends for Esc, so no terminal host can tell
+            // either pair apart. Collapsing them here is what vi does — `:map
+            // <C-i>` prints `<Tab>` and `<C-[>` is `<Esc>` everywhere — and it
+            // lets one binding answer a terminal and a browser alike. Any
+            // further modifier keeps the pair distinct, since then the
+            // terminal is not sending a bare control byte either.
             KeyCode::Char('i' | 'I') if mods == Mods::CTRL => Self {
                 code: KeyCode::Tab,
+                mods: Mods::NONE,
+            },
+            KeyCode::Char('[') if mods == Mods::CTRL => Self {
+                code: KeyCode::Esc,
                 mods: Mods::NONE,
             },
             _ => Self { code, mods },
@@ -376,6 +383,19 @@ mod tests {
         assert_eq!(
             key("<C-M-i>"),
             Ok(Key::new(KeyCode::Char('i'), Mods::CTRL | Mods::ALT))
+        );
+    }
+
+    #[test]
+    fn ctrl_left_bracket_is_esc_however_it_arrives() {
+        assert_eq!(key("<C-[>"), Ok(Key::code(KeyCode::Esc)));
+        assert_eq!(key("<C-S-[>"), Ok(Key::code(KeyCode::Esc)));
+        assert_eq!(Key::ctrl('['), Key::code(KeyCode::Esc));
+        assert_eq!(render(&[Key::ctrl('[')]), "<Esc>");
+        // Extra modifiers keep the chord distinct from bare Esc.
+        assert_eq!(
+            key("<C-M-[>"),
+            Ok(Key::new(KeyCode::Char('['), Mods::CTRL | Mods::ALT))
         );
     }
 

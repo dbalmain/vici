@@ -124,23 +124,23 @@ const SIMPLE = [
   '<C-d>', '<C-u>', '<C-f>', '<C-b>', ':',
 ];
 const INSERTS = ['i', 'a', 'I', 'A', 'o', 'O', 'R'];
-const TYPED = ['x', 'ab', ' ', '<CR>', '<BS>', '<C-w>', '<Tab>', 'é', '日', 'ß', 'X'];
+const TYPED = ['x', 'ab', ' ', '<CR>', '<BS>', '<C-h>', '<C-w>', '<C-u>', '<Tab>', '<Left>', '<Right>', 'é', '日', 'ß', 'X'];
 const SURROUND = [
   'cs("', 'cs"(', 'ds(', 'ds"', "ds'", 'cs){', 'ds{', 'csbB', 'cs([',
   "cs'`", 'ds[', 'cs<lt>>', 'ds<lt>', 'cs`"',
 ];
-const COUNTS = ['', '', '', '', '2', '3', '10'];
+const COUNTS = ['', '', '', '', '', '', '', '', '2', '2', '3', '3', '10', '10', '99999999999999999999'];
 
 const VISUAL_ACTIONS = [
-  'd', 'c<Esc>', 'y', '>', '<lt>', 'u', 'U', '~', 'S)', 'S(', 'S"', 'x', 's<Esc>',
+  'd', 'c<Esc>', 'y', '>', '<lt>', 'u', 'U', '~', 'S)', 'S(', 'S"', 'x', 's<Esc>', '<Del>', 'X',
   '<Esc>', 'p', 'P', 'J', 'ra', 'o<Esc>', 'O<Esc>', 'I<Esc>', 'A<Esc>', 'R<Esc>',
   // `.` in visual mode repeats the edit alone, against this selection.
   '.',
 ];
 
 const PENDING_SCRIPTS = [
-  'd<Esc>w', 'c<Esc>', 'y<Esc>', 'g<Esc>l', 'f<Esc>', 't<Esc>', 'm<Esc>',
-  '/<Esc>', '/<BS>', '/a<BS><CR>', '/a<BS>b<CR>', '?<Esc>',
+  'd<Esc>w', 'd<C-[>w', 'c<Esc>', 'y<Esc>', 'g<Esc>l', 'f<Esc>', 't<Esc>', 'm<Esc>',
+  '/<Esc>', '/<C-[>', '/<BS>', '/a<BS><CR>', '/a<BS>b<CR>', '?<Esc>',
   '2<Esc>l', 'd2<Esc>w', 'cs<Esc>', 'ds<Esc>', 'csx<Esc>',
   'r<Esc>', 'q<Esc>', '@<Esc>', "'<Esc>", '`<Esc>',
   'ysw)', 'csxy', 'd<lt>', 's', 'S', 'Y', 'gv',
@@ -152,8 +152,10 @@ const EDGE_SCRIPTS = [
   'dw', 'dW', 'de', 'd;', 'dn', 'd%', 'dip', 'dap', '2di{', '3diw', 'daw', 'caw',
   'gU$', 'gUw', 'guw', 'g~w', '>w', '>ip', '>i{', '3>>', '2<<',
   'v$d', 'V$d', 'vt.d', 'vwd', 'Vj>', 'v2i{d', 'viwd',
-  '3ix<Esc>', '2o<Esc>', 'Rabc<Esc>', 'Rx<BS><Esc>',
-  'o<Esc>u', 'O<Esc>u', 'i<C-w><Esc>', 'i<CR><BS><Esc>',
+  '3ix<Esc>', '3ix<C-[>', '3ix<C-c>', '2o<Esc>', '2O<Esc>', '3ox<Esc>', '3Ox<Esc>',
+  '3iab<BS>c<Esc>', '3iab<C-h>c<Esc>', '3iab<C-u>c<Esc>', '3iab<Left>c<Esc>',
+  'Rabc<Esc>', 'Rx<BS><Esc>', 'Rx<C-h><Esc>', 'Rx<C-u><Esc>',
+  'o<Esc>u', 'O<Esc>u', 'i<C-w><Esc>', 'i<C-u><Esc>', 'i<CR><BS><Esc>',
   'xuu<C-r>', 'J', '3J', '2p', '2P', '~', '3~', '3x',
   '1G', '5G', 'ggdG', 'Gdgg',
   '/x<CR>nN', '?x<CR>n', 'd/x<CR>', 'c?a<CR><Esc>',
@@ -180,8 +182,8 @@ const KEY_SOUP = [
   'f', 't', 'F', 'T', 'r', 'm', 'q', '@', '/', '?', 'n', 'N', 's', 'S',
   'p', 'P', 'J', '.', '~', '>', '<lt>', '1', '2', '3', ':', 'z', 'H', 'M', 'L',
   'D', 'C', 'R', 'I', 'A', ' ', '"', "'", '`', '(', ')', '[', ']',
-  '<Esc>', '<CR>', '<BS>', '<Tab>', '<C-r>', '<C-o>', '<C-i>', '<Space>',
-  '<C-d>', '<C-u>', '<Del>', '<Left>', '<Right>', '<Home>', '<End>',
+  '<Esc>', '<C-[>', '<C-c>', '<CR>', '<BS>', '<C-h>', '<Tab>', '<C-r>', '<C-o>', '<C-i>', '<Space>',
+  '<C-d>', '<C-u>', '<C-w>', '<Del>', '<Left>', '<Right>', '<Home>', '<End>',
 ];
 
 const CORPUS = [
@@ -238,7 +240,14 @@ const CORPUS = [
   ['  abc', '<End><Home>'],
   ['abc', '<Space><Space>'],
   ['abc', 'i<C-c>'],
+  ['abc', '3ix<C-c>'],
+  ['abc', '3ix<C-[>'],
   ['abc', 'i<Right><Left>X<Esc>'],
+  ['hello world', 'wiab<C-u><C-u><Esc>'],
+  ['hello\nworld', 'ji<C-u><Esc>'],
+  ['abcdef', 'RXY<C-h>Z<Esc>'],
+  ['abc', '3ox<CR>y<Esc>'],
+  ['abc', '3Ox<Esc>u'],
 ];
 
 const CAMPAIGNS = [
@@ -345,11 +354,11 @@ function count(next) {
  * @returns {string}
  */
 function insertSession(next) {
-  let session = pick(next, INSERTS);
+  let session = count(next) + pick(next, INSERTS);
   const typed = 1 + Math.floor(next() * 4);
   for (let i = 0; i < typed; i += 1) session += pick(next, TYPED);
   if (next() < 0.15) session += '<Esc>' + pick(next, ['u', '.', 'h', 'x']);
-  return `${session}<Esc>`;
+  return session + pick(next, ['<Esc>', '<Esc>', '<C-[>', '<C-c>']);
 }
 
 /**

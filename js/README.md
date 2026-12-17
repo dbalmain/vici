@@ -175,7 +175,7 @@ editor.setViewport({ topRow, height }); // whenever the host renders or resizes
 editor.setIndent({ shiftWidth, tabWidth, useTabs });
 editor.pendingKeys(); // keys of a half-typed command, for a showcmd indicator
 editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row), pointAt(offset), textIn(start, end), byteAt(offset)
-editor.setText(text); // resets caret, marks, jumps and mode
+editor.setText(text); // resets caret, marks, jumps and mode; one undo step, history kept
 editor.jumpTo(offset); // host-side navigation, clamped; throws TypeError unless a non-negative integer
 editor.applyEdits([{ from, to, text }], { cursorAfter, joinInsert }); // → Effect[]; throws EditError
 editsBetween(oldText, newText); // → [{ from, to, text }], minimal edits for applyEdits
@@ -206,7 +206,8 @@ editor.typeKeys("u"); // then the typing: ''
   UTF-16 column by default: convert with `buffer.rowStart(line)` plus the
   column's UTF-8 length, or negotiate `positionEncoding: "utf-8"`.
 - **One undo step**, separate from the insert before it — and from an insert
-  still open: the typing before and after the call undo separately.
+  still open: the typing before and after the call undo separately, and a
+  pending insert count (the `3` of `3ix`) is dropped.
 - **Edits are trimmed** to the bytes that actually differ (common prefix and
   suffix, on character boundaries), and edits that change nothing are dropped.
   Identical or over-wide edits leave the caret, marks and jumps alone; a batch

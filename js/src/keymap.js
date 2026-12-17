@@ -280,6 +280,7 @@ export function vim() {
   map.bind(L_VISUAL, 'i', { b: C.B_SCOPE, around: false });
   map.bind(L_VISUAL, 'a', { b: C.B_SCOPE, around: true });
   map.bind(L_VISUAL, 'x', { b: C.B_OPERATOR, operator: C.DELETE });
+  map.bind(L_VISUAL, '<Del>', { b: C.B_OPERATOR, operator: C.DELETE });
   map.bind(L_VISUAL, 's', { b: C.B_OPERATOR, operator: C.CHANGE });
   // Over a selection these are case changes, not undo and not a one-character
   // swap. `gu`/`gU`/`g~` reach the same operators through the normal layer.
@@ -293,10 +294,12 @@ export function vim() {
 
   // -- insert ----------------------------------------------------------------
   map.bind(L_INSERT, '<Esc>', cmd({ c: C.ENTER_NORMAL }));
-  map.bind(L_INSERT, '<C-c>', cmd({ c: C.ENTER_NORMAL }));
+  map.bind(L_INSERT, '<C-c>', cmd({ c: C.ABORT_INSERT }));
   map.bind(L_INSERT, '<CR>', cmd({ c: C.INSERT_NEWLINE }));
   map.bind(L_INSERT, '<BS>', cmd({ c: C.DELETE_BACK }));
+  map.bind(L_INSERT, '<C-h>', cmd({ c: C.DELETE_BACK }));
   map.bind(L_INSERT, '<C-w>', cmd({ c: C.DELETE_WORD_BACK }));
+  map.bind(L_INSERT, '<C-u>', cmd({ c: C.DELETE_LINE_BACK }));
   map.bind(L_INSERT, '<Tab>', cmd({ c: C.INSERT_TEXT, text: '\t' }));
   map.bind(L_INSERT, '<Left>', cmd({ c: C.MOVE, motion: { k: M.LEFT } }));
   map.bind(L_INSERT, '<Right>', cmd({ c: C.MOVE, motion: { k: M.RIGHT } }));

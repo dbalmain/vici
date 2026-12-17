@@ -9,6 +9,7 @@ import { Worker } from 'node:worker_threads';
 
 import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL } from '../src/index.js';
 import { KeyError } from '../src/keys.js';
+import * as C from '../src/command.js';
 import * as M from '../src/motion.js';
 import { anchored, stripCuts, utf8Length } from '../src/diff.js';
 import { parseCases } from './oracle.js';
@@ -47,10 +48,47 @@ test('<C-i> is <Tab> however it arrives', () => {
   assert.equal(key('<C-M-i>'), '<C-M-i>');
   // Keys are strings, so a host can hand-write one without parsing it. The
   // editor's own door has to fold it too, or the binding is unreachable.
-  const editor = new Editor('a\nb\nc');
-  editor.handleKeys(keys('G<C-o>'));
-  editor.handleKey('<C-i>');
-  assert.equal(editor.cursorPoint().row, 2);
+  for (const spelling of ['<C-i>', '<C-I>', '<C-S-i>', '<S-C-I>']) {
+    assert.equal(key(spelling), '<Tab>');
+    const editor = new Editor('a\nb\nc');
+    editor.handleKeys(keys('G<C-o>'));
+    editor.handleKey(spelling);
+    assert.equal(editor.cursorPoint().row, 2, spelling);
+  }
+});
+
+test('<C-[> is <Esc> however it arrives', () => {
+  assert.equal(key('<C-[>'), '<Esc>');
+  assert.equal(key('<C-S-[>'), '<Esc>');
+  assert.equal(render([key('<C-[>')]), '<Esc>');
+  // Extra modifiers keep the chord distinct from bare Esc.
+  assert.equal(key('<C-M-[>'), '<C-M-[>');
+  // Direct string key via handleKey (as a browser host emits) works in every mode.
+  for (const spelling of ['<C-[>', '<C-S-[>', '<S-C-[>']) {
+    assert.equal(key(spelling), '<Esc>');
+    const insert = new Editor('login');
+    insert.handleKeys(['2', 'i', '#', spelling]);
+    assert.equal(insert.text(), '##login', spelling);
+    assert.equal(insert.mode, 0, spelling);
+  }
+  const alt = new Editor('login');
+  alt.handleKeys(['i', '<C-M-[>']);
+  assert.equal(alt.mode, C.INSERT);
+
+  const replace = new Editor('abcdef');
+  replace.handleKeys(['R', 'X', '<C-[>']);
+  assert.equal(replace.text(), 'Xbcdef');
+  assert.equal(replace.mode, 0);
+
+  const visual = new Editor('hello world');
+  visual.handleKeys(['v', 'l', '<C-[>']);
+  assert.equal(visual.mode, 0);
+  assert.equal(visual.selection(), null);
+
+  const pending = new Editor('hello world');
+  pending.handleKeys(['d', '<C-[>', 'l']);
+  assert.equal(pending.text(), 'hello world');
+  assert.equal(pending.cursor, 1);
 });
 
 test('malformed notation reports parse errors', () => {
@@ -216,6 +254,31 @@ test('host jumps clamp to a grapheme, and the list is capped', () => {
   editor.setText('new');
   assert.equal(editor.jumps.length, 0);
   assert.equal(editor.mark('a'), null);
+});
+
+test('setText ends an open insert session', () => {
+  // [keys before, keys after, text then, what `.` repeats]
+  for (const [before, after, text, change] of [
+    ['i', 'ix<Esc>u', 'new', 'ix<Esc>'],
+    ['iab', 'u', 'abone a b c', ''],
+    ['iab', 'uu', 'one a b c', ''],
+    ['iab', 'xu', 'new', 'x'],
+    ['iab', 'x.', 'w', 'x'],
+    ['Rab', 'xu', 'new', 'x'],
+    ['cwab', 'xu', 'new', 'x'],
+    // The count and the unfinished change go with the session.
+    ['x3iab', '<Esc>', 'new', 'x'],
+    ['x3iab', 'iy<Esc>', 'ynew', 'iy<Esc>'],
+  ]) {
+    const editor = new Editor('one a b c');
+    editor.typeKeys(before);
+    editor.setText('new');
+    assert.equal(editor.mode, 0);
+    assert.equal(editor.mark('^'), null);
+    editor.typeKeys(after);
+    assert.equal(editor.text(), text, `${before} ${after}`);
+    assert.equal(render(editor.lastChange), change, `${before} ${after}`);
+  }
 });
 
 test('effects carry edits in tree-sitter shape', () => {
@@ -650,4 +713,143 @@ test('fixture reader accepts uppercase unicode escapes and rejects surrogates', 
   for (const bad of ['\\u{d800}', '\\u{DFFF}', '\\u{110000}', '\\u{+41}', '\\u{}']) {
     assert.throws(() => parseCases(`case bad\ntext ${bad}\nkeys l\n`), /malformed/, bad);
   }
+});
+
+test('a host jump ends an insert count, and what it left behind was not entered', () => {
+  const editor = new Editor('one two');
+  editor.typeKeys('3ix');
+  editor.jumpTo(5);
+  editor.typeKeys('y<Esc>');
+  assert.equal(editor.text(), 'xone ytwo');
+
+  // A jump to before the session's text: what is typed there is what `<C-u>`
+  // takes.
+  const back = new Editor('one two');
+  back.typeKeys('wix');
+  back.jumpTo(1);
+  back.typeKeys('ab<C-u><Esc>');
+  assert.equal(back.text(), 'one xtwo');
+
+  // Jumping to where the caret already is moves nothing.
+  const still = new Editor('abc');
+  still.typeKeys('3ix');
+  still.jumpTo(1);
+  still.typeKeys('<Esc>');
+  assert.equal(still.text(), 'xxxabc');
+});
+
+test('replaying the edits of a counted insert rebuilds the buffer', () => {
+  for (const [text, script] of [
+    ['abc', '3ix<CR>é<Esc>u<C-r>'],
+    ['abc', '3Ox<Esc>u<C-r>'],
+    ['a\r\nb', '3o🇦🇺<Esc>u<C-r>'],
+    ['hello\nworld', 'j3iab<C-u><C-u><C-u><Esc>'],
+  ]) {
+    const editor = new Editor(text);
+    // What reaches the buffer, with its bytes: the effects carry only geometry.
+    /** @type {import('../src/buffer.js').Change[]} */
+    const changes = [];
+    const apply = editor.buffer.apply.bind(editor.buffer);
+    editor.buffer.apply = (change) => {
+      changes.push(change);
+      apply(change);
+    };
+    // Never read back from the buffer, so a byte that went wrong stays wrong.
+    let mirror = Buffer.from(text);
+    for (const k of keys(script)) {
+      changes.length = 0;
+      const edits = editor.handleKey(k).flatMap((effect) => (effect.type === 'edit' ? [effect.edit] : []));
+      assert.deepEqual(edits, changes.map((change) => change.edit), `${script} at ${k}`);
+      for (const { edit, removedBytes, insertedBytes } of changes) {
+        assert.deepEqual(mirror.subarray(edit.startByte, edit.oldEndByte), Buffer.from(removedBytes));
+        mirror = Buffer.concat([
+          mirror.subarray(0, edit.startByte),
+          insertedBytes,
+          mirror.subarray(edit.oldEndByte),
+        ]);
+      }
+      assert.equal(mirror.toString(), editor.text(), `${script} at ${k}`);
+    }
+  }
+});
+
+// The shared fixtures say what a refusal looks like; this says where it starts,
+// and that the limit is one for the keystroke. Rust has the same two tests.
+test('a keystroke may repeat sixteen mebibytes', () => {
+  const row = `${'x'.repeat(2 ** 20 - 1)}\n`;
+  for (const [script, copies] of /** @type {[string, number][]} */ ([
+    ['yy16p', 16],
+    ['yy17p', 0],
+    // A replay's copies come out of one limit, along with its keys.
+    ['yyqa4pqu3@a', 12],
+    ['yyqa4pqu5@a', 12],
+    // Doubling the buffer each time: 2 + 4 + 8 rows, then no more.
+    ['qaggyGGpq40@a', 15],
+  ])) {
+    const editor = new Editor(row);
+    editor.typeKeys(script);
+    assert.equal(editor.buffer.length / row.length - 1, copies, script);
+  }
+});
+
+// The extra copies of an insert are never a direct put: the first of them counts
+// too. A completion is how an insert session gets this large.
+test('the one extra copy of a count of two is limited', () => {
+  const limit = 2 ** 24;
+  for (const [script, size, copies] of /** @type {[string, number, number][]} */ ([
+    ['2i', limit, 2],
+    ['2i', limit + 1, 1],
+    ['2a', limit + 1, 1],
+    // The copy of an opened row has its newline as well.
+    ['2o', limit - 1, 2],
+    ['2o', limit, 1],
+  ])) {
+    const editor = new Editor('');
+    editor.typeKeys(script);
+    const opened = editor.buffer.length;
+    const at = editor.cursor;
+    editor.applyEdits([{ from: at, to: at, text: 'y'.repeat(size) }], { joinInsert: true });
+    const effects = editor.typeKeys('<Esc>');
+    assert.equal(editor.buffer.length, (size + opened) * copies, `${script} ${size}`);
+    assert.equal(effects.some((effect) => effect.type === 'bell'), copies === 1, `${script} ${size}`);
+  }
+  // One put typed directly is no repetition, whatever its size.
+  const editor = new Editor('y'.repeat(limit + 1));
+  editor.typeKeys('yyp');
+  assert.equal(editor.buffer.length, 2 * limit + 3);
+});
+
+// Shifting counts what every row gets, so many rows reach the limit with no count
+// on the width. A refusal leaves everything where it was. Rendered as tabs, the
+// megabyte a row gets is one byte here.
+test('a shift is limited by what all its rows get', () => {
+  for (const [script, shifted] of /** @type {[string, boolean][]} */ ([
+    ['16>>', true],
+    ['l17>>', false],
+    ['l>16G', true],
+    ['l>G', false],
+    ['Vj8>', true],
+    ['lVj9>', false],
+  ])) {
+    const editor = new Editor('ab\n'.repeat(16) + 'ab');
+    editor.setIndent({ shiftWidth: 2 ** 20, tabWidth: 2 ** 20, useTabs: true });
+    editor.typeKeys('ix<Esc>');
+    const before = editor.text();
+    const effects = editor.typeKeys(script);
+    assert.equal(editor.text() !== before, shifted, script);
+    assert.equal(effects.some((effect) => effect.type === 'bell'), !shifted, script);
+    if (shifted) continue;
+    assert.equal(editor.lastChange.join(''), 'ix<Esc>', script);
+    assert.equal(editor.cursorPoint().col, 1, script);
+    assert.equal(C.isVisual(editor.mode), script.includes('V'), script);
+  }
+});
+
+test('a macro that plays itself twice stops', () => {
+  // Two plays inside each play: 2^64 of them at the deepest nesting.
+  const editor = new Editor('ab\n');
+  editor.typeKeys('qaox<Esc>@a@aq@a');
+  // Seven keys a play, in an allowance of 131,072.
+  assert.equal(editor.buffer.rowCount, 18_728);
+  assert.equal(editor.mode, C.NORMAL);
 });

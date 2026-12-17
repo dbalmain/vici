@@ -135,6 +135,11 @@ fn retreat_char(buf: &Buffer, byte: usize) -> usize {
 fn boundaries(buf: &Buffer, row: usize) -> Vec<usize> {
     let range = buf.row_content_range(row);
     let text = buf.text_in(range.clone());
+    // No two ASCII characters share a grapheme, short of a CRLF, which a row's
+    // content never holds. Segmenting a long row is slow enough to notice.
+    if text.is_ascii() {
+        return (range.start..=range.end).collect();
+    }
     let mut out: Vec<usize> = text
         .grapheme_indices(true)
         .map(|(offset, _)| range.start + offset)
@@ -186,14 +191,24 @@ pub fn clamp(buf: &Buffer, byte: usize, bound: Bound) -> usize {
         .saturating_sub(1)]
 }
 
-fn next_grapheme(buf: &Buffer, byte: usize, bound: Bound) -> usize {
+fn graphemes_right(buf: &Buffer, byte: usize, count: usize, bound: Bound) -> usize {
     let row = buf.byte_to_point(byte).row;
-    byte_at_col(buf, row, grapheme_col(buf, byte) + 1, bound)
+    byte_at_col(
+        buf,
+        row,
+        grapheme_col(buf, byte).saturating_add(count),
+        bound,
+    )
 }
 
-fn prev_grapheme(buf: &Buffer, byte: usize, bound: Bound) -> usize {
+fn graphemes_left(buf: &Buffer, byte: usize, count: usize, bound: Bound) -> usize {
     let row = buf.byte_to_point(byte).row;
-    byte_at_col(buf, row, grapheme_col(buf, byte).saturating_sub(1), bound)
+    byte_at_col(
+        buf,
+        row,
+        grapheme_col(buf, byte).saturating_sub(count),
+        bound,
+    )
 }
 
 fn first_non_blank(buf: &Buffer, row: usize) -> usize {
@@ -580,24 +595,18 @@ fn search(
         return None;
     }
 
-    let mut landed = from;
-    for _ in 0..repeat {
-        landed = if backward {
-            matches
-                .iter()
-                .rev()
-                .copied()
-                .find(|&offset| offset < landed)
-                .unwrap_or_else(|| *matches.last().expect("matches is not empty"))
-        } else {
-            matches
-                .iter()
-                .copied()
-                .find(|&offset| offset > landed)
-                .unwrap_or(matches[0])
-        };
-    }
-    Some(landed)
+    // The first match is found from the cursor; the rest of the count walks the
+    // list, wrapping.
+    let count = matches.len();
+    let further = repeat.saturating_sub(1) % count;
+    let landed = if backward {
+        let first = matches.partition_point(|&offset| offset < from);
+        (first + count - 1 + count - further) % count
+    } else {
+        let first = matches.partition_point(|&offset| offset <= from);
+        (first + further) % count
+    };
+    Some(matches[landed])
 }
 
 fn literal_prefix(text: &str, pattern: &str, folded_pattern: Option<&str>) -> bool {
@@ -615,6 +624,20 @@ fn literal_prefix(text: &str, pattern: &str, folded_pattern: Option<&str>) -> bo
         }
     }
     false
+}
+
+/// `count` steps from `from`, stopping early at one that goes nowhere: a huge
+/// count costs no more than the text it can cross.
+fn steps(from: usize, count: usize, step: impl Fn(usize) -> usize) -> usize {
+    let mut pos = from;
+    for _ in 0..count {
+        let next = step(pos);
+        if next == pos {
+            break;
+        }
+        pos = next;
+    }
+    pos
 }
 
 /// Where `motion` lands, starting from `from`.
@@ -646,20 +669,8 @@ pub fn resolve(
     let rows = buf.len_rows();
 
     let target = match motion {
-        Motion::Left => {
-            let mut pos = from;
-            for _ in 0..repeat {
-                pos = prev_grapheme(buf, pos, bound);
-            }
-            pos
-        }
-        Motion::Right => {
-            let mut pos = from;
-            for _ in 0..repeat {
-                pos = next_grapheme(buf, pos, bound);
-            }
-            pos
-        }
+        Motion::Left => graphemes_left(buf, from, repeat, bound),
+        Motion::Right => graphemes_right(buf, from, repeat, bound),
         Motion::Down => {
             let target_row = (row + repeat).min(rows - 1);
             byte_at_col(buf, target_row, sticky, bound)
@@ -674,27 +685,9 @@ pub fn resolve(
             let target_row = (row + repeat - 1).min(rows - 1);
             byte_at_col(buf, target_row, STICKY_END, bound)
         }
-        Motion::WordForward { big } => {
-            let mut pos = from;
-            for _ in 0..repeat {
-                pos = word_forward(buf, pos, big);
-            }
-            pos
-        }
-        Motion::WordBackward { big } => {
-            let mut pos = from;
-            for _ in 0..repeat {
-                pos = word_backward(buf, pos, big);
-            }
-            pos
-        }
-        Motion::WordEnd { big } => {
-            let mut pos = from;
-            for _ in 0..repeat {
-                pos = word_end(buf, pos, big);
-            }
-            pos
-        }
+        Motion::WordForward { big } => steps(from, repeat, |pos| word_forward(buf, pos, big)),
+        Motion::WordBackward { big } => steps(from, repeat, |pos| word_backward(buf, pos, big)),
+        Motion::WordEnd { big } => steps(from, repeat, |pos| word_end(buf, pos, big)),
         Motion::Paragraph { backward } => paragraph(buf, from, backward, repeat, bound),
         Motion::Find(find) => find_in_row(buf, from, find, repeat, false)?,
         Motion::RepeatFind { reverse } => {

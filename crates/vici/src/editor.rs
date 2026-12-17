@@ -35,6 +35,17 @@ use crate::pending::{Pending, Resolution};
 /// How deep `.` and `@` may nest before the editor refuses, so a macro that plays
 /// itself terminates instead of overflowing the stack.
 const MAX_REPLAY_DEPTH: usize = 64;
+/// What one keystroke may repeat, in bytes of text. Past it, the command that
+/// would repeat more does nothing and rings the bell.
+///
+/// A count, or a macro that plays itself, can ask for more text than there is
+/// memory. Refusing beats making as many copies as fit, because nobody asked for
+/// that number either. The size is what the JavaScript side can hold in well
+/// under a gigabyte when the text is all line breaks, and both sides must agree.
+const MAX_REPEATED: usize = 16 << 20;
+/// What replaying one key costs of [`MAX_REPEATED`]. An undo entry and an effect
+/// take far more room than the character they insert.
+const REPLAYED_KEY_COST: usize = 128;
 /// Oldest jump entries are discarded once the list reaches this size.
 const MAX_JUMPS: usize = 100;
 /// Automatic marks occupy the slots after the lowercase user marks.
@@ -116,10 +127,9 @@ impl ApplyOptions {
 }
 
 /// Carry a caret-like position through `edit` so it stays on its character:
-/// an insertion exactly at it (`insertion`, the edit's start when it removed
-/// nothing) goes before it, unlike [`Edit::shift`].
-fn stay_on_char(edit: &Edit, insertion: Option<usize>, at: usize) -> usize {
-    if insertion == Some(at) {
+/// an insertion exactly at it goes before it, unlike [`Edit::shift`].
+fn stay_on_char(edit: &Edit, at: usize) -> usize {
+    if edit.start_byte == edit.old_end_byte && edit.start_byte == at {
         edit.new_end_byte
     } else {
         edit.shift(at)
@@ -136,6 +146,23 @@ fn end_after_edits(edits: &[TextEdit], order: &[usize], index: usize) -> usize {
         end = end + edit.text.len() - edit.range.len();
     }
     end
+}
+
+/// What an insert or replace session has to remember until it ends.
+#[derive(Debug, Clone, Copy)]
+struct InsertSession {
+    /// Where its text starts, carried through every edit. `start..cursor` is
+    /// what `<C-u>` deletes and what a count repeats.
+    start: usize,
+    /// How many copies of the text `<Esc>` leaves behind: the count of `3i`,
+    /// or 1 once the caret has moved somewhere the session did not type to.
+    copies: usize,
+    /// `o` and `O` put each copy on a row of its own.
+    rows: bool,
+    /// The column `<Up>` and `<Down>` aim for instead of the caret's. In vi a
+    /// counted insert leaves the remembered column where it was before the
+    /// command, until the caret first moves; then it is the one reached. `None` without a count.
+    column: Option<usize>,
 }
 
 /// A vi-like editor over a [`Document`].
@@ -176,8 +203,15 @@ pub struct Editor {
     recording: Option<(char, Vec<Key>)>,
     macros: BTreeMap<char, Vec<Key>>,
     replay_depth: usize,
+    /// The command being run asked for more than [`MAX_REPEATED`] and did
+    /// nothing, so `.` must not remember it either.
+    refused: bool,
+    /// What is left of [`MAX_REPEATED`] for the keystroke being handled.
+    allowance: usize,
     /// True while an insert session's undo group is open.
     insert_group: bool,
+    /// `Some` exactly while in insert or replace mode.
+    session: Option<InsertSession>,
 }
 
 impl Default for Editor {
@@ -223,7 +257,10 @@ impl Editor {
             recording: None,
             macros: BTreeMap::new(),
             replay_depth: 0,
+            refused: false,
+            allowance: MAX_REPEATED,
             insert_group: false,
+            session: None,
         }
     }
 
@@ -304,7 +341,9 @@ impl Editor {
     /// boundary, so byte-oriented hosts cannot leave the caret mid-character.
     pub fn jump_to(&mut self, offset: usize) {
         self.push_jump();
+        let before = self.cursor;
         self.place_cursor(offset);
+        self.note_session_move(before);
     }
 
     #[must_use]
@@ -406,6 +445,10 @@ impl Editor {
             script.push(key);
         }
 
+        if self.replay_depth == 0 {
+            self.allowance = MAX_REPEATED;
+        }
+
         match self.pending.feed(key, self.mode, &self.keymap) {
             Resolution::Pending | Resolution::Cancelled { .. } => Vec::new(),
             Resolution::Rejected { .. } => vec![Effect::Bell],
@@ -415,7 +458,11 @@ impl Editor {
                 keys: consumed,
             } => {
                 let was_visual = self.mode.is_visual();
+                self.refused = false;
                 let effects = self.run(command.clone(), count);
+                if self.refused {
+                    return effects;
+                }
                 // Everything typed since the selection opened, so that `.` can
                 // replay the shape and not just the operator. The operator's own
                 // key is not among them: by the time it runs, visual mode is over.
@@ -448,7 +495,12 @@ impl Editor {
     }
 
     /// Replace the whole buffer, resetting cursor and history-independent state.
+    ///
+    /// This is an undo step of its own. An open insert session ends here: what
+    /// it typed is the step before, and `.` still repeats the change before it.
     pub fn set_text(&mut self, text: &str) -> Edit {
+        self.close_insert_group();
+        self.change_keys = None;
         let edit = self.doc.replace(0..self.buffer().len_bytes(), text);
         self.cursor = 0;
         self.sticky = 0;
@@ -458,6 +510,7 @@ impl Editor {
         self.jumps.clear();
         self.jump_at = 0;
         self.marks = [None; MARK_COUNT];
+        self.session = None;
         edit
     }
 
@@ -486,6 +539,8 @@ impl Editor {
     /// During an insert session the edits still get their own undo step, so the
     /// typing before and after them undo separately, unless
     /// [`ApplyOptions::join_insert`] asks for them to belong to the session.
+    /// Edits with their own step also end a pending insert count (the `3` of
+    /// `3ix`), whose copies could no longer undo along with the typing.
     ///
     /// Returns one [`Effect::Edit`] per changed edit, applied last to first, so
     /// each is in the coordinates of the buffer it was applied to.
@@ -517,12 +572,15 @@ impl Editor {
         let mut effects = Vec::new();
         if changes.is_empty() {
             if let Some(at) = placed {
-                self.place_cursor(at);
+                self.place_session_cursor(at, self.cursor);
             }
             return Ok(effects);
         }
         let split = self.insert_group && !options.join_insert;
         if split {
+            // The count's copies have to undo with the text they copy, and this
+            // is about to put that text in a step of its own.
+            self.drop_copies();
             self.close_insert_group();
         }
         let before = motion::grapheme_col(self.buffer(), self.cursor);
@@ -533,15 +591,11 @@ impl Editor {
             let Some(&Effect::Edit(applied)) = effects.last() else {
                 continue;
             };
-            let insertion = range.is_empty().then_some(range.start);
-            cursor = stay_on_char(&applied, insertion, cursor);
-            self.anchor = self
-                .anchor
-                .map(|anchor| stay_on_char(&applied, insertion, anchor));
+            cursor = stay_on_char(&applied, cursor);
         }
         self.remember_change(&effects);
         if let Some(at) = placed {
-            self.place_cursor(at);
+            self.place_session_cursor(at, cursor);
         } else {
             self.carry_cursor(cursor, before);
         }
@@ -642,6 +696,32 @@ impl Editor {
         }
     }
 
+    /// Whether `times` copies of `size` bytes fit in what is left of
+    /// [`MAX_REPEATED`], which they then use up. Everything that multiplies text
+    /// or replays keys has to ask here before it does either.
+    fn may_repeat(&mut self, size: usize, times: usize) -> bool {
+        match self.allowance.checked_sub(size.saturating_mul(times)) {
+            Some(left) => {
+                self.allowance = left;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Turn down a command that asked for too much, before it changed anything.
+    fn refuse(&mut self, effects: &mut Vec<Effect>) {
+        self.refused = true;
+        effects.push(Effect::Bell);
+    }
+
+    /// [`Self::may_repeat`] for a command whose count of one is no repetition: a
+    /// `p` typed directly puts back what was yanked, however large. Inside a
+    /// replay even one counts, or a macro could double a register without end.
+    fn may_run(&mut self, size: usize, times: usize) -> bool {
+        (times <= 1 && self.replay_depth == 0) || self.may_repeat(size, times)
+    }
+
     fn edit(&mut self, range: Range<usize>, text: &str, effects: &mut Vec<Effect>) {
         if range.is_empty() && text.is_empty() {
             return;
@@ -703,13 +783,18 @@ impl Editor {
                 // A submitted pattern becomes the last search even when it has
                 // no match; `n` then repeats that same failed search, as vi does.
                 self.remember_search(&target);
+                let vertical = matches!(target, Motion::Up | Motion::Down);
+                let column = self
+                    .session
+                    .and_then(|session| session.column)
+                    .filter(|_| vertical);
                 let bound = self.bound();
                 match motion::resolve(
                     self.buffer(),
                     self.cursor,
                     target.clone(),
                     count,
-                    self.sticky,
+                    column.unwrap_or(self.sticky),
                     self.last_find,
                     self.last_search
                         .as_ref()
@@ -718,12 +803,27 @@ impl Editor {
                     bound,
                 ) {
                     Some(landed) => {
-                        if landed != self.cursor && pushes_jump(&target) {
+                        let before = self.cursor;
+                        let row = |byte| self.buffer().byte_to_point(byte).row;
+                        // With no row to go to the caret stays, even if it is
+                        // not at the column aimed for.
+                        let landed = if vertical && row(landed) == row(before) {
+                            before
+                        } else {
+                            landed
+                        };
+                        if landed != before && pushes_jump(&target) {
                             self.push_jump();
                         }
                         self.cursor = landed;
+                        self.note_session_move(before);
                         self.remember_find(&target);
-                        self.update_sticky(&target);
+                        if column.is_some() {
+                            // Where that column led is the one to keep.
+                            self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+                        } else {
+                            self.update_sticky(&target);
+                        }
                     }
                     None => effects.push(Effect::Bell),
                 }
@@ -767,11 +867,12 @@ impl Editor {
                 }
             }
 
-            Command::EnterInsert(at) => self.enter_insert(at, &mut effects),
+            Command::EnterInsert(at) => self.enter_insert(at, repeat, &mut effects),
 
             Command::EnterReplace => {
                 self.open_insert_group();
                 self.set_mode(Mode::Replace, &mut effects);
+                self.open_session(1, false, None);
             }
 
             Command::EnterVisual(kind) => {
@@ -783,31 +884,11 @@ impl Editor {
                 }
             }
 
-            Command::EnterNormal => {
-                let leaving_insert = matches!(self.mode, Mode::Insert | Mode::Replace);
-                self.close_insert_group();
-                if leaving_insert {
-                    // vi's insert cursor sits *between* characters, so leaving puts
-                    // it on the character to the left. This has to happen before
-                    // the mode switch: `set_mode` clamps to `OnChar`, and doing
-                    // both would move the cursor twice.
-                    self.cursor = self.step(self.cursor, Motion::Left, 1, Bound::PastEnd);
-                    self.set_mark('^', self.cursor);
-                }
-                if self.mode.is_visual() {
-                    self.leave_visual(true, &mut effects);
-                } else {
-                    self.anchor = None;
-                    self.set_mode(Mode::Normal, &mut effects);
-                }
-                if leaving_insert {
-                    // The cursor moved, so the column `j`/`k` aim for has to follow
-                    // it. Insert advances the sticky column with every character
-                    // typed; leaving it stale here lands the next `j` one column to
-                    // the right of where the cursor visibly is.
-                    self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
-                }
-            }
+            Command::EnterNormal => self.leave_mode(true, &mut effects),
+
+            // The interrupt stops the copies being made, not the count from
+            // being part of the change: `.` and a macro still make them all.
+            Command::AbortInsert => self.leave_mode(self.replay_depth > 0, &mut effects),
 
             Command::DeleteChar { before } => {
                 let range = if before {
@@ -831,6 +912,8 @@ impl Editor {
                 let end = self.step(self.cursor, Motion::Right, repeat, Bound::PastEnd);
                 if end == self.cursor {
                     effects.push(Effect::Bell);
+                } else if !self.may_repeat(ch.len_utf8(), repeat) {
+                    self.refuse(&mut effects);
                 } else {
                     let replacement: String = core::iter::repeat_n(ch, repeat).collect();
                     self.edit(self.cursor..end, &replacement, &mut effects);
@@ -1005,6 +1088,30 @@ impl Editor {
                     self.edit(start..self.cursor, "", &mut effects);
                     self.cursor = start;
                     self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+                }
+            }
+
+            Command::DeleteLineBack => {
+                let point = self.cursor_point();
+                let start = if point.col == 0 {
+                    self.prev_position()
+                } else {
+                    let row_start = self.buffer().row_range(point.row).start;
+                    match self.session {
+                        Some(InsertSession { start, .. })
+                            if start >= row_start && start < self.cursor =>
+                        {
+                            start
+                        }
+                        // Nothing entered on this row, so all of it goes.
+                        _ => row_start,
+                    }
+                };
+                if start == self.cursor {
+                    effects.push(Effect::Bell);
+                } else {
+                    self.edit(start..self.cursor, "", &mut effects);
+                    self.place_cursor(start);
                 }
             }
         }
@@ -1183,6 +1290,10 @@ impl Editor {
     fn place_cursor(&mut self, byte: usize) {
         self.cursor = motion::clamp(self.buffer(), byte, self.bound());
         self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+        if let Some(session) = &mut self.session {
+            // `start..cursor` is always a range.
+            session.start = session.start.min(self.cursor);
+        }
     }
 
     fn update_sticky(&mut self, motion: &Motion) {
@@ -1252,6 +1363,16 @@ impl Editor {
         }
         for mark in self.marks.iter_mut().flatten() {
             *mark = edit.shift(*mark);
+        }
+        // Some commands (`X`, `p`, `r`) edit and stay in visual mode.
+        self.anchor = self.anchor.map(|anchor| stay_on_char(edit, anchor));
+        if let Some(session) = &mut self.session {
+            // `<BS>`, say, went back past where the session started: what is
+            // left is no longer only what was typed.
+            if edit.start_byte < session.start && edit.old_end_byte >= session.start {
+                session.copies = 1;
+            }
+            session.start = edit.shift(session.start);
         }
     }
 
@@ -1391,6 +1512,14 @@ impl Editor {
         amount: usize,
         effects: &mut Vec<Effect>,
     ) {
+        if let (Operator::ShiftRight, Span::Lines(rows)) = (operator, &span) {
+            // What every row would get; a row that is empty gets nothing.
+            let width = self.indent.shift_width.saturating_mul(rows.clone().count());
+            if !self.may_repeat(width, amount) {
+                self.refuse(effects);
+                return;
+            }
+        }
         let was_visual = self.mode.is_visual();
         if was_visual {
             self.remember_visual_selection();
@@ -1459,6 +1588,7 @@ impl Editor {
                 self.cursor = start;
                 self.open_insert_group();
                 self.set_mode(Mode::Insert, effects);
+                self.open_session(1, false, None);
             }
         }
 
@@ -1533,7 +1663,8 @@ impl Editor {
 
     // -- insert ----------------------------------------------------------
 
-    fn enter_insert(&mut self, at: InsertAt, effects: &mut Vec<Effect>) {
+    fn enter_insert(&mut self, at: InsertAt, repeat: usize, effects: &mut Vec<Effect>) {
+        let column = (repeat > 1).then_some(self.sticky);
         self.open_insert_group();
         match at {
             InsertAt::Cursor => {}
@@ -1559,6 +1690,103 @@ impl Editor {
         }
         self.set_mode(Mode::Insert, effects);
         self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+        self.open_session(
+            repeat,
+            matches!(at, InsertAt::RowBelow | InsertAt::RowAbove),
+            column,
+        );
+    }
+
+    /// Return to normal mode, making a counted insert's other copies first if
+    /// `copy` says so.
+    fn leave_mode(&mut self, copy: bool, effects: &mut Vec<Effect>) {
+        let leaving_insert = matches!(self.mode, Mode::Insert | Mode::Replace);
+        if let Some(session) = self.session.take()
+            && copy
+            && session.copies > 1
+        {
+            let mut text = self.buffer().text_in(session.start..self.cursor);
+            if session.rows {
+                text.insert(0, '\n');
+            }
+            let copies = session.copies - 1;
+            if self.may_repeat(text.len(), copies) {
+                // One edit, inside the session's undo group.
+                let text = text.repeat(copies);
+                self.edit(self.cursor..self.cursor, &text, effects);
+                self.cursor += text.len();
+            } else {
+                effects.push(Effect::Bell);
+            }
+        }
+        self.close_insert_group();
+        if leaving_insert {
+            // vi's insert cursor sits *between* characters, so leaving puts
+            // it on the character to the left. This has to happen before
+            // the mode switch: `set_mode` clamps to `OnChar`, and doing
+            // both would move the cursor twice.
+            self.cursor = self.step(self.cursor, Motion::Left, 1, Bound::PastEnd);
+            self.set_mark('^', self.cursor);
+        }
+        if self.mode.is_visual() {
+            self.leave_visual(true, effects);
+        } else {
+            self.anchor = None;
+            self.set_mode(Mode::Normal, effects);
+        }
+        if leaving_insert {
+            // The cursor moved, so the column `j`/`k` aim for has to follow
+            // it. Insert advances the sticky column with every character
+            // typed; leaving it stale here lands the next `j` one column to
+            // the right of where the cursor visibly is.
+            self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+        }
+    }
+
+    /// Start a session at the caret, whose text ends up there `copies` times.
+    fn open_session(&mut self, copies: usize, rows: bool, column: Option<usize>) {
+        self.session = Some(InsertSession {
+            start: self.cursor,
+            copies,
+            rows,
+            column,
+        });
+    }
+
+    /// The count no longer applies, nor does what it did to the column.
+    fn drop_copies(&mut self) {
+        if let Some(session) = &mut self.session {
+            session.copies = 1;
+            session.column = None;
+        }
+    }
+
+    /// The caret moved from `before` without typing. As in vi that ends the
+    /// count. The session starts again from here if nothing lay between its
+    /// start and the caret, or if the caret left the row; otherwise what was
+    /// typed still counts as entered.
+    fn note_session_move(&mut self, before: usize) {
+        let Some(InsertSession { start, .. }) = self.session else {
+            return;
+        };
+        if self.cursor == before {
+            return;
+        }
+        self.drop_copies();
+        let row = |byte| self.buffer().byte_to_point(byte).row;
+        if start == before || row(self.cursor) != row(start) {
+            self.open_session(1, false, None);
+        }
+    }
+
+    /// Put the caret where the host asked. Anywhere but `carried`, where the
+    /// edits alone would have left it, `start..cursor` may hold text nobody
+    /// typed, so a count must not copy it.
+    fn place_session_cursor(&mut self, at: usize, carried: usize) {
+        self.place_cursor(at);
+        if self.cursor != carried {
+            self.drop_copies();
+        }
     }
 
     /// Open the undo group that spans a whole insert session.
@@ -1742,8 +1970,13 @@ impl Editor {
     }
 
     fn put(&mut self, before: bool, repeat: usize, effects: &mut Vec<Effect>) {
-        if self.register.text.is_empty() {
+        let size = self.register.text.len();
+        if size == 0 {
             effects.push(Effect::Bell);
+            return;
+        }
+        if !self.may_run(size, repeat) {
+            self.refuse(effects);
             return;
         }
         let text = self.register.text.repeat(repeat);
@@ -1794,17 +2027,21 @@ impl Editor {
     // -- replay ----------------------------------------------------------
 
     fn replay(&mut self, script: &[Key], times: usize) -> Vec<Effect> {
-        if self.replay_depth >= MAX_REPLAY_DEPTH {
-            return vec![Effect::Bell];
+        let mut effects = Vec::new();
+        let cost = script.len().saturating_mul(REPLAYED_KEY_COST);
+        if self.replay_depth >= MAX_REPLAY_DEPTH || !self.may_run(cost, times) {
+            self.refuse(&mut effects);
+            return effects;
         }
         self.replay_depth += 1;
-        let mut effects = Vec::new();
         for _ in 0..times {
             for key in script {
                 effects.extend(self.handle_key(*key));
             }
         }
         self.replay_depth -= 1;
+        // A replayed command's refusal is its own, not that of the replay.
+        self.refused = false;
         effects
     }
 
@@ -1841,7 +2078,7 @@ impl Editor {
                 self.change_keys = Some(script);
                 self.change_edit = edit;
             }
-            Command::EnterNormal => {
+            Command::EnterNormal | Command::AbortInsert => {
                 if let Some(script) = self.change_keys.take() {
                     self.last_change = script;
                     self.last_change_edit = self.change_edit;
@@ -1957,7 +2194,133 @@ fn swap_case(ch: char) -> char {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::key::{KeyCode, Mods};
     use crate::keymap::{Binding, Layer};
+
+    /// The shared fixtures say what a refusal looks like; this says where it
+    /// starts, and that the limit is one for the keystroke.
+    #[test]
+    fn a_keystroke_may_repeat_sixteen_mebibytes() {
+        let row = format!("{}\n", "x".repeat((1 << 20) - 1));
+        for (script, copies) in [
+            ("yy16p", 16),
+            ("yy17p", 0),
+            // A replay's copies come out of one limit, along with its keys.
+            ("yyqa4pqu3@a", 12),
+            ("yyqa4pqu5@a", 12),
+            // Doubling the buffer each time: 2 + 4 + 8 rows, then no more.
+            ("qaggyGGpq40@a", 15),
+        ] {
+            let mut editor = Editor::from_text(&row);
+            editor.type_keys(script).expect("valid test keys");
+            let rows = editor.buffer().len_bytes() / row.len();
+            assert_eq!(rows - 1, copies, "{script}");
+        }
+    }
+
+    /// The extra copies of an insert are never a direct put: the first of them
+    /// counts too. A completion is how an insert session gets this large.
+    #[test]
+    fn the_one_extra_copy_of_a_count_of_two_is_limited() {
+        let rows = format!("{}\n", "x".repeat((1 << 20) - 1)).repeat(16);
+        let over = format!("{rows}y");
+        let under = &rows[1..];
+        for (script, pasted, copies) in [
+            ("2i", rows.as_str(), 2),
+            ("2i", &over, 1),
+            ("2a", &over, 1),
+            // The copy of an opened row has its newline as well.
+            ("2o", under, 2),
+            ("2o", &rows, 1),
+        ] {
+            let mut editor = Editor::new();
+            editor.type_keys(script).expect("valid");
+            let opened = editor.buffer().len_bytes();
+            let at = editor.cursor();
+            editor
+                .apply_edits(
+                    &[TextEdit::new(at..at, pasted)],
+                    ApplyOptions::default().join_insert(),
+                )
+                .expect("a valid edit");
+            let effects = editor.type_keys("<Esc>").expect("valid");
+            let size = pasted.len();
+            assert_eq!(
+                editor.buffer().len_bytes(),
+                (size + opened) * copies,
+                "{script} {size}"
+            );
+            assert_eq!(
+                effects.contains(&Effect::Bell),
+                copies == 1,
+                "{script} {size}"
+            );
+        }
+        // One put typed directly is no repetition, whatever its size.
+        let mut editor = Editor::from_text(&over);
+        editor.type_keys("yGP").expect("valid");
+        assert_eq!(editor.buffer().len_bytes(), 2 * over.len() + 1);
+    }
+
+    /// A host builds keys from what the platform reports, and some report SHIFT
+    /// with a character.
+    #[test]
+    fn ctrl_shift_bracket_leaves_insert_mode() {
+        for mods in [Mods::CTRL, Mods::CTRL | Mods::SHIFT] {
+            let mut editor = Editor::from_text("login");
+            editor.type_keys("2i#").expect("valid");
+            editor.handle_key(Key::new(KeyCode::Char('['), mods));
+            assert_eq!(editor.buffer().to_string(), "##login", "{mods:?}");
+            assert_eq!(editor.mode(), Mode::Normal, "{mods:?}");
+        }
+    }
+
+    /// Shifting counts what every row gets, so many rows reach the limit with no
+    /// count on the width. A refusal leaves everything where it was. Rendered as
+    /// tabs, the megabyte a row gets is one byte here.
+    #[test]
+    fn a_shift_is_limited_by_what_all_its_rows_get() {
+        for (script, shifted) in [
+            ("16>>", true),
+            ("l17>>", false),
+            ("l>16G", true),
+            ("l>G", false),
+            ("Vj8>", true),
+            ("lVj9>", false),
+        ] {
+            let mut editor = Editor::from_text(&format!("{}ab", "ab\n".repeat(16)));
+            editor.set_indent(Indent {
+                shift_width: 1 << 20,
+                tab_width: 1 << 20,
+                use_tabs: true,
+            });
+            editor.type_keys("ix<Esc>").expect("valid");
+            let before = editor.buffer().to_string();
+            let effects = editor.type_keys(script).expect("valid");
+            assert_eq!(editor.buffer().to_string() != before, shifted, "{script}");
+            assert_eq!(effects.contains(&Effect::Bell), !shifted, "{script}");
+            if shifted {
+                continue;
+            }
+            assert_eq!(
+                editor.last_change(),
+                keys("ix<Esc>").expect("valid"),
+                "{script}"
+            );
+            assert_eq!(editor.cursor_point().col, 1, "{script}");
+            assert_eq!(editor.mode().is_visual(), script.contains('V'), "{script}");
+        }
+    }
+
+    #[test]
+    fn a_macro_that_plays_itself_twice_stops() {
+        // Two plays inside each play: 2^64 of them at the deepest nesting.
+        let mut editor = Editor::from_text("ab\n");
+        editor.type_keys("qaox<Esc>@a@aq@a").expect("valid");
+        // Seven keys a play, in an allowance of 131,072.
+        assert_eq!(editor.buffer().len_rows(), 18_728);
+        assert_eq!(editor.mode(), Mode::Normal);
+    }
 
     #[test]
     fn a_rebound_key_changes_behaviour_end_to_end() {
@@ -1971,6 +2334,60 @@ mod tests {
         editor.type_keys("gg").expect("valid test keys");
         editor.type_keys("dk").expect("valid test keys");
         assert_eq!(editor.buffer().to_string(), "three");
+    }
+
+    #[test]
+    fn a_host_jump_ends_an_insert_count() {
+        let mut editor = Editor::from_text("one two");
+        editor.type_keys("3ix").expect("valid keys");
+        editor.jump_to(5);
+        editor.type_keys("y<Esc>").expect("valid keys");
+        assert_eq!(editor.buffer().to_string(), "xone ytwo");
+
+        // A jump to before the session's text: what is typed there is what
+        // `<C-u>` takes.
+        let mut back = Editor::from_text("one two");
+        back.type_keys("wix").expect("valid keys");
+        back.jump_to(1);
+        back.type_keys("ab<C-u><Esc>").expect("valid keys");
+        assert_eq!(back.buffer().to_string(), "one xtwo");
+
+        // Jumping to where the caret already is moves nothing.
+        let mut still = Editor::from_text("abc");
+        still.type_keys("3ix").expect("valid keys");
+        still.jump_to(1);
+        still.type_keys("<Esc>").expect("valid keys");
+        assert_eq!(still.buffer().to_string(), "xxxabc");
+    }
+
+    #[test]
+    fn set_text_ends_an_open_insert_session() {
+        // (keys before, keys after, text then, what `.` repeats)
+        for (before, after, text, change) in [
+            ("i", "ix<Esc>u", "new", "ix<Esc>"),
+            ("iab", "u", "abone a b c", ""),
+            ("iab", "uu", "one a b c", ""),
+            ("iab", "xu", "new", "x"),
+            ("iab", "x.", "w", "x"),
+            ("Rab", "xu", "new", "x"),
+            ("cwab", "xu", "new", "x"),
+            // The count and the unfinished change go with the session.
+            ("x3iab", "<Esc>", "new", "x"),
+            ("x3iab", "iy<Esc>", "ynew", "iy<Esc>"),
+        ] {
+            let mut editor = Editor::from_text("one a b c");
+            editor.type_keys(before).expect("valid keys");
+            editor.set_text("new");
+            assert_eq!(editor.mode(), Mode::Normal);
+            assert_eq!(editor.mark('^'), None);
+            editor.type_keys(after).expect("valid keys");
+            assert_eq!(editor.buffer().to_string(), text, "{before} {after}");
+            assert_eq!(
+                editor.last_change(),
+                keys(change).expect("valid keys"),
+                "{before} {after}"
+            );
+        }
     }
 
     #[test]

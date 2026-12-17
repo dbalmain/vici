@@ -18,6 +18,9 @@ use crate::key::{Key, KeyCode};
 use crate::keymap::{Binding, Keymap, Layer, Walk};
 use crate::motion::Find;
 
+/// The largest count a command is given, which is vim's.
+const MAX_COUNT: usize = 999_999_999;
+
 /// What feeding one key produced.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Resolution {
@@ -361,7 +364,10 @@ impl Pending {
     fn count(&self) -> Option<usize> {
         match (self.count_before, self.count_after) {
             (None, None) => None,
-            (before, after) => Some(before.unwrap_or(1).saturating_mul(after.unwrap_or(1))),
+            (before, after) => {
+                let product = before.unwrap_or(1).saturating_mul(after.unwrap_or(1));
+                Some(product.min(MAX_COUNT))
+            }
         }
     }
 

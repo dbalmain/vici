@@ -78,12 +78,14 @@ function bracketed(name) {
     if (base >= 'a' && base <= 'z') base = base.toUpperCase();
     shift = false;
   }
-  // Ctrl and `i` is the byte a terminal sends for Tab, so no terminal host can
-  // tell them apart. Folding them into one key here is what vi does (`:map
-  // <C-i>` prints `<Tab>`), and it is what lets one binding answer a terminal's
-  // Tab and a browser's real Ctrl+I alike. Any further modifier keeps the pair
-  // distinct, since then the terminal is not sending a bare 0x09 either.
+  // Ctrl and `i` is the byte a terminal sends for Tab, and Ctrl and `[` is the
+  // byte it sends for Esc, so no terminal host can tell either pair apart.
+  // Folding them into one key here is what vi does (`:map <C-i>` prints `<Tab>`
+  // and `<C-[>` is `<Esc>` everywhere), and it lets one binding answer a
+  // terminal and a browser alike. Any further modifier keeps the pair distinct,
+  // since then the terminal is not sending a bare control byte either.
   if (ctrl && !alt && !shift && (base === 'i' || base === 'I')) return '<Tab>';
+  if (ctrl && !alt && !shift && base === '[') return '<Esc>';
   if (!ctrl && !alt && !shift) return special ? code : (BARE[base] ?? base);
   const named = special ? base : (base === ' ' ? 'Space' : base === '<' ? 'lt' : base);
   return `<${ctrl ? 'C-' : ''}${alt ? 'M-' : ''}${shift ? 'S-' : ''}${named}>`;

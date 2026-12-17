@@ -22,6 +22,9 @@ export const COMMAND = 1;
 export const REJECTED = 2;
 export const CANCELLED = 3;
 
+/** The largest count a command is given, which is vim's. */
+const MAX_COUNT = 999_999_999;
+
 /** @typedef {import('./keys.js').Key} Key */
 /** @typedef {{ r: number, command?: any, count?: number | null, keys?: Key[] }} Resolution */
 
@@ -306,7 +309,7 @@ export class Pending {
    */
   #count() {
     if (this.countBefore === null && this.countAfter === null) return null;
-    return (this.countBefore ?? 1) * (this.countAfter ?? 1);
+    return Math.min((this.countBefore ?? 1) * (this.countAfter ?? 1), MAX_COUNT);
   }
 
   /**

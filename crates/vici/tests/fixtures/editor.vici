@@ -2108,3 +2108,544 @@ case diff-replaces-changed-rows-only
 text a\nb\nc\nd
 keys G
 diff a\nB\nc\nd\ne
+---
+# Insert-mode keys (<C-[>, <C-h>, <C-u>) and insert counts
+case insert-ctrl-bracket-leaves
+text login
+keys i#<C-[>
+---
+case replace-ctrl-bracket-leaves
+text abcdef
+keys RXY<C-[>
+---
+case visual-ctrl-bracket-cancels
+text hello world
+keys vll<C-[>
+---
+case pending-ctrl-bracket-cancels
+text hello world
+keys d<C-[>l
+---
+case search-ctrl-bracket-cancels
+text hello world
+keys /wor<C-[>l
+---
+case counted-insert-ctrl-bracket-repeats
+text abc
+keys 3ix<C-[>
+---
+case insert-ctrl-h-deletes-back
+text
+keys iab<C-h>c<Esc>
+---
+case insert-ctrl-h-row-boundary
+text ab\ncd
+keys ji<C-h><Esc>
+---
+case insert-ctrl-h-multibyte
+text café
+keys A<C-h><Esc>
+---
+case replace-ctrl-h-deletes-back
+text abcdef
+keys RXY<C-h>Z<Esc>
+---
+case insert-ctrl-h-at-buffer-start-rings
+text ab
+keys i<C-h><Esc>
+---
+case insert-ctrl-u-deletes-entered-text-on-line
+text hello world
+keys wiab<C-u><Esc>
+---
+case insert-ctrl-u-twice-deletes-to-line-start
+text hello world
+keys wiab<C-u><C-u><Esc>
+---
+case insert-ctrl-u-when-nothing-entered-deletes-to-line-start
+text hello world
+keys wi<C-u><Esc>
+---
+case insert-ctrl-u-at-col-zero-joins-previous-row
+text hello\nworld
+keys ji<C-u><Esc>
+---
+case insert-ctrl-u-at-col-zero-crlf-joins
+text hello\r\nworld
+keys ji<C-u><Esc>
+---
+case insert-ctrl-u-at-buffer-start-rings
+text hello
+keys i<C-u><Esc>
+---
+case insert-ctrl-u-after-newline-stops-at-row-start
+text hello
+keys ia<CR>bc<C-u><Esc>
+---
+case insert-ctrl-u-after-newline-twice-joins
+text hello
+keys ia<CR>bc<C-u><C-u><Esc>
+---
+case insert-ctrl-u-after-left-inside-typed
+text hello world
+keys wiabc<Left><C-u><Esc>
+---
+case insert-ctrl-u-after-left-before-start-and-type
+text hello world
+keys wi<Left><Left>ab<C-u><Esc>
+---
+case insert-ctrl-u-multibyte-entered
+text café monde
+keys wi日語<C-u><Esc>
+---
+case insert-ctrl-u-multibyte-nothing-entered
+text café monde
+keys wi<C-u><Esc>
+---
+case replace-ctrl-u
+text hello world
+keys wRab<C-u><Esc>
+---
+case count-insert-before
+text abc
+keys 3i#<Esc>
+---
+case count-insert-after
+text # start
+keys $3a!<Esc>
+---
+case count-insert-first-nonblank
+text   abc
+keys $3Ix<Esc>
+---
+case count-insert-end-of-row
+text abc
+keys 3Ax<Esc>
+---
+case count-open-below
+text abc
+keys 3ox<Esc>
+---
+case count-open-above
+text abc
+keys 3Ox<Esc>
+---
+case count-insert-undo-one-step
+text abc
+keys 3i#<Esc>u
+---
+case count-insert-redo-one-step
+text abc
+keys 3i#<Esc>u<C-r>
+---
+case count-open-below-undo-one-step
+text abc
+keys 3ox<Esc>u
+---
+case count-open-above-undo-one-step
+text abc
+keys 3Ox<Esc>u
+---
+case count-insert-dot-repeats-with-count
+text abc
+keys 3ix<Esc>$.
+---
+case count-insert-counted-dot-replays-whole-command
+text abc
+keys 3ix<Esc>$2.
+---
+case count-open-below-dot-repeats
+text abc
+keys 3ox<Esc>.
+---
+case count-open-above-dot-repeats
+text abc
+keys 3Ox<Esc>.
+---
+case count-insert-with-newline
+text abc
+keys 3ix<CR>y<Esc>
+---
+case count-open-below-with-newline
+text abc
+keys 3ox<CR>y<Esc>
+---
+case count-open-above-with-newline
+text abc
+keys 3Ox<CR>y<Esc>
+---
+case count-insert-with-backspace
+text abc
+keys 3iab<BS>c<Esc>
+---
+case count-insert-with-ctrl-h
+text abc
+keys 3iab<C-h>c<Esc>
+---
+case count-insert-backspace-before-start-drops-repeat
+text hello world
+keys w3i<BS>x<Esc>
+---
+case count-insert-with-ctrl-w
+text abc
+keys 3ione two<C-w>three<Esc>
+---
+case count-insert-ctrl-w-before-start-drops-repeat
+text hello world
+keys w3i<C-w>x<Esc>
+---
+case count-insert-with-ctrl-u
+text abc
+keys 3ifoo<C-u>bar<Esc>
+---
+case count-insert-ctrl-u-before-start-drops-repeat
+text hello world
+keys w3i<C-u>x<Esc>
+---
+case count-insert-arrow-move-drops-repeat
+text abc
+keys 3iab<Left>c<Esc>
+---
+case count-insert-arrow-roundtrip-drops-repeat
+text abc
+keys 3ia<Right><Left>b<Esc>
+---
+case count-insert-arrow-noop-keeps-repeat
+text abc
+keys 3i<Left>x<Esc>
+---
+case count-insert-empty
+text abc
+keys 3i<Esc>
+---
+case count-insert-after-empty
+text abc
+keys 3a<Esc>
+---
+case count-open-below-empty
+text abc
+keys 3o<Esc>
+---
+case count-open-above-empty
+text abc
+keys 3O<Esc>
+---
+case count-insert-ctrl-c-does-not-repeat
+text abc
+keys 3ix<C-c>
+---
+case count-open-below-ctrl-c-does-not-repeat
+text abc
+keys 3ox<C-c>
+---
+case count-open-above-ctrl-c-does-not-repeat
+text abc
+keys 3Ox<C-c>
+---
+case count-insert-multibyte
+text café
+keys 3ié<Esc>
+---
+case count-insert-grapheme-emoji
+text a
+keys 3i🇦🇺<Esc>
+---
+case count-insert-caret-mark
+text abc
+keys 3ix<Esc>0`^
+---
+case count-insert-ctrl-c-dot-repeats-with-count
+text abc
+keys 3ix<C-c>$.
+---
+case count-insert-ctrl-c-in-a-macro-repeats
+text abc
+keys qa3ix<C-c>q$@a
+---
+case count-insert-dot-undoes-in-one-step
+text abc
+keys 3ix<Esc>$.u
+---
+case count-insert-in-a-macro
+text abc
+keys qa2ix<Esc>q$2@a
+---
+case count-open-below-crlf
+text a\r\nb
+keys 2ox<Esc>
+---
+case count-change-does-not-repeat
+text a b c d
+keys 2cwx<Esc>
+---
+case count-insert-apply-completion-is-repeated
+text abc
+keys 2ifo
+apply join after=0 0..2=foot
+keys <Esc>u
+---
+case count-insert-apply-join-above-keeps-repeat
+text a\nb
+keys j2ix
+apply join 0..0=new\n
+keys <Esc>
+---
+case count-insert-apply-cursor-elsewhere-drops-repeat
+text abc def
+keys 2ix
+apply join after=0 5..5=y
+keys z<Esc>
+---
+case count-insert-apply-noop-cursor-elsewhere-drops-repeat
+text abc def
+keys 2ix
+apply join after=0 5..5=
+keys z<Esc>
+---
+case count-insert-apply-over-the-start-drops-repeat
+text abc
+keys l2ix
+apply join after=0 0..2=foo
+keys <Esc>
+---
+case count-insert-apply-in-its-own-step-drops-repeat
+text abc
+keys 2ix
+apply 4..4=z
+keys <Esc>
+---
+case insert-ctrl-u-after-right-before-typing
+text hello
+keys i<Right>x<C-u><Esc>
+---
+case insert-ctrl-u-after-left-before-start-of-typed
+text hello world
+keys wix<Left><Left>ab<C-u><Esc>
+---
+case insert-ctrl-u-after-down
+text hello\nworld
+keys iab<Down>cd<C-u><Esc>
+---
+case insert-ctrl-u-after-apply-cursor-before-start
+text abc def
+keys wix
+apply join after=0 0..0=Z
+keys pq<C-u><Esc>
+---
+case count-insert-apply-joins-the-caret-into-a-flag
+text a🇺
+keys l2i
+apply join 0..1=🇦
+keys x<Esc>
+---
+case visual-del-charwise
+text abcd
+keys lvl<Del>P
+---
+case visual-del-linewise
+text ab\ncd\nef
+keys V<Del>p
+---
+case visual-del-twice
+text ab
+keys $v0<Del><Del>
+---
+case dot-visual-del
+text abcdefgh
+keys vl<Del>.
+---
+case visual-delete-before-carries-anchor
+text abcdef
+keys $vhhXX
+---
+case visual-put-carries-anchor
+text abcd
+keys yl$vhhP
+---
+case visual-put-at-anchor-carries-anchor
+text abcd
+keys yllvP
+---
+case visual-replace-carries-anchor
+text ééb
+keys $v0ra
+---
+case visual-redo-carries-anchor
+text abcdef
+keys xxuu$v2<C-r><C-r>
+---
+case huge-count-put
+text abc
+keys yl999999999999p
+---
+case huge-count-put-before
+text abc
+keys yl999999999999P
+---
+case huge-count-put-rows
+text ab\ncd
+keys yy999999999999p
+---
+case huge-count-insert
+text abc
+keys 999999999999ix<Esc>
+---
+case huge-count-insert-dot
+text abc
+keys 999999999999ix<Esc>.
+---
+case huge-count-insert-row
+text abc
+keys 999999999999ox<Esc>
+---
+case huge-count-replace-mode
+text abc
+keys 999999999999Rx<Esc>
+---
+case huge-count-replace-char
+text abc
+keys 999999999999rx
+---
+case huge-count-shift
+text abc
+keys V999999999999>
+---
+case huge-count-shift-left
+text     abc
+keys V999999999999<lt>
+---
+case huge-count-dot
+text abc
+keys ix<Esc>999999999999.
+---
+case huge-count-macro
+text abc
+keys qaxq999999999999@a
+---
+case huge-count-undo
+text abc
+keys x999999999999u
+---
+case huge-count-multiplied
+text a b c d
+keys 99999999d99999999w
+---
+case huge-count-delete-char
+text abc
+keys l999999999999x
+---
+case huge-count-delete-before
+text abc
+keys $999999999999X
+---
+case huge-count-join
+text a\nb\nc
+keys 999999999999J
+---
+case huge-count-motions
+text one two\n\nthree four
+keys 999999999999w999999999999b999999999999e999999999999B999999999999W999999999999ge999999999999h999999999999l999999999999k999999999999j999999999999{999999999999}
+---
+case huge-count-search
+text foo a foo b foo
+keys /foo<CR>999999999999n
+---
+case huge-count-search-backward
+text foo a foo b foo
+keys /foo<CR>999999999999N
+---
+case search-counts-wrap
+text foo a foo b foo
+keys 4/foo<CR>x2nx5Nx
+---
+case huge-count-objects
+text foo (a [b] c) bar
+keys f[999999999999di(0999999999999daw
+---
+case huge-count-down-from-a-lower-row
+text a\nb\nc\nd
+keys j99999999999999999999jkk99999999999999999999$
+---
+case count-insert-column-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll3ixy<Down>#<Esc>
+---
+case count-insert-column-up
+text abcdefgh\nijklmnop\nqrstuvwx
+keys jll3ixy<Up>#<Esc>
+---
+case count-insert-column-after-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll3axy<Down>#<Esc>
+---
+case count-insert-column-at-end-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll3Axy<Down>#<Esc>
+---
+case count-insert-column-open-below-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll3oxy<Down>#<Esc>
+---
+case count-insert-column-open-above-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll3Oxy<Down>#<Esc>
+---
+case count-insert-column-one-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll1ixy<Down>#<Esc>
+---
+case count-insert-column-left-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll3ixy<Left><Down>#<Esc>
+---
+case count-insert-column-down-typed-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll3ix<Down>y<Down>#<Esc>
+---
+case count-insert-column-down-up
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll3ix<Down><Up>#<Esc>
+---
+case count-insert-column-from-a-longer-row-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys $j3ixy<Down>#<Esc>
+---
+case count-insert-column-failed-up-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys ll3ixy<Up>z<Down>#<Esc>
+---
+case count-insert-column-backspace-past-the-start-down
+text abcdefgh\nijklmnop\nqrstuvwx
+keys lll3ix<BS><BS><Down>#<Esc>
+---
+case count-insert-column-wide-down
+text 日本語日本語\nabcdefghijkl\n日本語日本語
+keys ll3i語<Down>#<Esc>
+---
+case count-insert-column-wide-up
+text 日本語日本語\nabcdefghijkl\n日本語日本語
+keys jll3i語<Up>#<Esc>
+---
+case count-insert-column-is-the-one-reached
+text abcd\nab\nabcd
+keys $3ix<Down><Down>#<Esc>
+---
+case refused-keeps-dot
+text abc
+keys ix<Esc>yl999999999p999999999r-.
+---
+case refused-in-visual-keeps-the-selection
+text one\n  two\nthree
+keys xjlvj999999999>~.
+---
+case refused-replay-keeps-dot
+text abc
+keys xqay0q999999999@a999999999.P.
+---
+case refused-in-a-replay
+text abc
+keys xqay0999999999pq@a.
+---
+case refused-shift-stays-out-of-the-shape
+text abc def ghi
+keys v~wv999999999>l999999999>~w.

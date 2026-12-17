@@ -25,6 +25,21 @@ import { recase, isSpace } from './unicode.js';
 
 /** How deep `.` and `@` may nest before the editor refuses, so a self-playing macro terminates. */
 const MAX_REPLAY_DEPTH = 64;
+/**
+ * What one keystroke may repeat, in bytes of text. Past it, the command that
+ * would repeat more does nothing and rings the bell.
+ *
+ * A count, or a macro that plays itself, can ask for more text than a string can
+ * hold. Refusing beats making as many copies as fit, because nobody asked for
+ * that number either. The size is what fits in well under a gigabyte here when
+ * the text is all line breaks, and Rust must agree on it.
+ */
+const MAX_REPEATED = 16 * 1024 * 1024;
+/**
+ * What replaying one key costs of `MAX_REPEATED`. An undo entry and an effect
+ * take far more room than the character they insert.
+ */
+const REPLAYED_KEY_COST = 128;
 /** Oldest jump entries are discarded once the list reaches this size. */
 const MAX_JUMPS = 100;
 /** Automatic marks occupy the slots after the lowercase user marks. */
@@ -81,6 +96,26 @@ export class EditError extends Error {
 }
 
 /** @typedef {{ from: number, to: number }} Range */
+
+// The chords a terminal sends as the bytes of Tab and Esc. SHIFT makes no
+// difference to a character, so it changes neither.
+const CTRL_I = /^<(?:C-|C-S-|S-C-)[iI]>$/;
+const CTRL_BRACKET = /^<(?:C-|C-S-|S-C-)\[>$/;
+
+/**
+ * What an insert or replace session has to remember until it ends.
+ *
+ * - `start`: where its text starts, carried through every edit. The text from
+ *   there to the cursor is what `<C-u>` deletes and what a count repeats.
+ * - `copies`: how many copies of the text `<Esc>` leaves behind: the count of
+ *   `3i`, or 1 once the caret has moved somewhere the session did not type to.
+ * - `rows`: `o` and `O` put each copy on a row of its own.
+ * - `column`: the column `<Up>` and `<Down>` aim for instead of the caret's. In
+ *   vi a counted insert leaves the remembered column where it was before the
+ *   command, until the caret first moves; then it is the one reached. `null` without a count.
+ *
+ * @typedef {{ start: number, copies: number, rows: boolean, column: number | null }} InsertSession
+ */
 
 /**
  * Throw unless `value` can be a byte offset. `jumpTo` and `applyEdits` are the
@@ -233,8 +268,20 @@ export class Editor {
     /** @type {Map<string, Key[]>} */
     this.macros = new Map();
     this.replayDepth = 0;
+    /**
+     * The command being run asked for more than `MAX_REPEATED` and did nothing,
+     * so `.` must not remember it either.
+     */
+    this.refused = false;
+    /** What is left of `MAX_REPEATED` for the keystroke being handled. */
+    this.allowance = MAX_REPEATED;
     /** True while an insert session's undo group is open. */
     this.insertGroup = false;
+    /**
+     * Non-null exactly while in insert or replace mode.
+     * @type {InsertSession | null}
+     */
+    this.session = null;
     /**
      * Reused motion context: `resolve` never retains it.
      * @type {import('./motion.js').Context}
@@ -301,15 +348,22 @@ export class Editor {
   jumpTo(offset) {
     byteOffset(offset);
     this.#pushJump();
+    const before = this.cursor;
     this.#place(offset);
+    this.#noteSessionMove(before);
   }
 
   /**
    * Replace the whole buffer, resetting cursor and history-independent state.
+   *
+   * This is an undo step of its own. An open insert session ends here: what it
+   * typed is the step before, and `.` still repeats the change before it.
    * @param {string} text
    * @returns {Edit}
    */
   setText(text) {
+    this.#closeInsertGroup();
+    this.changeKeys = null;
     const edit = this.doc.replace(0, this.buffer.length, text);
     this.cursor = 0;
     this.sticky = 0;
@@ -319,6 +373,7 @@ export class Editor {
     this.jumps = [];
     this.jumpAt = 0;
     this.marks.fill(null);
+    this.session = null;
     return edit;
   }
 
@@ -380,11 +435,16 @@ export class Editor {
     /** @type {Effect[]} */
     const effects = [];
     if (changes.length === 0) {
-      if (placed !== null) this.#place(placed);
+      if (placed !== null) this.#placeSessionCursor(placed, this.cursor);
       return effects;
     }
     const split = this.insertGroup && !joinInsert;
-    if (split) this.#closeInsertGroup();
+    if (split) {
+      // The count's copies have to undo with the text they copy, and this is
+      // about to put that text in a step of its own.
+      this.#dropCopies();
+      this.#closeInsertGroup();
+    }
     const before = M.graphemeCol(this.buffer, this.cursor);
     this.doc.beginGroup(this.cursor);
     let cursor = this.cursor;
@@ -392,14 +452,10 @@ export class Editor {
       const { from, to, text } = changes[i];
       this.#edit(from, to, text, effects);
       const edit = /** @type {{ edit: Edit }} */ (effects[effects.length - 1]).edit;
-      // On its character: an insertion exactly here goes before it.
-      /** @param {number} at */
-      const carry = (at) => (from === to && at === from ? edit.newEndByte : shift(edit, at));
-      cursor = carry(cursor);
-      if (this.anchor !== null) this.anchor = carry(this.anchor);
+      cursor = stayOnChar(edit, cursor);
     }
     this.#rememberChange(effects);
-    if (placed !== null) this.#place(placed);
+    if (placed !== null) this.#placeSessionCursor(placed, cursor);
     else this.#carryCursor(cursor, before);
     this.doc.endGroup(this.cursor);
     if (split) this.#openInsertGroup();
@@ -512,11 +568,13 @@ export class Editor {
    * @returns {Effect[]}
    */
   handleKey(key) {
-    // Rust folds `<C-i>` into `<Tab>` inside `Key::new`, which every key it
-    // builds goes through. Keys here are plain strings a host may write by
-    // hand, so this is the equivalent door — and it has to be before the
-    // recorder, or a macro would store a spelling the keymap never answers.
-    if (key === '<C-i>') key = '<Tab>';
+    // Rust folds `<C-i>` into `<Tab>` and `<C-[>` into `<Esc>` inside
+    // `Key::new`, which every key it builds goes through. Keys here are plain
+    // strings a host may write by hand, so this is the equivalent door — and it
+    // has to be before the recorder, or a macro would store a spelling the
+    // keymap never answers.
+    if (CTRL_I.test(key)) key = '<Tab>';
+    else if (CTRL_BRACKET.test(key)) key = '<Esc>';
     // A bare `q` stops recording, so it must be caught before the parser can
     // treat it as "await a register". Recording is editor state, which is why
     // the parser cannot decide this.
@@ -538,6 +596,8 @@ export class Editor {
     if (this.replayDepth === 0 && this.recording !== null) this.recording.script.push(key);
     if (this.changeKeys !== null) this.changeKeys.push(key);
 
+    if (this.replayDepth === 0) this.allowance = MAX_REPEATED;
+
     const resolution = this.pending.feed(key, this.mode, this.keymap);
     if (resolution.r === PENDING) return [];
     if (resolution.r === REJECTED) return [BELL];
@@ -546,7 +606,9 @@ export class Editor {
     const command = resolution.command;
     const consumed = /** @type {Key[]} */ (resolution.keys);
     const wasVisual = C.isVisual(this.mode);
+    this.refused = false;
     const effects = this.#run(command, /** @type {number | null} */ (resolution.count));
+    if (this.refused) return effects;
     // Everything typed since the selection opened, so that `.` can replay the
     // shape and not just the operator. The operator's own key is not among
     // them: by the time it runs, visual mode is over.
@@ -625,6 +687,42 @@ export class Editor {
   }
 
   /**
+   * Whether `times` copies of `size` bytes fit in what is left of
+   * `MAX_REPEATED`, which they then use up. Everything that multiplies text or
+   * replays keys has to ask here before it does either.
+   * @param {number} size
+   * @param {number} times
+   * @returns {boolean}
+   */
+  #mayRepeat(size, times) {
+    const cost = size * times;
+    if (cost > this.allowance) return false;
+    this.allowance -= cost;
+    return true;
+  }
+
+  /**
+   * Turn down a command that asked for too much, before it changed anything.
+   * @param {Effect[]} effects
+   */
+  #refuse(effects) {
+    this.refused = true;
+    effects.push(BELL);
+  }
+
+  /**
+   * `#mayRepeat` for a command whose count of one is no repetition: a `p` typed
+   * directly puts back what was yanked, however large. Inside a replay even one
+   * counts, or a macro could double a register without end.
+   * @param {number} size
+   * @param {number} times
+   * @returns {boolean}
+   */
+  #mayRun(size, times) {
+    return (times <= 1 && this.replayDepth === 0) || this.#mayRepeat(size, times);
+  }
+
+  /**
    * @param {number} start
    * @param {number} end
    * @param {string} text
@@ -674,18 +772,27 @@ export class Editor {
         // A submitted pattern becomes the last search even when it has no
         // match; `n` then repeats that same failed search, as vi does.
         this.#rememberSearch(target);
-        const landed = M.resolve(this.buffer, this.cursor, target, count, this.#ctx(this.#bound()));
+        const vertical = target.k === M.UP || target.k === M.DOWN;
+        const column = vertical ? (this.session?.column ?? null) : null;
+        if (column !== null) this.sticky = column;
+        let landed = M.resolve(this.buffer, this.cursor, target, count, this.#ctx(this.#bound()));
         if (landed === null) {
           effects.push(BELL);
           break;
         }
-        if (landed !== this.cursor && pushesJump(target)) this.#pushJump();
+        const before = this.cursor;
+        // With no row to go to the caret stays, even if it is not at the column
+        // aimed for.
+        if (vertical && this.buffer.rowOf(landed) === this.buffer.rowOf(before)) landed = before;
+        if (landed !== before && pushesJump(target)) this.#pushJump();
         this.cursor = landed;
+        this.#noteSessionMove(before);
         if (target.k === M.FIND) this.lastFind = /** @type {import('./motion.js').Find} */ (target);
         // Vertical movement consumes the sticky column without changing it;
-        // `$` sticks to row ends, so a subsequent `j` stays at the end.
+        // `$` sticks to row ends, so a subsequent `j` stays at the end. After a
+        // counted insert's own column, where it led is the one to keep.
         if (target.k === M.LAST_COLUMN) this.sticky = M.STICKY_END;
-        else if (target.k !== M.UP && target.k !== M.DOWN) {
+        else if (!vertical || column !== null) {
           this.sticky = M.graphemeCol(this.buffer, this.cursor);
         }
         break;
@@ -720,12 +827,13 @@ export class Editor {
       }
 
       case C.ENTER_INSERT:
-        this.#enterInsert(command.at, effects);
+        this.#enterInsert(command.at, repeat, effects);
         break;
 
       case C.ENTER_REPLACE:
         this.#openInsertGroup();
         this.#setMode(C.REPLACE, effects);
+        this.#openSession(1, false, null);
         break;
 
       case C.ENTER_VISUAL:
@@ -737,27 +845,15 @@ export class Editor {
         }
         break;
 
-      case C.ENTER_NORMAL: {
-        const leavingInsert = this.mode === C.INSERT || this.mode === C.REPLACE;
-        this.#closeInsertGroup();
-        if (leavingInsert) {
-          // vi's insert cursor sits *between* characters, so leaving puts it on
-          // the character to the left. This has to happen before the mode
-          // switch: `#setMode` clamps to `ON_CHAR`, and doing both would move
-          // the cursor twice.
-          this.cursor = this.#step(this.cursor, LEFT, 1, M.PAST_END);
-          this.#setMark('^', this.cursor);
-        }
-        if (C.isVisual(this.mode)) {
-          this.#leaveVisual(true, effects);
-        } else {
-          this.anchor = null;
-          this.#setMode(C.NORMAL, effects);
-        }
-        // The cursor moved, so the column `j`/`k` aim for has to follow it.
-        if (leavingInsert) this.sticky = M.graphemeCol(this.buffer, this.cursor);
+      case C.ENTER_NORMAL:
+        this.#leaveMode(true, effects);
         break;
-      }
+
+      case C.ABORT_INSERT:
+        // The interrupt stops the copies being made, not the count from being
+        // part of the change: `.` and a macro still make them all.
+        this.#leaveMode(this.replayDepth > 0, effects);
+        break;
 
       case C.DELETE_CHAR: {
         const start = command.before ? this.#step(this.cursor, LEFT, repeat, M.ON_CHAR) : this.cursor;
@@ -775,6 +871,7 @@ export class Editor {
       case C.REPLACE_CHAR: {
         const end = this.#step(this.cursor, RIGHT, repeat, M.PAST_END);
         if (end === this.cursor) effects.push(BELL);
+        else if (!this.#mayRepeat(utf8Length(command.text), repeat)) this.#refuse(effects);
         else this.#edit(this.cursor, end, command.text.repeat(repeat), effects);
         break;
       }
@@ -921,7 +1018,7 @@ export class Editor {
         break;
       }
 
-      default: {
+      case C.DELETE_WORD_BACK: {
         const start = M.resolve(this.buffer, this.cursor, WORD_BACK, null, this.#ctx(M.PAST_END)) ?? this.cursor;
         if (start >= this.cursor) {
           effects.push(BELL);
@@ -930,6 +1027,26 @@ export class Editor {
         this.#edit(start, this.cursor, '', effects);
         this.cursor = start;
         this.sticky = M.graphemeCol(this.buffer, this.cursor);
+        break;
+      }
+
+      default: {
+        const point = this.cursorPoint();
+        let start;
+        if (point.col === 0) {
+          start = this.#prevPosition();
+        } else {
+          const rowStart = this.buffer.rowStart(point.row);
+          const entered = this.session?.start ?? rowStart;
+          // Nothing entered on this row, so all of it goes.
+          start = entered >= rowStart && entered < this.cursor ? entered : rowStart;
+        }
+        if (start === this.cursor) {
+          effects.push(BELL);
+          break;
+        }
+        this.#edit(start, this.cursor, '', effects);
+        this.#place(start);
         break;
       }
     }
@@ -1065,6 +1182,7 @@ export class Editor {
   #place(byte) {
     this.cursor = M.clamp(this.buffer, byte, this.#bound());
     this.sticky = M.graphemeCol(this.buffer, this.cursor);
+    if (this.session !== null && this.session.start > this.cursor) this.session.start = this.cursor;
   }
 
   /** Remember the current position and discard destinations beyond it. */
@@ -1122,6 +1240,15 @@ export class Editor {
     for (let i = 0; i < this.marks.length; i += 1) {
       const mark = this.marks[i];
       if (mark !== null) this.marks[i] = shift(edit, mark);
+    }
+    // Some commands (`X`, `p`, `r`) edit and stay in visual mode.
+    if (this.anchor !== null) this.anchor = stayOnChar(edit, this.anchor);
+    const session = this.session;
+    if (session !== null) {
+      // `<BS>`, say, went back past where the session started: what is left is
+      // no longer only what was typed.
+      if (edit.startByte < session.start && edit.oldEndByte >= session.start) session.copies = 1;
+      session.start = shift(edit, session.start);
     }
   }
 
@@ -1239,6 +1366,14 @@ export class Editor {
    * @param {Effect[]} effects
    */
   #operate(operator, span, amount, effects) {
+    if (operator === C.SHIFT_RIGHT) {
+      // What every row would get; a row that is empty gets nothing.
+      const width = this.indent.shiftWidth * (span.b - span.a + 1);
+      if (!this.#mayRepeat(width, amount)) {
+        this.#refuse(effects);
+        return;
+      }
+    }
     const wasVisual = C.isVisual(this.mode);
     if (wasVisual) this.#rememberVisualSelection();
     const empty = span.lines ? this.buffer.length === 0 : span.a === span.b;
@@ -1290,6 +1425,7 @@ export class Editor {
         this.cursor = start;
         this.#openInsertGroup();
         this.#setMode(C.INSERT, effects);
+        this.#openSession(1, false, null);
         break;
       }
     }
@@ -1347,9 +1483,11 @@ export class Editor {
 
   /**
    * @param {number} at
+   * @param {number} repeat
    * @param {Effect[]} effects
    */
-  #enterInsert(at, effects) {
+  #enterInsert(at, repeat, effects) {
+    const column = repeat > 1 ? this.sticky : null;
     this.#openInsertGroup();
     switch (at) {
       case C.AT_AFTER:
@@ -1378,6 +1516,92 @@ export class Editor {
     }
     this.#setMode(C.INSERT, effects);
     this.sticky = M.graphemeCol(this.buffer, this.cursor);
+    this.#openSession(repeat, at === C.AT_ROW_BELOW || at === C.AT_ROW_ABOVE, column);
+  }
+
+  /**
+   * Return to normal mode, making a counted insert's other copies first if
+   * `copy` says so.
+   * @param {boolean} copy
+   * @param {Effect[]} effects
+   */
+  #leaveMode(copy, effects) {
+    const leavingInsert = this.mode === C.INSERT || this.mode === C.REPLACE;
+    const session = this.session;
+    this.session = null;
+    if (session !== null && copy && session.copies > 1) {
+      const typed = this.buffer.textIn(session.start, this.cursor);
+      const text = session.rows ? `\n${typed}` : typed;
+      const copies = session.copies - 1;
+      const size = utf8Length(text);
+      if (this.#mayRepeat(size, copies)) {
+        // One edit, inside the session's undo group.
+        this.#edit(this.cursor, this.cursor, text.repeat(copies), effects);
+        this.cursor += size * copies;
+      } else effects.push(BELL);
+    }
+    this.#closeInsertGroup();
+    if (leavingInsert) {
+      // vi's insert cursor sits *between* characters, so leaving puts it on the
+      // character to the left. This has to happen before the mode switch:
+      // `#setMode` clamps to `ON_CHAR`, and doing both would move the cursor
+      // twice.
+      this.cursor = this.#step(this.cursor, LEFT, 1, M.PAST_END);
+      this.#setMark('^', this.cursor);
+    }
+    if (C.isVisual(this.mode)) {
+      this.#leaveVisual(true, effects);
+    } else {
+      this.anchor = null;
+      this.#setMode(C.NORMAL, effects);
+    }
+    // The cursor moved, so the column `j`/`k` aim for has to follow it.
+    if (leavingInsert) this.sticky = M.graphemeCol(this.buffer, this.cursor);
+  }
+
+  /**
+   * Start a session at the caret, whose text ends up there `copies` times.
+   * @param {number} copies
+   * @param {boolean} rows
+   * @param {number | null} column
+   */
+  #openSession(copies, rows, column) {
+    this.session = { start: this.cursor, copies, rows, column };
+  }
+
+  /** The count no longer applies, nor does what it did to the column. */
+  #dropCopies() {
+    if (this.session === null) return;
+    this.session.copies = 1;
+    this.session.column = null;
+  }
+
+  /**
+   * The caret moved from `before` without typing. As in vi that ends the count.
+   * The session starts again from here if nothing lay between its start and the
+   * caret, or if the caret left the row; otherwise what was typed still counts
+   * as entered.
+   * @param {number} before
+   */
+  #noteSessionMove(before) {
+    if (this.session === null || this.cursor === before) return;
+    this.#dropCopies();
+    const start = this.session.start;
+    if (start === before || this.buffer.rowOf(this.cursor) !== this.buffer.rowOf(start)) {
+      this.#openSession(1, false, null);
+    }
+  }
+
+  /**
+   * Put the caret where the host asked. Anywhere but `carried`, where the edits
+   * alone would have left it, the session's text may hold text nobody typed, so
+   * a count must not copy it.
+   * @param {number} at
+   * @param {number} carried
+   */
+  #placeSessionCursor(at, carried) {
+    this.#place(at);
+    if (this.cursor !== carried) this.#dropCopies();
   }
 
   /**
@@ -1569,6 +1793,10 @@ export class Editor {
       effects.push(BELL);
       return;
     }
+    if (!this.#mayRun(utf8Length(this.register.text), repeat)) {
+      this.#refuse(effects);
+      return;
+    }
     let text = this.register.text.repeat(repeat);
     if (this.register.linewise) {
       const row = this.cursorPoint().row;
@@ -1603,16 +1831,22 @@ export class Editor {
    * @returns {Effect[]}
    */
   #replay(script, times) {
-    if (this.replayDepth >= MAX_REPLAY_DEPTH) return [BELL];
-    this.replayDepth += 1;
+    const cost = script.length * REPLAYED_KEY_COST;
     /** @type {Effect[]} */
     const effects = [];
+    if (this.replayDepth >= MAX_REPLAY_DEPTH || !this.#mayRun(cost, times)) {
+      this.#refuse(effects);
+      return effects;
+    }
+    this.replayDepth += 1;
     for (let i = 0; i < times; i += 1) {
       for (const key of script) {
         for (const effect of this.handleKey(key)) effects.push(effect);
       }
     }
     this.replayDepth -= 1;
+    // A replayed command's refusal is its own, not that of the replay.
+    this.refused = false;
     return effects;
   }
 
@@ -1648,7 +1882,7 @@ export class Editor {
       this.changeEdit = edit;
       return;
     }
-    if (c === C.ENTER_NORMAL) {
+    if (c === C.ENTER_NORMAL || c === C.ABORT_INSERT) {
       if (this.changeKeys !== null) {
         this.lastChange = this.changeKeys;
         this.lastChangeEdit = this.changeEdit;
@@ -1678,6 +1912,19 @@ export class Editor {
 }
 
 const EMPTY_BYTES = new Uint8Array(0);
+
+/**
+ * Carry a caret-like position through `edit` so it stays on its character: an
+ * insertion exactly at it goes before it, unlike `shift`.
+ * @param {Edit} edit
+ * @param {number} at
+ * @returns {number}
+ */
+function stayOnChar(edit, at) {
+  return edit.startByte === edit.oldEndByte && at === edit.startByte
+    ? edit.newEndByte
+    : shift(edit, at);
+}
 
 /** Frequently resolved motions, allocated once. */
 const LEFT = { k: M.LEFT };

@@ -98,6 +98,8 @@ export const INSERT_TEXT = 26;
 export const INSERT_NEWLINE = 27;
 export const DELETE_BACK = 28;
 export const DELETE_WORD_BACK = 29;
+export const DELETE_LINE_BACK = 30;
+export const ABORT_INSERT = 31;
 
 /** Bindings that need one further key as a literal character argument. */
 export const AWAIT_FIND = 0;

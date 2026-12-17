@@ -266,6 +266,7 @@ pub enum Scroll {
 /// Counts are *not* carried here — see [`crate::Resolution::Command`]. Keeping
 /// them separate means the same `Command` value can sit in a keymap unchanged.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Command {
     Move(Motion),
     Operate {
@@ -283,6 +284,8 @@ pub enum Command {
     EnterReplace,
     /// `<Esc>` from any mode.
     EnterNormal,
+    /// `<C-c>` in insert/replace mode: leave without repeating a counted insert.
+    AbortInsert,
 
     /// `x` / `X`
     DeleteChar {
@@ -337,10 +340,12 @@ pub enum Command {
     InsertText(char),
     /// `<CR>` in insert mode.
     InsertNewline,
-    /// `<BS>` in insert mode.
+    /// `<BS>` / `<C-h>` in insert mode.
     DeleteBack,
     /// `<C-w>` in insert mode.
     DeleteWordBack,
+    /// `<C-u>` in insert mode.
+    DeleteLineBack,
 }
 
 /// A binding that needs one further key as a literal character argument.

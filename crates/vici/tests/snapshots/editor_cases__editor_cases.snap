@@ -6684,3 +6684,2074 @@ pending: ""; last-change: ""; recording: -
 effects:
   edit 7..7 -> 9; (3,1)..(3,1) -> (4,1)
   edit 2..3 -> 3; (1,0)..(1,1) -> (1,1)
+
+== insert-ctrl-bracket-leaves ==
+text: "#login"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "i#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+
+== replace-ctrl-bracket-leaves ==
+text: "XYcdef"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:1, ^:1]
+pending: ""; last-change: "RXY<Esc>"; recording: -
+effects:
+  mode Replace
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  mode Normal
+
+== visual-ctrl-bracket-cancels ==
+text: "hello world"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: [<:0, >:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  mode Normal
+
+== pending-ctrl-bracket-cancels ==
+text: "hello world"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+
+== search-ctrl-bracket-cancels ==
+text: "hello world"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+
+== counted-insert-ctrl-bracket-repeats ==
+text: "xxxabc"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:2, ^:2]
+pending: ""; last-change: "3ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Normal
+
+== insert-ctrl-h-deletes-back ==
+text: "ac"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:1, ^:1]
+pending: ""; last-change: "iab<C-h>c<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  mode Normal
+
+== insert-ctrl-h-row-boundary ==
+text: "abcd"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:1, ^:1]
+pending: ""; last-change: "i<C-h><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 2..3 -> 2; (0,2)..(1,0) -> (0,2)
+  mode Normal
+
+== insert-ctrl-h-multibyte ==
+text: "caf"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:3, ]:2, ^:2]
+pending: ""; last-change: "A<C-h><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 3..5 -> 3; (0,3)..(0,5) -> (0,3)
+  mode Normal
+
+== replace-ctrl-h-deletes-back ==
+text: "XZdef"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:1, ^:1]
+pending: ""; last-change: "RXY<C-h>Z<Esc>"; recording: -
+effects:
+  mode Replace
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  mode Normal
+
+== insert-ctrl-h-at-buffer-start-rings ==
+text: "ab"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: [^:0]
+pending: ""; last-change: "i<C-h><Esc>"; recording: -
+effects:
+  mode Insert
+  bell
+  mode Normal
+
+== insert-ctrl-u-deletes-entered-text-on-line ==
+text: "hello world"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:6, ]:5, ^:5]
+pending: ""; last-change: "iab<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  edit 7..7 -> 8; (0,7)..(0,7) -> (0,8)
+  edit 6..8 -> 6; (0,6)..(0,8) -> (0,6)
+  mode Normal
+
+== insert-ctrl-u-twice-deletes-to-line-start ==
+text: "world"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "iab<C-u><C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  edit 7..7 -> 8; (0,7)..(0,7) -> (0,8)
+  edit 6..8 -> 6; (0,6)..(0,8) -> (0,6)
+  edit 0..6 -> 0; (0,0)..(0,6) -> (0,0)
+  mode Normal
+
+== insert-ctrl-u-when-nothing-entered-deletes-to-line-start ==
+text: "world"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "i<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..6 -> 0; (0,0)..(0,6) -> (0,0)
+  mode Normal
+
+== insert-ctrl-u-at-col-zero-joins-previous-row ==
+text: "helloworld"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:5, ]:4, ^:4]
+pending: ""; last-change: "i<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 5..6 -> 5; (0,5)..(1,0) -> (0,5)
+  mode Normal
+
+== insert-ctrl-u-at-col-zero-crlf-joins ==
+text: "helloworld"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:5, ]:4, ^:4]
+pending: ""; last-change: "i<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 5..7 -> 5; (0,5)..(1,0) -> (0,5)
+  mode Normal
+
+== insert-ctrl-u-at-buffer-start-rings ==
+text: "hello"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: [^:0]
+pending: ""; last-change: "i<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  bell
+  mode Normal
+
+== insert-ctrl-u-after-newline-stops-at-row-start ==
+text: "a\nhello"
+cursor: 2 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:1, ^:2]
+pending: ""; last-change: "ia<CR>bc<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (1,0)
+  edit 2..2 -> 3; (1,0)..(1,0) -> (1,1)
+  edit 3..3 -> 4; (1,1)..(1,1) -> (1,2)
+  edit 2..4 -> 2; (1,0)..(1,2) -> (1,0)
+  mode Normal
+
+== insert-ctrl-u-after-newline-twice-joins ==
+text: "ahello"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:0, ^:0]
+pending: ""; last-change: "ia<CR>bc<C-u><C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (1,0)
+  edit 2..2 -> 3; (1,0)..(1,0) -> (1,1)
+  edit 3..3 -> 4; (1,1)..(1,1) -> (1,2)
+  edit 2..4 -> 2; (1,0)..(1,2) -> (1,0)
+  edit 1..2 -> 1; (0,1)..(1,0) -> (0,1)
+  mode Normal
+
+== insert-ctrl-u-after-left-inside-typed ==
+text: "hello cworld"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:6, ]:5, ^:5]
+pending: ""; last-change: "iabc<Left><C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  edit 7..7 -> 8; (0,7)..(0,7) -> (0,8)
+  edit 8..8 -> 9; (0,8)..(0,8) -> (0,9)
+  edit 6..8 -> 6; (0,6)..(0,8) -> (0,6)
+  mode Normal
+
+== insert-ctrl-u-after-left-before-start-and-type ==
+text: "hello world"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:4, ]:3, ^:3]
+pending: ""; last-change: "i<Left><Left>ab<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 4..6 -> 4; (0,4)..(0,6) -> (0,4)
+  mode Normal
+
+== insert-ctrl-u-multibyte-entered ==
+text: "café monde"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:6, ]:5, ^:5]
+pending: ""; last-change: "i日語<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 6..6 -> 9; (0,6)..(0,6) -> (0,9)
+  edit 9..9 -> 12; (0,9)..(0,9) -> (0,12)
+  edit 6..12 -> 6; (0,6)..(0,12) -> (0,6)
+  mode Normal
+
+== insert-ctrl-u-multibyte-nothing-entered ==
+text: "monde"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "i<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..6 -> 0; (0,0)..(0,6) -> (0,0)
+  mode Normal
+
+== replace-ctrl-u ==
+text: "hello rld"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:6, ]:5, ^:5]
+pending: ""; last-change: "Rab<C-u><Esc>"; recording: -
+effects:
+  mode Replace
+  edit 6..7 -> 7; (0,6)..(0,7) -> (0,7)
+  edit 7..8 -> 8; (0,7)..(0,8) -> (0,8)
+  edit 6..8 -> 6; (0,6)..(0,8) -> (0,6)
+  mode Normal
+
+== count-insert-before ==
+text: "###abc"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:2, ^:2]
+pending: ""; last-change: "3i#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Normal
+
+== count-insert-after ==
+text: "# start!!!"
+cursor: 9 @ 0:9
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:8, ]:9, ^:9]
+pending: ""; last-change: "3a!<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 7..7 -> 8; (0,7)..(0,7) -> (0,8)
+  edit 8..8 -> 10; (0,8)..(0,8) -> (0,10)
+  mode Normal
+
+== count-insert-first-nonblank ==
+text: "  xxxabc"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:3, ]:4, ^:4]
+pending: ""; last-change: "3Ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 3..3 -> 5; (0,3)..(0,3) -> (0,5)
+  mode Normal
+
+== count-insert-end-of-row ==
+text: "abcxxx"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:4, ]:5, ^:5]
+pending: ""; last-change: "3Ax<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 4..4 -> 6; (0,4)..(0,4) -> (0,6)
+  mode Normal
+
+== count-open-below ==
+text: "abc\nx\nx\nx"
+cursor: 8 @ 3:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:5, ]:8, ^:8]
+pending: ""; last-change: "3ox<Esc>"; recording: -
+effects:
+  edit 3..3 -> 4; (0,3)..(0,3) -> (1,0)
+  mode Insert
+  edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
+  edit 5..5 -> 9; (1,1)..(1,1) -> (3,1)
+  mode Normal
+
+== count-open-above ==
+text: "x\nx\nx\nabc"
+cursor: 4 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:4, ^:4]
+pending: ""; last-change: "3Ox<Esc>"; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 5; (0,1)..(0,1) -> (2,1)
+  mode Normal
+
+== count-insert-undo-one-step ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "3i#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Normal
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== count-insert-redo-one-step ==
+text: "###abc"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:2, ^:0]
+pending: ""; last-change: "3i#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Normal
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+
+== count-open-below-undo-one-step ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [[:3, ]:2, ^:3]
+pending: ""; last-change: "3ox<Esc>"; recording: -
+effects:
+  edit 3..3 -> 4; (0,3)..(0,3) -> (1,0)
+  mode Insert
+  edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
+  edit 5..5 -> 9; (1,1)..(1,1) -> (3,1)
+  mode Normal
+  edit 5..9 -> 5; (1,1)..(3,1) -> (1,1)
+  edit 4..5 -> 4; (1,0)..(1,1) -> (1,0)
+  edit 3..4 -> 3; (0,3)..(1,0) -> (0,3)
+
+== count-open-above-undo-one-step ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "3Ox<Esc>"; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 5; (0,1)..(0,1) -> (2,1)
+  mode Normal
+  edit 1..5 -> 1; (0,1)..(2,1) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..1 -> 0; (0,0)..(1,0) -> (0,0)
+
+== count-insert-dot-repeats-with-count ==
+text: "xxxabxxxc"
+cursor: 7 @ 0:7
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:5, ]:7, ^:7]
+pending: ""; last-change: "3ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Normal
+  mode Insert
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 8; (0,6)..(0,6) -> (0,8)
+  mode Normal
+
+== count-insert-counted-dot-replays-whole-command ==
+text: "xxxabxxxxxxc"
+cursor: 9 @ 0:9
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:5, ]:10, ^:9]
+pending: ""; last-change: "3ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Normal
+  mode Insert
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 8; (0,6)..(0,6) -> (0,8)
+  mode Normal
+  mode Insert
+  edit 7..7 -> 8; (0,7)..(0,7) -> (0,8)
+  edit 8..8 -> 10; (0,8)..(0,8) -> (0,10)
+  mode Normal
+
+== count-open-below-dot-repeats ==
+text: "abc\nx\nx\nx\nx\nx\nx"
+cursor: 14 @ 6:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:9, ]:14, ^:14]
+pending: ""; last-change: "3ox<Esc>"; recording: -
+effects:
+  edit 3..3 -> 4; (0,3)..(0,3) -> (1,0)
+  mode Insert
+  edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
+  edit 5..5 -> 9; (1,1)..(1,1) -> (3,1)
+  mode Normal
+  edit 9..9 -> 10; (3,1)..(3,1) -> (4,0)
+  mode Insert
+  edit 10..10 -> 11; (4,0)..(4,0) -> (4,1)
+  edit 11..11 -> 15; (4,1)..(4,1) -> (6,1)
+  mode Normal
+
+== count-open-above-dot-repeats ==
+text: "x\nx\nx\nx\nx\nx\nabc"
+cursor: 8 @ 4:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:4, ]:9, ^:8]
+pending: ""; last-change: "3Ox<Esc>"; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 5; (0,1)..(0,1) -> (2,1)
+  mode Normal
+  edit 4..4 -> 5; (2,0)..(2,0) -> (3,0)
+  mode Insert
+  edit 4..4 -> 5; (2,0)..(2,0) -> (2,1)
+  edit 5..5 -> 9; (2,1)..(2,1) -> (4,1)
+  mode Normal
+
+== count-insert-with-newline ==
+text: "x\nyx\nyx\nyabc"
+cursor: 8 @ 3:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:3, ]:8, ^:8]
+pending: ""; last-change: "3ix<CR>y<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (1,0)
+  edit 2..2 -> 3; (1,0)..(1,0) -> (1,1)
+  edit 3..3 -> 9; (1,1)..(1,1) -> (3,1)
+  mode Normal
+
+== count-open-below-with-newline ==
+text: "abc\nx\ny\nx\ny\nx\ny"
+cursor: 14 @ 6:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:7, ]:14, ^:14]
+pending: ""; last-change: "3ox<CR>y<Esc>"; recording: -
+effects:
+  edit 3..3 -> 4; (0,3)..(0,3) -> (1,0)
+  mode Insert
+  edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
+  edit 5..5 -> 6; (1,1)..(1,1) -> (2,0)
+  edit 6..6 -> 7; (2,0)..(2,0) -> (2,1)
+  edit 7..7 -> 15; (2,1)..(2,1) -> (6,1)
+  mode Normal
+
+== count-open-above-with-newline ==
+text: "x\ny\nx\ny\nx\ny\nabc"
+cursor: 10 @ 5:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:3, ]:10, ^:10]
+pending: ""; last-change: "3Ox<CR>y<Esc>"; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (1,0)
+  edit 2..2 -> 3; (1,0)..(1,0) -> (1,1)
+  edit 3..3 -> 11; (1,1)..(1,1) -> (5,1)
+  mode Normal
+
+== count-insert-with-backspace ==
+text: "acacacabc"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:5, ^:5]
+pending: ""; last-change: "3iab<BS>c<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 6; (0,2)..(0,2) -> (0,6)
+  mode Normal
+
+== count-insert-with-ctrl-h ==
+text: "acacacabc"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:5, ^:5]
+pending: ""; last-change: "3iab<C-h>c<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 6; (0,2)..(0,2) -> (0,6)
+  mode Normal
+
+== count-insert-backspace-before-start-drops-repeat ==
+text: "helloxworld"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:5, ]:5, ^:5]
+pending: ""; last-change: "3i<BS>x<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 5..6 -> 5; (0,5)..(0,6) -> (0,5)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  mode Normal
+
+== count-insert-with-ctrl-w ==
+text: "one threeone threeone threeabc"
+cursor: 26 @ 0:26
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:9, ]:26, ^:26]
+pending: ""; last-change: "3ione<Space>two<C-w>three<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  edit 4..7 -> 4; (0,4)..(0,7) -> (0,4)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  edit 7..7 -> 8; (0,7)..(0,7) -> (0,8)
+  edit 8..8 -> 9; (0,8)..(0,8) -> (0,9)
+  edit 9..9 -> 27; (0,9)..(0,9) -> (0,27)
+  mode Normal
+
+== count-insert-ctrl-w-before-start-drops-repeat ==
+text: "xworld"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "3i<C-w>x<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..6 -> 0; (0,0)..(0,6) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+
+== count-insert-with-ctrl-u ==
+text: "barbarbarabc"
+cursor: 8 @ 0:8
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:3, ]:8, ^:8]
+pending: ""; last-change: "3ifoo<C-u>bar<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 0..3 -> 0; (0,0)..(0,3) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 3..3 -> 9; (0,3)..(0,3) -> (0,9)
+  mode Normal
+
+== count-insert-ctrl-u-before-start-drops-repeat ==
+text: "xworld"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "3i<C-u>x<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..6 -> 0; (0,0)..(0,6) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+
+== count-insert-arrow-move-drops-repeat ==
+text: "acbabc"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:1, ^:1]
+pending: ""; last-change: "3iab<Left>c<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  mode Normal
+
+== count-insert-arrow-roundtrip-drops-repeat ==
+text: "ababc"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:1, ^:1]
+pending: ""; last-change: "3ia<Right><Left>b<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  mode Normal
+
+== count-insert-arrow-noop-keeps-repeat ==
+text: "xxxabc"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:2, ^:2]
+pending: ""; last-change: "3i<Left>x<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Normal
+
+== count-insert-empty ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: [^:0]
+pending: ""; last-change: "3i<Esc>"; recording: -
+effects:
+  mode Insert
+  mode Normal
+
+== count-insert-after-empty ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: [^:0]
+pending: ""; last-change: "3a<Esc>"; recording: -
+effects:
+  mode Insert
+  mode Normal
+
+== count-open-below-empty ==
+text: "abc\n\n\n"
+cursor: 6 @ 3:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:4, ]:5, ^:6]
+pending: ""; last-change: "3o<Esc>"; recording: -
+effects:
+  edit 3..3 -> 4; (0,3)..(0,3) -> (1,0)
+  mode Insert
+  edit 4..4 -> 6; (1,0)..(1,0) -> (3,0)
+  mode Normal
+
+== count-open-above-empty ==
+text: "\n\n\nabc"
+cursor: 2 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:1, ^:2]
+pending: ""; last-change: "3O<Esc>"; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+  mode Insert
+  edit 0..0 -> 2; (0,0)..(0,0) -> (2,0)
+  mode Normal
+
+== count-insert-ctrl-c-does-not-repeat ==
+text: "xabc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "3ix<C-c>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+
+== count-open-below-ctrl-c-does-not-repeat ==
+text: "abc\nx"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:4, ]:4, ^:4]
+pending: ""; last-change: "3ox<C-c>"; recording: -
+effects:
+  edit 3..3 -> 4; (0,3)..(0,3) -> (1,0)
+  mode Insert
+  edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
+  mode Normal
+
+== count-open-above-ctrl-c-does-not-repeat ==
+text: "x\nabc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "3Ox<C-c>"; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+
+== count-insert-multibyte ==
+text: "ééécafé"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:4, ^:4]
+pending: ""; last-change: "3ié<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 2..2 -> 6; (0,2)..(0,2) -> (0,6)
+  mode Normal
+
+== count-insert-grapheme-emoji ==
+text: "🇦🇺🇦🇺🇦🇺a"
+cursor: 16 @ 0:16
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:8, ]:16, ^:16]
+pending: ""; last-change: "3i🇦🇺<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+  edit 4..4 -> 8; (0,4)..(0,4) -> (0,8)
+  edit 8..8 -> 24; (0,8)..(0,8) -> (0,24)
+  mode Normal
+
+== count-insert-caret-mark ==
+text: "xxxabc"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:2, ^:2]
+pending: ""; last-change: "3ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Normal
+
+== count-insert-ctrl-c-dot-repeats-with-count ==
+text: "xabxxxc"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:3, ]:5, ^:5]
+pending: ""; last-change: "3ix<C-c>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  mode Insert
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 4..4 -> 6; (0,4)..(0,4) -> (0,6)
+  mode Normal
+
+== count-insert-ctrl-c-in-a-macro-repeats ==
+text: "xabxxxc"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:3, ]:5, ^:5]
+pending: ""; last-change: "3ix<C-c>"; recording: -
+effects:
+  recording @a
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  recorded @a
+  mode Insert
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 4..4 -> 6; (0,4)..(0,4) -> (0,6)
+  mode Normal
+
+== count-insert-dot-undoes-in-one-step ==
+text: "xxxabc"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=1
+jumps: []
+marks: [[:5, ]:4, ^:5]
+pending: ""; last-change: "3ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Normal
+  mode Insert
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 8; (0,6)..(0,6) -> (0,8)
+  mode Normal
+  edit 6..8 -> 6; (0,6)..(0,8) -> (0,6)
+  edit 5..6 -> 5; (0,5)..(0,6) -> (0,5)
+
+== count-insert-in-a-macro ==
+text: "xxabxxxxc"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:4, ]:7, ^:6]
+pending: ""; last-change: "2ix<Esc>"; recording: -
+effects:
+  recording @a
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  mode Normal
+  recorded @a
+  mode Insert
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  mode Normal
+  mode Insert
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  mode Normal
+
+== count-open-below-crlf ==
+text: "a\nx\nx\r\nb"
+cursor: 4 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:3, ]:4, ^:4]
+pending: ""; last-change: "2ox<Esc>"; recording: -
+effects:
+  edit 1..1 -> 2; (0,1)..(0,1) -> (1,0)
+  mode Insert
+  edit 2..2 -> 3; (1,0)..(1,0) -> (1,1)
+  edit 3..3 -> 5; (1,1)..(1,1) -> (2,1)
+  mode Normal
+
+== count-change-does-not-repeat ==
+text: "x d"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a b c"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "2cwx<Esc>"; recording: -
+effects:
+  edit 0..5 -> 0; (0,0)..(0,5) -> (0,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+
+== count-insert-apply-completion-is-repeated ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "2ifo<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 4; (0,2)..(0,2) -> (0,4)
+  edit 4..4 -> 8; (0,4)..(0,4) -> (0,8)
+  mode Normal
+  edit 4..8 -> 4; (0,4)..(0,8) -> (0,4)
+  edit 2..4 -> 2; (0,2)..(0,4) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== count-insert-apply-join-above-keeps-repeat ==
+text: "new\na\nxxb"
+cursor: 7 @ 2:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:7, ]:7, ^:7]
+pending: ""; last-change: "2ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 2..2 -> 3; (1,0)..(1,0) -> (1,1)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (1,0)
+  edit 7..7 -> 8; (2,1)..(2,1) -> (2,2)
+  mode Normal
+
+== count-insert-apply-cursor-elsewhere-drops-repeat ==
+text: "xabc yzdef"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:6, ]:6, ^:6]
+pending: ""; last-change: "2ixz<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  mode Normal
+
+== count-insert-apply-noop-cursor-elsewhere-drops-repeat ==
+text: "xabc zdef"
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:5, ]:5, ^:5]
+pending: ""; last-change: "2ixz<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  mode Normal
+
+== count-insert-apply-over-the-start-drops-repeat ==
+text: "foobc"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:2, ^:2]
+pending: ""; last-change: "2ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 0..2 -> 3; (0,0)..(0,2) -> (0,3)
+  mode Normal
+
+== count-insert-apply-in-its-own-step-drops-repeat ==
+text: "xabcz"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:4, ]:4, ^:0]
+pending: ""; last-change: "2ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  mode Normal
+
+== insert-ctrl-u-after-right-before-typing ==
+text: "hello"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:0, ^:0]
+pending: ""; last-change: "i<Right>x<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  mode Normal
+
+== insert-ctrl-u-after-left-before-start-of-typed ==
+text: "hello xworld"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:5, ]:4, ^:4]
+pending: ""; last-change: "ix<Left><Left>ab<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  edit 5..7 -> 5; (0,5)..(0,7) -> (0,5)
+  mode Normal
+
+== insert-ctrl-u-after-down ==
+text: "abhello\nworld"
+cursor: 9 @ 1:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:10, ]:9, ^:9]
+pending: ""; last-change: "iab<Down>cd<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 10..10 -> 11; (1,2)..(1,2) -> (1,3)
+  edit 11..11 -> 12; (1,3)..(1,3) -> (1,4)
+  edit 10..12 -> 10; (1,2)..(1,4) -> (1,2)
+  mode Normal
+
+== insert-ctrl-u-after-apply-cursor-before-start ==
+text: "Zabc xdef"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:0, ^:0]
+pending: ""; last-change: "ixpq<C-u><Esc>"; recording: -
+effects:
+  mode Insert
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Normal
+
+== count-insert-apply-joins-the-caret-into-a-flag ==
+text: "x🇦🇺"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "2ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..1 -> 4; (0,0)..(0,1) -> (0,4)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+
+== visual-del-charwise ==
+text: "abcd"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char "bc"
+history: undo=2 redo=0
+jumps: []
+marks: [<:1, >:1, [:1, ]:2]
+pending: ""; last-change: "P"; recording: -
+effects:
+  mode Visual(Char)
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Normal
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+
+== visual-del-linewise ==
+text: "cd\nab\nef"
+cursor: 3 @ 1:0
+mode: Normal; selection: -
+register: line "ab\n"
+history: undo=2 redo=0
+jumps: []
+marks: [<:0, >:0, [:3, ]:5]
+pending: ""; last-change: "p"; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..3 -> 0; (0,0)..(1,0) -> (0,0)
+  mode Normal
+  edit 3..3 -> 6; (1,0)..(1,0) -> (2,0)
+
+== visual-del-twice ==
+text: ""
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "ab"
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:0, [:0, ]:0]
+pending: ""; last-change: "<Del>"; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  bell
+
+== dot-visual-del ==
+text: "efgh"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "cd"
+history: undo=2 redo=0
+jumps: []
+marks: [<:0, >:0, [:0, ]:0]
+pending: ""; last-change: "vl<Del>"; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+
+== visual-delete-before-carries-anchor ==
+text: "adef"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 1..4
+register: char "b"
+history: undo=2 redo=0
+jumps: []
+marks: [[:1, ]:0]
+pending: ""; last-change: "X"; recording: -
+effects:
+  mode Visual(Char)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+
+== visual-put-carries-anchor ==
+text: "aabcd"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 1..5
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:1]
+pending: ""; last-change: "P"; recording: -
+effects:
+  mode Visual(Char)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+
+== visual-put-at-anchor-carries-anchor ==
+text: "aabcd"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 1..3
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:1]
+pending: ""; last-change: "P"; recording: -
+effects:
+  mode Visual(Char)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+
+== visual-replace-carries-anchor ==
+text: "aéb"
+cursor: 0 @ 0:0
+mode: Visual(Char); selection: 0..4
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "ra"; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..2 -> 1; (0,0)..(0,2) -> (0,1)
+
+== visual-redo-carries-anchor ==
+text: "cdef"
+cursor: 0 @ 0:0
+mode: Visual(Char); selection: 0..4
+register: char "b"
+history: undo=2 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Visual(Char)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== huge-count-put ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=0 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  bell
+
+== huge-count-put-before ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=0 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  bell
+
+== huge-count-put-rows ==
+text: "ab\ncd"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: line "ab\n"
+history: undo=0 redo=0
+jumps: []
+marks: [[:0, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  bell
+
+== huge-count-insert ==
+text: "xabc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "999999999999ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  bell
+  mode Normal
+
+== huge-count-insert-dot ==
+text: "xxabc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "999999999999ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  bell
+  mode Normal
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  bell
+  mode Normal
+
+== huge-count-insert-row ==
+text: "abc\nx"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:4, ]:4, ^:4]
+pending: ""; last-change: "999999999999ox<Esc>"; recording: -
+effects:
+  edit 3..3 -> 4; (0,3)..(0,3) -> (1,0)
+  mode Insert
+  edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
+  bell
+  mode Normal
+
+== huge-count-replace-mode ==
+text: "xbc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "999999999999Rx<Esc>"; recording: -
+effects:
+  mode Replace
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  mode Normal
+
+== huge-count-replace-char ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  bell
+
+== huge-count-shift ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Visual(Line); selection: 0..3
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  bell
+
+== huge-count-shift-left ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:2, [:0, ]:0]
+pending: ""; last-change: "V999999999999<lt>"; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+  mode Normal
+
+== huge-count-dot ==
+text: "xabc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  bell
+
+== huge-count-macro ==
+text: "bc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  recording @a
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  recorded @a
+  bell
+
+== huge-count-undo ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== huge-count-multiplied ==
+text: ""
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a b c d"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "99999999d99999999w"; recording: -
+effects:
+  edit 0..7 -> 0; (0,0)..(0,7) -> (0,0)
+
+== huge-count-delete-char ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "bc"
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:0]
+pending: ""; last-change: "999999999999x"; recording: -
+effects:
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+
+== huge-count-delete-before ==
+text: "c"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "ab"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "999999999999X"; recording: -
+effects:
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+
+== huge-count-join ==
+text: "a b c"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:3]
+pending: ""; last-change: "999999999999J"; recording: -
+effects:
+  edit 1..2 -> 2; (0,1)..(1,0) -> (0,2)
+  edit 3..4 -> 4; (0,3)..(1,0) -> (0,4)
+  bell
+
+== huge-count-motions ==
+text: "one two\n\nthree four"
+cursor: 18 @ 2:9
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: [18, 0]
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  bell
+
+== huge-count-search ==
+text: "foo a foo b foo"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: [0]
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+
+== huge-count-search-backward ==
+text: "foo a foo b foo"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: [0]
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+
+== search-counts-wrap ==
+text: "oo a oo b oo"
+cursor: 10 @ 0:10
+mode: Normal; selection: -
+register: char "f"
+history: undo=3 redo=0
+jumps: [0, 5, 0]
+marks: [[:10, ]:9]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 6..7 -> 6; (0,6)..(0,7) -> (0,6)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 10..11 -> 10; (0,10)..(0,11) -> (0,10)
+
+== huge-count-objects ==
+text: ""
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "foo (a [b] c) bar"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "999999999999daw"; recording: -
+effects:
+  bell
+  edit 0..17 -> 0; (0,0)..(0,17) -> (0,0)
+
+== huge-count-down-from-a-lower-row ==
+text: "a\nb\nc\nd"
+cursor: 6 @ 3:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+
+== count-insert-column-down ==
+text: "abxycdefgh\nij#klmnop\nqrstuvwx"
+cursor: 13 @ 1:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:13, ]:13, ^:13]
+pending: ""; last-change: "3ixy<Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 13..13 -> 14; (1,2)..(1,2) -> (1,3)
+  mode Normal
+
+== count-insert-column-up ==
+text: "ab#cdefgh\nijxyklmnop\nqrstuvwx"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:2, ^:2]
+pending: ""; last-change: "3ixy<Up>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 11..11 -> 12; (1,2)..(1,2) -> (1,3)
+  edit 12..12 -> 13; (1,3)..(1,3) -> (1,4)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+
+== count-insert-column-after-down ==
+text: "abcxydefgh\nij#klmnop\nqrstuvwx"
+cursor: 13 @ 1:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:13, ]:13, ^:13]
+pending: ""; last-change: "3axy<Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  edit 13..13 -> 14; (1,2)..(1,2) -> (1,3)
+  mode Normal
+
+== count-insert-column-at-end-down ==
+text: "abcdefghxy\nij#klmnop\nqrstuvwx"
+cursor: 13 @ 1:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:13, ]:13, ^:13]
+pending: ""; last-change: "3Axy<Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 8..8 -> 9; (0,8)..(0,8) -> (0,9)
+  edit 9..9 -> 10; (0,9)..(0,9) -> (0,10)
+  edit 13..13 -> 14; (1,2)..(1,2) -> (1,3)
+  mode Normal
+
+== count-insert-column-open-below-down ==
+text: "abcdefgh\nxy\nij#klmnop\nqrstuvwx"
+cursor: 14 @ 2:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:14, ]:14, ^:14]
+pending: ""; last-change: "3oxy<Down>#<Esc>"; recording: -
+effects:
+  edit 8..8 -> 9; (0,8)..(0,8) -> (1,0)
+  mode Insert
+  edit 9..9 -> 10; (1,0)..(1,0) -> (1,1)
+  edit 10..10 -> 11; (1,1)..(1,1) -> (1,2)
+  edit 14..14 -> 15; (2,2)..(2,2) -> (2,3)
+  mode Normal
+
+== count-insert-column-open-above-down ==
+text: "xy\nab#cdefgh\nijklmnop\nqrstuvwx"
+cursor: 5 @ 1:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:5, ]:5, ^:5]
+pending: ""; last-change: "3Oxy<Down>#<Esc>"; recording: -
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 5..5 -> 6; (1,2)..(1,2) -> (1,3)
+  mode Normal
+
+== count-insert-column-one-down ==
+text: "abxycdefgh\nijkl#mnop\nqrstuvwx"
+cursor: 15 @ 1:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:15, ]:15, ^:15]
+pending: ""; last-change: "1ixy<Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 15..15 -> 16; (1,4)..(1,4) -> (1,5)
+  mode Normal
+
+== count-insert-column-left-down ==
+text: "abxycdefgh\nijk#lmnop\nqrstuvwx"
+cursor: 14 @ 1:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:14, ]:14, ^:14]
+pending: ""; last-change: "3ixy<Left><Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 14..14 -> 15; (1,3)..(1,3) -> (1,4)
+  mode Normal
+
+== count-insert-column-down-typed-down ==
+text: "abxcdefgh\nijyklmnop\nqrs#tuvwx"
+cursor: 23 @ 2:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:23, ]:23, ^:23]
+pending: ""; last-change: "3ix<Down>y<Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 12..12 -> 13; (1,2)..(1,2) -> (1,3)
+  edit 23..23 -> 24; (2,3)..(2,3) -> (2,4)
+  mode Normal
+
+== count-insert-column-down-up ==
+text: "ab#xcdefgh\nijklmnop\nqrstuvwx"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:2, ^:2]
+pending: ""; last-change: "3ix<Down><Up>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+
+== count-insert-column-from-a-longer-row-down ==
+text: "abcdefgh\nijklmnoxyp\nqrstuvwx#"
+cursor: 28 @ 2:8
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:28, ]:28, ^:28]
+pending: ""; last-change: "3ixy<Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 16..16 -> 17; (1,7)..(1,7) -> (1,8)
+  edit 17..17 -> 18; (1,8)..(1,8) -> (1,9)
+  edit 28..28 -> 29; (2,8)..(2,8) -> (2,9)
+  mode Normal
+
+== count-insert-column-failed-up-down ==
+text: "abxyzcdefgh\nij#klmnop\nqrstuvwx"
+cursor: 14 @ 1:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:14, ]:14, ^:14]
+pending: ""; last-change: "3ixy<Up>z<Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  edit 14..14 -> 15; (1,2)..(1,2) -> (1,3)
+  mode Normal
+
+== count-insert-column-backspace-past-the-start-down ==
+text: "abdefgh\nijk#lmnop\nqrstuvwx"
+cursor: 11 @ 1:3
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:11, ]:11, ^:11]
+pending: ""; last-change: "3ix<BS><BS><Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 3..4 -> 3; (0,3)..(0,4) -> (0,3)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 11..11 -> 12; (1,3)..(1,3) -> (1,4)
+  mode Normal
+
+== count-insert-column-wide-down ==
+text: "日本語語日本語\nab#cdefghijkl\n日本語日本語"
+cursor: 24 @ 1:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:24, ]:24, ^:24]
+pending: ""; last-change: "3i語<Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 6..6 -> 9; (0,6)..(0,6) -> (0,9)
+  edit 24..24 -> 25; (1,2)..(1,2) -> (1,3)
+  mode Normal
+
+== count-insert-column-wide-up ==
+text: "日本#語日本語\nab語cdefghijkl\n日本語日本語"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:6, ]:6, ^:6]
+pending: ""; last-change: "3i語<Up>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 21..21 -> 24; (1,2)..(1,2) -> (1,5)
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  mode Normal
+
+== count-insert-column-is-the-one-reached ==
+text: "abcxd\nab\nab#cd"
+cursor: 11 @ 2:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:11, ]:11, ^:11]
+pending: ""; last-change: "3ix<Down><Down>#<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 11..11 -> 12; (2,2)..(2,2) -> (2,3)
+  mode Normal
+
+== refused-keeps-dot ==
+text: "xxabc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "x"
+history: undo=2 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "ix<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  bell
+  bell
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+
+== refused-in-visual-keeps-the-selection ==
+text: "ne\n  two\nthree"
+cursor: 4 @ 1:1
+mode: Normal; selection: -
+register: char "o"
+history: undo=3 redo=0
+jumps: []
+marks: [<:4, >:4, [:4, ]:10]
+pending: ""; last-change: "vj~"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  bell
+  edit 4..11 -> 11; (1,1)..(2,2) -> (2,2)
+  mode Normal
+  mode Visual(Char)
+  edit 4..11 -> 11; (1,1)..(2,2) -> (2,2)
+  mode Normal
+
+== refused-replay-keeps-dot ==
+text: "aabc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=3 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "P"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  recording @a
+  bell
+  recorded @a
+  bell
+  bell
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== refused-in-a-replay ==
+text: "c"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "b"
+history: undo=2 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  recording @a
+  bell
+  bell
+  recorded @a
+  bell
+  bell
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== refused-shift-stays-out-of-the-shape ==
+text: "Abc DEf GHi"
+cursor: 8 @ 0:8
+mode: Normal; selection: -
+register: char ""
+history: undo=3 redo=0
+jumps: []
+marks: [<:8, >:8, [:8, ]:9]
+pending: ""; last-change: "vl~"; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  mode Normal
+  mode Visual(Char)
+  bell
+  bell
+  edit 4..6 -> 6; (0,4)..(0,6) -> (0,6)
+  mode Normal
+  mode Visual(Char)
+  edit 8..10 -> 10; (0,8)..(0,10) -> (0,10)
+  mode Normal

@@ -351,6 +351,7 @@ impl Keymap {
         map.bind_spec(Layer::Visual, "i", Scope(ObjectScope::Inner))
             .bind_spec(Layer::Visual, "a", Scope(ObjectScope::Around))
             .bind_spec(Layer::Visual, "x", Op(Operator::Delete))
+            .bind_spec(Layer::Visual, "<Del>", Op(Operator::Delete))
             .bind_spec(Layer::Visual, "s", Op(Operator::Change))
             // Over a selection these are case changes, not undo and not a one-
             // character swap. `gu`/`gU`/`g~` reach the same operators through the
@@ -365,10 +366,12 @@ impl Keymap {
 
         // -- insert ----------------------------------------------------------
         map.bind_spec(Layer::Insert, "<Esc>", Cmd(C::EnterNormal))
-            .bind_spec(Layer::Insert, "<C-c>", Cmd(C::EnterNormal))
+            .bind_spec(Layer::Insert, "<C-c>", Cmd(C::AbortInsert))
             .bind_spec(Layer::Insert, "<CR>", Cmd(C::InsertNewline))
             .bind_spec(Layer::Insert, "<BS>", Cmd(C::DeleteBack))
+            .bind_spec(Layer::Insert, "<C-h>", Cmd(C::DeleteBack))
             .bind_spec(Layer::Insert, "<C-w>", Cmd(C::DeleteWordBack))
+            .bind_spec(Layer::Insert, "<C-u>", Cmd(C::DeleteLineBack))
             .bind_spec(Layer::Insert, "<Tab>", Cmd(C::InsertText('\t')))
             .bind_spec(Layer::Insert, "<Left>", Cmd(C::Move(Motion::Left)))
             .bind_spec(Layer::Insert, "<Right>", Cmd(C::Move(Motion::Right)))

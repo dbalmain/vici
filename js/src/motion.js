@@ -215,28 +215,23 @@ export function clamp(buf, byte, bound) {
 /**
  * @param {TextBuffer} buf
  * @param {number} byte
+ * @param {number} count
  * @param {number} bound
  * @returns {number}
  */
-function nextGrapheme(buf, byte, bound) {
-  const row = buf.rowOf(byte);
-  if (buf.asciiRow(row)) {
-    const start = buf.rowStart(row);
-    const col = Math.max(Math.min(byte - start, buf.rowContentEnd(row) - start), 0);
-    return start + Math.min(col + 1, maxCol(buf.rowContentEnd(row) - start, bound));
-  }
-  return byteAtCol(buf, row, graphemeCol(buf, byte) + 1, bound);
+function graphemesRight(buf, byte, count, bound) {
+  return byteAtCol(buf, buf.rowOf(byte), graphemeCol(buf, byte) + count, bound);
 }
 
 /**
  * @param {TextBuffer} buf
  * @param {number} byte
+ * @param {number} count
  * @param {number} bound
  * @returns {number}
  */
-function prevGrapheme(buf, byte, bound) {
-  const row = buf.rowOf(byte);
-  return byteAtCol(buf, row, Math.max(graphemeCol(buf, byte) - 1, 0), bound);
+function graphemesLeft(buf, byte, count, bound) {
+  return byteAtCol(buf, buf.rowOf(byte), Math.max(graphemeCol(buf, byte) - count, 0), bound);
 }
 
 /**
@@ -713,28 +708,19 @@ function search(buf, from, pattern, backward, repeat) {
   if (pattern === '') return null;
   const at = matches(buf, pattern);
   if (at.length === 0) return null;
-  let landed = from;
-  for (let step = 0; step < repeat; step += 1) {
-    // First index at or past the pivot: `landed` itself going backwards, one
-    // beyond it going forwards. Either way the current position is excluded,
-    // and running off the end wraps.
-    const pivot = backward ? landed : landed + 1;
-    let low = 0;
-    let high = at.length;
-    while (low < high) {
-      const mid = (low + high) >> 1;
-      if (at[mid] >= pivot) high = mid;
-      else low = mid + 1;
-    }
-    landed = backward
-      ? low > 0
-        ? at[low - 1]
-        : at[at.length - 1]
-      : low < at.length
-        ? at[low]
-        : at[0];
+  // The first match is found from the cursor: the index of the first one at or
+  // past it going backwards, or beyond it going forwards. The rest of the count
+  // walks the list, wrapping.
+  const pivot = backward ? from : from + 1;
+  let low = 0;
+  let high = at.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (at[mid] >= pivot) high = mid;
+    else low = mid + 1;
   }
-  return landed;
+  const further = Math.max(repeat - 1, 0) % at.length;
+  return at[(backward ? low - 1 + 2 * at.length - further : low + further) % at.length];
 }
 
 // ---------------------------------------------------------------------------
@@ -764,6 +750,24 @@ export function rowSpan(buf, first, last) {
  */
 
 /**
+ * `count` steps from `from`, stopping early at one that goes nowhere: a huge
+ * count costs no more than the text it can cross.
+ * @param {number} from
+ * @param {number} count
+ * @param {(pos: number) => number} step
+ * @returns {number}
+ */
+function steps(from, count, step) {
+  let pos = from;
+  for (let i = 0; i < count; i += 1) {
+    const next = step(pos);
+    if (next === pos) break;
+    pos = next;
+  }
+  return pos;
+}
+
+/**
  * Where `motion` lands, starting from `from`. `null` when it cannot be
  * performed at all.
  * @param {TextBuffer} buf
@@ -781,18 +785,12 @@ export function resolve(buf, from, motion, count, ctx) {
   let target;
 
   switch (motion.k) {
-    case LEFT: {
-      let pos = from;
-      for (let i = 0; i < repeat; i += 1) pos = prevGrapheme(buf, pos, bound);
-      target = pos;
+    case LEFT:
+      target = graphemesLeft(buf, from, repeat, bound);
       break;
-    }
-    case RIGHT: {
-      let pos = from;
-      for (let i = 0; i < repeat; i += 1) pos = nextGrapheme(buf, pos, bound);
-      target = pos;
+    case RIGHT:
+      target = graphemesRight(buf, from, repeat, bound);
       break;
-    }
     case DOWN:
       target = byteAtCol(buf, Math.min(row + repeat, rows - 1), ctx.sticky, bound);
       break;
@@ -808,24 +806,15 @@ export function resolve(buf, from, motion, count, ctx) {
     case LAST_COLUMN:
       target = byteAtCol(buf, Math.min(row + repeat - 1, rows - 1), STICKY_END, bound);
       break;
-    case WORD_FORWARD: {
-      let pos = from;
-      for (let i = 0; i < repeat; i += 1) pos = wordForward(buf, pos, Boolean(motion.big));
-      target = pos;
+    case WORD_FORWARD:
+      target = steps(from, repeat, (pos) => wordForward(buf, pos, Boolean(motion.big)));
       break;
-    }
-    case WORD_BACKWARD: {
-      let pos = from;
-      for (let i = 0; i < repeat; i += 1) pos = wordBackward(buf, pos, Boolean(motion.big));
-      target = pos;
+    case WORD_BACKWARD:
+      target = steps(from, repeat, (pos) => wordBackward(buf, pos, Boolean(motion.big)));
       break;
-    }
-    case WORD_END: {
-      let pos = from;
-      for (let i = 0; i < repeat; i += 1) pos = wordEnd(buf, pos, Boolean(motion.big));
-      target = pos;
+    case WORD_END:
+      target = steps(from, repeat, (pos) => wordEnd(buf, pos, Boolean(motion.big)));
       break;
-    }
     case PARAGRAPH:
       target = paragraph(buf, from, Boolean(motion.backward), repeat, bound);
       break;

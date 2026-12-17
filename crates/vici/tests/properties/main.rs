@@ -5,8 +5,8 @@ use core::ops::Range;
 use proptest::prelude::*;
 use unicode_segmentation::UnicodeSegmentation;
 use vici::{
-    Bound, Buffer, Editor, Effect, Find, Key, KeyCode, Keymap, Mode, Mods, Motion, ObjectScope,
-    Pending, Point, Resolution, Span, TextObject, Viewport, keys, object_span, render,
+    Bound, Buffer, Change, Editor, Effect, Find, Key, KeyCode, Keymap, Mode, Mods, Motion,
+    ObjectScope, Pending, Point, Resolution, Span, TextObject, Viewport, keys, object_span, render,
     resolve_motion,
 };
 
@@ -112,6 +112,15 @@ fn script_strategy() -> impl Strategy<Value = Vec<Key>> {
         "P",
         "ié<Esc>",
         "i日本<Esc>",
+        "3ié<Esc>",
+        "2o日本<Esc>",
+        "3ix<C-[>",
+        "3ix<C-c>",
+        "3ia<CR>b<BS>é<Esc>",
+        "3iab<Left>é<Esc>",
+        "2a<BS>é<Esc>",
+        "iab<C-h>c<Esc>",
+        "iab<C-u>c<Esc>",
         "vwd",
         "v~",
         "u",
@@ -141,6 +150,10 @@ fn change_script_strategy() -> impl Strategy<Value = Vec<Key>> {
         "P",
         "ié<Esc>",
         "i日本<Esc>",
+        "3ié<Esc>",
+        "2o日本<Esc>",
+        "iab<C-h>c<Esc>",
+        "iab<C-u>c<Esc>",
         "vwd",
         "v~",
     ]);
@@ -150,6 +163,18 @@ fn change_script_strategy() -> impl Strategy<Value = Vec<Key>> {
             .flat_map(|atom| keys(atom).expect("curated change atom must parse"))
             .collect()
     })
+}
+
+/// Every change that stands, oldest first, with those of an open insert session.
+/// This is where the bytes an [`Effect::Edit`] put in the buffer are on record.
+fn applied_changes(editor: &Editor) -> Vec<Change> {
+    let mut history = editor.document().history().clone();
+    history.end_group(None);
+    let mut undone = Vec::new();
+    while history.undo_depth() > 0 {
+        undone.extend(history.undo().changes);
+    }
+    undone.iter().rev().map(Change::inverted).collect()
 }
 
 fn expected_point(text: &str, byte: usize) -> Point {
@@ -431,18 +456,37 @@ proptest! {
     }
 
     #[test]
-    fn effect_stream_accounts_for_buffer(text in text_strategy(), script in script_strategy()) {
+    fn effects_replay_into_a_mirror(text in text_strategy(), script in script_strategy()) {
         let mut editor = Editor::from_text(&text);
-        let mut length = text.len();
-        for effect in editor.handle_keys(&script) {
-            if let Effect::Edit(edit) = effect {
-                prop_assert!(edit.start_byte <= edit.old_end_byte);
-                prop_assert!(edit.start_byte <= edit.new_end_byte);
-                prop_assert!(edit.old_end_byte <= length);
-                length = length + edit.new_end_byte - edit.old_end_byte;
+        let mut mirror = text;
+        for key in script {
+            let before = applied_changes(&editor);
+            let effects = editor.handle_key(key);
+            let after = applied_changes(&editor);
+            // Undo takes changes off the end; everything else adds them.
+            let mut changes = if after.len() < before.len() {
+                before[after.len()..].iter().rev().map(Change::inverted).collect()
+            } else {
+                after[before.len()..].to_vec()
             }
+            .into_iter()
+            .peekable();
+            for effect in effects {
+                let Effect::Edit(edit) = effect else { continue };
+                // The mirror is never read back from the buffer, so a byte that
+                // went wrong stays wrong.
+                if let Some(change) = changes.next_if(|change| change.edit == edit) {
+                    prop_assert_eq!(&mirror[edit.start_byte..edit.old_end_byte], change.removed);
+                    prop_assert_eq!(edit.new_end_byte - edit.start_byte, change.inserted.len());
+                    mirror.replace_range(edit.start_byte..edit.old_end_byte, &change.inserted);
+                } else {
+                    // History leaves out an edit that puts back the same text.
+                    prop_assert_eq!(edit.old_end_byte, edit.new_end_byte);
+                }
+            }
+            prop_assert_eq!(changes.next(), None, "a change without its effect");
+            prop_assert_eq!(&mirror, &editor.buffer().to_string());
         }
-        prop_assert_eq!(length, editor.buffer().len_bytes());
     }
 
     #[test]
