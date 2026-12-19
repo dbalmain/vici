@@ -1,8 +1,8 @@
 # Plan: split the input interpreter out of the editor
 
-Status: reviewed (Sol, five rounds, closed 2026-12-20); open questions answered
-2026-12-20 (two still pending research, neither blocking steps 1 to 4); steps 1
-to 4 in progress on `keymap-impl`. Branch `keymap-split`, from
+Status: reviewed (Sol, five rounds, closed 2026-12-20); open questions 1, 2, 4
+and 5 answered 2026-12-20 (question 3 still open for step 6); steps 1 to 4
+closed on `keymap-impl`, step 5 in progress. Branch `keymap-split`, from
 `merge-edit-tools`.
 
 ## Why
@@ -218,5 +218,9 @@ Sol's answers (round 1) are folded into the recommendations. Dave answered on
    depths, and Rust's public `Step` keeps its shape). B: Plain collapses the
    selection on undo. Recommendation: A, as Plain users expect it.
 
-   **Pending:** a follow-up question, whether vi gets selection restore too.
-   It affects step 5, not steps 1 to 4.
+   **Answered (2026-12-20):**
+   - History stores the directed selection before and after each step.
+   - Plain restores the pre-edit selection on undo, and the post-edit caret or
+     selection on redo.
+   - vi keeps Vim's undo (cursor only, no mode change). The new rule for vi:
+     `gv` straight after an undo reselects what the undone change had selected.
