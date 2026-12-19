@@ -50,9 +50,10 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(self.status("/editor-js/src/index.js"), 200)
         self.assertEqual(self.status("/js/src/index.js"), 200)
         self.assertEqual(self.status("/lang-js/src/lang.js"), 200)
+        self.assertEqual(self.status("/markdown-js/src/markdown.css"), 200)
 
     def test_the_rest_of_the_checkout_is_not(self):
-        for path in ("/.git/config", "/.git", "/.gitignore", "/README.md", "/editor-js/package.json", "/languages/harness/", "/js/package.json", "/lang-js/package.json", "/lang-js/test/bundle.test.js"):
+        for path in ("/.git/config", "/.git", "/.gitignore", "/README.md", "/editor-js/package.json", "/languages/harness/", "/js/package.json", "/lang-js/package.json", "/lang-js/test/bundle.test.js", "/markdown-js/package.json", "/markdown-js/test/table.test.js"):
             with self.subTest(path=path):
                 self.assertEqual(self.status(path), 404)
 

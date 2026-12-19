@@ -29,11 +29,11 @@
 //
 // Importing this file builds nothing. `markdown.html` loads
 // `markdown-page.js`, which constructs the editor for that page; another host
-// (the Confluence app in `atlassian-markdown`) imports `MarkdownEditor` and
+// application imports `MarkdownEditor` and
 // constructs its own with its own text, formatter and `onWrite`.
 
-import { parse, syntaxOf, guestSpans } from "./lang.js";
-import { VimEditor } from "../../../editor-js/src/index.js";
+import { parse, syntaxOf, guestSpans } from "@dbalmain/vici-lang";
+import { VimEditor } from "@dbalmain/vici-editor";
 import { tableSlots } from "./table.js";
 
 /** Node types that hold blocks rather than being one. See the header. */

@@ -374,7 +374,7 @@ commit:
 - Every other `VimEditor` field and method not in the declarations: `code`,
   `options`, `ex`, `batch`, `dispatch`, `replaceRange`, `runFormat`, and the
   drawing seams `syntax`, `draw`, `drawText`, `forgetView` and `replaceAll`. The
-  markdown surface in `../languages/web/js/markdown.js` subclasses `VimEditor` through
+  markdown surface in `../markdown-js/src/markdown.js` subclasses `VimEditor` through
   those seams. It is a demo in the same repository and changes with the package;
   subclassing is not an extension point for other projects.
 - The `.vici-*` class names and the DOM inside the host element. Style through

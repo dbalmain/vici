@@ -32,6 +32,7 @@ REPO_DIRECTORIES = {
     "docs",
     "editor-js",
     "lang-js",
+    "markdown-js",
     "js",
     "languages",
     "scripts",
@@ -45,6 +46,7 @@ MOVED_OUT = {
     "crates/vici-lang/",
     "crates/vici-lang-tools/",
     "lang-js/",
+    "markdown-js/",
 }
 
 # Directories that used to be here and moved to the repo root. Prose that

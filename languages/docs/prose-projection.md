@@ -261,7 +261,7 @@ one that will be untested and wrong when it does occur.
 
 **What is not established is what it costs to run.** Secondary attachment sits
 on the browser's *general* parse path: `web/js/lang.js:99` is reached from
-`web/js/markdown.js`, which schedules a reparse when the editor opens and again
+`markdown-js/src/markdown.js`, which schedules a reparse when the editor opens and again
 after 150 ms of editing quiet. So every inline range in the buffer is parsed on
 every reparse, while the rendering caller still consumes only the block tree --
 work with no consumer, repeated as the user types. The pricing spike measured

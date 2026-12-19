@@ -18,14 +18,14 @@ The code in `editor-js/` and the language layer never imports the other. A host
 page connects them, usually by passing a function such as `formatText` to the
 editor. Only their tests and the web pages use both.
 
-| Part                   | Where                                                                    | Runs in                               | How a consumer gets it                           |
-| ---------------------- | ------------------------------------------------------------------------ | ------------------------------------- | ------------------------------------------------ |
-| vici                   | its own repo; [JS API][vici]                                             | anything; no DOM                      | npm, `@dbalmain/vici`; also a Rust crate         |
-| The editor             | `editor-js/`                                                             | the browser                           | git install of `editor-js/` at a pinned commit   |
-| Parser                 | `harness/ts_*.mjs`, with a Rust port in `crates/vici-lang/src/ts/` for corpus checks | browser, Node, native (corpus checks) | not packaged; `web/gen.py` copies it             |
-| Formatter, highlighter | `lang-js/`, with a Rust twin in `crates/vici-lang/`                               | browser, Node, native                 | not packaged; `web/gen.py` copies the JavaScript |
-| Language registry      | `web/js/lang.js`                                                         | the browser                           | not packaged                                     |
-| Markdown editor        | `web/js/markdown.js`                                                     | the browser                           | not packaged                                     |
+| Part                   | Where                                                                                    | Runs in                               | How a consumer gets it                        |
+| ---------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------- |
+| vici                   | `js/`; [JS API][vici]                                                                    | anything; no DOM                      | npm, `@dbalmain/vici`; also a Rust crate      |
+| The editor             | `editor-js/`                                                                             | the browser                           | npm, `@dbalmain/vici-editor`                  |
+| Parser                 | `lang-js/src/ts_*.mjs`, with a Rust port in `crates/vici-lang/src/ts/` for corpus checks | browser, Node, native (corpus checks) | npm, `@dbalmain/vici-lang`                    |
+| Formatter, highlighter | `lang-js/src/`, with a Rust twin in `crates/vici-lang/`                                  | browser, Node, native                 | npm, `@dbalmain/vici-lang`                    |
+| Language registry      | `lang-js/src/lang.js`, reading the data directory `web/gen.py` writes                    | the browser                           | npm, `@dbalmain/vici-lang`; the data is built |
+| Markdown editor        | `markdown-js/src/`                                                                       | the browser                           | npm, `@dbalmain/vici-markdown`                |
 
 [vici]: https://github.com/dbalmain/vici/blob/main/js/README.md#api
 
@@ -159,7 +159,7 @@ its server.
 
 ### `MarkdownEditor`
 
-`MarkdownEditor` in `web/js/markdown.js` extends `VimEditor`. It shows the block
+`MarkdownEditor` in `markdown-js/src/markdown.js` extends `VimEditor`. It shows the block
 under the caret as raw markdown and draws the others as formatted text. In a
 table, only the cell under the caret is raw. It re-parses 150 ms after the last
 edit, and until then shifts the old block positions by each edit.

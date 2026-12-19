@@ -5,9 +5,9 @@
 // `harness/test_lang_format.py` shells out to this, so `./test.sh` runs it.
 //
 // The option exists for a host that formats the fences it cares about itself
-// and wants the rest of the page laid out regardless: the Confluence editor in
-// `atlassian-markdown` formats only the fences the user changed, and before
-// this one untouched fence its guest package refused took the whole page's
+// and wants the rest of the page laid out regardless: a host application that
+// formats only the fences the user changed, where before this one untouched
+// fence its guest package refused took the whole page's
 // prose and tables down with it.
 //
 // Unlike `lang_parse.test.mjs`, nothing here is stubbed. The adapter

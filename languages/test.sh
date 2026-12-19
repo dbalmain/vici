@@ -64,8 +64,8 @@ node --test ../lang-js/test/*.test.js
 # (`editor-js/test/editor.browser.test.mjs`) needs Chromium and is run
 # separately; see editor-js/README.md. Both live at the repo root.
 node --test ../editor-js/test/*.test.js
-# The markdown demo's pipe-table map, which has no imports.
-node --test web/js/table.test.js
+# The markdown editor's pipe-table map, which has no imports.
+node --test ../markdown-js/test/*.test.js
 # Same discovery as `python3 -m unittest discover -s harness`, with writes
 # into the checkout made fatal. See the module docstring for why a grep cannot
 # do this job.

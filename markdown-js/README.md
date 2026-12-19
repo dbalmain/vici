@@ -1,0 +1,61 @@
+# @dbalmain/vici-markdown
+
+A single-pane markdown editor built on
+[`@dbalmain/vici-editor`](../editor-js/README.md). The block under the cursor
+is raw markdown; every other block is rendered. A table is edited a cell at a
+time, and a fenced code block is parsed, formatted and highlighted as the
+language its info string names.
+
+It parses with [`@dbalmain/vici-lang`](../lang-js/README.md), so the page needs
+that package's generated data directory.
+
+## Use
+
+```html
+<link
+  rel="stylesheet"
+  href="node_modules/@dbalmain/vici-editor/src/editor.css"
+/>
+<link
+  rel="stylesheet"
+  href="node_modules/@dbalmain/vici-markdown/src/markdown.css"
+/>
+<div id="editor" class="md"></div>
+```
+
+```js
+import { setDataUrl, formatText } from "@dbalmain/vici-lang";
+import { MarkdownEditor } from "@dbalmain/vici-markdown";
+
+setDataUrl("/assets/vici-lang/"); // before the editor parses anything
+const editor = new MarkdownEditor(document.getElementById("editor"), {
+  language: "markdown",
+  text: "# Notes\n",
+  format: (text) => formatText(text, "markdown", 80),
+  onWrite: (text) => save(text),
+});
+```
+
+`MarkdownEditor` takes every `VimEditor` option. Importing the module builds
+nothing; each `new MarkdownEditor` is one editor.
+
+## Styling
+
+Give the host element the `md` class: `markdown.css` scopes its surface rules
+to `.md` (`.md .vici-code` wraps long lines, `.md .vici-view` sets the measure
+and padding) and styles the rendered blocks through `.md-*` classes. Colours
+and fonts come from the editor's `--editor-*` variables, with the fallbacks
+`editor.css` uses; rendered prose uses `--editor-prose-font-family`.
+
+## Tests
+
+```sh
+pnpm --dir markdown-js test
+```
+
+The editor's browser suite (`editor-js/test/editor.browser.test.mjs`) also
+drives this package in Chromium.
+
+## License
+
+MIT OR Apache-2.0.

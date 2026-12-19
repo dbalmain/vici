@@ -5,11 +5,19 @@
 <div id="host"></div>
 <p id="outside-text">Outside text</p>
 <script type="importmap">
-{ "imports": { "@dbalmain/vici": "../../../js/src/index.js" } }
+{ "imports": {
+  "@dbalmain/vici": "../../../js/src/index.js",
+  "@dbalmain/vici-editor": "../../src/index.js",
+  "@dbalmain/vici-lang": "../../../lang-js/src/lang.js",
+  "@dbalmain/vici-markdown": "../../../markdown-js/src/markdown.js"
+} }
 </script>
 <script type="module">
-import { VimEditor } from "../../src/index.js";
-import { MarkdownEditor } from "../../../languages/web/js/markdown.js";
+import { VimEditor } from "@dbalmain/vici-editor";
+import { setDataUrl } from "@dbalmain/vici-lang";
+import { MarkdownEditor } from "@dbalmain/vici-markdown";
+
+setDataUrl(new URL("../../../languages/web/data/", import.meta.url));
 
 const host = document.querySelector("#host");
 window.mount = ({ markdown = false, text = "alpha bravo\ncharlie delta", ...options } = {}) => {

@@ -1,10 +1,13 @@
 // The page script for `markdown.html`: one `MarkdownEditor` on a starter
 // document, saved to `sessionStorage` on `:w`.
 //
-// Kept apart from `markdown.js` so that file is a module with no side effects
-// at import, which is what lets another host construct its own editor.
+// The editor is the `@dbalmain/vici-markdown` package (`markdown-js/` at the
+// repo root), which has no side effects at import. `./lang.js` is this page's
+// host setup: it points the language adapter at `data/` before the editor
+// loads anything.
 
-import { MarkdownEditor } from "./markdown.js";
+import { formatText } from "./lang.js";
+import { MarkdownEditor } from "@dbalmain/vici-markdown";
 
 const STARTER = `# The markdown surface
 
@@ -47,10 +50,7 @@ function main() {
     text: saved ?? STARTER,
     indent: 2,
     lineComment: null,
-    format: async (text) => {
-      const { formatText } = await import("./lang.js");
-      return formatText(text, "markdown", 80);
-    },
+    format: (text) => formatText(text, "markdown", 80),
     onWrite: (text) => sessionStorage.setItem(SESSION_KEY, text),
   });
   editor.focus();

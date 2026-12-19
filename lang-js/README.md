@@ -53,7 +53,7 @@ languages/build.sh        # the Rust formatter, which gen.py runs
 languages/web/gen.py      # writes languages/web/data/; takes a few minutes
 ```
 
-Serve `languages/web/data/` (or the subset of languages you need: the
+Serve the generated directory (or the subset of languages you need: the
 `blobs/`, `packages/` and `highlight/` files for them, plus `languages.json`,
 `injections.json` and `secondaries.json`) from your host, and point
 `setDataUrl` at it.

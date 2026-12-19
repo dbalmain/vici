@@ -21,6 +21,7 @@ export const PACKAGES = {
   js: { name: '@dbalmain/vici', may: [] },
   'lang-js': { name: '@dbalmain/vici-lang', may: [] },
   'editor-js': { name: '@dbalmain/vici-editor', may: ['js'] },
+  'markdown-js': { name: '@dbalmain/vici-markdown', may: ['editor-js', 'lang-js'] },
 };
 
 /** Crates: directory under crates/, and the crates it may depend on by path. */

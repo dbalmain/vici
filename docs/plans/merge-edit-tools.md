@@ -1,6 +1,6 @@
 # Plan: bring edit-tools into vici
 
-Status: under review (round 6); steps 1 to 4 are done. Work style: Bulk (one
+Status: under review (round 6); steps 1 to 5 are done. Work style: Bulk (one
 writer, then a detail series and a design series).
 
 ## Why

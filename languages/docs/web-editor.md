@@ -322,7 +322,7 @@ The surface's one rule is "the block under the cursor is raw". A table is the
 one block where that rule is wrong: rendering it is the whole point, and going
 raw on entry hands the width straight back at the moment you want to edit.
 
-`web/js/table.js` has `tableSlots`, which is where the cells are (it was in
+`markdown-js/src/table.js` has `tableSlots`, which is where the cells are (it was in
 the editor's host module until the editor became the `editor-js/` package):
 
 - It reads the **block's text**, not the tree. The block's range is patched

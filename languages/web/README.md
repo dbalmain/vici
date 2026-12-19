@@ -145,7 +145,7 @@ That is why the second parse is **off by default** in the browser. On
 main thread for **354 ms median / 399 ms max** in one uninterrupted synchronous
 stretch; `parse()` went 448 ms → 807 ms. 58 of 114 tracked markdown files have
 an attach stretch over one frame. The editor reparses after 150 ms of typing
-quiet (`js/markdown.js`), so this was a third-of-a-second stall after every
+quiet (`markdown-js/src/markdown.js`), so this was a third-of-a-second stall after every
 pause, for work nothing consumes. A2.1 turns it on when it has a consumer.
 
 Opt in with `{ secondaries: true }` on `parse()`, or load the page with

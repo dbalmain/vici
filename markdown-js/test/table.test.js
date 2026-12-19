@@ -2,7 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tableSlots } from "./table.js";
+import { tableSlots } from "../src/table.js";
 
 // -- tableSlots --------------------------------------------------------
 //
