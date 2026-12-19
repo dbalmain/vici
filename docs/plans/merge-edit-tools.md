@@ -1,7 +1,7 @@
 # Plan: bring edit-tools into vici
 
-Status: draft, under review (round 2). Work style: Bulk (one writer, then a
-detail series and a design series).
+Status: under review (round 3); step 1 is done. Work style: Bulk (one writer,
+then a detail series and a design series).
 
 ## Why
 
@@ -22,30 +22,34 @@ about 4.6 MB and everything else to about 2.2 MB, so vici's clone grows by about
 ## Decisions already made
 
 - **Everything moves into vici, the corpus included and in-tree.** No submodule.
-  A sparse partial clone that leaves out the corpus is documented for anyone not
-  working on languages.
+  A sparse partial clone that leaves out `languages/corpus/` is documented for
+  anyone not working on languages; there,
+  `cargo test -p vici -p vici-harness -p vici-oracle` replaces `--workspace`,
+  because three `vici-lang` test modules read the corpus.
 - **A plain copy, not an imported history.** One commit adds the tree and names
   the edit-tools commit it came from. The old history stays readable in the
-  archived edit-tools repo.
+  archived edit-tools repo. edit-tools' working notes under `.ai/` stay there
+  too (gitignored, but 45 were force-tracked), as does a compiled binary tracked
+  by mistake (`spike/scanner-vm/locale/host_ctype`).
 - **No compatibility.** Paths, package names and APIs change freely; the
   projects that depend on these packages are fixed afterwards.
 - **Out of scope here:** the keymap split, an undo tree, the language-service
-  interface, and redesigning any API beyond the one change step 3 needs (the
+  interface, and redesigning any API beyond the one change step 4 needs (the
   language adapter takes its data location from the host). This move changes
   where code lives and how it is built, not what it does.
 
 ## Target layout
 
-| Path                     | What                                                                              | From (edit-tools)                                                                                                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `crates/vici` and others | unchanged                                                                         |                                                                                                                                                                   |
-| `crates/vici-lang`       | Rust parser, formatter and highlighter                                            | `rust/src/{tree,doc,pkg,attach,hl_pkg,eval,align,hl_eval}.rs`, `rust/src/ts/`, and the shared `Refusal`                                                           |
-| `crates/vici-lang-tools` | the `docfmt` and `hl-rust` executables, scoring and benchmarks; `publish = false` | `rust/src/main.rs`, `rust/src/bin/`                                                                                                                               |
-| `js/`                    | the core, `@dbalmain/vici`; unchanged                                             |                                                                                                                                                                   |
-| `editor-js/`             | the editor                                                                        | `editor-js/`                                                                                                                                                      |
-| `lang-js/`               | JS parser, formatter, highlighter, and the browser adapter                        | `harness/ts_{lr,doc,inject,secondary,scanner_vm,scanner_pack}.mjs`, `harness/prose.mjs`, `runtime-js/{bundle,highlight}.js`, the runtime half of `web/js/lang.js` |
-| `markdown-js/`           | the markdown editor                                                               | `web/js/{markdown,table}.js`, `web/js/table.test.js`                                                                                                              |
-| `languages/`             | the pipeline: grammars, rules, corpus, scoring, review pages and their docs       | everything else, including `reference/rust` (the reference formatter stays a standalone crate)                                                                    |
+| Path                     | What                                                                                                     | From (edit-tools)                                                                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crates/vici` and others | unchanged                                                                                                |                                                                                                                                                                                                   |
+| `crates/vici-lang`       | Rust parser, formatter and highlighter                                                                   | `rust/src/{tree,doc,pkg,attach,hl_pkg,eval,align,hl_eval}.rs`, `rust/src/ts/`, and the shared `Refusal`                                                                                           |
+| `crates/vici-lang-tools` | five executables: `docfmt`, `hl-rust`, `ts_check_trees`, `align_pass`, `bench_format`; `publish = false` | `rust/src/main.rs`, `rust/src/bin/`                                                                                                                                                               |
+| `js/`                    | the core, `@dbalmain/vici`; unchanged                                                                    |                                                                                                                                                                                                   |
+| `editor-js/`             | the editor                                                                                               | `editor-js/`                                                                                                                                                                                      |
+| `lang-js/`               | JS parser, formatter, highlighter, and the browser adapter                                               | `harness/ts_{lr,doc,inject,secondary,scanner_vm,scanner_pack}.mjs`, `harness/prose.mjs`, `runtime-js/{bundle,highlight}.js` and their tests and `fixtures/`, the runtime half of `web/js/lang.js` |
+| `markdown-js/`           | the markdown editor                                                                                      | `web/js/{markdown,table}.js`, `web/js/table.test.js`, the `.md-*` rules from `web/css/app.css` as `markdown.css`                                                                                  |
+| `languages/`             | the pipeline: grammars, rules, corpus, scoring, review pages and their docs                              | everything else, including `reference/rust` (the reference formatter stays a standalone crate)                                                                                                    |
 
 `languages/` keeps edit-tools' internal layout (`harness/`, `packages/`,
 `corpus/`, `web/`, `docs/`, `test.sh`), so the pipeline's relative paths between
@@ -63,16 +67,23 @@ dependencies.
 | `js/` (core)                  | nothing in the repo  |
 | `editor-js/`                  | core                 |
 | `lang-js/`                    | nothing in the repo  |
-| `markdown-js/`                | core, editor, lang   |
+| `markdown-js/`                | editor, lang         |
 | `languages/`                  | anything             |
 | `vici`                        | no crate in the repo |
 | `vici-lang`                   | no crate in the repo |
 | `vici-lang-tools`             | `vici-lang`          |
 | `vici-harness`, `vici-oracle` | `vici` (as today)    |
 
-Tests may also use these integration edges, and no others: the editor's browser
-suite loads `markdown-js` and the `languages/web/` pages, and `lang-js`'s tests
-read fixtures under `languages/`.
+Tests may also use these integration edges, and no others:
+
+- the editor's browser suite loads `markdown-js` and the `languages/web/` pages;
+- the editor's Node suite imports the toy language server in
+  `languages/web/js/lsp-demo-worker.js`;
+- `lang-js`'s tests run the `docfmt` and `hl-rust` executables and read fixtures
+  under `languages/`;
+- `vici-lang`'s tests run Node against `lang-js/` and read `languages/`'
+  packages, fixtures and corpus;
+- core's tests read `crates/vici/tests/` and run `vici-oracle` (as today).
 
 A test reads every static import, re-export, literal dynamic import and
 `require` in production code, every `package.json` dependency and every Cargo
@@ -97,19 +108,26 @@ for the editor builds on that contract; this move does not change it.
 | `crates/vici-lang` | `vici-lang`               | not yet; no Rust consumer |
 
 The four JS packages share one version, and a `v*` tag publishes all four. The
-`vici` crate keeps its own version, as today; the release workflow's existing
-crate path is unchanged.
+`vici` crate keeps its own version, as today, and the existing tag rule stands:
+crate, packages and tag share major.minor, and the tag equals the crate's
+version or the packages'. A crate-only patch tag therefore publishes no package,
+and the workflow's per-package skip makes that a no-op rather than an error.
+
+Every published package carries `"license": "MIT OR Apache-2.0"` and both
+license files, as core does.
 
 Inside the repo the JS packages depend on each other with `workspace:*`, and
 `pnpm pack` rewrites that to the exact version in each tarball. The workspace
 lists its members explicitly (`js`, `editor-js`, `lang-js`, `markdown-js`), so
-`js/`'s harness and WASM packages keep their own installs.
+`languages/`' harness and WASM packages keep their own installs.
 
 Publishing order is core, lang, editor, markdown. Before any publish, the
-workflow checks that all four manifests carry the tag's version, packs all four
-and installs the tarballs together in an empty project, and on a rerun skips
-each package whose exact version is already on npm, so a half-finished release
-can be finished by running it again.
+workflow checks that the four manifests carry one version, `pnpm pack`s all
+four, and installs those tarballs together in an empty project. It then runs
+`npm publish <tarball> --access public` on each, so what was tested is
+byte-for-byte what is uploaded and npm's own OIDC trusted publishing is used. On
+a rerun it skips each package whose exact version is already on npm, so a
+half-finished release can be finished by running it again.
 
 **Registry bootstrap.** npm attaches a trusted publisher only to a package that
 exists. Before the first tag, each new name gets one maintainer-published
@@ -124,7 +142,7 @@ the README gives the commands.
 ## Tests and generated data
 
 Every suite that passes in edit-tools today must pass after each step, with the
-same counts, except where a step records an intended change (step 5's Rust
+same counts, except where a step records an intended change (step 3's Rust
 tests, which run twice today because each binary includes the same sources).
 Counts are taken the way `harness/node_suite.py` already checks them: passed
 assertions, with no skipped cases.
@@ -138,13 +156,25 @@ assertions, with no skipped cases.
 | markdown table                 | `web/js/table.test.js`                                    | in `markdown-js/`                                    |
 | pipeline                       | `./test.sh`                                               | `languages/test.sh`                                  |
 | Rust runtime and tools         | `cargo test` in `rust/`; some tests run Node              | in the vici workspace; CI installs Node              |
-| repo layout and prose routes   | `harness/test_repo_layout.py`                             | updated in every step to the new layout              |
+| repo layout and prose routes   | `harness/test_repo_layout.py`                             | re-rooted in step 2; see below                       |
 
 The generated parse tables (about 130 MB) stay out of git, written by
 `languages/web/gen.py`. The pipeline suite and the browser suite need them, as
 today. CI runs the suites that need neither generated data nor Chromium; the
 fresh-checkout commands for the others (harness install, `gen.py`, a generated
 language with a discrepancy for the language page) go in `languages/README.md`.
+
+**The layout gate.** `harness/test_repo_layout.py` lists files with
+`git ls-files` from its own root, so once code leaves `languages/` it cannot see
+it. Step 2 re-roots it: it lists files from the repository root, and a
+backticked path in a document under `languages/` resolves if it exists relative
+to `languages/` or to the root. Prose that names a moved file is rewritten to
+the root path (`lang-js/src/bundle.js`) in the step that moves it, so the gate
+keeps checking those routes instead of dropping their prefixes. It also checks
+the root's top-level directories.
+
+Node 24 is required throughout, as in CI today. The extensionless `fmt-js` and
+`hl-js` scripts rely on Node's ES-module syntax detection.
 
 The Rust crates keep edition 2021 and edit-tools' lints when they join the
 workspace, with `rustfmt` applied first so they pass vici's existing
@@ -157,56 +187,89 @@ Each step is one commit or a few, with every suite above green at its end and
 its counts in the commit message. Each move updates its callers, its tests, the
 layout gate and the docs that name its paths in the same step.
 
-1. **Copy.** The edit-tools tree at a named commit, as tracked by git, into
-   `languages/`, plus `exclude = ["languages/rust", "languages/reference/rust"]`
-   in the root `Cargo.toml` so both crates keep building standalone. Every suite
-   runs from `languages/` exactly as it did in edit-tools.
-2. **The editor joins the workspace, and the core switches to pnpm.**
-   - `languages/editor-js/` moves to `editor-js/` and is renamed
-     `@dbalmain/vici-editor` (no longer private; repository metadata points
-     here). It depends on core with `workspace:*`.
-   - The demo server and the browser suite serve the repo root, so pages under
-     `languages/web/` and the editor under `editor-js/` are both reachable; the
-     shared allow-list, the server's tests, the pages' import maps, `app.css`'s
-     import of `editor.css`, the demo modules' imports, the browser fixture and
-     the typed self-import test all change together.
-   - `js/` moves to pnpm: a pinned pnpm, a root lockfile, frozen installs, and
-     CI, `release.yml` and `scripts/versions.mjs` switched in the same commit,
-     keeping the check, tests, Rust-oracle fuzz and declaration generation.
-3. **The language runtime moves out to `lang-js/`.**
+1. **Copy** (done). The edit-tools tree at 93026ca, as tracked by git, into
+   `languages/`, less `.ai/` and `host_ctype`, plus
+   `exclude = ["languages/rust", "languages/reference/rust"]` in the root
+   `Cargo.toml`. Two follow-ups the copy needed: the layout gate's exceptions
+   for `.ai/` documents became exceptions for the documents that cite them, and
+   `probe_secondary_grammar.py`, which read its audit set from edit-tools'
+   history, reads it from a fixture tarball (re-pinned from 3,747 ranges to
+   3,595, the notes' 152 having been checked out first).
+2. **The editor joins the workspace, the core switches to pnpm, and the gates
+   start.**
+   - `languages/editor-js/` moves to `editor-js/`, renamed
+     `@dbalmain/vici-editor`, public, versioned with core, with license files.
+     It depends on core with `workspace:*`. Its own lockfile goes.
+   - The demo server and the browser suite serve the repo root. The shared
+     allow-list, the server's tests, `serve.sh`'s `node_modules` check, the
+     pages' import maps, `app.css`'s import of `editor.css`, the demo modules'
+     imports, the browser fixture, the ten `web/` paths inside
+     `editor.browser.test.mjs`, `lsp-client.test.js`'s import of the toy server,
+     `languages/test.sh`'s editor checks and the typed self-import test all
+     change together.
+   - `js/` moves to pnpm: a pinned pnpm, a root lockfile (`js/package-lock.json`
+     goes), frozen installs, `prepack` calling `pnpm run`, `node_modules/` in
+     the root `.gitignore`, and CI, `release.yml` and `scripts/versions.mjs`
+     switched in the same commit.
+   - The layout gate is re-rooted, and the import test starts with the editor
+     and core rows. CI gains the editor's Node suite.
+3. **Rust,** before the JS runtime, so the runtime's tests point at the
+   executables' final location once.
+   - In place under `languages/rust/`: split `docfmt` into a library and
+     executables, and apply `rustfmt`.
+   - Move them into `crates/vici-lang` and `crates/vici-lang-tools` and remove
+     the first `exclude` entry. `docfmt` gets an explicit `[[bin]]`, since the
+     crate name changes. The size-optimised settings become a named profile,
+     `release-lang` (inherits `release`; `opt-level = "z"`, LTO, strip), so the
+     core crates keep the default release profile they are benchmarked with.
+   - Every caller points at `target/release-lang/`: `build.sh`, `test.sh`,
+     `fmt-rust`, `score.py`, `score_highlight.py` (which reads
+     `submission/rust/target` today), the probes, the JS parity suites and
+     `ts_check_trees`' corpus root. `docfmt`'s and `bench_format`'s fallback
+     `packages/` lookup, which walks four directories up from the executable,
+     finds `languages/packages/` from the workspace root instead and fails loud
+     if it is absent. `reason_rot.py` reads `crates/vici-lang/src/pkg.rs`.
+   - Rust tests that read pipeline fixtures, packages or the corpus, and the
+     four that run Node against `runtime-js/bundle.js`, get their paths rebased.
+     CI's cargo job installs Node in this step.
+4. **The language runtime moves out to `lang-js/`.**
    - The seven parser and prose modules move as they are; they import only one
-     another.
-   - The formatter and highlighter are CommonJS today, which the browser gets
-     through `gen.py`'s copy into `web/vendor/`. They become ES modules, and the
-     Node command-line tools (`fmt-js`, `hl-js`) import them.
+     another. The formatter, highlighter and their tests become ES modules
+     (`require` and `__dirname` go); `runtime-js/fixtures/` moves to
+     `lang-js/test/fixtures/`, outside the package's `files`.
+   - Every importer changes with them: the Node command-line tools (`fmt-js`,
+     `hl-js`), the harness scripts and tests (`lang_format.test.mjs`'s default
+     import becomes named imports; `test_prose.py` stops reading `prose.mjs`
+     beside itself), `spike/scanner-vm/{vm,pack}.js`, and the four Rust tests
+     that run Node against the formatter. `score.py` measures the moved bundle
+     and fails loud rather than scoring zero bytes if it is missing.
    - `lang.js` splits. Its runtime half (parse, format, highlight, the language
      registry) moves to `lang-js/` and imports the modules beside it, so
-     `web/vendor/` is no longer needed for code. It takes the base URL of the
-     generated data from the host instead of assuming `../data/`. Its review
-     half (loading formatter review cases and divergences) stays with the review
-     pages.
-   - `gen.py` stops copying code and keeps writing data. `languages/test.sh`,
-     both adapter test hooks, the fetch-fixture mapping and the markdown page's
-     dynamic import change in the same step.
-4. **The markdown editor moves out to `markdown-js/`,** with `table.test.js`.
-   The markdown page, the browser fixture, the served paths and `test.sh` point
-   at it.
-5. **Rust.** First, in place under `languages/rust/`, split `docfmt` into a
-   library and executables and apply `rustfmt`. Then move them into
-   `crates/vici-lang` and `crates/vici-lang-tools`, remove the first `exclude`
-   entry, keep the binary names `docfmt` and `hl-rust`, carry the size-optimised
-   release profile into the workspace manifest, and point every caller
-   (`build.sh`, `test.sh`, `fmt-rust`, the scorers, the probes, the JS parity
-   suites, `ts_check_trees`'s corpus root) at the workspace's `target/`. Tests
-   that read pipeline fixtures get their paths rebased.
-6. **The import test, and CI** for the editor, lang and markdown Node suites and
-   the Rust parity tests, building `docfmt` and `hl-rust` first.
+     `web/vendor/` is no longer needed for code. Its review half (formatter
+     review cases and divergences) stays with the review pages.
+   - The data location: `lang-js` exports `setDataUrl(url)`, and loading a
+     language before it is called throws an error naming the call. The data is
+     process-wide today (one registry), so a module-level setting matches it,
+     and `MarkdownEditor`'s constructor does not change. Hosts that call it: the
+     dashboard, language and markdown pages, the browser fixture, and
+     `lang_format`/`lang_parse` tests. A per-instance adapter belongs to the
+     language-service interface, later.
+   - `gen.py` stops copying code and keeps writing data, and `test_gen_blobs`'
+     vendor test goes with it. `serve.sh` stops requiring `web/vendor/`. The
+     allow-list serves `lang-js/src/`; the browser suite's two assertions on
+     URLs ending in `/lang.js`, the fetch-fixture mapping and the markdown
+     page's dynamic import change in the same step. CI gains `lang-js`.
+5. **The markdown editor moves out to `markdown-js/`,** with `table.test.js` and
+   its `.md-*` rules as `markdown.css` (taking `--editor-*` variables with
+   fallbacks, as `editor.css` does). The markdown page, the browser fixture, the
+   served paths and `test.sh` point at it. CI gains its Node suite.
+6. **The import test is complete,** covering every row and edge above.
 7. **Release.** After the registry bootstrap, tag; the workflow packs, installs
    the tarballs together, and publishes in order.
 8. **Docs.** The root README introduces the parts; a new architecture document,
    organised by layer (buffer, history, commands, keymap, editor and plugins,
-   language), replaces edit-tools' `editor-architecture.md`. Paths and commands
-   are already updated by the step that moved them.
+   language), replaces edit-tools' `editor-architecture.md` and its four
+   diagrams. Paths and commands are already updated by the step that moved them.
 9. **Dependents** move to the npm packages, and edit-tools gets a final commit
    pointing here and is archived.
 
@@ -216,7 +279,7 @@ step 9 needs step 7.
 ## Risks
 
 - **Paths.** About 100 pipeline files name the runtime files that move in
-  step 3. Step 1 exists so that step 3's diff is only those path changes and the
+  step 4. Step 1 exists so that step 4's diff is only those path changes and the
   adapter split, checked by the pipeline suite.
 - **Test counts.** A moved suite that silently collects nothing still passes.
   Each step's commit message records every suite's count.
