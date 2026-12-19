@@ -4,9 +4,13 @@
 // character is its capital, and browser hosts have always dropped Shift from
 // arrows. A non-modal interpreter needs what vi throws away (Shift+Left
 // selects where Left moves; Ctrl+Shift+Z redoes where Ctrl+Z undoes), so a
-// host builds an `InputKey`, which keeps every modifier, and vi projects it to
-// its own spelling with `viKey`. Rust's `InputKey` and `vi_key` are the same,
-// and `crates/vici/tests/fixtures/input-keys.txt` holds both to one table.
+// host builds an `InputKey`, which keeps every modifier. vi projects it to the
+// spelling browser hosts have always seen with `viKey`, and reads it as the
+// canonical key `coreKey` returns. Rust's `InputKey` and `vi_key` are the
+// same, and `crates/vici/tests/fixtures/input-keys.txt` holds both to one
+// table.
+
+import { key } from './keys.js';
 
 /**
  * A key press exactly as the host reported it. `key` is one character, in
@@ -14,6 +18,8 @@
  * `F24`. `meta` is the Command, Super or Windows key.
  * @typedef {{ key: string, ctrl: boolean, alt: boolean, shift: boolean, meta: boolean }} InputKey
  */
+
+/** @typedef {import('./keys.js').Key} Key */
 
 /** Named keys and vi's spelling of each. */
 const NAMES = {
@@ -45,7 +51,9 @@ export function inputKey(key, { ctrl = false, alt = false, shift = false, meta =
 
 /**
  * The key vi reads for `input`, in the spelling browser hosts have always
- * handed it, or null for a key vi has no name for.
+ * handed it, or null for a key vi has no name for. This is what browser
+ * filters, extension hooks and completion are keyed on; vi itself reads
+ * `coreKey`, the same key in canonical form.
  *
  * - Ctrl is the only modifier read. Alt and Meta are left out because a
  *   browser reports the character they compose, not the base vi's `<M-x>`
@@ -53,7 +61,8 @@ export function inputKey(key, { ctrl = false, alt = false, shift = false, meta =
  * - Shift is read only as Shift+Tab without Ctrl. A shifted character's case
  *   already carries it, and vi has no use for a shifted arrow, so Shift+Left
  *   is `<Left>`.
- * - A character under Ctrl is lowercased: Ctrl+Shift+R is `<C-r>`.
+ * - A character under Ctrl is lowercased: Ctrl+Shift+R is `<C-r>`. One whose
+ *   lowercase is longer than one character (İ) stays as it is, as in Rust.
  * - A function key has no vi name and is null.
  *
  * `<C-i>` and `<C-[>` are spelled as such: the core folds them into `<Tab>`
@@ -66,6 +75,32 @@ export function viKey(input) {
   if (named === 'Tab' && input.shift && !input.ctrl) return '<S-Tab>';
   if (named !== null) return input.ctrl ? `<C-${named}>` : `<${named}>`;
   if ([...input.key].length !== 1) return null;
-  if (input.ctrl) return `<C-${input.key.toLowerCase()}>`;
+  if (input.ctrl) return `<C-${lowercase(input.key)}>`;
   return input.key === '<' ? '<lt>' : input.key;
+}
+
+/**
+ * The key vi's core reads for `input`: `viKey`'s spelling parsed, so a space
+ * is `<Space>` (what keymaps bind), `<C-<>` is `<C-lt>`, and `<C-i>` and
+ * `<C-[>` fold into `<Tab>` and `<Esc>`; or null. Rust's `vi_key` returns the
+ * same key.
+ * @param {InputKey} input
+ * @returns {Key | null}
+ */
+export function coreKey(input) {
+  const spelling = viKey(input);
+  if (spelling === null) return null;
+  // `<C->>` closes at its first `>`; it is the one spelling the parser
+  // cannot read as written.
+  return key(spelling === '<C->>' ? '<C-gt>' : spelling);
+}
+
+/**
+ * `ch` lowercased where that is one character; the few that lengthen stay.
+ * @param {string} ch
+ * @returns {string}
+ */
+function lowercase(ch) {
+  const lower = ch.toLowerCase();
+  return [...lower].length === 1 ? lower : ch;
 }

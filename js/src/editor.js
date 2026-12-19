@@ -274,7 +274,7 @@ export class Editor {
 
   /**
    * Feed one key as the host reported it, Shift and all. vi reads it through
-   * `viKey`.
+   * `coreKey`.
    * @param {import('./input-key.js').InputKey} input
    * @returns {Effect[]}
    */

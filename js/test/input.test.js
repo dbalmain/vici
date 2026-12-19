@@ -8,7 +8,8 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { Editor, PAST_END, inputKey, key, viKey } from '../src/index.js';
+import { Editor, PAST_END, inputKey, coreKey, key, viKey, vim, L_NORMAL } from '../src/index.js';
+import * as M from '../src/motion.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
 
@@ -95,12 +96,12 @@ function projections() {
     });
 }
 
-test("viKey spells each reported key as vi's hosts always have, and the core folds that spelling", () => {
+test("viKey spells each reported key as vi's hosts always have, and coreKey is the key vi reads", () => {
   const rows = projections();
   assert.ok(rows.length >= 30, `the table has ${rows.length} rows`);
   for (const { line, input, spelling, core } of rows) {
     assert.equal(viKey(input), spelling, line);
-    if (spelling !== null) assert.equal(key(spelling), core, line);
+    assert.equal(coreKey(input), core === null ? null : key(core), line);
   }
 });
 
@@ -114,4 +115,17 @@ test('vi reads a reported key through its projection, and ignores one it has no 
   editor.handleInput(inputKey('i', { ctrl: true }));
   assert.equal(editor.text(), 'ab\t', 'Ctrl+I types a tab in insert mode');
   assert.deepEqual(editor.handleInput(inputKey('F5')), [], 'a function key does nothing');
+});
+
+test('vi dispatches a reported Space, Ctrl+< and Ctrl+İ as the keys its keymap binds', () => {
+  const keymap = vim();
+  keymap.bind(L_NORMAL, '<C-lt>', { b: 2, motion: { k: M.LAST_COLUMN } });
+  keymap.bind(L_NORMAL, '<C-İ>', { b: 2, motion: { k: M.FIRST_COLUMN } });
+  const editor = new Editor('abc', keymap);
+  editor.handleInput(inputKey(' '));
+  assert.equal(editor.cursor, 1, 'Space moves right');
+  editor.handleInput(inputKey('<', { ctrl: true }));
+  assert.equal(editor.cursor, 2, 'Ctrl+< is <C-lt>');
+  editor.handleInput(inputKey('İ', { ctrl: true, shift: true }));
+  assert.equal(editor.cursor, 0, 'Ctrl+İ is <C-İ>');
 });

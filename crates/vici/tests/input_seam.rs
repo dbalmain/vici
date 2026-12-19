@@ -5,8 +5,8 @@
 //! a host would have to mirror.
 
 use vici::{ApplyOptions, Bound};
+use vici::{Binding, Keymap, Layer, Motion, key, vi_key};
 use vici::{Edit, Editor, Effect, Input, InputKey, KeyCode, Mods, Status, Surface, TextEdit};
-use vici::{key, vi_key};
 
 /// Types characters, each as an undo step of its own.
 #[derive(Debug, Default)]
@@ -177,16 +177,14 @@ fn vi_reads_each_reported_key_as_the_table_says() {
         if line.trim().is_empty() || line.starts_with('#') {
             continue;
         }
-        let [name, mods, spelling, core] = line.split_whitespace().collect::<Vec<_>>()[..] else {
+        // The spelling column is JavaScript's `viKey`; Rust has no string
+        // stage before the core.
+        let [name, mods, _spelling, core] = line.split_whitespace().collect::<Vec<_>>()[..] else {
             panic!("a row has four columns: {line}");
         };
         let projected = vi_key(reported(name, mods));
         let expected = (core != "-").then(|| key(core).unwrap());
         assert_eq!(projected, expected, "{line}");
-        // The browser spelling parses to the same key: the fold at core entry.
-        if spelling != "-" {
-            assert_eq!(key(spelling).ok(), expected, "{line}");
-        }
         rows += 1;
     }
     assert!(rows >= 30, "the table has {rows} rows");
@@ -206,4 +204,21 @@ fn vi_reads_a_reported_key_through_its_projection() {
             .is_empty(),
         "a function key does nothing"
     );
+}
+
+/// The keys browsers report raw (a space, `<` and a character whose lowercase
+/// is two characters) reach the keymap as the keys it binds.
+#[test]
+fn vi_dispatches_space_ctrl_lt_and_ctrl_dotted_i_as_bound() {
+    let mut keymap = Keymap::vim();
+    keymap
+        .bind_spec(Layer::Normal, "<C-lt>", Binding::Motion(Motion::LastColumn))
+        .bind_spec(Layer::Normal, "<C-İ>", Binding::Motion(Motion::FirstColumn));
+    let mut editor = Editor::with("abc", keymap);
+    editor.handle_input(InputKey::new(KeyCode::Char(' '), Mods::NONE));
+    assert_eq!(editor.cursor(), 1, "Space moves right");
+    editor.handle_input(InputKey::new(KeyCode::Char('<'), Mods::CTRL));
+    assert_eq!(editor.cursor(), 2, "Ctrl+< is <C-lt>");
+    editor.handle_input(InputKey::new(KeyCode::Char('İ'), Mods::CTRL | Mods::SHIFT));
+    assert_eq!(editor.cursor(), 0, "Ctrl+İ is <C-İ>");
 }
