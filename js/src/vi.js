@@ -328,7 +328,10 @@ export class Vi {
     this.surface = surface;
     for (const applied of edits) this.#shiftPositions(applied);
     this.#rememberEdits(edits);
-    this.#noteCaret();
+    // A batch that neither changed text nor placed the caret left it where
+    // the keys did, and the session's start with it: the start may lie past
+    // the caret (Left over a combining mark), and `<C-u>` must still reach it.
+    if (edits.length > 0 || placed) this.#noteCaret();
     if (placed && this.surface.cursor !== carried) this.#dropCopies();
     if (this.hostSplit) {
       this.hostSplit = false;

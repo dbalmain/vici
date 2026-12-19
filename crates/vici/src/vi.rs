@@ -294,7 +294,13 @@ impl Input for Vi {
             cx.shift_positions(applied);
         }
         cx.remember_edits(edit.edits);
-        cx.note_caret();
+        // A batch that neither changed text nor placed the caret left it
+        // where the keys did, and the session's start with it: the start may
+        // lie past the caret (Left over a combining mark), and `<C-u>` must
+        // still reach it.
+        if !edit.edits.is_empty() || edit.placed {
+            cx.note_caret();
+        }
         if edit.placed && cx.surface.cursor != edit.carried {
             cx.drop_copies();
         }
