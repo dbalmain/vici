@@ -82,14 +82,16 @@ let given = null;
 
 /** An editing surface driven by an input interpreter, vi by default. */
 export class Editor {
+  /** @type {Input} */
+  #input;
+
+  // The JSDoc must sit directly on the constructor: the published
+  // declarations are emitted from it (test/types.test.js).
   /**
    * A vi editor.
    * @param {string} [text]
    * @param {import('./keymap.js').Keymap} [keymap]
    */
-  /** @type {Input} */
-  #input;
-
   constructor(text = '', keymap = undefined) {
     this.surface = new Surface(text);
     const input = given ?? new Vi(keymap);

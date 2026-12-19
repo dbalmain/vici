@@ -144,7 +144,8 @@ one parser and one renderer, used by the crate's snapshot test and by
 
 ```sh
 pnpm install       # once, at the repo root: the JS packages are one pnpm workspace
-pnpm test          # 481 oracle cases, 600 diff pairs + layer tests, no dependencies at runtime
+pnpm test          # 481 oracle cases, 600 diff pairs + layer tests, and a TypeScript caller
+                   # type-checked against the emitted declarations; no dependencies at runtime
 pnpm run check     # typecheck the JSDoc types
 pnpm run types     # emit types/*.d.ts
 pnpm run bench     # speed, to stdout
