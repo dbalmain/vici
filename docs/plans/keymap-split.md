@@ -1,6 +1,6 @@
 # Plan: split the input interpreter out of the editor
 
-Status: draft for review, revised after Sol's third round (2026-12-20). Branch
+Status: draft for review, revised after Sol's fourth round (2026-12-20). Branch
 `keymap-split`, from `merge-edit-tools`.
 
 ## Why
@@ -49,11 +49,15 @@ the points where vi acts today:
 - `apply_edits`: `before_host_edit` sees the validated, trimmed batch and its
   placement options before any mutation. Vi decides there as it does today: a
   batch that changes text splits an open insert group unless `join_insert` is
-  set; a batch that changes no text leaves the group open, so one undo still
-  removes the typing on both sides of the move. `after_host_edit` gets the
-  ordered edits, the caret the edits alone would have produced, and the final
-  caret after any requested placement, before vi reopens its group; vi drops a
-  count's copies only if those two carets differ.
+  set, and a split drops a count's copies even if the caret stays put; a batch
+  that changes no text leaves the group open, so one undo still removes the
+  typing on both sides of the move. `after_host_edit` gets the ordered edits,
+  whether placement was requested, the unclamped offset carried through the
+  edits, and the final clamped caret, before vi reopens its group. Only when
+  placement was requested does vi compare the two and drop a count's copies if
+  they differ. (From `🇺`, `2i`, a joined host insertion of `🇦` at byte 0, then
+  `x<Esc>`: `xx🇦🇺` without `cursorAfter`, `x🇦🇺` with `cursorAfter: 0`, though
+  the caret lands at byte 0 either way.)
 - `set_text`: `before_reset` at the old caret (vi closes its insert group
   there) and `after_reset` once the buffer is replaced (vi clears its state).
 - `jump_to`: `on_jump` with the clamped carets before and after (a count
