@@ -50,6 +50,7 @@ mod key;
 mod keymap;
 mod motion;
 mod pending;
+mod surface;
 
 pub use buffer::Buffer;
 pub use command::{
@@ -59,7 +60,7 @@ pub use command::{
 pub use diff::edits_between;
 pub use document::Document;
 pub use edit::{Change, Edit, EditError, Point, TextEdit};
-pub use editor::{ApplyOptions, Editor, Effect, Register};
+pub use editor::{Editor, Effect, Register};
 pub use history::{LinearHistory, Step};
 pub use host::{Indent, Viewport};
 pub use key::{Key, KeyCode, Mods, ParseError, key, keys, render};
@@ -69,5 +70,6 @@ pub use motion::{
     row_span,
 };
 pub use pending::{Pending, Resolution};
+pub use surface::{ApplyOptions, EditBatch, Surface};
 
 pub use ropey;

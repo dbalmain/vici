@@ -15,13 +15,15 @@
 
 import * as C from './command.js';
 import * as M from './motion.js';
-import { Document } from './document.js';
-import { shift, encode, Register } from './buffer.js';
-import { commonEnds, decodeMiddle, utf8Length } from './diff.js';
+import { shift, Register } from './buffer.js';
+import { utf8Length } from './diff.js';
 import { keys as parseKeys } from './keys.js';
 import { vim } from './keymap.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
+import { Surface, stayOnChar } from './surface.js';
+
+export { EditError } from './surface.js';
 
 /** How deep `.` and `@` may nest before the editor refuses, so a self-playing macro terminates. */
 const MAX_REPLAY_DEPTH = 64;
@@ -55,47 +57,7 @@ const AUTO_MARKS = '<>[]^';
  *   { type: 'recordingStopped', register: string }} Effect
  */
 
-/**
- * A replacement of `[from, to)` by `text`, made outside the editor.
- * @typedef {{ from: number, to: number, text: string }} TextEdit
- */
-
-/**
- * Which rule a refused batch broke. All but `Malformed` are the Rust
- * `EditError` variants of the same name; `Malformed` is an argument Rust's
- * types cannot express (not an array, not an edit, not integer offsets).
- * @typedef {'Malformed' | 'Reversed' | 'PastEnd' | 'SplitsChar' | 'Overlap' | 'NoSuchEdit'} EditErrorKind
- */
-
-/**
- * Outside edits that cannot be applied as given; nothing was changed. The
- * fields beside `kind` are those of the Rust variant: `edit` for every
- * single-edit refusal, `len` for `PastEnd`, `at` for `SplitsChar`, `first` and
- * `second` for `Overlap`, `index` and `count` for `NoSuchEdit`, and `index`
- * (`null` when `edits` is not an array) for `Malformed`.
- */
-export class EditError extends Error {
-  /**
-   * @param {EditErrorKind} kind
-   * @param {string} message
-   * @param {{ edit?: Range, len?: number, at?: number, first?: Range,
-   *   second?: Range, index?: number | null, count?: number }} fields
-   */
-  constructor(kind, message, fields) {
-    super(message);
-    this.name = 'EditError';
-    this.kind = kind;
-    this.edit = fields.edit;
-    this.len = fields.len;
-    this.at = fields.at;
-    this.first = fields.first;
-    this.second = fields.second;
-    this.index = fields.index;
-    this.count = fields.count;
-  }
-}
-
-/** @typedef {{ from: number, to: number }} Range */
+/** @typedef {import('./surface.js').TextEdit} TextEdit */
 
 // The chords a terminal sends as the bytes of Tab and Esc. SHIFT makes no
 // difference to a character, so it changes neither.
@@ -129,24 +91,6 @@ function byteOffset(value) {
     throw new TypeError(`not a byte offset: ${String(value)}`);
   }
   return /** @type {number} */ (value);
-}
-
-/**
- * Where edit `index`'s text ends once the whole batch is applied, given the
- * batch's order by start. Edits before it in that order shift it by their
- * change in length; edits after it cannot reach it.
- * @param {readonly TextEdit[]} edits
- * @param {number[]} order
- * @param {number} index
- * @returns {number}
- */
-function endAfterEdits(edits, order, index) {
-  let end = edits[index].from + utf8Length(edits[index].text);
-  for (const earlier of order) {
-    if (earlier === index) break;
-    end += utf8Length(edits[earlier].text) - (edits[earlier].to - edits[earlier].from);
-  }
-  return end;
 }
 
 /** @type {Effect} */
@@ -220,7 +164,7 @@ export class Editor {
    * @param {import('./keymap.js').Keymap} [keymap]
    */
   constructor(text = '', keymap = vim()) {
-    this.doc = new Document(text);
+    this.surface = new Surface(text);
     this.keymap = keymap;
     /** Host-supplied indentation policy. Shift width, tab width, and whether to render tabs. */
     this.indent = { shiftWidth: 4, tabWidth: 8, useTabs: false };
@@ -293,12 +237,17 @@ export class Editor {
 
   /** @returns {import('./buffer.js').TextBuffer} */
   get buffer() {
-    return this.doc.buffer;
+    return this.surface.buffer;
+  }
+
+  /** The document and its history. @returns {import('./document.js').Document} */
+  get doc() {
+    return this.surface.doc;
   }
 
   /** @returns {string} */
   text() {
-    return this.doc.buffer.toString();
+    return this.buffer.toString();
   }
 
   /** Cursor position as a row and byte column. @returns {import('./buffer.js').Point} */
@@ -364,7 +313,7 @@ export class Editor {
   setText(text) {
     this.#closeInsertGroup();
     this.changeKeys = null;
-    const edit = this.doc.replace(0, this.buffer.length, text);
+    const edit = this.surface.reset(text);
     this.cursor = 0;
     this.sticky = 0;
     this.anchor = null;
@@ -413,32 +362,14 @@ export class Editor {
    *   first, so each is in the coordinates of the buffer it was applied to
    */
   applyEdits(edits, options = {}) {
-    const order = this.#checkEdits(edits);
-    const { cursorAfter, joinInsert = false } = options ?? {};
-    let placed = null;
-    if (cursorAfter !== undefined && cursorAfter !== null) {
-      if (!Number.isSafeInteger(cursorAfter) || cursorAfter < 0 || cursorAfter >= edits.length) {
-        throw new EditError(
-          'NoSuchEdit',
-          `no edit ${cursorAfter} to put the caret after (${edits.length} edits)`,
-          { index: cursorAfter, count: edits.length },
-        );
-      }
-      placed = endAfterEdits(edits, order, cursorAfter);
-    }
-    /** @type {TextEdit[]} */
-    const changes = [];
-    for (const index of order) {
-      const change = this.#trimEdit(edits[index]);
-      if (change !== null) changes.push(change);
-    }
+    const batch = this.surface.prepare(edits, options);
     /** @type {Effect[]} */
     const effects = [];
-    if (changes.length === 0) {
-      if (placed !== null) this.#placeSessionCursor(placed, this.cursor);
+    if (batch.changes.length === 0) {
+      if (batch.placed !== null) this.#placeSessionCursor(batch.placed, this.cursor);
       return effects;
     }
-    const split = this.insertGroup && !joinInsert;
+    const split = this.insertGroup && !batch.joinInsert;
     if (split) {
       // The count's copies have to undo with the text they copy, and this is
       // about to put that text in a step of its own.
@@ -446,88 +377,18 @@ export class Editor {
       this.#closeInsertGroup();
     }
     const before = M.graphemeCol(this.buffer, this.cursor);
-    this.doc.beginGroup(this.cursor);
-    let cursor = this.cursor;
-    for (let i = changes.length - 1; i >= 0; i -= 1) {
-      const { from, to, text } = changes[i];
-      this.#edit(from, to, text, effects);
-      const edit = /** @type {{ edit: Edit }} */ (effects[effects.length - 1]).edit;
-      cursor = stayOnChar(edit, cursor);
+    this.surface.beginGroup(this.cursor);
+    const applied = this.surface.applyBatch(batch, this.cursor);
+    for (const edit of applied.edits) {
+      this.#shiftPositions(edit);
+      effects.push({ type: 'edit', edit });
     }
     this.#rememberChange(effects);
-    if (placed !== null) this.#placeSessionCursor(placed, cursor);
-    else this.#carryCursor(cursor, before);
-    this.doc.endGroup(this.cursor);
+    if (batch.placed !== null) this.#placeSessionCursor(batch.placed, applied.caret);
+    else this.#carryCursor(applied.caret, before);
+    this.surface.endGroup(this.cursor);
     if (split) this.#openInsertGroup();
     return effects;
-  }
-
-  /**
-   * Validate outside edits before any of them is applied, and return their
-   * indices ordered by start, ties in list order.
-   * @param {readonly TextEdit[]} edits
-   * @returns {number[]}
-   */
-  #checkEdits(edits) {
-    if (!Array.isArray(edits)) {
-      throw new EditError('Malformed', 'edits must be an array of { from, to, text }', { index: null });
-    }
-    const buf = this.buffer;
-    const size = buf.length;
-    for (let index = 0; index < edits.length; index += 1) {
-      const edit = edits[index];
-      if (edit === null || typeof edit !== 'object') {
-        throw new EditError('Malformed', `edit ${index} is not { from, to, text }`, { index });
-      }
-      const { from, to, text } = edit;
-      if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || typeof text !== 'string') {
-        throw new EditError('Malformed', `edit ${from}..${to} needs two byte offsets and a string`, { index });
-      }
-      const range = { from, to };
-      if (to < from) throw new EditError('Reversed', `edit ${from}..${to} ends before it starts`, { edit: range });
-      if (to > size) {
-        throw new EditError('PastEnd', `edit ${from}..${to} is past the end of the buffer (${size} bytes)`, {
-          edit: range,
-          len: size,
-        });
-      }
-      for (const at of [from, to]) {
-        if (at < size && (buf.byteAt(at) & 0xc0) === 0x80) {
-          throw new EditError('SplitsChar', `edit ${from}..${to} splits a character at byte ${at}`, {
-            edit: range,
-            at,
-          });
-        }
-      }
-    }
-    // `sort` is stable, which is what keeps same-start edits in list order.
-    const order = edits.map((_, index) => index).sort((a, b) => edits[a].from - edits[b].from);
-    for (let i = 1; i < order.length; i += 1) {
-      const a = edits[order[i - 1]];
-      const b = edits[order[i]];
-      if (b.from < a.to) {
-        throw new EditError('Overlap', `edits ${a.from}..${a.to} and ${b.from}..${b.to} overlap`, {
-          first: { from: a.from, to: a.to },
-          second: { from: b.from, to: b.to },
-        });
-      }
-    }
-    return order;
-  }
-
-  /**
-   * The part of a validated edit that changes something, or `null` if it
-   * changes nothing. Trimming only moves a start right and an end left, so
-   * trimmed edits stay in order and cannot overlap.
-   * @param {TextEdit} edit
-   * @returns {TextEdit | null}
-   */
-  #trimEdit({ from, to, text }) {
-    const bytes = encode(text);
-    const [prefix, suffix] = commonEnds(this.buffer.slice(from, to), bytes);
-    if (prefix + suffix === to - from && prefix + suffix === bytes.length) return null;
-    const trimmed = prefix === 0 && suffix === 0 ? text : decodeMiddle(bytes, prefix, suffix);
-    return { from: from + prefix, to: to - suffix, text: trimmed };
   }
 
   /**
@@ -730,7 +591,7 @@ export class Editor {
    */
   #edit(start, end, text, effects) {
     if (start === end && text === '') return;
-    const edit = this.doc.replace(start, end, text);
+    const edit = this.surface.replace(start, end, text);
     this.#shiftPositions(edit);
     effects.push({ type: 'edit', edit });
   }
@@ -745,10 +606,10 @@ export class Editor {
    * @returns {Effect[]}
    */
   #run(command, count) {
-    this.doc.beginGroup(this.cursor);
+    this.surface.beginGroup(this.cursor);
     const effects = this.#dispatch(command, count);
     this.#rememberChange(effects);
-    this.doc.endGroup(this.cursor);
+    this.surface.endGroup(this.cursor);
     return effects;
   }
 
@@ -912,11 +773,11 @@ export class Editor {
         break;
 
       case C.UNDO:
-        this.#revert(this.doc.undo(), effects);
+        this.#revert(this.surface.undo(), effects);
         break;
 
       case C.REDO:
-        this.#revert(this.doc.redo(), effects);
+        this.#revert(this.surface.redo(), effects);
         break;
 
       case C.REPEAT: {
@@ -1611,13 +1472,13 @@ export class Editor {
    */
   #openInsertGroup() {
     if (this.insertGroup) return;
-    this.doc.beginGroup(this.cursor);
+    this.surface.beginGroup(this.cursor);
     this.insertGroup = true;
   }
 
   #closeInsertGroup() {
     if (!this.insertGroup) return;
-    this.doc.endGroup(this.cursor);
+    this.surface.endGroup(this.cursor);
     this.insertGroup = false;
   }
 
@@ -1912,19 +1773,6 @@ export class Editor {
 }
 
 const EMPTY_BYTES = new Uint8Array(0);
-
-/**
- * Carry a caret-like position through `edit` so it stays on its character: an
- * insertion exactly at it goes before it, unlike `shift`.
- * @param {Edit} edit
- * @param {number} at
- * @returns {number}
- */
-function stayOnChar(edit, at) {
-  return edit.startByte === edit.oldEndByte && at === edit.startByte
-    ? edit.newEndByte
-    : shift(edit, at);
-}
 
 /** Frequently resolved motions, allocated once. */
 const LEFT = { k: M.LEFT };

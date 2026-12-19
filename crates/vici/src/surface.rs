@@ -1,0 +1,290 @@
+//! The editing surface: the document an interpreter edits, and the
+//! transactions that change it.
+//!
+//! An input interpreter (vi today) decides what a key means; the surface owns
+//! what every interpreter shares. Here that is the document with its history,
+//! the undo groups bracketing each change, and the preparation of a host's
+//! batch of edits: validation, trimming and where `cursor_after` puts the caret.
+
+use std::ops::Range;
+
+use crate::buffer::Buffer;
+use crate::diff::common_ends;
+use crate::document::Document;
+use crate::edit::{Edit, EditError, TextEdit};
+use crate::history::Step;
+
+/// How [`crate::Editor::apply_edits`] treats the caret and an open insert
+/// session.
+///
+/// Build one from [`ApplyOptions::default`]:
+///
+/// ```
+/// use vici::ApplyOptions;
+///
+/// let options = ApplyOptions::default().join_insert().cursor_after(0);
+/// assert_eq!(options.cursor_after, Some(0));
+/// ```
+///
+/// It is `#[non_exhaustive]`, so a new option is not a breaking change, and a
+/// struct literal outside the crate does not compile:
+///
+/// ```compile_fail,E0639
+/// let options = vici::ApplyOptions { cursor_after: None, join_insert: false };
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ApplyOptions {
+    /// Put the caret at the end of this edit's text, counting edits in the
+    /// order given, instead of carrying it through the edits.
+    pub cursor_after: Option<usize>,
+    /// While an insert session is open, record the edits in its undo step
+    /// rather than their own — what an accepted completion wants. Has no effect
+    /// outside one.
+    pub join_insert: bool,
+}
+
+impl ApplyOptions {
+    /// Set [`Self::join_insert`].
+    #[must_use]
+    pub const fn join_insert(mut self) -> Self {
+        self.join_insert = true;
+        self
+    }
+
+    /// Set [`Self::cursor_after`] to edit `index`.
+    #[must_use]
+    pub const fn cursor_after(mut self, index: usize) -> Self {
+        self.cursor_after = Some(index);
+        self
+    }
+}
+
+/// A host's batch of edits once [`Surface::prepare`] has accepted it: only
+/// the parts that change something, ordered by start, with the caret's
+/// requested landing place worked out against the whole batch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditBatch<'a> {
+    changes: Vec<(Range<usize>, &'a str)>,
+    placed: Option<usize>,
+    join_insert: bool,
+}
+
+impl EditBatch<'_> {
+    /// The trimmed edits, ordered by start, ties in the order given. None is
+    /// empty, none overlaps another, and each is in the coordinates of the
+    /// buffer before any of them is applied.
+    #[must_use]
+    pub fn changes(&self) -> &[(Range<usize>, &str)] {
+        &self.changes
+    }
+
+    /// Whether applying the batch changes the text at all.
+    #[must_use]
+    pub fn changes_text(&self) -> bool {
+        !self.changes.is_empty()
+    }
+
+    /// Where [`ApplyOptions::cursor_after`] puts the caret once the batch is
+    /// applied, before any clamping; `None` when the host did not ask.
+    #[must_use]
+    pub fn placed(&self) -> Option<usize> {
+        self.placed
+    }
+
+    /// [`ApplyOptions::join_insert`], as the host asked.
+    #[must_use]
+    pub fn join_insert(&self) -> bool {
+        self.join_insert
+    }
+}
+
+/// Carry a caret-like position through `edit` so it stays on its character:
+/// an insertion exactly at it goes before it, unlike [`Edit::shift`].
+pub(crate) fn stay_on_char(edit: &Edit, at: usize) -> usize {
+    if edit.start_byte == edit.old_end_byte && edit.start_byte == at {
+        edit.new_end_byte
+    } else {
+        edit.shift(at)
+    }
+}
+
+/// Where edit `index`'s text ends once the whole batch is applied, given the
+/// batch's order by start. Edits before it in that order shift it by their
+/// change in length; edits after it cannot reach it.
+fn end_after_edits(edits: &[TextEdit], order: &[usize], index: usize) -> usize {
+    let mut end = edits[index].range.start + edits[index].text.len();
+    for &earlier in order.iter().take_while(|&&earlier| earlier != index) {
+        let edit = &edits[earlier];
+        end = end + edit.text.len() - edit.range.len();
+    }
+    end
+}
+
+/// The document an interpreter edits, and the transactions that change it.
+#[derive(Debug, Clone)]
+pub struct Surface {
+    doc: Document,
+}
+
+impl Surface {
+    #[must_use]
+    pub fn from_text(text: &str) -> Self {
+        Self {
+            doc: Document::from_text(text),
+        }
+    }
+
+    #[must_use]
+    pub fn buffer(&self) -> &Buffer {
+        self.doc.buffer()
+    }
+
+    #[must_use]
+    pub fn document(&self) -> &Document {
+        &self.doc
+    }
+
+    // -- edits -----------------------------------------------------------
+
+    /// Replace `range` with `text`, recorded in the open undo group if there
+    /// is one.
+    pub fn replace(&mut self, range: Range<usize>, text: &str) -> Edit {
+        self.doc.replace(range, text)
+    }
+
+    /// Replace the whole buffer, as an undo step of its own.
+    pub fn reset(&mut self, text: &str) -> Edit {
+        self.doc.replace(0..self.buffer().len_bytes(), text)
+    }
+
+    /// Validate a host's batch and trim it to what it changes, without
+    /// changing anything.
+    ///
+    /// # Errors
+    /// If a range ends before it starts, reaches past the buffer, splits a
+    /// character, or overlaps another, or [`ApplyOptions::cursor_after`] names
+    /// no edit.
+    pub fn prepare<'a>(
+        &self,
+        edits: &'a [TextEdit],
+        options: ApplyOptions,
+    ) -> Result<EditBatch<'a>, EditError> {
+        let order = self.check_edits(edits)?;
+        let placed = match options.cursor_after {
+            Some(index) if index >= edits.len() => {
+                return Err(EditError::NoSuchEdit {
+                    index,
+                    count: edits.len(),
+                });
+            }
+            Some(index) => Some(end_after_edits(edits, &order, index)),
+            None => None,
+        };
+        let changes = order
+            .iter()
+            .filter_map(|&index| self.trim_edit(&edits[index]))
+            .collect();
+        Ok(EditBatch {
+            changes,
+            placed,
+            join_insert: options.join_insert,
+        })
+    }
+
+    /// Apply a prepared batch last to first, so every edit's offsets still
+    /// hold when it is applied, and carry `caret` through it so it stays on
+    /// its character. Returns the applied edits in the order applied, each in
+    /// the coordinates of the buffer it was applied to, and the carried caret.
+    pub fn apply_batch(&mut self, batch: &EditBatch<'_>, caret: usize) -> (Vec<Edit>, usize) {
+        let mut caret = caret;
+        let edits = batch
+            .changes
+            .iter()
+            .rev()
+            .map(|(range, text)| {
+                let edit = self.doc.replace(range.clone(), text);
+                caret = stay_on_char(&edit, caret);
+                edit
+            })
+            .collect();
+        (edits, caret)
+    }
+
+    /// Validate outside edits before any is applied, and return their indices
+    /// ordered by start, ties in list order.
+    fn check_edits(&self, edits: &[TextEdit]) -> Result<Vec<usize>, EditError> {
+        let buf = self.buffer();
+        let len = buf.len_bytes();
+        for TextEdit { range, .. } in edits {
+            if range.end < range.start {
+                return Err(EditError::Reversed {
+                    edit: range.clone(),
+                });
+            }
+            if range.end > len {
+                return Err(EditError::PastEnd {
+                    edit: range.clone(),
+                    len,
+                });
+            }
+            for at in [range.start, range.end] {
+                if at < len && buf.byte(at) & 0xC0 == 0x80 {
+                    return Err(EditError::SplitsChar {
+                        edit: range.clone(),
+                        at,
+                    });
+                }
+            }
+        }
+        // A stable sort, which is what keeps same-start edits in list order.
+        let mut order: Vec<usize> = (0..edits.len()).collect();
+        order.sort_by_key(|&index| edits[index].range.start);
+        for pair in order.windows(2) {
+            let (first, second) = (&edits[pair[0]].range, &edits[pair[1]].range);
+            if second.start < first.end {
+                return Err(EditError::Overlap {
+                    first: first.clone(),
+                    second: second.clone(),
+                });
+            }
+        }
+        Ok(order)
+    }
+
+    /// The part of a validated edit that changes something, or `None` if it
+    /// changes nothing. Trimming only moves a start right and an end left, so
+    /// trimmed edits stay in order and cannot overlap.
+    fn trim_edit<'a>(&self, edit: &'a TextEdit) -> Option<(Range<usize>, &'a str)> {
+        let old = self.buffer().text_in(edit.range.clone());
+        let text = edit.text.as_str();
+        let (prefix, suffix) = common_ends(&old, text);
+        let range = edit.range.start + prefix..edit.range.end - suffix;
+        let text = &text[prefix..text.len() - suffix];
+        (!range.is_empty() || !text.is_empty()).then_some((range, text))
+    }
+
+    // -- history ---------------------------------------------------------
+
+    /// Open an undo group, or nest inside the open one. Undo puts the caret
+    /// back at `caret` when this is the outermost group.
+    pub fn begin_group(&mut self, caret: usize) {
+        self.doc.history_mut().begin_group(Some(caret));
+    }
+
+    /// Close the innermost undo group. Redo puts the caret at `caret` when
+    /// this closes the outermost one.
+    pub fn end_group(&mut self, caret: usize) {
+        self.doc.history_mut().end_group(Some(caret));
+    }
+
+    /// Undo the most recent step, committing what an open group holds first.
+    pub fn undo(&mut self) -> Step {
+        self.doc.undo()
+    }
+
+    /// Redo the most recently undone step.
+    pub fn redo(&mut self) -> Step {
+        self.doc.redo()
+    }
+}
