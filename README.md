@@ -334,7 +334,7 @@ break, it ships as the next minor version (0.5 to 0.6), with no deprecation
 period and no compatibility shims, and the projects that depend on vici are
 fixed afterwards. Pin an exact version if that matters to you.
 
-Each high-level review asks whether a different design would have made the
+Each design review (the last review series on a large change) asks whether a different design would have made the
 change under review easier, and records the answer in
 [`docs/ARCHITECTURE-LOG.md`](docs/ARCHITECTURE-LOG.md), including when the
 answer is no. Before an architectural change is made on the strength of a

@@ -71,8 +71,8 @@
 [x] B   previous WORD start
 [x] e   end of word
 [x] E   end of WORD
-[ ] {   previous paragraph
-[ ] }   next paragraph
+[x] {   previous paragraph
+[x] }   next paragraph
 
 --------------------------------------------------------------
  4. MOTIONS — find on the row
@@ -87,15 +87,15 @@
 [x] ,   repeat it in reverse
 
       call(one, [two, three], "four") and more
-[ ] %   from the start of the row — the first bracket's partner
-[ ] %   again — and back, from the closing bracket
-[ ] %   with the cursor inside the nested [ ]
-[ ] d%  takes both brackets and everything between
+[x] %   from the start of the row — the first bracket's partner
+[x] %   again — and back, from the closing bracket
+[x] %   with the cursor inside the nested [ ]
+[x] d%  takes both brackets and everything between
 
-    `%` stays on the row, as vi does, and looks for a bracket
+    `%` stays on the row, as vi does, (and looks for a bracket
     first — so `("four")` matches the parens, not the quotes.
     With no bracket on the row at all it matches a quote pair
-    instead, where vi would only ring; on a row with neither it
+    instead, where vi would only ring); on a row with neither it
     rings too. A count does nothing, where vi would jump to a
     percentage of the file.
 
@@ -321,9 +321,9 @@
       ciwX<Esc> then w then . then w then .
 [x] 3.   repeat three times
 
-[ ] Vj> then jj then .   the shift repeats over two more rows
-[ ] Vjd then .           two rows, then two more
-[ ] vwcX<Esc> then w then .
+[x] Vj> then jj then .   the shift repeats over two more rows
+[x] Vjd then .           two rows, then two more
+[x] vwcX<Esc> then w then .
 [ ] viwS) then W then viw.   `.` inside visual mode, on this selection
 
     `.` after an insert session replays the typed text.
@@ -372,7 +372,6 @@
 [x] va(  extend to a parens block
 [x] v then V — switch granularity mid-selection
 [x] V then j then d — delete whole rows
-[x] VjjJ — every selected row onto one, single-spaced
 [x] <Esc> cancels without acting
 
     The selection includes the character under the cursor, so
@@ -427,7 +426,7 @@
  16. EX COMMAND PROMPT
 --------------------------------------------------------------
 
-[ ] :   opens a prompt the harness answers itself
+[x] :   opens a prompt the harness answers itself
 
     `:` emits an effect for the host to answer. Confirm the prompt
     opens and the effect fires.
@@ -436,11 +435,11 @@
  17. NOT BOUND — these should ring the bell
 --------------------------------------------------------------
 
-[ ] s   would be xi        [ ] S   would be cc
-[ ] <C-v>  visual block
-[ ] "   named registers — deliberately absent
-[ ] U   row-scoped undo
-[ ] <C-o> (insert mode)   one-shot normal
+[x] s   would be xi        [x] S   would be cc
+[x] <C-v>  visual block
+[x] "   named registers — deliberately absent
+[x] U   row-scoped undo
+[x] <C-o> (insert mode)   one-shot normal
 
     Watch for `bell` in the log. Anything here that silently does
     something instead is a bug worth reporting.
@@ -449,13 +448,13 @@
  18. MARKS
 --------------------------------------------------------------
 
-[ ] m{a-z}   set a named mark
-[ ] `{a-z}   jump to its exact offset
-[ ] '{a-z}   jump to its row's first non-blank
-[ ] `<   [ ] `>   last visual selection's start and end
-[ ] '[   [ ] ']   last change or yank's start and end
-[ ] `^            where insert mode last ended
-[ ] ``   [ ] ''   return to the position before the latest jump
+[x] m{a-z}   set a named mark
+[x] `{a-z}   jump to its exact offset
+[x] '{a-z}   jump to its row's first non-blank
+[x] `<   [x] `>   last visual selection's start and end
+[x] '[   [x] ']   last change or yank's start and end
+[x] `^            where insert mode last ended
+[x] ``   [x] ''   return to the position before the latest jump
 
     Marks survive edits. ` and ' are motions, so try d`a and d'a
     to confirm their characterwise and linewise operator behaviour.
@@ -464,10 +463,9 @@
  19. JUMP LIST
 --------------------------------------------------------------
 
-[ ] <C-o>  jump back       [ ] <C-i>  jump forward
-[x] <Tab>  jump forward too — a terminal cannot tell it from <C-i>
-[ ] G gg H M L %   leave a jump
-[ ] <C-d> <C-u> <C-f> <C-b>   leave a jump when they move
+[x] <C-o>  jump back       [ ] <C-i>  jump forward
+[x] G gg H M L %   leave a jump
+[x] <C-d> <C-u> <C-f> <C-b>   leave a jump when they move
 
     The list remembers locations across edits. Insert text before a
     remembered place, delete text before one, then use <C-o> and
@@ -477,13 +475,13 @@
  20. SEARCH
 --------------------------------------------------------------
 
-[ ] /pattern<CR>   search forward
-[ ] ?pattern<CR>   search backward
-[ ] n              repeat in the same direction
-[ ] N              repeat in the reverse direction
-[ ] 3/foo<CR>      third match      [ ] 3n  third repeat
-[ ] d/foo<CR>      exclusive operator target
-[ ] <BS> edits the pattern          [ ] <Esc> cancels it
+[x] /pattern<CR>   search forward
+[x] ?pattern<CR>   search backward
+[x] n              repeat in the same direction
+[x] N              repeat in the reverse direction
+[x] 3/foo<CR>      third match      [ ] 3n  third repeat
+[x] d/foo<CR>      exclusive operator target
+[x] <BS> edits the pattern          [ ] <Esc> cancels it
 
     Search wraps at either end. An all-lowercase pattern ignores
     case; any uppercase letter makes it case-sensitive. Matching
@@ -493,14 +491,14 @@
  21. SURROUND
 --------------------------------------------------------------
 
-[ ] cs({   change (foo) to { foo }
-[ ] cs()   change ( foo ) to (foo)
-[ ] ds(    delete parens; ds) is the same
-[ ] v...S( surround a selection as ( selection )
-[ ] v...S) surround a selection as (selection)
-[ ] V...S) surround whole selected rows
+[x] cs({   change (foo) to { foo }
+[x] cs()   change ( foo ) to (foo)
+[x] ds(    delete parens; ds) is the same
+[x] v...S( surround a selection as ( selection )
+[x] v...S) surround a selection as (selection)
+[x] V...S) surround whole selected rows
 [ ] .      repeat the last cs, ds, or visual S
-[ ] u      undo both delimiter edits together
+[x] u      undo both delimiter edits together
 
     Opening delimiter keys add one inner space; closing keys and
     quotes do not. Existing one-space padding is removed before a
@@ -527,9 +525,9 @@
 
     Empty rows — motions and operators over nothing.
 
-[ ] dd on the blank row above
-[ ] x on an empty row      [ ] J onto an empty row
-[ ] $ on an empty row      [ ] diw on an empty row
+[x] dd on the blank row above
+[x] x on an empty row      [x] J onto an empty row
+[x] $ on an empty row      [x] diw on an empty row
 
     Trailing newline — go to the last row with G and try dd, o,
     and A. The file may or may not end in a newline; both should

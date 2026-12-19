@@ -1,9 +1,12 @@
 # Architecture log
 
-One entry per high-level review, written once all of that review's series of
-rounds have closed (for example Sol's series, then Astra's) and before new work
-starts. Smaller changes with lighter reviews get no entry of their own; the next
-high-level review covers them.
+One entry per Bulk or Stepped review, written at the end of its design series
+(Astra's, or whichever series runs last) and before new work starts. Small
+changes, reviewed by a single series, get no entry of their own; the next Bulk
+or Stepped review covers them. The work styles are defined in the review-process
+skill: Bulk (one strong writer, then a detail series and a design series),
+Stepped (a planned series of steps with one detail round each, then a design
+series) and Small.
 
 Every entry answers one question: **would a different design have made this
 change easier?** Write the entry when the answer is no as well. The log is the
