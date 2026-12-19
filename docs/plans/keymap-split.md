@@ -79,13 +79,14 @@ put the shared mutation sequence back into every interpreter.
 
 - Surface: legal grapheme positions, the selection as two directed endpoints
   (the range is the ordered pair, half-open), the preferred column for vertical
-  movement, the host navigation (jump) list that `jump_to` feeds, edit
-  transactions with ordered edit and caret results, undo groups, offset
+  movement, including its row-end goal (a sentinel column that host edits
+  carry like any other), the host navigation (jump) list that `jump_to` feeds,
+  edit transactions with ordered edit and caret results, undo groups, offset
   remapping for positions an interpreter keeps.
-- Vi: the mode and caret bound (on the character in normal mode), `$`'s
-  end-of-row goal, a counted insert's column, which motions push jumps, vi's
-  named and automatic marks (`<`, `>`, `^`, `.`), the linewise register, raw-key
-  macros, last find and search, the replay allowance, insert sessions.
+- Vi: the mode and caret bound (on the character in normal mode), when to set
+  the row-end goal (`$`), a counted insert's column, which motions push jumps,
+  vi's named and automatic marks (`<`, `>`, `^`, `.`), the linewise register,
+  raw-key macros, last find and search, the replay allowance, insert sessions.
 - `Document` stays the owner of buffer and history; Surface wraps it.
 
 **Undo never walks past pending edits.** History's undo commits what an open
