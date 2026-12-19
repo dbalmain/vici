@@ -247,6 +247,47 @@ test('a hook reads the surface and the batch but cannot change either', () => {
   assert.equal(editor.cursor, 1);
 });
 
+test("an after hook's edits are copies, so rewriting one changes neither the effect nor undo", () => {
+  /** @type {string[]} */
+  const refused = [];
+  const editor = Editor.withInput('abc', {
+    handleInput: () => [],
+    status: () => ({ name: 'tamper' }),
+    bound: () => PAST_END,
+    /**
+     * @param {HostView} _view
+     * @param {import('../src/input.js').HostEdit} done
+     */
+    afterHostEdit(_view, done) {
+      const edit = /** @type {any} */ (done.edits[0]);
+      /** @type {[string, () => void][]} */
+      const attempts = [
+        ['newEndByte', () => { edit.newEndByte = 2; }],
+        ['oldEndByte', () => { edit.oldEndByte = 3; }],
+        ['newEndPoint', () => { edit.newEndPoint.col = 2; }],
+      ];
+      for (const [what, attempt] of attempts) {
+        try {
+          attempt();
+        } catch (e) {
+          if (e instanceof TypeError) refused.push(what);
+          else throw e;
+        }
+      }
+    },
+  });
+  const applied = edits(editor.applyEdits([{ from: 1, to: 2, text: 'ZZ' }]));
+  assert.equal(editor.text(), 'aZZc');
+  assert.deepEqual(
+    applied.map((e) => [e.startByte, e.oldEndByte, e.newEndByte, e.newEndPoint.col]),
+    [[1, 2, 3, 3]],
+    'the effect is the edit the document took',
+  );
+  assert.deepEqual(refused, ['newEndByte', 'oldEndByte', 'newEndPoint']);
+  editor.surface.undo();
+  assert.equal(editor.text(), 'abc', 'undo reverses the edit the document took');
+});
+
 test('an interpreter drives one editor, and two editors keep their insert groups apart', () => {
   const vi = new Vi();
   const a = Editor.withInput('one', vi);

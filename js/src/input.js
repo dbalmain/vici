@@ -27,7 +27,8 @@
  * A host's batch of edits once applied, as `afterHostEdit` sees it.
  *
  * - `edits`: the edits in the order applied, each in the coordinates of the
- *   buffer it was applied to. Empty when the batch changed nothing.
+ *   buffer it was applied to. Empty when the batch changed nothing. Frozen
+ *   copies: the history and the host's effects keep their own.
  * - `placed`: whether the host asked for the caret to be placed.
  * - `carried`: where the edits alone carried the caret, before any placement
  *   or clamping. The caret itself is the surface's.

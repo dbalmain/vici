@@ -40,6 +40,20 @@ function byteOffset(value) {
 }
 
 /**
+ * A frozen copy of `edit`, points included, for a hook to read.
+ * @param {Edit} edit
+ * @returns {Readonly<Edit>}
+ */
+function frozenEdit(edit) {
+  return Object.freeze({
+    ...edit,
+    startPoint: Object.freeze({ ...edit.startPoint }),
+    oldEndPoint: Object.freeze({ ...edit.oldEndPoint }),
+    newEndPoint: Object.freeze({ ...edit.newEndPoint }),
+  });
+}
+
+/**
  * Every interpreter that drives an editor. An interpreter's state (vi's mode,
  * its open undo group, its insert session) belongs to one document, so a
  * second editor may not share it.
@@ -281,7 +295,9 @@ export class Editor {
     } else if (batch.placed !== null) {
       this.surface.place(batch.placed, bound);
     }
-    const done = { edits: Object.freeze(applied.slice()), placed: batch.placed !== null, carried };
+    // Copies: the applied edits are the history's own records and the effects
+    // the host gets, so a hook must not be able to rewrite them.
+    const done = { edits: Object.freeze(applied.map(frozenEdit)), placed: batch.placed !== null, carried };
     this.input.afterHostEdit?.(new HostView(this.surface), Object.freeze(done));
     return applied.map((edit) => /** @type {Effect} */ ({ type: 'edit', edit }));
   }
