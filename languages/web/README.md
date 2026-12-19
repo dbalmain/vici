@@ -1,7 +1,7 @@
 # The web apps
 
 Three things, sharing one editor component and one parse layer. The editor
-is the package in `../editor-js/` (see its README); these pages are its demo
+is the package in the repo root's `editor-js/` (see its README); these pages are its demo
 and its first consumer. The language and LSP pages use only its public API;
 the markdown surface subclasses the editor through internals, as an in-repo
 exception.
@@ -15,15 +15,15 @@ exception.
 ## Running it
 
 ```sh
-(cd editor-js && pnpm install)   # vici, which the pages load through an import map
+pnpm install                     # at the repo root: the editor and vici
 ./web/gen.py                     # writes web/data/ and web/vendor/; takes a few minutes
-./web/serve.sh                   # http://localhost:8017/web/
+./web/serve.sh                   # http://localhost:8017/languages/web/
 ```
 
 `serve.sh` serves the repository root, not `web/`, because the pages import
-`../editor-js/src/index.js` and map `@dbalmain/vici` to
-`../editor-js/node_modules/@dbalmain/vici/src/index.js`. So every page URL
-has a `/web/` prefix: `http://localhost:8017/web/markdown.html`. It answers
+the root's `editor-js/src/index.js` and map `@dbalmain/vici` to the root's
+`js/src/index.js`. So every page URL has a `/languages/web/` prefix:
+`http://localhost:8017/languages/web/markdown.html`. It answers
 only the path prefixes listed in `web/serve-allow.txt` (`web/serve.py` is the
 server), so `.git/` and the rest of the checkout are not served; a page that
 needs a new directory adds it there, and the browser suite, which serves the

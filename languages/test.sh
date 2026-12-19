@@ -48,8 +48,8 @@ if [ "$missing" -eq 1 ]; then
     echo "and harness/lang_format.test.mjs (which also reads the go, json and python tables and both configs)." >&2
     exit 1
 fi
-if [ ! -d editor-js/node_modules/@dbalmain/vici ]; then
-    echo "$0: editor-js/node_modules is missing; run: (cd editor-js && pnpm install)" >&2
+if [ ! -d ../editor-js/node_modules/@dbalmain/vici ]; then
+    echo "$0: ../editor-js/node_modules is missing; run pnpm install at the repo root" >&2
     exit 1
 fi
 ./build.sh
@@ -59,10 +59,10 @@ node --test runtime-js/bundle.test.js
 node --test runtime-js/highlight.test.js
 # The editor package's Node suites: host policy, the LSP client, and the
 # check that `types/index.d.ts` matches the runtime exports (it imports the
-# package, so `editor-js/node_modules` must be installed). The browser suite
+# package, so the workspace must be installed). The browser suite
 # (`editor-js/test/editor.browser.test.mjs`) needs Chromium and is run
-# separately; see editor-js/README.md.
-node --test editor-js/test/*.test.js
+# separately; see editor-js/README.md. Both live at the repo root.
+node --test ../editor-js/test/*.test.js
 # The markdown demo's pipe-table map, which has no imports.
 node --test web/js/table.test.js
 # Same discovery as `python3 -m unittest discover -s harness`, with writes

@@ -48,24 +48,31 @@ jobs:
   js:
     name: node
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: js
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      # Reads the pnpm version from the root package.json's packageManager.
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: js/package-lock.json
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Which package may import which; see docs/plans/merge-edit-tools.md.
+      - run: node --test scripts/imports.test.mjs
+      - run: node scripts/imports.mjs
+      - run: pnpm --dir js run check
+      - run: pnpm --dir js test
       # The fuzzer's default oracle is beetle's WASM build, which lives in a
       # sibling checkout. `--oracle rust` diffs against vici-oracle instead:
       # every generated case in one process, so 5000 of them cost seconds.
       - run: cargo build --quiet -p vici-oracle
-        working-directory: .
-      - run: npm run fuzz -- --oracle rust --cases 5000 --seed 1
+      - run: pnpm --dir js run fuzz --oracle rust --cases 5000 --seed 1
+      # The editor's Node suites, including the type-declaration checks. Its
+      # browser suite needs Chromium and the generated language data, and is
+      # run by hand; see editor-js/README.md.
+      - run: pnpm --dir editor-js test
+      # What a consumer would install from npm: every package packed, and the
+      # tarballs installed together in an empty project.
+      - run: scripts/pack-check.sh

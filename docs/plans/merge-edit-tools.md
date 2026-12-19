@@ -1,7 +1,7 @@
 # Plan: bring edit-tools into vici
 
-Status: under review (round 3); step 1 is done. Work style: Bulk (one writer,
-then a detail series and a design series).
+Status: under review (round 4); steps 1 and 2 are done. Work style: Bulk (one
+writer, then a detail series and a design series).
 
 ## Why
 
@@ -110,8 +110,10 @@ for the editor builds on that contract; this move does not change it.
 The four JS packages share one version, and a `v*` tag publishes all four. The
 `vici` crate keeps its own version, as today, and the existing tag rule stands:
 crate, packages and tag share major.minor, and the tag equals the crate's
-version or the packages'. A crate-only patch tag therefore publishes no package,
-and the workflow's per-package skip makes that a no-op rather than an error.
+version or the packages'. Each registry publishes only when the tag names its
+version, so a crate-only patch tag cannot publish a JS package that happens to
+be missing from npm. A manual run (no tag) tries both, and each side skips what
+is already published.
 
 Every published package carries `"license": "MIT OR Apache-2.0"` and both
 license files, as core does.
@@ -142,10 +144,12 @@ the README gives the commands.
 ## Tests and generated data
 
 Every suite that passes in edit-tools today must pass after each step, with the
-same counts, except where a step records an intended change (step 3's Rust
-tests, which run twice today because each binary includes the same sources).
-Counts are taken the way `harness/node_suite.py` already checks them: passed
-assertions, with no skipped cases.
+same counts, except where a step records an intended change: step 3's Rust
+tests, which run more than once today because three targets compile the same
+sources (`align.rs` is in three), and step 4's removal of `gen.py`'s vendor-copy
+test. The commit records each count change per suite. Counts are taken the way
+`harness/node_suite.py` already checks them: passed assertions, with no skipped
+cases.
 
 | Suite                          | Today                                                     | After                                                |
 | ------------------------------ | --------------------------------------------------------- | ---------------------------------------------------- |
@@ -164,14 +168,25 @@ today. CI runs the suites that need neither generated data nor Chromium; the
 fresh-checkout commands for the others (harness install, `gen.py`, a generated
 language with a discrepancy for the language page) go in `languages/README.md`.
 
-**The layout gate.** `harness/test_repo_layout.py` lists files with
-`git ls-files` from its own root, so once code leaves `languages/` it cannot see
-it. Step 2 re-roots it: it lists files from the repository root, and a
-backticked path in a document under `languages/` resolves if it exists relative
-to `languages/` or to the root. Prose that names a moved file is rewritten to
-the root path (`lang-js/src/bundle.js`) in the step that moves it, so the gate
-keeps checking those routes instead of dropping their prefixes. It also checks
-the root's top-level directories.
+**The layout gate** (`languages/harness/test_repo_layout.py`, re-rooted in step
+2):
+
+- Files are listed with `git ls-files` from the repository root. The root's
+  top-level directories are checked against a set read from tracked files, so
+  `target/` and `node_modules/` do not count; `languages/`' own set is still
+  checked against the directory, as before.
+- Every tracked Markdown file is scanned, except plans (which name paths they
+  will create). Prose under `languages/` is checked for paths starting with
+  `languages/`' own directories (the legacy prefixes stay eligible) plus the
+  root directories that code moved out to, listed in `MOVED_OUT` and grown by
+  each step. Such a path resolves relative to `languages/` or to the root. Prose
+  elsewhere is checked for the root's directories, relative to the root.
+- Corpus case ids, branch references and document-scoped exceptions are kept,
+  with exceptions keyed by root-relative document paths.
+- Negative controls: a missing path under `languages/`, a missing path under a
+  moved-out root, and a root page whose path exists only under `languages/`.
+- Prose that names a moved file is rewritten to the root path
+  (`lang-js/src/bundle.js`) in the step that moves it.
 
 Node 24 is required throughout, as in CI today. The extensionless `fmt-js` and
 `hl-js` scripts rely on Node's ES-module syntax detection.
@@ -212,7 +227,8 @@ layout gate and the docs that name its paths in the same step.
      the root `.gitignore`, and CI, `release.yml` and `scripts/versions.mjs`
      switched in the same commit.
    - The layout gate is re-rooted, and the import test starts with the editor
-     and core rows. CI gains the editor's Node suite.
+     and core rows. CI gains the editor's Node suite and a pack-and-install
+     check (`scripts/pack-check.sh`), whose tarballs the release publishes.
 3. **Rust,** before the JS runtime, so the runtime's tests point at the
    executables' final location once.
    - In place under `languages/rust/`: split `docfmt` into a library and
@@ -223,12 +239,18 @@ layout gate and the docs that name its paths in the same step.
      `release-lang` (inherits `release`; `opt-level = "z"`, LTO, strip), so the
      core crates keep the default release profile they are benchmarked with.
    - Every caller points at `target/release-lang/`: `build.sh`, `test.sh`,
-     `fmt-rust`, `score.py`, `score_highlight.py` (which reads
-     `submission/rust/target` today), the probes, the JS parity suites and
-     `ts_check_trees`' corpus root. `docfmt`'s and `bench_format`'s fallback
-     `packages/` lookup, which walks four directories up from the executable,
-     finds `languages/packages/` from the workspace root instead and fails loud
-     if it is absent. `reason_rot.py` reads `crates/vici-lang/src/pkg.rs`.
+     `fmt-rust`, the probes and the JS parity suites, which build with
+     `--profile release-lang` first. The scorers take a submission directory:
+     `score.py` and `score_highlight.py` keep submission-relative lookups for
+     other submissions and use the workspace artifact only for the in-tree one
+     (keeping `CARGO_TARGET_DIR`), failing if it is missing; the size test
+     asserts the measured runtime bytes. `ts_check_trees` uses its root both to
+     find the corpus and to stamp `source_file` before comparing frozen bytes,
+     so both stay relative to `languages/`. `docfmt`'s and `bench_format`'s
+     fallback `packages/` lookup, which walks four directories up from the
+     executable, finds `languages/packages/` from the workspace root instead and
+     fails loud if it is absent. `reason_rot.py` reads
+     `crates/vici-lang/src/pkg.rs`.
    - Rust tests that read pipeline fixtures, packages or the corpus, and the
      four that run Node against `runtime-js/bundle.js`, get their paths rebased.
      CI's cargo job installs Node in this step.
@@ -242,28 +264,44 @@ layout gate and the docs that name its paths in the same step.
      import becomes named imports; `test_prose.py` stops reading `prose.mjs`
      beside itself), `spike/scanner-vm/{vm,pack}.js`, and the four Rust tests
      that run Node against the formatter. `score.py` measures the moved bundle
-     and fails loud rather than scoring zero bytes if it is missing.
+     for the in-tree submission and fails rather than scoring zero bytes if it
+     is missing. The benchmark drivers (`bench_format_js.js`,
+     `bench_secondary_cost`'s modules) import the moved sources, and
+     `bench_secondary_cost.py`'s check that `gen.py` copied the parser goes.
+     `test.sh`'s two runtime suites run from `lang-js/`, with package and corpus
+     reads rebased to `languages/`.
    - `lang.js` splits. Its runtime half (parse, format, highlight, the language
      registry) moves to `lang-js/` and imports the modules beside it, so
      `web/vendor/` is no longer needed for code. Its review half (formatter
      review cases and divergences) stays with the review pages.
-   - The data location: `lang-js` exports `setDataUrl(url)`, and loading a
-     language before it is called throws an error naming the call. The data is
-     process-wide today (one registry), so a module-level setting matches it,
-     and `MarkdownEditor`'s constructor does not change. Hosts that call it: the
-     dashboard, language and markdown pages, the browser fixture, and
-     `lang_format`/`lang_parse` tests. A per-instance adapter belongs to the
+   - The data location: `lang-js` exports `setDataUrl(url)`, a one-time setting
+     per loaded module. Repeating it with the same normalised URL is accepted; a
+     different URL throws, since the grammar and package caches are process-wide
+     and a second URL would mix assets mid-parse. Loading a language before it
+     is set throws an error naming the call, checked before the highlighter's
+     fetch-error handler, which would otherwise swallow it. `MarkdownEditor`'s
+     constructor does not change, and every host resolves the same adapter
+     module. Hosts that call it: the dashboard, language and markdown pages, the
+     browser fixture, and `lang_format`/`lang_parse` tests. The README says that
+     two editors sharing the adapter share one data directory, and how an npm
+     consumer generates and serves it. A per-instance adapter belongs to the
      language-service interface, later.
    - `gen.py` stops copying code and keeps writing data, and `test_gen_blobs`'
      vendor test goes with it. `serve.sh` stops requiring `web/vendor/`. The
      allow-list serves `lang-js/src/`; the browser suite's two assertions on
      URLs ending in `/lang.js`, the fetch-fixture mapping and the markdown
      page's dynamic import change in the same step. CI gains `lang-js`.
-5. **The markdown editor moves out to `markdown-js/`,** with `table.test.js` and
-   its `.md-*` rules as `markdown.css` (taking `--editor-*` variables with
-   fallbacks, as `editor.css` does). The markdown page, the browser fixture, the
-   served paths and `test.sh` point at it. CI gains its Node suite.
-6. **The import test is complete,** covering every row and edge above.
+5. **The markdown editor moves out to `markdown-js/`,** with `table.test.js`.
+   `markdown.css` takes its `.md-*` rules and the two surface rules on the
+   editor (`.md .vici-code` for wrapping, `.md .vici-view` for measure and
+   padding), using `--editor-*` variables with fallbacks as `editor.css` does;
+   the README documents the `.md` host class. `.md-page` and the header layout
+   stay with the demo. The markdown page, the browser fixture, the served paths
+   and `test.sh` point at it. CI gains its Node suite.
+6. **The import test is complete** for module and manifest edges: every row
+   above, and the test edges that are imports. The other listed edges (fixture
+   reads, executables run as subprocesses, browser-page imports) are exercised
+   by the suites that use them, named beside each edge.
 7. **Release.** After the registry bootstrap, tag; the workflow packs, installs
    the tarballs together, and publishes in order.
 8. **Docs.** The root README introduces the parts; a new architecture document,

@@ -290,10 +290,10 @@ it: a whole fixture file in one process, or a single `text` + `keys` pair.
 cargo test --workspace
 cargo run -q -p vici-oracle -- --text 'one two' --keys dw
 
+pnpm install                                     # at the root: the JS workspace
 cd js
-npm install
-npm test                                        # every fixture case, plus layer tests
-npm run fuzz -- --oracle rust --cases 5000      # random scripts, diffed against the crate
+pnpm test                                        # every fixture case, plus layer tests
+pnpm run fuzz --oracle rust --cases 5000         # random scripts, diffed against the crate
 ```
 
 Search is the one documented split: Rust stays literal/smartcase, JS may grow a

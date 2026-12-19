@@ -22,9 +22,9 @@ const MIME_TYPES = {
   ".svg": "image/svg+xml",
 };
 
-// The prefixes `web/serve.py` answers. Serving only these here proves the
+// The prefixes `languages/web/serve.py` answers. Serving only these here proves the
 // demo pages need nothing else from the checkout.
-const ALLOWED = (await readFile(join(ROOT, "web/serve-allow.txt"), "utf8"))
+const ALLOWED = (await readFile(join(ROOT, "languages/web/serve-allow.txt"), "utf8"))
   .split("\n")
   .map((line) => line.trim())
   .filter((line) => line && !line.startsWith("#"));
@@ -695,9 +695,9 @@ test("the opted-in extension blur is restored as Escape", async () => {
 
 for (const name of ["language", "markdown"]) {
   test(`the shipped ${name} page restores extension blur as Escape`, async () => {
-    const url = new URL(`../../web/${name}.html`, import.meta.url);
+    const url = new URL(`../../languages/web/${name}.html`, import.meta.url);
     if (name === "language") {
-      const index = new URL("../../web/data/languages.json", import.meta.url);
+      const index = new URL("../../languages/web/data/languages.json", import.meta.url);
       const languages = JSON.parse(await readFile(index, "utf8"));
       const entry = languages.find(({ divergences }) => divergences > 0);
       assert.ok(entry, "the generated data contains a discrepancy to open");
@@ -1270,7 +1270,7 @@ test("completion popup triggers on typing and vi keys, accepts with Enter/Tab pr
 });
 
 test("LspClient + attachLsp drive a real browser Web Worker for semantic tokens, diagnostics, and completions", async () => {
-  const workerSrc = await readFile(new URL("../../web/js/lsp-demo-worker.js", import.meta.url), "utf8");
+  const workerSrc = await readFile(new URL("../../languages/web/js/lsp-demo-worker.js", import.meta.url), "utf8");
   // Strip `export ` so the worker runs as a classic Blob Worker even from a file:// page.
   const classicWorkerSrc = workerSrc.replace(/^export\s+/gm, "");
   await page(`(async () => {
@@ -1319,7 +1319,7 @@ test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.
     const { LspClient } = await import("../../src/lsp-client.js");
     const { attachLsp } = await import("../../src/completion.js");
     mount({ text: 'def q = status:500 # TODO\\n' });
-    const src = await (await fetch("../../../web/js/lsp-demo-worker.js")).text();
+    const src = await (await fetch("../../../languages/web/js/lsp-demo-worker.js")).text();
     const blob = new Blob([src], { type: "text/javascript" });
     window.worker = new Worker(URL.createObjectURL(blob), { type: "module" });
     window.client = new LspClient(window.worker);
@@ -1345,14 +1345,14 @@ test("the shipped lsp.html demo runs over HTTP in a real module Web Worker witho
   // fetches that CDP Debugger.scriptParsed cannot see).
   const srv = await startWebServer();
   try {
-    const lspUrl = `${srv.baseUrl}/web/lsp.html`;
+    const lspUrl = `${srv.baseUrl}/languages/web/lsp.html`;
     await command("Page.navigate", { url: lspUrl });
     await waitFor(`location.href === ${JSON.stringify(lspUrl)} &&
       window.lspClient?.initialized === true &&
       editor.code.querySelector('.hl-keyword') !== null`);
     assert.equal(await page("location.protocol"), "http:");
     assert.equal(await page("window.lspTransportKind"), "worker", "http:// constructs the real module Worker");
-    assert.ok(srv.requests.includes("/web/js/lsp-demo-worker.js"), `expected worker request; saw ${JSON.stringify(srv.requests)}`);
+    assert.ok(srv.requests.includes("/languages/web/js/lsp-demo-worker.js"), `expected worker request; saw ${JSON.stringify(srv.requests)}`);
     assert.ok((await page("performance.getEntriesByType('resource').length")) > 0);
     assert.equal(
       srv.requests.some((u) => u.includes("/data/blobs/") || u.endsWith("/lang.js") || u.includes("ts_lr")),
@@ -1388,14 +1388,14 @@ test("the shipped lsp.html demo runs over HTTP in a real module Web Worker witho
     // Control: markdown.html over the same HTTP server genuinely fetches
     // BOTH lang.js AND /data/blobs/*.blob.json, proving neither clause above is vacuous.
     srv.requests.length = 0;
-    const mdUrl = `${srv.baseUrl}/web/markdown.html`;
+    const mdUrl = `${srv.baseUrl}/languages/web/markdown.html`;
     await command("Page.navigate", { url: mdUrl });
     await waitFor(`location.href === ${JSON.stringify(mdUrl)} && document.querySelector(".vici-code .hl-keyword") !== null`);
     assert.equal(srv.requests.some((u) => u.endsWith("/lang.js")), true, JSON.stringify(srv.requests));
     assert.equal(srv.requests.some((u) => u.includes("/data/blobs/")), true, JSON.stringify(srv.requests));
 
     // Also verify the file:// MessageChannel fallback still works.
-    const fileUrl = new URL("../../web/lsp.html", import.meta.url);
+    const fileUrl = new URL("../../languages/web/lsp.html", import.meta.url);
     await command("Page.navigate", { url: fileUrl.href });
     await waitFor(`location.protocol === 'file:' &&
       window.lspClient?.initialized === true &&
@@ -2740,7 +2740,7 @@ test("a live editor and its attach handles have every member types/index.d.ts de
   const { members } = declared();
   const missing = await page(`(async () => {
     const { attachCompletion, attachDiagnostics, attachLsp, LspClient } = await import("../../src/index.js");
-    const { attachToyLspServer } = await import("../../../web/js/lsp-demo-worker.js");
+    const { attachToyLspServer } = await import("../../../languages/web/js/lsp-demo-worker.js");
     const members = ${JSON.stringify(members)};
     mount();
     const lack = (name, object) => members[name].filter((m) => !(m in object)).map((m) => name + "." + m);

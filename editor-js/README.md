@@ -1,4 +1,4 @@
-# @dbalmain/editor-tools
+# @dbalmain/vici-editor
 
 A vi-mode editor for the browser, built on the headless editing core
 [vici](https://github.com/dbalmain/vici), with an opt-in LSP client, a
@@ -10,34 +10,33 @@ not copy it, patch it, or reach into its internals (decision D48).
 
 ## Install
 
-The package is installed from git with a subdirectory path, not from npm (D51),
-so a project pins an exact commit:
-
 ```sh
-pnpm add "github:dbalmain/edit-tools#<commit>&path:/editor-js"
+pnpm add @dbalmain/vici-editor
 ```
 
-The same form works from a local clone, which is how it was verified (pnpm
-11.27, default settings):
+It brings in one dependency, `@dbalmain/vici`, at the same version: the two are
+released together from the vici repository.
+
+To try an unreleased commit, pack the two packages from a vici checkout and
+install both tarballs together:
 
 ```sh
-pnpm add "git+file:///path/to/edit-tools#<commit>&path:/editor-js"
+cd /path/to/vici && pnpm install && pnpm -r --filter ./js --filter ./editor-js pack --pack-destination /tmp/vici-packs
+cd /path/to/project && pnpm add /tmp/vici-packs/*.tgz
 ```
-
-It brings in one dependency, `@dbalmain/vici`, from npm.
 
 pnpm's default `minimumReleaseAge` holds back a package version for a day after
-it is published. In the day after a vici release, pnpm installs it anyway and
-adds the version to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, saying
-so in its output. That is expected; review it and commit it or drop it.
+it is published. In the day after a release, pnpm installs it anyway and adds
+the version to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, saying so in
+its output. That is expected; review it and commit it or drop it.
 
 ### Loading it
 
 With a bundler (Vite, esbuild, Rollup) nothing more is needed:
 
 ```js
-import "@dbalmain/editor-tools/editor.css";
-import { VimEditor } from "@dbalmain/editor-tools";
+import "@dbalmain/vici-editor/editor.css";
+import { VimEditor } from "@dbalmain/vici-editor";
 ```
 
 TypeScript resolves the types from the package's `exports`. A side-effect CSS
@@ -54,19 +53,19 @@ and keeps one copy:
 <script type="importmap">
   {
     "imports": {
-      "@dbalmain/editor-tools": "/node_modules/@dbalmain/editor-tools/src/index.js",
+      "@dbalmain/vici-editor": "/node_modules/@dbalmain/vici-editor/src/index.js",
       "@dbalmain/vici": "/node_modules/@dbalmain/vici/src/index.js"
     }
   }
 </script>
 <link
   rel="stylesheet"
-  href="/node_modules/@dbalmain/editor-tools/src/editor.css"
+  href="/node_modules/@dbalmain/vici-editor/src/editor.css"
 />
 ```
 
-The demo pages in `../web/` use the same import map with relative paths into
-this directory's own `node_modules`.
+The demo pages in `../languages/web/` use the same import map with relative
+paths into the repository's `editor-js/src/` and `js/src/`.
 
 ## The public API
 
@@ -333,7 +332,7 @@ The sheet defines no variables itself (D58). Each default is a `var()` fallback
 where the variable is used, so whatever a host sets is inherited and wins,
 whatever its selector. The defaults are a light theme. **Dark mode is the
 host's**: set the variables in your own dark-mode rules. The demo's
-`../web/css/app.css` keeps its palette under its own names, with light and dark
+`../languages/web/css/app.css` keeps its palette under its own names, with light and dark
 blocks, and maps it onto the editor in one block:
 
 ```css
@@ -375,32 +374,33 @@ commit:
 - Every other `VimEditor` field and method not in the declarations: `code`,
   `options`, `ex`, `batch`, `dispatch`, `replaceRange`, `runFormat`, and the
   drawing seams `syntax`, `draw`, `drawText`, `forgetView` and `replaceAll`. The
-  markdown surface in `../web/js/markdown.js` subclasses `VimEditor` through
+  markdown surface in `../languages/web/js/markdown.js` subclasses `VimEditor` through
   those seams. It is a demo in the same repository and changes with the package;
   subclassing is not an extension point for other projects.
 - The `.vici-*` class names and the DOM inside the host element. Style through
   the variables above, not by selecting these.
-- Deep imports such as `@dbalmain/editor-tools/src/host.js`; the package's
+- Deep imports such as `@dbalmain/vici-editor/src/host.js`; the package's
   `exports` map does not allow them.
 
 ## Repository layout
 
-The package sits at `editor-js/` in the editor-tools repository, beside
-`runtime-js/` (D54). `../web/` is its demo and first consumer. The language and
-LSP demos use only the public API above; the markdown surface is an in-repo
+The package sits at `editor-js/` in the vici repository, beside the core in
+`js/`. `../languages/web/` is its demo and first consumer. The language and LSP
+demos use only the public API above; the markdown surface is an in-repo
 exception that subclasses `VimEditor` and restyles `.vici-*` (see above), and is
 not a pattern to copy.
 
 ```sh
+pnpm install                                                     # at the repo root
 cd editor-js
-pnpm install
 node --test 'test/*.test.js'                                     # Node suites, including the d.ts checks
-node --test --test-isolation=none test/editor.browser.test.mjs   # needs Chromium and ../web/gen.py's output
+node --test --test-isolation=none test/editor.browser.test.mjs   # needs Chromium and generated data
 ```
 
 The browser suite launches headless Chromium (`chromium` on `PATH`, or
 `CHROMIUM` set to its path). It also opens the demo pages, so it needs
-`../web/data/` and `../web/vendor/` from `./web/gen.py`.
+`../languages/web/data/` and `../languages/web/vendor/` from
+`languages/web/gen.py`.
 
 `test/types.test.js` is the d.ts staleness check. Reading `types/index.d.ts`
 with the TypeScript compiler, it checks that the runtime agrees on:
@@ -419,5 +419,6 @@ its attach handles. What it cannot see: a parameter's or return value's _type_
 drifting while the runtime's behaviour drifts with it; the unit tests'
 assertions on each function's results are the guard there.
 
-The suites import the toy LSP server from `../web/js/lsp-demo-worker.js`, so
-they run from this repository, not from an installed copy.
+The suites import the toy LSP server from
+`../languages/web/js/lsp-demo-worker.js`, so they run from this repository, not
+from an installed copy.

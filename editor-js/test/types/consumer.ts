@@ -33,7 +33,7 @@ import {
   type Span,
   type TextEdit,
   type VimEditorHook,
-} from "@dbalmain/editor-tools";
+} from "@dbalmain/vici-editor";
 
 export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<() => void> {
   const editor = new VimEditor(host, {

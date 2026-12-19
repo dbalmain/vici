@@ -1,4 +1,4 @@
-// The public API of @dbalmain/editor-tools, written by hand (D53).
+// The public API of @dbalmain/vici-editor, written by hand (D53).
 //
 // This file is the contract: anything not declared here is internal, whatever
 // JavaScript happens to expose at runtime. `test/types.test.js` fails if the

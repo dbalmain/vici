@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Serve the demo pages from the repo root, answering only allowlisted paths.
 
-The pages import the editor package from `../editor-js/src/` and vici from
-`../editor-js/node_modules/` through an import map, so the server is rooted at
-the repo. A plain `python3 -m http.server` there would also serve `.git/`,
+The pages import the editor package from the repo's `editor-js/src/` and vici
+from `js/src/` through an import map, so the server is rooted at the repo, two
+levels above this directory. A plain `python3 -m http.server` there would also serve `.git/`,
 `.ai/` and `.claude/`; this one answers the prefixes in `serve-allow.txt` and
 nothing else, lists no directories, and refuses a `Host` other than
 localhost, so a page on another origin cannot reach it by DNS rebinding.
@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 WEB = Path(__file__).resolve().parent
-ROOT = WEB.parent
+ROOT = WEB.parent.parent
 ALLOWED = tuple(
     line.strip()
     for line in (WEB / "serve-allow.txt").read_text().splitlines()
@@ -56,7 +56,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8017
-    print(f"http://localhost:{port}/web/", flush=True)
+    print(f"http://localhost:{port}/languages/web/", flush=True)
     http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
 
 

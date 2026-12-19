@@ -123,9 +123,9 @@ VENDOR_MODULES = ("ts_lr.mjs", "ts_doc.mjs", "ts_inject.mjs", "ts_secondary.mjs"
 def vendor() -> None:
     """Copy the parse layer, and re-export the CommonJS formatter as ESM.
 
-    vici is not copied: the editor package (`editor-js/`) depends on it from npm,
-    and the pages map `@dbalmain/vici` to `editor-js/node_modules` with an import
-    map.
+    vici is not copied: the editor package (the repo's `editor-js/`) depends on
+    it through the workspace, and the pages map `@dbalmain/vici` to the repo's
+    `js/src/` with an import map.
 
     The directory is rebuilt from empty, so nothing an older gen.py wrote
     survives. That matters for `vendor/vici/`, which earlier versions wrote: a

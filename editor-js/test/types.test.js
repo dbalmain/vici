@@ -96,7 +96,7 @@ test("a typed consumer of every export type-checks against the declarations", ()
 test("the typed consumer imports every value export", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("./types/consumer.ts", import.meta.url), "utf8");
-  const imported = source.match(/import \{([^}]*)\} from "@dbalmain\/editor-tools";/)?.[1] ?? "";
+  const imported = source.match(/import \{([^}]*)\} from "@dbalmain\/vici-editor";/)?.[1] ?? "";
   const names = imported.split(",").map((s) => s.trim()).filter((s) => s && !s.startsWith("type "));
   assert.deepEqual(names.sort(), values);
 });

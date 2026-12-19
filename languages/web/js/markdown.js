@@ -33,7 +33,7 @@
 // constructs its own with its own text, formatter and `onWrite`.
 
 import { parse, syntaxOf, guestSpans } from "./lang.js";
-import { VimEditor } from "../../editor-js/src/index.js";
+import { VimEditor } from "../../../editor-js/src/index.js";
 import { tableSlots } from "./table.js";
 
 /** Node types that hold blocks rather than being one. See the header. */

@@ -10,7 +10,6 @@ from pathlib import Path
 TOP_LEVEL_DIRECTORIES = {
     "corpus",
     "docs",
-    "editor-js",
     "harness",
     "packages",
     "proposals",
@@ -22,6 +21,34 @@ TOP_LEVEL_DIRECTORIES = {
 }
 
 ROOT = Path(__file__).resolve().parent.parent
+# This tree is `languages/` inside the vici repository. The code it built on
+# (the editor, and later the language runtime) lives beside it at the repo
+# root, so routes are checked against the whole repository.
+REPO = ROOT.parent
+BASE = ROOT.relative_to(REPO).as_posix() + "/"
+
+# The repository's own top-level directories, read from what git tracks so
+# that build output and installs (`target/`, `node_modules/`) do not count.
+REPO_DIRECTORIES = {
+    "crates",
+    "docs",
+    "editor-js",
+    "js",
+    "languages",
+    "scripts",
+}
+
+# Root directories that prose under `languages/` may name: the code that left
+# this tree. The rest of the root's names collide with words that prose here
+# uses in other senses (`crates/` in another project, `js/` under `web/`).
+MOVED_OUT = {
+    "editor-js",
+}
+
+# Plans name the paths they will create, so they are not routes yet.
+UNCHECKED_DOCUMENTS = frozenset({
+    "docs/plans/merge-edit-tools.md",
+})
 
 
 class RepoLayoutTests(unittest.TestCase):
@@ -32,6 +59,14 @@ class RepoLayoutTests(unittest.TestCase):
             if path.is_dir() and not path.name.startswith(".")
         }
         self.assertEqual(found, TOP_LEVEL_DIRECTORIES)
+
+    def test_repo_directories_are_the_routed_set(self):
+        found = {
+            path.split("/", 1)[0]
+            for path in _tracked()
+            if "/" in path and not path.startswith(".")
+        }
+        self.assertEqual(found, REPO_DIRECTORIES)
 
 # A backticked repo path in tracked prose is a route, and a route that goes
 # nowhere is a defect of whatever change broke it. Three landed in one week:
@@ -67,33 +102,37 @@ BRANCH_REFERENCES = frozenset({
 # same wrong instruction reappear in a different file, which is the defect this
 # check exists to catch.
 UNRESOLVED_BY_DESIGN = {
+    # A file the reader is told to create and delete again.
+    ("ROADMAP.md", "crates/vici/tests/probe.rs"),
+    # Written for edit-tools before the move; the move's docs step replaces it.
+    ("languages/docs/editor-architecture.md", "editor-js/pnpm-lock.yaml"),
     # Working notes under .ai/ were left behind in the archived edit-tools
     # repo when this tree was copied into vici; these documents still cite them.
-    ("docs/onboarding/FINDINGS.md", ".ai/done-fits-suffix.md"),
-    ("docs/onboarding/FINDINGS.md", ".ai/done-share-line.md"),
-    ("REVIEW.md", ".ai/done-share-line.md"),
-    ("docs/onboarding/LEDGER.md", ".ai/done-trail-pin.md"),
-    ("docs/prose-projection.md", ".ai/reviews/a2/q30/report.md"),
+    ("languages/docs/onboarding/FINDINGS.md", ".ai/done-fits-suffix.md"),
+    ("languages/docs/onboarding/FINDINGS.md", ".ai/done-share-line.md"),
+    ("languages/REVIEW.md", ".ai/done-share-line.md"),
+    ("languages/docs/onboarding/LEDGER.md", ".ai/done-trail-pin.md"),
+    ("languages/docs/prose-projection.md", ".ai/reviews/a2/q30/report.md"),
     # Build outputs, gitignored and named to tell a reader what to run or what
     # a tool wrote.
-    ("DESIGN.md", "web/data/blobs/"),
-    ("README.md", "web/data/blobs/"),
-    ("REVIEW.md", "web/vendor/"),
-    ("docs/editor-architecture.md", "web/data/"),
-    ("docs/editor-architecture.md", "web/vendor/"),
-    ("web/README.md", "web/data/"),
-    ("web/README.md", "web/vendor/"),
-    ("docs/a2-inline-price.md", "web/data/blobs/markdown.blob.json"),
-    ("docs/a2-inline-price.md", "web/data/blobs/markdown_inline.blob.json"),
+    ("languages/DESIGN.md", "web/data/blobs/"),
+    ("languages/README.md", "web/data/blobs/"),
+    ("languages/REVIEW.md", "web/vendor/"),
+    ("languages/docs/editor-architecture.md", "web/data/"),
+    ("languages/docs/editor-architecture.md", "web/vendor/"),
+    ("languages/web/README.md", "web/data/"),
+    ("languages/web/README.md", "web/vendor/"),
+    ("languages/docs/a2-inline-price.md", "web/data/blobs/markdown.blob.json"),
+    ("languages/docs/a2-inline-price.md", "web/data/blobs/markdown_inline.blob.json"),
     # Prospective: both documents discuss what writing an Aven package *would*
     # involve. No such package is planned to exist here.
-    ("docs/highlight-design.md", "packages/aven.json"),
-    ("docs/tree-interface-probe.md", "packages/aven.json"),
+    ("languages/docs/highlight-design.md", "packages/aven.json"),
+    ("languages/docs/tree-interface-probe.md", "packages/aven.json"),
     # Retained on `archive/spike/a2-price` on purpose -- `E2-COVERAGE.json`
     # is 1.2 MB of generated measurement and these regenerate it against the
     # predicate it measured. Appendix B of that file says so at each entry.
-    ("docs/a2-inline-price.md", "harness/probe_a2_coverage.py"),
-    ("docs/a2-inline-price.md", "harness/probe_a2_driver.mjs"),
+    ("languages/docs/a2-inline-price.md", "harness/probe_a2_coverage.py"),
+    ("languages/docs/a2-inline-price.md", "harness/probe_a2_driver.mjs"),
     # Frozen-note spellings: a typo for `corpus/reference`, and a corpus case id
     # written without its extension.
     # The findings log names this path *as the defect* -- it moved to
@@ -102,7 +141,7 @@ UNRESOLVED_BY_DESIGN = {
     # tracked prose should name something absent, and scoping the pair to
     # REVIEW.md means restoring the wrong path in the document it broke still
     # fails -- which a global exception did not.
-    ("REVIEW.md", "spike/scanner-vm/toml.program.js"),
+    ("languages/REVIEW.md", "spike/scanner-vm/toml.program.js"),
     # Same path, same reason, in the review record that found it. Enumerating
     # these rather than exempting `.ai/reviews/**` wholesale is deliberate: a
     # blanket rule would let a genuinely wrong route hide in a review note, and
@@ -116,22 +155,38 @@ _PATH_IN_PROSE = re.compile(r"`([A-Za-z0-9_./-]+)`")
 
 
 def _tracked() -> set[str]:
+    """Every tracked file, relative to the repository root."""
     out = subprocess.run(
-        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True
     )
     return set(out.stdout.split())
 
 
-def _resolves(path: str, tracked: set[str]) -> bool:
+def _bases(document: str) -> tuple[str, ...]:
+    """Where a path written in `document` may be rooted.
+
+    Prose under `languages/` was written when that tree was a repository of
+    its own, so its paths are relative to `languages/`. Prose that names code
+    which has since moved to the repo root uses the root path instead. Either
+    resolves; anything else in the repository is relative to the root.
+    """
+    return (BASE, "") if document.startswith(BASE) else ("",)
+
+
+def _resolves(path: str, tracked: set[str], document: str) -> bool:
     """A tracked file, a tracked directory, or a corpus case id.
 
     Case ids are spelled `<language>/<file>` in reviews and ledgers -- the same
-    id the scorer prints -- and live under `corpus/src/`.
+    id the scorer prints -- and live under `languages/corpus/src/`.
     """
     bare = path.rstrip("/")
-    if bare in tracked or f"corpus/src/{bare}" in tracked:
-        return True
-    return any(entry.startswith(bare + "/") for entry in tracked)
+    for base in _bases(document):
+        full = base + bare
+        if full in tracked or f"{BASE}corpus/src/{bare}" in tracked:
+            return True
+        if any(entry.startswith(full + "/") for entry in tracked):
+            return True
+    return False
 
 
 def broken_routes(
@@ -145,9 +200,15 @@ def broken_routes(
     called `_resolves` directly would pass even if the regex matched nothing,
     which is the shape of vacuous gate this file exists to prevent.
     """
-    roots = tuple(f"{name}/" for name in TOP_LEVEL_DIRECTORIES) + (".ai/",)
+    repo_roots = tuple(f"{name}/" for name in REPO_DIRECTORIES)
+    language_roots = tuple(
+        f"{name}/" for name in TOP_LEVEL_DIRECTORIES | MOVED_OUT
+    ) + (".ai/",)
     broken: dict[str, set[str]] = {}
     for name, text in documents.items():
+        if name in UNCHECKED_DOCUMENTS:
+            continue
+        roots = language_roots if name.startswith(BASE) else repo_roots
         for match in _PATH_IN_PROSE.finditer(text):
             path = match.group(1)
             if not path.startswith(roots):
@@ -156,7 +217,7 @@ def broken_routes(
                 continue
             if (name, path) in UNRESOLVED_BY_DESIGN:
                 continue
-            if not _resolves(path, tracked):
+            if not _resolves(path, tracked, name):
                 broken.setdefault(path, set()).add(name)
     return broken
 
@@ -165,7 +226,7 @@ class ProseRoutesResolveTests(unittest.TestCase):
     def setUp(self):
         self.tracked = _tracked()
         self.documents = {
-            name: (ROOT / name).read_text(errors="replace")
+            name: (REPO / name).read_text(errors="replace")
             for name in sorted(self.tracked)
             if name.endswith(".md")
         }
@@ -189,9 +250,25 @@ class ProseRoutesResolveTests(unittest.TestCase):
         """
         page = "Run `harness/no_such_probe.py` against `harness/score.py`.\n"
 
-        found = broken_routes({"synthetic.md": page}, self.tracked)
+        found = broken_routes({"languages/synthetic.md": page}, self.tracked)
 
-        self.assertEqual(found, {"harness/no_such_probe.py": {"synthetic.md"}})
+        self.assertEqual(
+            found, {"harness/no_such_probe.py": {"languages/synthetic.md"}}
+        )
+
+    def test_a_root_page_resolves_against_the_root_only(self):
+        """The same route is good under `languages/` and broken at the root."""
+        page = "See `harness/score.py` and `editor-js/src/index.js`.\n"
+
+        self.assertEqual(broken_routes({"languages/x.md": page}, self.tracked), {})
+        self.assertEqual(
+            broken_routes({"languages/x.md": "`editor-js/no_such.js`"}, self.tracked),
+            {"editor-js/no_such.js": {"languages/x.md"}},
+        )
+        self.assertEqual(
+            broken_routes({"docs/x.md": page.replace("harness/", "js/no_such/")}, self.tracked),
+            {"js/no_such/score.py": {"docs/x.md"}},
+        )
 
     def test_an_exception_is_scoped_to_the_document_that_earned_it(self):
         """Restoring a known-wrong path in the document it broke must fail.
@@ -202,10 +279,12 @@ class ProseRoutesResolveTests(unittest.TestCase):
         """
         quoted = "It moved from `spike/scanner-vm/toml.program.js`.\n"
 
-        self.assertEqual(broken_routes({"REVIEW.md": quoted}, self.tracked), {})
+        review = "languages/REVIEW.md"
+        other = "languages/docs/parse-all-languages.md"
+        self.assertEqual(broken_routes({review: quoted}, self.tracked), {})
         self.assertEqual(
-            broken_routes({"docs/parse-all-languages.md": quoted}, self.tracked),
-            {"spike/scanner-vm/toml.program.js": {"docs/parse-all-languages.md"}},
+            broken_routes({other: quoted}, self.tracked),
+            {"spike/scanner-vm/toml.program.js": {other}},
         )
 
     def test_no_exception_outlives_its_reason(self):
@@ -213,7 +292,7 @@ class ProseRoutesResolveTests(unittest.TestCase):
         resolved = {
             (name, path)
             for name, path in UNRESOLVED_BY_DESIGN
-            if _resolves(path, self.tracked)
+            if _resolves(path, self.tracked, name)
         }
 
         self.assertEqual(
@@ -236,7 +315,8 @@ class ProseRoutesResolveTests(unittest.TestCase):
     def test_a_branch_reference_is_not_read_as_a_path(self):
         """`spike/` is both a tracked directory and a branch namespace."""
         page = "See `spike/a2-price` and `spike/scanner-vm/vm.js`.\n"
+        doc = "languages/docs/x.md"
 
-        self.assertEqual(broken_routes({"docs/x.md": page}, self.tracked), {})
-        self.assertFalse(_resolves("spike/a2-price", self.tracked))
-        self.assertTrue(_resolves("spike/scanner-vm", self.tracked))
+        self.assertEqual(broken_routes({doc: page}, self.tracked), {})
+        self.assertFalse(_resolves("spike/a2-price", self.tracked, doc))
+        self.assertTrue(_resolves("spike/scanner-vm", self.tracked, doc))

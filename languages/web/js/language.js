@@ -19,7 +19,7 @@
 // re-rendered. That is what "correctly formatted" means in this app.
 
 import { casesFor, language, formatText, Refusal } from "./lang.js";
-import { VimEditor } from "../../editor-js/src/index.js";
+import { VimEditor } from "../../../editor-js/src/index.js";
 
 const params = new URLSearchParams(location.search);
 const NAME = params.get("lang") ?? "rust";

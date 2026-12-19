@@ -7,6 +7,10 @@
 // Patch is free to differ — a JavaScript-only fix should not force a crate
 // release, and vice versa.
 //
+// The JS packages (the core and the packages built on it) are released
+// together and always carry one version, so "the package version" below is
+// that shared version, and `--set-js` sets all of them.
+//
 //   node scripts/versions.mjs                     # what is set now
 //   node scripts/versions.mjs --check             # fail if the lines diverge
 //   node scripts/versions.mjs --check --tag v0.2.0
@@ -15,7 +19,11 @@
 //   node scripts/versions.mjs --set-crate 0.1.1
 //
 // `--format=github` puts `crate=`/`js=`/`line=` on stdout for $GITHUB_OUTPUT
-// and moves the human-readable report to stderr.
+// and moves the human-readable report to stderr. It also says which registries
+// a release may publish to: with `--tag`, only the side whose version the tag
+// names (`publish-crate=`/`publish-npm=`), so a crate-only patch tag cannot
+// publish a JS package that happens to be missing from npm; without a tag (a
+// manual run), both, leaving each side to skip what is already published.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -23,7 +31,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CRATE = `${ROOT}crates/vici/Cargo.toml`;
-const PACKAGE = `${ROOT}js/package.json`;
+/** Every published JS package; the first is the core. */
+const PACKAGES = ['js', 'editor-js'].map((dir) => `${ROOT}${dir}/package.json`);
 
 /** The `version` of the `[package]` table — not a dependency's. */
 const CRATE_VERSION = /(\[package\][^[]*?\bversion\s*=\s*")([^"]+)(")/;
@@ -84,22 +93,8 @@ function refreshCargoLock() {
   }
 }
 
-/**
- * package-lock.json carries the package's own version twice. `npm ci` tolerates
- * the mismatch, so nothing fails loudly — the lockfile just ships a version the
- * package has not been for two releases. `--package-lock-only` rewrites it
- * without touching node_modules.
- */
-function refreshNpmLock() {
-  try {
-    execFileSync('npm', ['install', '--package-lock-only', '--silent'], {
-      cwd: `${ROOT}js`,
-      stdio: 'inherit',
-    });
-  } catch {
-    console.error('note: could not run `npm install --package-lock-only`; refresh the lockfile by hand');
-  }
-}
+// pnpm-lock.yaml links workspace packages by path and records none of their
+// versions, so a version bump leaves it unchanged.
 
 function main() {
   const args = process.argv.slice(2);
@@ -115,9 +110,8 @@ function main() {
   if (set) {
     line(set, '--set');
     write(CRATE, CRATE_VERSION, set);
-    write(PACKAGE, PACKAGE_VERSION, set);
+    for (const pkg of PACKAGES) write(pkg, PACKAGE_VERSION, set);
     refreshCargoLock();
-    refreshNpmLock();
   } else {
     const setCrate = flag('--set-crate');
     const setJs = flag('--set-js');
@@ -128,18 +122,26 @@ function main() {
     }
     if (setJs) {
       line(setJs, '--set-js');
-      write(PACKAGE, PACKAGE_VERSION, setJs);
-      refreshNpmLock();
+      for (const pkg of PACKAGES) write(pkg, PACKAGE_VERSION, setJs);
     }
   }
 
   const crate = read(CRATE, CRATE_VERSION);
-  const js = read(PACKAGE, PACKAGE_VERSION);
+  const versions = PACKAGES.map((pkg) => read(pkg, PACKAGE_VERSION));
+  const js = versions[0];
   say(`crate  vici              ${crate}`);
-  say(`npm    @dbalmain/vici    ${js}`);
+  say(`npm    JS packages       ${js}`);
 
   /** @type {string[]} */
   const problems = [];
+  PACKAGES.forEach((pkg, i) => {
+    if (versions[i] !== js) {
+      problems.push(
+        `${pkg.slice(ROOT.length)} is ${versions[i]}, not ${js}: the JS packages share one version. ` +
+          'Set them with `node scripts/versions.mjs --set-js <version>`.',
+      );
+    }
+  });
   const crateLine = line(crate, 'crates/vici/Cargo.toml');
   const jsLine = line(js, 'js/package.json');
   if (crateLine !== jsLine) {
@@ -171,9 +173,12 @@ function main() {
   for (const problem of problems) console.error(`warning: ${problem}`);
 
   if (github) {
+    const tagged = tag?.replace(/^v/, '');
     console.log(`crate=${crate}`);
     console.log(`js=${js}`);
     console.log(`line=${crateLine}`);
+    console.log(`publish-crate=${tagged === undefined || tagged === crate}`);
+    console.log(`publish-npm=${tagged === undefined || tagged === js}`);
   }
 }
 

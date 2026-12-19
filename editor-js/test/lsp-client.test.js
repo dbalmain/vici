@@ -11,7 +11,7 @@ import {
   decodeSemanticTokens,
   diagnosticsToByteSpans,
 } from "../src/lsp-client.js";
-import { attachToyLspServer } from "../../web/js/lsp-demo-worker.js";
+import { attachToyLspServer } from "../../languages/web/js/lsp-demo-worker.js";
 
 test("byteOffsetToPosition and positionToByteOffset round-trip across ASCII, CJK, and emoji", () => {
   // Line 0: "a日本😀b" -> UTF-8 bytes: a(1) + 日(3) + 本(3) + 😀(4) + b(1) = 12 bytes

@@ -1,10 +1,10 @@
 name: Release
 
 # Push a `v<major>.<minor>.<patch>` tag and both registries get whatever their
-# manifest says — the crate from `crates/vici/Cargo.toml`, the package from
-# `js/package.json`. Each side is skipped if that exact version is already
-# published, so a JavaScript-only patch does not force a crate release and a
-# re-run of a failed job cannot double-publish.
+# manifests say — the crate from `crates/vici/Cargo.toml`, the JS packages
+# (which share one version) from their package.json files. Each is skipped if
+# that exact version is already published, so a JavaScript-only patch does not
+# force a crate release and a re-run of a failed job cannot double-publish.
 #
 # Neither registry needs a stored token: both authenticate with GitHub's OIDC
 # identity, which is why every publishing job asks for `id-token: write`.
@@ -28,6 +28,8 @@ jobs:
     outputs:
       crate: ${{ steps.versions.outputs.crate }}
       js: ${{ steps.versions.outputs.js }}
+      publish-crate: ${{ steps.versions.outputs.publish-crate }}
+      publish-npm: ${{ steps.versions.outputs.publish-npm }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -51,6 +53,7 @@ jobs:
   crate:
     name: crates.io
     needs: [verify, gates]
+    if: needs.verify.outputs.publish-crate == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -88,15 +91,14 @@ jobs:
   npm:
     name: npm
     needs: [verify, gates]
+    if: needs.verify.outputs.publish-npm == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
-    defaults:
-      run:
-        working-directory: js
     steps:
       - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
@@ -105,20 +107,27 @@ jobs:
           # the lockfile and the registry, not from a restored directory.
           # Node 24 ships an npm past the 11.5.1 that trusted publishing needs.
           package-manager-cache: false
-      - run: npm ci
-      - name: Is this version already published?
-        id: state
+      - run: pnpm install --frozen-lockfile
+      # Packs every package (`prepack` typechecks the core and regenerates its
+      # types/, so a tarball cannot ship declarations that disagree with the
+      # source), installs the tarballs together in an empty project, and leaves
+      # them in packs/. Those exact files are what gets published.
+      - run: scripts/pack-check.sh packs
+      # The packages share one version, and the core goes first so that each
+      # package's dependency on it is already on npm when it lands. A package
+      # whose exact version is already published is skipped, so a re-run
+      # finishes a release that stopped half-way. A tag that names only the
+      # crate's version does not reach this job at all.
+      - name: npm publish
         env:
           VERSION: ${{ needs.verify.outputs.js }}
         run: |
-          if npm view "@dbalmain/vici@$VERSION" version > /dev/null 2>&1; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "@dbalmain/vici $VERSION was already on npm." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-      # `prepack` typechecks and regenerates types/ as part of this, so the
-      # tarball cannot ship declarations that disagree with the source.
-      - name: npm publish
-        if: steps.state.outputs.publish == 'true'
-        run: npm publish --access public
+          for dir in js editor-js; do
+            name=$(node -p "require('./$dir/package.json').name")
+            tarball="packs/$(echo "$name" | sed 's/^@//; s#/#-#')-$VERSION.tgz"
+            if npm view "$name@$VERSION" version > /dev/null 2>&1; then
+              echo "$name $VERSION was already on npm." >> "$GITHUB_STEP_SUMMARY"
+            else
+              npm publish "$tarball" --access public
+            fi
+          done

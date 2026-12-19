@@ -3,12 +3,14 @@
 A syntax highlighter and code formatter that run natively in both Rust and
 JavaScript, sharing a downloadable, data-only language package format.
 
-Sibling to [`vici`](https://github.com/dbalmain/vici), a headless vi editing
+This tree is part of the [vici](../README.md) repository, a headless vi editing
 core with the same design constraint: two idiomatic implementations kept honest
-by differential fuzzing, rather than one implementation behind FFI.
+by differential fuzzing, rather than one implementation behind FFI. It was the
+edit-tools repository, copied here whole; paths below are relative to this
+directory.
 
-The repo also holds a [browser editor](editor-js/README.md) built on vici, and
-the pages in `web/` that use it.
+The [browser editor](../editor-js/README.md) built on vici sits at the repo
+root, and the pages in `web/` use it.
 
 **The formatter works** for 17 languages. Both runtimes produce byte-identical
 output across the scored corpus, and a language's layout rules are one JSON file rather
@@ -32,11 +34,12 @@ read gitignored parse tables under `web/data/blobs/` and the injection configs
 beside them, written by `./web/gen.py` (41 grammars, about 130 MB raw, so they
 are not committed). The script fails at the start if they are missing rather
 than ten minutes later inside a probe. It also needs the editor package's
-dependencies: run `pnpm install` in `editor-js/` once.
+dependencies: run `pnpm install` once at the repo root.
 
 The browser regression suite is separate from `./test.sh`. It needs Chromium
 on `PATH` (or `CHROMIUM` set to its executable), the browser assets built
-by `./web/gen.py`, and `pnpm install` run in `editor-js/`. Run it with
+by `./web/gen.py`, and `pnpm install` run at the repo root. Run it from the
+root with
 `node --test --test-isolation=none editor-js/test/editor.browser.test.mjs`.
 It checks that Shift+Comma types a literal `<` and that browser text commits
 keep their indentation and undo with the rest of the insert session.
@@ -45,7 +48,7 @@ discrepancy for the language page. It also checks paste handling and cut and dro
 
 - [DESIGN.md](DESIGN.md) — how the formatter works, what it cannot do, and the
   measured scores. Start here.
-- [editor-js/README.md](editor-js/README.md) — the browser editor as a package
+- [editor-js/README.md](../editor-js/README.md) — the browser editor as a package
   other projects install: its API, extension points and CSS variables.
 - [docs/editor-architecture.md](docs/editor-architecture.md) — the parts of the
   browser editor, their APIs and how they connect, with diagrams.

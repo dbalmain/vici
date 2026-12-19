@@ -105,7 +105,7 @@ downloads. Same pipeline for both. See [reports/size.md](reports/size.md).
 Two mechanisms, both cheap to run.
 
 **The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 481 cases
-and `tests/snapshots/` holds the state each one produces. `npm test` runs every
+and `tests/snapshots/` holds the state each one produces. `pnpm test` runs every
 case through this engine and compares the rendered block — text, cursor, mode,
 selection, register, history depth, jumps, marks, pending keys, last change,
 recording, and the full effect stream. Nothing is skipped and there is no
@@ -117,16 +117,16 @@ answer rebuilds the new text through `apply_edits`, and snapshots the edits;
 `test/diff.test.js` regenerates the same pairs and must match that snapshot
 line for line.
 
-**The differential fuzzer.** `npm run fuzz` generates buffers and keystroke
+**The differential fuzzer.** `pnpm run fuzz` generates buffers and keystroke
 scripts, runs them through a WASM build of the Rust core (the sibling `beetle`
 artefact) and this engine in the same process, and diffs the same blocks.
 Grapheme-cluster traps and regex-shaped search patterns are out of scope; the
 generator hunts for differences in how editing commands are interpreted.
 
 ```sh
-npm run fuzz -- --cases 8000 --seed 7
-npm run fuzz -- --campaign soup --until
-npm run fuzz -- --oracle rust --cases 200   # native `vici-oracle`, needs cargo
+pnpm run fuzz --cases 8000 --seed 7
+pnpm run fuzz --campaign soup --until
+pnpm run fuzz --oracle rust --cases 200   # native `vici-oracle`, needs cargo
 ```
 
 Campaigns (`--campaign`, or all of them by default): a hand-picked corpus, a
@@ -143,16 +143,16 @@ one parser and one renderer, used by the crate's snapshot test and by
 ## Running it
 
 ```sh
-npm install
-npm test           # 481 oracle cases, 600 diff pairs + layer tests, no dependencies at runtime
-npm run check      # typecheck the JSDoc types
-npm run types      # emit types/*.d.ts
-npm run bench      # speed, to stdout
-npm run size       # bundle size, to stdout
-npm run fuzz       # WASM vs JS differential fuzz (needs beetle's wasm build)
+pnpm install       # once, at the repo root: the JS packages are one pnpm workspace
+pnpm test          # 481 oracle cases, 600 diff pairs + layer tests, no dependencies at runtime
+pnpm run check     # typecheck the JSDoc types
+pnpm run types     # emit types/*.d.ts
+pnpm run bench     # speed, to stdout
+pnpm run size      # bundle size, to stdout
+pnpm run fuzz      # WASM vs JS differential fuzz (needs beetle's wasm build)
 ```
 
-`npm run bench` and `npm run size` accept `--vs <entry>` to measure another
+`pnpm run bench` and `pnpm run size` accept `--vs <entry>` to measure another
 engine that exposes `createEngine(text)` or an `Editor` class through the same
 `typeKeys` / `handleKey` interface.
 
