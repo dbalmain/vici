@@ -8,17 +8,14 @@
 // `new TextDecoder("utf-8", { fatal: true })` strips a leading U+FEFF, where
 // Python's `bytes.decode("utf-8")` keeps it (see `ea4e8a5`, which fixed the
 // same bug in `prose.mjs`). These drive the real `parseDoc`/`convert` and the
-// real formatter (`runtime-js/bundle.js`) against the real markdown parse
+// real formatter (`lang-js/src/bundle.js`) against the real markdown parse
 // table, on the two repros `.ai/PROMPT.md` reported.
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { parseDoc } from "./ts_doc.mjs";
-
-const require = createRequire(import.meta.url);
-const { format } = require("../runtime-js/bundle.js");
+import { parseDoc } from "../../lang-js/src/ts_doc.mjs";
+import { format } from "../../lang-js/src/bundle.js";
 
 const BLOB = JSON.parse(readFileSync(new URL("../web/data/blobs/markdown.blob.json", import.meta.url)));
 const PKG = JSON.parse(readFileSync(new URL("../packages/markdown.json", import.meta.url)));

@@ -27,10 +27,10 @@ RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARG
 RUNTIMES = (("rust", ROOT / "fmt-rust"), ("js", ROOT / "fmt-js"))
 BENCH_DRIVERS = (
     ("rust", RUST_TARGET / "release-lang" / "bench_format"),
-    ("js", ROOT / "harness" / "bench_format_js.js"),
+    ("js", ROOT / "harness" / "bench_format_js.mjs"),
 )
 WIDTH = 1_000_000
-# Every command reads the repository's packages. bench_format_js.js always
+# Every command reads the repository's packages. bench_format_js.mjs always
 # does; bench_format and docfmt would otherwise find theirs by walking up from
 # the binary, which under CARGO_TARGET_DIR is not inside the checkout. Forcing
 # this also keeps an inherited FMT_PACKAGES from timing Rust and JavaScript

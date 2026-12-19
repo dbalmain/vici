@@ -17,9 +17,9 @@
 
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
-import { parseDoc as buildDoc, parseRoot } from "./ts_doc.mjs";
-import { inject } from "./ts_inject.mjs";
-import { attachSecondaries } from "./ts_secondary.mjs";
+import { parseDoc as buildDoc, parseRoot } from "../../lang-js/src/ts_doc.mjs";
+import { inject } from "../../lang-js/src/ts_inject.mjs";
+import { attachSecondaries } from "../../lang-js/src/ts_secondary.mjs";
 import { formatterViewFor } from "./ts_formatter_view.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");

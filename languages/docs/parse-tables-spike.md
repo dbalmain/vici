@@ -49,7 +49,7 @@ All harness, none of it on any shipped path.
 | File                                                | What it is                                                                           |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `harness/ts_transcode.py`                           | `parser.c` → one JSON blob: every static table, plus the lex DFA recovered from code |
-| `harness/ts_lr.mjs`                                 | the parser: GLR stack, table-driven parse loop, subtree summarisation, node API      |
+| `lang-js/src/ts_lr.mjs`                                 | the parser: GLR stack, table-driven parse loop, subtree summarisation, node API      |
 | `harness/ts_check_trees.mjs`                        | the acceptance bar — parse the corpus sources, compare bytes                         |
 | `harness/ts_differential.py`                        | the wider oracle — compare against real tree-sitter over arbitrary source            |
 | `harness/ts_verify_blob.py` + `ts_dump_tables.c`    | every table entry against `parser.c` **compiled**                                    |

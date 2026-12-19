@@ -78,7 +78,7 @@ Against main's 13,923 B:
 
 |                      | main    | cells   | Δ        |
 | -------------------- | ------: | ------: | -------: |
-| `runtime-js/bundle.js` | 13,923 B | 12,322 B | **−1,601 B** |
+| `lang-js/src/bundle.js` | 13,923 B | 12,322 B | **−1,601 B** |
 | `packages/go.json`   |  2,200 B |  2,314 B | +114 B   |
 
 Removing the text pass subtracts the measured 2,593 B. The cell

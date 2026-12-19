@@ -427,7 +427,7 @@ The board said to expect a runtime-change request and not to make one at stage
 A. The request is: **dispatch on the head symbol of a `list` (and on whether the
 first child shares the head line), not on `node.type`.** Smallest case:
 `heads.scm` as quoted above. `calls.scm` is the source-line half. I did not
-touch `crates/vici-lang/` or `runtime-js/`.
+touch `crates/vici-lang/` or `lang-js/`.
 
 HTML's `tag_name` is the same class of limit. If a runtime change is built for
 one, it should be built as "a property of a token inside the node", not as "HTML

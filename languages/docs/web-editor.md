@@ -36,7 +36,7 @@ before it.
 
 Facts from reading the two repos, not guesses.
 
-**The formatter ships no parser.** `runtime-js/bundle.js` exports
+**The formatter ships no parser.** `lang-js/src/bundle.js` exports
 `format(tree, packages, width)` and takes a `*.tree.json`, so *any* surface that
 reformats text a human just typed needs a parse of that text from somewhere.
 This is the whole reason the parse layer blocks this work.
@@ -88,7 +88,7 @@ revision follows it.
 
 | Option | Buys | Costs |
 | --- | --- | --- |
-| **Local dev server, swappable** *(recommended)* | All 16 languages work on day one. A small Python server holds live tree-sitter parsers and answers `POST /parse` with tree JSON; the browser runs the real `runtime-js` formatter on it. One `parse(text, lang)` interface, resolved per grammar to in-browser `ts_lr.mjs` as each is transcoded. | Needs a `./serve.sh` running; not a static page. |
+| **Local dev server, swappable** *(recommended)* | All 16 languages work on day one. A small Python server holds live tree-sitter parsers and answers `POST /parse` with tree JSON; the browser runs the real `lang-js/` formatter on it. One `parse(text, lang)` interface, resolved per grammar to in-browser `ts_lr.mjs` as each is transcoded. | Needs a `./serve.sh` running; not a static page. |
 | **Browser only** | No server, deploys as a static page, exercises the C3 layer as the product. | 4 languages — 26 of the 142 divergences — until the other 12 grammars are transcoded. |
 | **Server does everything** | Simplest to write: server parses *and* shells to `./fmt-js`. | The formatter stops running in the browser, so the editor component cannot format offline and the eventual in-browser path is never exercised. |
 
@@ -152,13 +152,13 @@ total but the **worst single page load, 339 KB gzipped**, because each page
 loads exactly one language. That is an ordinary bundle, so lazy-load per
 language is sufficient and no further work is needed.
 
-**Parse wall-clock**, `harness/ts_lr.mjs` under node, median of 5 after a warm
+**Parse wall-clock**, `lang-js/src/ts_lr.mjs` under node, median of 5 after a warm
 run, on real files rather than the ~600-byte corpus ones:
 
 | File | Language | Bytes | Blob parse | Parse | Rate |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `harness/ts_lr.mjs` | javascript | 90,882 | 5 ms | 61 ms | 1.45 MB/s |
-| `runtime-js/bundle.js` | javascript | 59,842 | 5 ms | 61 ms | 0.96 MB/s |
+| `lang-js/src/ts_lr.mjs` | javascript | 90,882 | 5 ms | 61 ms | 1.45 MB/s |
+| `lang-js/src/bundle.js` | javascript | 59,842 | 5 ms | 61 ms | 0.96 MB/s |
 | `harness/ts_transcode.py` | python | 45,733 | 6 ms | 55 ms | 0.81 MB/s |
 | `crates/vici-lang/src/eval.rs` | rust | 116,908 | 16 ms | 111 ms | 1.03 MB/s |
 | `crates/vici-lang/src/pkg.rs` | rust | 40,828 | 12 ms | 39 ms | 1.03 MB/s |
@@ -269,7 +269,7 @@ constant, and `ts_lr.mjs` already does both halves. Verified before writing
 anything: slicing `fences.md`'s json region, reparsing it and adding 707 to
 every offset reproduces the frozen spliced subtree byte for byte.
 
-So `harness/ts_inject.mjs` is that pass, shared by the harness check and the
+So `lang-js/src/ts_inject.mjs` is that pass, shared by the harness check and the
 browser. Three consequences, all measured in headless chromium:
 
 - `formatText` on `fences.md` and `kitchen.md` at width 80 now equals
@@ -356,7 +356,7 @@ is known, which is the useful state for a question nobody has had to answer yet.
 ## Decided without asking
 
 - **Vanilla ES modules, no build step and no framework**, matching
-  `runtime-js`'s existing shape. The editor is one module importable by both
+  `lang-js/`'s existing shape. The editor is one module importable by both
   apps.
 - **The editor is a component, not app code** — the discrepancy app and the
   markdown surface are two hosts of the same module.

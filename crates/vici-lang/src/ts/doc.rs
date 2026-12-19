@@ -175,7 +175,12 @@ mod tests {
     use std::path::PathBuf;
 
     fn repo_root() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../languages")
+        let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        crate_dir
+            .ancestors()
+            .nth(2)
+            .expect("the crate sits two levels below the repository")
+            .join("languages")
     }
 
     /// The clean/dirty invariant is enforced, not merely documented.

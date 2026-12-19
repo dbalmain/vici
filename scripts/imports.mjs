@@ -19,6 +19,7 @@ export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** JS packages: directory, npm name, and the packages it may import. */
 export const PACKAGES = {
   js: { name: '@dbalmain/vici', may: [] },
+  'lang-js': { name: '@dbalmain/vici-lang', may: [] },
   'editor-js': { name: '@dbalmain/vici-editor', may: ['js'] },
 };
 

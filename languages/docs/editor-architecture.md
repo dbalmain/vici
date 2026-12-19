@@ -23,7 +23,7 @@ editor. Only their tests and the web pages use both.
 | vici                   | its own repo; [JS API][vici]                                             | anything; no DOM                      | npm, `@dbalmain/vici`; also a Rust crate         |
 | The editor             | `editor-js/`                                                             | the browser                           | git install of `editor-js/` at a pinned commit   |
 | Parser                 | `harness/ts_*.mjs`, with a Rust port in `crates/vici-lang/src/ts/` for corpus checks | browser, Node, native (corpus checks) | not packaged; `web/gen.py` copies it             |
-| Formatter, highlighter | `runtime-js/`, with a Rust twin in `crates/vici-lang/`                               | browser, Node, native                 | not packaged; `web/gen.py` copies the JavaScript |
+| Formatter, highlighter | `lang-js/`, with a Rust twin in `crates/vici-lang/`                               | browser, Node, native                 | not packaged; `web/gen.py` copies the JavaScript |
 | Language registry      | `web/js/lang.js`                                                         | the browser                           | not packaged                                     |
 | Markdown editor        | `web/js/markdown.js`                                                     | the browser                           | not packaged                                     |
 
@@ -131,15 +131,15 @@ Behind it:
   and `ts_scanner_vm.mjs` runs their scanners. `ts_doc.mjs` builds the tree,
   `ts_inject.mjs` parses embedded languages, and `ts_secondary.mjs` parses
   markdown's inline text. See [parse-layer.md](parse-layer.md).
-- **Formatter**: `format(tree, packages, width)` in `runtime-js/bundle.js`. The
+- **Formatter**: `format(tree, packages, width)` in `lang-js/src/bundle.js`. The
   rules for a language are data, in `packages/<language>.json`. See
   [DESIGN.md](../DESIGN.md).
-- **Highlighter**: `highlight(tree, packages)` in `runtime-js/highlight.js`, with
+- **Highlighter**: `highlight(tree, packages)` in `lang-js/src/highlight.js`, with
   rules in `packages/<language>.highlight.json`. See
   [highlight-design.md](highlight-design.md).
 
-`web/gen.py` writes the copied code to `web/vendor/` (about 240 KB) and the data
-to `web/data/` (parse tables about 134 MB, or 6.7 MB gzipped). Neither is in git.
+`web/gen.py` writes the data to `web/data/` (parse tables about 134 MB, or
+6.7 MB gzipped), which is not in git; the code is imported from `lang-js/src/`.
 
 Of the 41 languages, 40 parse (all but Perl), 39 have highlight rules and 17 have
 formatter rules. `formatText` fails for the rest.

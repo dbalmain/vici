@@ -63,9 +63,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
 RUST_BIN = RUST_TARGET / "release-lang" / "docfmt"
 # What the probe runs: the wrapper, which execs RUST_BIN with FMT_PACKAGES at
-# the checkout's packages/. The bare binary finds its packages by walking up
-# from itself, which under CARGO_TARGET_DIR is not inside the checkout, so
-# every file came back refused for want of the Go package.
+# this checkout's packages/, rather than the checkout the binary was built
+# from, which is where the bare binary looks.
 FMT_RUST = ROOT / "fmt-rust"
 ALIGN_BIN = RUST_TARGET / "release-lang" / "align_pass"
 # gofmt ignores width; 80 is the corpus measurement width and does not

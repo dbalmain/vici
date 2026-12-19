@@ -14,7 +14,6 @@ TOP_LEVEL_DIRECTORIES = {
     "packages",
     "proposals",
     "reference",
-    "runtime-js",
     "spike",
     "web",
 }
@@ -32,6 +31,7 @@ REPO_DIRECTORIES = {
     "crates",
     "docs",
     "editor-js",
+    "lang-js",
     "js",
     "languages",
     "scripts",
@@ -44,12 +44,14 @@ MOVED_OUT = {
     "editor-js/",
     "crates/vici-lang/",
     "crates/vici-lang-tools/",
+    "lang-js/",
 }
 
 # Directories that used to be here and moved to the repo root. Prose that
 # still names them is checked, so it fails until it is rewritten to the new
 # root path, rather than silently going unchecked.
 RETIRED = {
+    "runtime-js",
     "rust",
 }
 
@@ -127,9 +129,7 @@ UNRESOLVED_BY_DESIGN = {
     ("languages/README.md", "web/data/blobs/"),
     ("languages/REVIEW.md", "web/vendor/"),
     ("languages/docs/editor-architecture.md", "web/data/"),
-    ("languages/docs/editor-architecture.md", "web/vendor/"),
     ("languages/web/README.md", "web/data/"),
-    ("languages/web/README.md", "web/vendor/"),
     ("languages/docs/a2-inline-price.md", "web/data/blobs/markdown.blob.json"),
     ("languages/docs/a2-inline-price.md", "web/data/blobs/markdown_inline.blob.json"),
     # Prospective: both documents discuss what writing an Aven package *would*

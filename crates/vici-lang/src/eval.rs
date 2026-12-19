@@ -1924,10 +1924,7 @@ mod tests {
             "rust: {rust_err}"
         );
 
-        let bundle = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../languages/runtime-js/bundle.js"
-        );
+        let bundle = concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang-js/src/bundle.js");
         let script = format!(
             r#"
 const {{ format }} = require({bundle:?});
@@ -2500,10 +2497,7 @@ try {{
                 "`flatten_fields` field names must be distinct",
             ),
         ];
-        let bundle = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../languages/runtime-js/bundle.js"
-        );
+        let bundle = concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang-js/src/bundle.js");
         for (value, want) in cases {
             let pkg_json = json!({
                 "format": "et-doc-rules/1",
@@ -2667,10 +2661,7 @@ try {{
             rust_err.0
         );
 
-        let bundle = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../languages/runtime-js/bundle.js"
-        );
+        let bundle = concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang-js/src/bundle.js");
         let script = format!(
             r#"
 const {{ format }} = require({bundle:?});
@@ -4255,10 +4246,7 @@ try {{
             "source_partitions `prose_run` has a leading gap"
         );
 
-        let bundle = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../languages/runtime-js/bundle.js"
-        );
+        let bundle = concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang-js/src/bundle.js");
         let script = format!(
             r#"
 const {{ format }} = require({bundle:?});

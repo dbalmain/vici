@@ -1,4 +1,4 @@
-// Pure Node tests for `src/lsp-client.js` (no DOM, no vendor/).
+// Pure Node tests for `src/lsp-client.js` (no DOM, no language runtime).
 
 import test from "node:test";
 import assert from "node:assert/strict";

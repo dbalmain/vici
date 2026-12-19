@@ -3,8 +3,8 @@
 // Python and JavaScript producers consume identical bytes, including fixtures.
 
 import fs from "node:fs";
-import { parseDoc } from "./ts_doc.mjs";
-import { attachSecondaries } from "./ts_secondary.mjs";
+import { parseDoc } from "../../lang-js/src/ts_doc.mjs";
+import { attachSecondaries } from "../../lang-js/src/ts_secondary.mjs";
 
 const [blockPath, inlinePath] = process.argv.slice(2);
 if (!blockPath || !inlinePath) {

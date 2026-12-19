@@ -16,30 +16,28 @@ exception.
 
 ```sh
 pnpm install                     # at the repo root: the editor and vici
-./web/gen.py                     # writes web/data/ and web/vendor/; takes a few minutes
+./build.sh                       # the Rust formatter, which gen.py runs for the divergences
+./web/gen.py                     # writes web/data/; takes a few minutes
 ./web/serve.sh                   # http://localhost:8017/languages/web/
 ```
 
 `serve.sh` serves the repository root, not `web/`, because the pages import
-the root's `editor-js/src/index.js` and map `@dbalmain/vici` to the root's
-`js/src/index.js`. So every page URL has a `/languages/web/` prefix:
+the root's `editor-js/src/index.js` and `lang-js/src/lang.js`, and map
+`@dbalmain/vici` to the root's `js/src/index.js`. So every page URL has a `/languages/web/` prefix:
 `http://localhost:8017/languages/web/markdown.html`. It answers
 only the path prefixes listed in `web/serve-allow.txt` (`web/serve.py` is the
 server), so `.git/` and the rest of the checkout are not served; a page that
 needs a new directory adds it there, and the browser suite, which serves the
 same list, fails until it does.
 
-`gen.py` is the only build step, and both directories it writes are
-gitignored. `--skip-blobs` reuses the parse tables when only the divergence
+`gen.py` is the only build step, and `data/`, which it writes, is gitignored. `--skip-blobs` reuses the parse tables when only the divergence
 data has changed, which is the common case.
 
 `./test.sh` also needs the blobs: `probe_injection_parity.py` and
 `probe_secondary_grammar.py` read `data/blobs/`, `harness/lang_format.test.mjs`
 reads the go, json and python tables and `data/injections.json` and
 `data/secondaries.json`, and the suite fails at the start if any of them is
-missing.
-It does not run `gen.py` itself, and does not need `vendor/` -- that copy is
-only for the apps.
+missing. It does not run `gen.py` itself.
 
 <details>
 <summary>fish</summary>
@@ -67,8 +65,10 @@ not per keystroke; secondary attachment is off on that path unless
 
 ## What is generated
 
-Everything under `web/data/` and `web/vendor/`. Nothing hand-written lives in
-either, so deleting them is always safe.
+Everything under `web/data/`. Nothing hand-written lives there, so deleting it
+is always safe. No code is generated: the pages import the parser, formatter
+and highlighter from `lang-js/src/`, the modules the scorer runs, and
+`js/lang.js` points that adapter at `data/` with `setDataUrl`.
 
 - `data/languages.json` -- the registry the dashboard renders
 - `data/injections.json` -- which node types hold an embedded region, and which
@@ -78,16 +78,11 @@ either, so deleting them is always safe.
 - `data/packages/<lang>.json` -- the formatting packages, copied
 - `data/highlight/<lang>.json` -- the highlight rules, copied from
   `packages/<lang>.highlight.json`
-- `vendor/ts_*.mjs` -- the parse layer, copied from `harness/`
-- `vendor/runtime.mjs` -- `runtime-js/bundle.js` with its one CommonJS export
-  line rewritten as ESM. Otherwise byte-identical, so the browser runs the same
-  formatter the scorer does.
-- `vendor/highlight.mjs` -- `runtime-js/highlight.js`, the same way
 
 ## Inside a fenced code block, it is that language
 
 A ` ```ruby ` block is parsed by the ruby parser, not held as opaque markdown
-text. `js/lang.js` runs the same second pass `harness/injection.py` does --
+text. The adapter (`lang-js/src/lang.js`) runs the same second pass `harness/injection.py` does --
 slice the fence's content, parse it with the guest grammar, rebase every offset
 and splice it in -- so a markdown buffer holding ruby holds a real ruby tree.
 
@@ -122,7 +117,7 @@ later:
   key at 2,000 lines (8,000 painted elements), about a tenth of that at 200.
   Reusing the painted runs and moving only the caret would fix it.
 - A markdown fence (````` ````markdown `````) has three problems, all from
-  `harness/ts_inject.mjs`, and all present before colouring:
+  `lang-js/src/ts_inject.mjs`, and all present before colouring:
   - Its own fences are found only when another guest region on the page (a
     fence, an HTML block) loads a table, because `injectAll` stops before its
     first splice when nothing new loads.

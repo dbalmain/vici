@@ -58,11 +58,11 @@ No previously-matching file moved. Gates 1–3 stay green (34/34 idempotence,
 
 ## 2. What it costs
 
-gzip of `runtime-js/bundle.js`, `score.py`'s compressor (level 9):
+gzip of `lang-js/src/bundle.js`, `score.py`'s compressor (level 9):
 
 | | before | after | Δ |
 | --- | ---: | ---: | ---: |
-| `runtime-js/bundle.js` | 13,695 B | 13,923 B | **+228 B** |
+| `lang-js/src/bundle.js` | 13,695 B | 13,923 B | **+228 B** |
 | `packages/rust.json` | 2,505 B | 2,548 B | **+43 B** |
 | combined | 16,200 B | 16,471 B | **+271 B** |
 

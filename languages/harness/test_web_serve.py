@@ -49,9 +49,10 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(self.status("/languages/web/"), 200)  # index.html, not a listing
         self.assertEqual(self.status("/editor-js/src/index.js"), 200)
         self.assertEqual(self.status("/js/src/index.js"), 200)
+        self.assertEqual(self.status("/lang-js/src/lang.js"), 200)
 
     def test_the_rest_of_the_checkout_is_not(self):
-        for path in ("/.git/config", "/.git", "/.gitignore", "/README.md", "/editor-js/package.json", "/languages/harness/", "/js/package.json"):
+        for path in ("/.git/config", "/.git", "/.gitignore", "/README.md", "/editor-js/package.json", "/languages/harness/", "/js/package.json", "/lang-js/package.json", "/lang-js/test/bundle.test.js"):
             with self.subTest(path=path):
                 self.assertEqual(self.status(path), 404)
 
@@ -61,6 +62,7 @@ class ServeTest(unittest.TestCase):
 
     def test_no_directory_is_listed(self):
         self.assertEqual(self.status("/editor-js/src/"), 404)
+        self.assertEqual(self.status("/lang-js/src/"), 404)
 
     def test_another_host_is_refused(self):
         self.assertEqual(self.status("/languages/web/index.html", host="shop.example"), 403)

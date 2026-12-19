@@ -14,8 +14,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { makeLexer, Language, forTests } from "./ts_lr.mjs";
-import { encode, decode } from "./ts_scanner_pack.mjs";
+import { makeLexer, Language, forTests } from "../../lang-js/src/ts_lr.mjs";
+import { encode, decode } from "../../lang-js/src/ts_scanner_pack.mjs";
 
 // A Length is `{bytes, row, column}`; `column` counts bytes within the row.
 const { len } = forTests;

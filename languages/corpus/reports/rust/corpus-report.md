@@ -269,7 +269,7 @@ Its output was empty.
 ## Template delta
 
 None. The manifest schema and generic harness expressed this slice without a
-shared-file edit or a language branch. No runtime, `crates/vici-lang/`, or `runtime-js/`
+shared-file edit or a language branch. No runtime, `crates/vici-lang/`, or `lang-js/`
 changes were needed.
 
 ---

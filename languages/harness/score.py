@@ -329,7 +329,14 @@ def sizes(submission: Path, manifests: dict[str, mf.Manifest]) -> dict:
     `per_language` is what LEDGER.md's attribution column is filled in from; a
     lump figure makes that table useless.
     """
-    js_bytes = gzipped_tree(submission / "runtime-js" / "bundle.js")
+    if submission.resolve() == ROOT:
+        # In-tree, the runtime is the published package's formatter.
+        bundle = ROOT.parent / "lang-js" / "src" / "bundle.js"
+        if not bundle.is_file():
+            raise SystemExit(f"{bundle} is missing; the size score would be zero")
+    else:
+        bundle = submission / "runtime-js" / "bundle.js"
+    js_bytes = gzipped_tree(bundle)
     per_language = {}
     for name in sorted(manifests):
         path = submission / "packages" / f"{name}.json"

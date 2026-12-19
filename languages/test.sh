@@ -55,8 +55,9 @@ fi
 ./build.sh
 cargo test -p vici-lang -p vici-lang-tools
 cargo clippy -p vici-lang -p vici-lang-tools --all-targets -- -D warnings
-node --test runtime-js/bundle.test.js
-node --test runtime-js/highlight.test.js
+# The language runtime's suites compare against the executables ./build.sh
+# just wrote to the workspace target directory.
+node --test ../lang-js/test/*.test.js
 # The editor package's Node suites: host policy, the LSP client, and the
 # check that `types/index.d.ts` matches the runtime exports (it imports the
 # package, so the workspace must be installed). The browser suite

@@ -6,7 +6,7 @@
 // parser here on purpose -- a driver that could disagree about either would
 // make a projection difference indistinguishable from an input difference.
 
-import { project, reasons } from "./prose.mjs";
+import { project, reasons } from "../../lang-js/src/prose.mjs";
 
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);

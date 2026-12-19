@@ -1,4 +1,3 @@
-"use strict";
 // The JavaScript runtime: package + tree -> text. Single file, no dependencies.
 //
 // Width is counted in Unicode scalar values throughout -- `[...s].length`,
@@ -2157,4 +2156,4 @@ function format(tree, packages, cols) {
   return `${out.replace(/\n+$/, "")}\n`;
 }
 
-module.exports = { format, Refusal };
+export { format, Refusal };

@@ -10,10 +10,10 @@
 
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { parseDoc } from "./ts_doc.mjs"
-import { injectAll } from "./ts_inject.mjs"
-import { Language } from "./ts_lr.mjs"
-import { attachSecondaries } from "./ts_secondary.mjs"
+import { parseDoc } from "../../lang-js/src/ts_doc.mjs"
+import { injectAll } from "../../lang-js/src/ts_inject.mjs"
+import { Language } from "../../lang-js/src/ts_lr.mjs"
+import { attachSecondaries } from "../../lang-js/src/ts_secondary.mjs"
 
 const encoder = new TextEncoder()
 

@@ -453,7 +453,7 @@ git diff --stat main -- . ':(exclude)corpus' ':(exclude)harness/languages'
 
 (empty)
 
-No `crates/vici-lang/`, no `runtime-js/`, no shared harness script. The grammar pin lives
+No `crates/vici-lang/`, no `lang-js/`, no shared harness script. The grammar pin lives
 in the manifest; nothing was added to any script's inline `dependencies`.
 
 ## Template delta

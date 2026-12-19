@@ -108,7 +108,7 @@ so, which is the right answer; the deliberation it displaced was the waste.
    200 on a 100-column line and got byte-identical output. Either shape is
    enough; asserting `fixed` without one of them is not.
 8. **What did the builder change outside `corpus/` and `harness/languages/`?**
-   Every such edit needs a reason. Edits to `crates/vici-lang/` or `runtime-js/` at stage A
+   Every such edit needs a reason. Edits to `crates/vici-lang/` or `lang-js/` at stage A
    are a strong smell.
 9. **List the reference's options and their defaults.** Not what it does — what
    it _chose_, which the output cannot tell you. Two shapes, and the second is

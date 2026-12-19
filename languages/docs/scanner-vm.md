@@ -144,7 +144,7 @@ sophisticated.
 
 Forty-five opcodes, one byte each, operands ULEB128 (indices) or SLEB128 (signed
 immediates) or a fixed 2-byte little-endian absolute jump target. The full
-listing is in `harness/ts_scanner_vm.mjs` (it lived at `spike/scanner-vm/vm.js`
+listing is in `lang-js/src/ts_scanner_vm.mjs` (it lived at `spike/scanner-vm/vm.js`
 until the parser started driving it; that path is now a re-export); the groups
 are:
 
@@ -186,7 +186,7 @@ controls the way the classification tables are. The package format gained a
 `maps` section beside `classes`; both runtimes gained about fifteen lines.
 
 Note it took opcode `0x07`, not `0x06`: `0x06` was reserved for `get_column` and
-trapped, which §"What the VM cannot express" stated and `harness/ts_lr.mjs`
+trapped, which §"What the VM cannot express" stated and `lang-js/src/ts_lr.mjs`
 named. It was written as `0x06` first and every test still passed, because
 nothing executes a reserved opcode — the only thing that caught it was reading
 this document. haskell has since spent the reservation as `GET_COLUMN` (§1's
@@ -413,7 +413,7 @@ repo — `pack.js` had an `encode` and no `decode`, and that `encode` had no
 caller, so the committed 165-byte artifact could not even be regenerated. The
 two runtimes were therefore executing _one program expressed twice_, with the
 encoder on only one of the two paths, and an encoder bug would have left all
-45,678 calls green. Closed by `harness/ts_scanner_pack.mjs`'s `decode`, by
+45,678 calls green. Closed by `lang-js/src/ts_scanner_pack.mjs`'s `decode`, by
 `harness/ts_scanner_build.mjs` (which regenerates the artifact and has a
 `--check` mode), and by repointing `replay.js` at the bytes. The artifact was in
 fact already correct — `encode(build())` is byte-identical to the committed
@@ -561,8 +561,8 @@ All gzipped, `esbuild --minify` for JS, measured today in this worktree.
 
 | Component                           |    Raw |        gz |
 | ----------------------------------- | -----: | --------: |
-| `runtime-js/bundle.js` as shipped   | 59,842 |    16,501 |
-| `runtime-js/bundle.js` minified     | 27,489 |     9,048 |
+| `lang-js/src/bundle.js` as shipped   | 59,842 |    16,501 |
+| `lang-js/src/bundle.js` minified     | 27,489 |     9,048 |
 | **scanner VM, JS, minified**        |  7,876 | **2,533** |
 | both concatenated                   | 35,365 |    11,444 |
 | **VM's marginal cost when bundled** |        | **2,396** |

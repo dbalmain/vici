@@ -42,7 +42,7 @@ author did not write ledger approvals.
 ## Runtime edits
 
 All three changes are in both runtimes and were measured incrementally as gzip
-of `runtime-js/bundle.js` before the green implementation commit `77b635b`.
+of `lang-js/src/bundle.js` before the green implementation commit `77b635b`.
 
 | construct | gzip delta | case and why the package could not do it |
 | --- | ---: | --- |
@@ -166,7 +166,7 @@ three files excluded, review coverage 100%.
 **The stage-C brief tells a builder to measure the gzip delta of each runtime
 edit separately, and that is working — but nothing tells a reviewer that their
 own fix is scored too.** The obvious fix here was a five-line comment in
-`runtime-js/bundle.js` explaining why vertical tab is excluded; it cost **140 B
+`lang-js/src/bundle.js` explaining why vertical tab is excluded; it cost **140 B
 gzip**, three times the fix itself, in a budget the builder had measured to the
 byte. A reviewer editing a scored file should measure the same way a builder
 does. The explanation now lives in the test file, which is not scored.

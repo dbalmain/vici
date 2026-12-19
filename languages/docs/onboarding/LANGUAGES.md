@@ -72,7 +72,7 @@ every branch below is local and clean, with `./test.sh` green where it applies.
 | `wt/lang-typescript` | `fed4974` | Stage C package, 4 commits, 11/30 | **Held — needs stage D** |
 | `wt/lang-html` | `fed4974` | Stage C package, 2 commits, 23/26 | **Held — needs stage D** |
 
-The two held branches both edit `runtime-js/bundle.js` and `crates/vici-lang/src/eval.rs`,
+The two held branches both edit `lang-js/src/bundle.js` and `crates/vici-lang/src/eval.rs`,
 so whichever merges second needs a real merge rather than a fast-forward. HTML
 also adds 25 lines to `DESIGN.md`. That is a stage-D problem and it is written
 down here so it is not a surprise later.
@@ -128,7 +128,7 @@ independently written implementations drift. When a slice adds one, diff the two
 refusal conditions by hand and build an input for each branch.
 
 The review's own template delta cuts the other way, at the reviewer: the first
-version of the fix carried a five-line comment in `runtime-js/bundle.js` that
+version of the fix carried a five-line comment in `lang-js/src/bundle.js` that
 cost **140 B gzip**, three times the fix, in a budget the builder had measured
 edit by edit. A reviewer editing a scored file is spending the same budget.
 
@@ -163,7 +163,7 @@ own: codex's review said twenty-six and I was one command from copying it into
 the document — counting the loader's arms gives twenty-eight. That is two agents
 in a row getting a number wrong by not deriving it, in the same week the Ruby and
 Scheme reviews caught the builder doing exactly that twice. The document now
-names `crates/vici-lang/src/pkg.rs` and `runtime-js/bundle.js` as the contract and says
+names `crates/vici-lang/src/pkg.rs` and `lang-js/src/bundle.js` as the contract and says
 plainly that it has drifted behind them before.
 
 Three new `FINDINGS` entries, all from round 4/5 stage-D work:

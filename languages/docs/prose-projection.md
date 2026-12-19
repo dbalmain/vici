@@ -56,7 +56,7 @@ policy here, not in A1.
 
 A1 stops one line short of the browser. `web/js/lang.js` parses and splices but
 does not call the projection, because that call is the moment prose wrap becomes
-visible in an editor buffer. `harness/prose.mjs` is the browser path's
+visible in an editor buffer. `lang-js/src/prose.mjs` is the browser path's
 implementation and is proven to agree with `harness/prose.py` on every tracked
 markdown file; it is simply not wired in. "The two producers agree" is a weaker
 claim about a function one producer never runs, and A1 should be read with that
@@ -219,7 +219,7 @@ this is usable at all.
 ### A2.0 is built
 
 `harness/languages/markdown.toml` declares it, `gen_trees.secondary_trees` and
-`harness/ts_secondary.mjs` implement it for the two producers, and
+`lang-js/src/ts_secondary.mjs` implement it for the two producers, and
 `harness/probe_secondary_grammar.py` gates their agreement on all 2,553 audited
 ranges. Every reference output and every frozen block tree is byte-identical
 across it, and the only change to a committed tree is the added `secondary`
@@ -231,7 +231,7 @@ secondary parse that found an ERROR or MISSING used to *throw*, and
 document whose block parse was clean but whose paragraph text the inline grammar
 refused stopped formatting, where before A2.0 it formatted. That contradicted
 this section's own claim, and it contradicted the policy
-`harness/ts_inject.mjs` has always stated for guest languages: a region that
+`lang-js/src/ts_inject.mjs` has always stated for guest languages: a region that
 will not parse stays verbatim and the document is unaffected.
 
 Paragraph text now gets the same treatment, through a **total outcome table**.

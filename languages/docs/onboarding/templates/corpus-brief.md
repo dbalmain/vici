@@ -357,7 +357,7 @@ and `check_clean` only looks for `ERROR`/`MISSING`, so nothing catches it. The
 defect was real and the diagnosis was right; the patch shape was wrong, and no
 gate would have said so.
 
-You may also change `crates/vici-lang/` and `runtime-js/`, but you almost certainly should
+You may also change `crates/vici-lang/` and `lang-js/`, but you almost certainly should
 not need to for _this_ slice. If you do, every such edit must appear in your
 report with the case for it.
 

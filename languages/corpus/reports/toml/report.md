@@ -51,7 +51,7 @@ Comment alignment costs **2 files x 2 widths = 4**. Combined with the `trail` pi
 
 ## Runtime edits
 
-Two, both in `crates/vici-lang/` and `runtime-js/`, combined **+233 B gzip** on `runtime-js/bundle.js` (8860 → 9093). They were landed together because the second has to compose with the first; I did not produce isolated patches, so the split below is by construct, not by separately gzipped commits.
+Two, both in `crates/vici-lang/` and `lang-js/`, combined **+233 B gzip** on `lang-js/src/bundle.js` (8860 → 9093). They were landed together because the second has to compose with the first; I did not produce isolated patches, so the split below is by construct, not by separately gzipped commits.
 
 1. **`blank` at end of children reads trailing trivia** (tree-sitter-toml `table` / `table_array_element`). Those nodes include the blank line before the next header *inside* their range. The parent's `blank` between siblings sees a zero gap. Without this, five files lost every inter-table blank. Tried first: `["blank", 1, ["table", "table_array_element"]]` as a floor — that invents a blank between `[spelling.nested]` and `[spelling.nested.child]`, which the source does not have, and drops the floor to 10/15. Package-level workaround is worse because the information is in the node range, not in a sibling type. `blank` at end of children, using `newlines(last_child.end, node.end) - 1`, is the existing opcode applied to the gap the parent cannot see.
 

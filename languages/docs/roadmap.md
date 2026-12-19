@@ -301,7 +301,7 @@ complain.** Gate 3 catches it; nothing earlier does.
 ### What the probe found on its way past: `flatten` hardcodes three field names — **closed**
 
 `flatten` walks `left`, then consumes `left` / `operator` / `right`. Those three
-strings are in `crates/vici-lang/src/eval.rs` and `runtime-js/bundle.js`, not in the
+strings are in `crates/vici-lang/src/eval.rs` and `lang-js/src/bundle.js`, not in the
 package. A grammar that calls them `lhs` / `rhs` / `op` is refused, and **no
 package can fix it** — the probe demonstrated both halves.
 

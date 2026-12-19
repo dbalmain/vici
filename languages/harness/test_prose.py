@@ -915,7 +915,9 @@ class Mirror(unittest.TestCase):
     """`prose.mjs` is a mirror, and a mirror can be checked without Node."""
 
     def setUp(self):
-        self.js = (Path(__file__).resolve().parent / "prose.mjs").read_text()
+        self.js = (
+            Path(__file__).resolve().parents[2] / "lang-js" / "src" / "prose.mjs"
+        ).read_text()
 
     def test_the_construct_set_matches(self):
         found = re.search(r"CONSTRUCTS = new Set\(\[(.*?)\]\)", self.js, re.S)

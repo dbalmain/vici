@@ -265,10 +265,29 @@ class SizeScoreTests(unittest.TestCase):
 
         measured = score.sizes(submission, {"json": object()})
 
+        self.assertEqual(measured["js-runtime"], score.gzipped_tree(runtime / "bundle.js"))
         self.assertEqual(measured["packages"], score.gzipped(format_package))
         self.assertEqual(
             measured["total"], measured["js-runtime"] + measured["packages"]
         )
+
+    def test_the_in_tree_runtime_is_the_lang_js_formatter(self):
+        # The in-tree submission has no runtime-js/ of its own; measuring it
+        # there would score zero bytes.
+        bundle = score.ROOT.parent / "lang-js" / "src" / "bundle.js"
+        measured = score.sizes(score.ROOT, {})
+        self.assertGreater(measured["js-runtime"], 0)
+        self.assertEqual(measured["js-runtime"], score.gzipped_tree(bundle))
+
+    def test_a_missing_in_tree_runtime_fails_rather_than_scoring_zero(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        languages = Path(tmp.name) / "languages"
+        languages.mkdir()
+        with mock.patch.object(score, "ROOT", languages):
+            with self.assertRaises(SystemExit) as raised:
+                score.sizes(languages, {})
+        self.assertIn("bundle.js is missing", str(raised.exception))
 
 
 

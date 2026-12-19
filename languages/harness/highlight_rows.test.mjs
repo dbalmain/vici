@@ -17,11 +17,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { parseDoc } from "./ts_doc.mjs";
+import { parseDoc } from "../../lang-js/src/ts_doc.mjs";
+import { highlight, loadPackage } from "../../lang-js/src/highlight.js";
 
-const require = createRequire(import.meta.url);
-const { highlight, loadPackage } = require("../runtime-js/highlight.js");
 const ROOT = new URL("../", import.meta.url);
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, ROOT), "utf8"));

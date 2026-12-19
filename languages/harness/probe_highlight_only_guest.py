@@ -42,14 +42,9 @@ SOURCE = (
 BODY_MARK = b"select  1;"
 JS_INJECT = r"""
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
-import { parseDoc } from "./harness/ts_doc.mjs";
-import { inject } from "./harness/ts_inject.mjs";
-
-const { highlight, loadPackage } = createRequire(resolve("runtime-js/highlight.js"))(
-  "./highlight.js",
-);
+import { parseDoc } from "../lang-js/src/ts_doc.mjs";
+import { inject } from "../lang-js/src/ts_inject.mjs";
+import { highlight, loadPackage } from "../lang-js/src/highlight.js";
 
 const markdown = JSON.parse(readFileSync("web/data/blobs/markdown.blob.json", "utf8"));
 const jsonBlob = JSON.parse(readFileSync("web/data/blobs/json.blob.json", "utf8"));

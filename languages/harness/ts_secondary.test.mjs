@@ -20,7 +20,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { attachSecondaries } from "./ts_secondary.mjs";
+import { attachSecondaries } from "../../lang-js/src/ts_secondary.mjs";
 
 // The real routing, as `ts_secondaries.config()` emits it from markdown.toml.
 const CONFIG = {

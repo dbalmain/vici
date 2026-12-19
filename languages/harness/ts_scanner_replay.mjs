@@ -64,8 +64,8 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ScannerVM } from './ts_scanner_vm.mjs';
-import { decode } from './ts_scanner_pack.mjs';
+import { ScannerVM } from '../../lang-js/src/ts_scanner_vm.mjs';
+import { decode } from '../../lang-js/src/ts_scanner_pack.mjs';
 import { ByteLexer } from '../spike/scanner-vm/lexer.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

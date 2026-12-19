@@ -1009,7 +1009,7 @@ Shipped formatter, measured today:
 | `packages/json.json`     | 1,030  | 353   |
 | `packages/python.json`   | 10,688 | 1,999 |
 | `packages/` concatenated | 11,718 | 2,129 |
-| `runtime-js/bundle.js`   | 28,919 | 8,312 |
+| `lang-js/src/bundle.js`   | 28,919 | 8,312 |
 
 `DESIGN.md` reports 10,441 = 8,312 + 2,129. That still matches. The Python
 format package has grown since the macro paragraph in `DESIGN.md` (that
@@ -1418,7 +1418,7 @@ Pilot only. JSON and Python, already merged. No roster language. No parser.
 ### PR 3 — JS walker, identity on toys
 
 - **Title:** JS highlight walker, byte-identical spans
-- **Affects:** `runtime-js/highlight.js` (new), `runtime-js/highlight.test.js`
+- **Affects:** `lang-js/src/highlight.js` (new), `lang-js/test/highlight.test.js`
   (new), a `hl-js` entry
 - **Depends on:** PR 2 (so the ERROR cases exist)
 - **Does:** the same walk, independently. Identity against Rust on the toy

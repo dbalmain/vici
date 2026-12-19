@@ -233,7 +233,7 @@ written: slicing `fences.md`'s json region, reparsing it with the json table
 and adding 707 to every offset reproduces the frozen spliced subtree byte for
 byte.
 
-So `harness/ts_inject.mjs` is that second pass, and `ts_check_trees.mjs
+So `lang-js/src/ts_inject.mjs` is that second pass, and `ts_check_trees.mjs
 --inject` runs it. markdown is **15/15 against the real committed fixtures**,
 splices included, and the host-only script is gone along with the open decision
 about which oracle should be the bar.
@@ -647,7 +647,7 @@ and marks no bytes. It is the first one any port has produced, and on the
 broken corpus the parse allocated until the heap was gone. `<ul><li>a/li></ul>`
 is the smallest input that does it.
 
-The port was right; `harness/ts_lr.mjs` was missing one of `ts_parser__recover`'s
+The port was right; `lang-js/src/ts_lr.mjs` was missing one of `ts_parser__recover`'s
 three halts:
 
 ```c

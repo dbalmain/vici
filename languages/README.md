@@ -9,8 +9,12 @@ by differential fuzzing, rather than one implementation behind FFI. It was the
 edit-tools repository, copied here whole; paths below are relative to this
 directory.
 
-The [browser editor](../editor-js/README.md) built on vici sits at the repo
-root, and the pages in `web/` use it.
+The runtimes have moved to the repo root: the Rust one is
+`crates/vici-lang/` (its executables in `crates/vici-lang-tools/`), and the
+JavaScript one is [`lang-js/`](../lang-js/README.md). What stays here is the
+pipeline that feeds them: grammars, packages, the corpus, the scorers and the
+review pages. The [browser editor](../editor-js/README.md) built on vici sits
+at the root too, and the pages in `web/` use it.
 
 **The formatter works** for 17 languages. Both runtimes produce byte-identical
 output across the scored corpus, and a language's layout rules are one JSON file rather
@@ -38,7 +42,7 @@ dependencies: run `pnpm install` once at the repo root.
 
 The browser regression suite is separate from `./test.sh`. It needs Chromium
 on `PATH` (or `CHROMIUM` set to its executable), the browser assets built
-by `./web/gen.py`, and `pnpm install` run at the repo root. Run it from the
+by `./build.sh` then `./web/gen.py`, and `pnpm install` run at the repo root. Run it from the
 root with
 `node --test --test-isolation=none editor-js/test/editor.browser.test.mjs`.
 It checks that Shift+Comma types a literal `<` and that browser text commits

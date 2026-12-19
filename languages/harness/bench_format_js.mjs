@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-"use strict";
-
 // In-process timing driver for bench_break_propagation.py. Parsing the tree
 // and package is outside the clock, matching the Rust driver.
 
-const fs = require("fs");
-const path = require("path");
-const { format } = require(path.join(__dirname, "..", "runtime-js", "bundle.js"));
+import fs from "node:fs";
+import path from "node:path";
+import { format } from "../../lang-js/src/bundle.js";
+
+const __dirname = import.meta.dirname;
 
 const [treePath, widthArg, iterationsArg] = process.argv.slice(2);
 const tree = JSON.parse(fs.readFileSync(treePath, "utf8"));

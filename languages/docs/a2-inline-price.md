@@ -117,8 +117,8 @@ measurements record the exact command and inputs.
 
 | Claim | Claimed | Measured | Result / notes |
 |---|---:|---:|---|
-| `harness/ts_lr.mjs` physical lines | 2,585 | 2,585 | Matches (`wc -l`). |
-| `harness/ts_scanner_vm.mjs` physical lines | 504 | 504 | Matches (`wc -l`). |
+| `lang-js/src/ts_lr.mjs` physical lines | 2,585 | 2,585 | Matches (`wc -l`). |
+| `lang-js/src/ts_scanner_vm.mjs` physical lines | 504 | 504 | Matches (`wc -l`). |
 | block scanner `.program.js` bytes | 54,591 | 54,591 | Matches (`wc -c`). |
 | block scanner `.svm` bytes | 20,842 | 20,842 | Matches (`wc -c`). |
 | current gzipped shipped runtime bytes | 18,676 | 19,770 | **Diverges by +1,094 B** for the repository's deterministic score metric, `len(gzip.compress(runtime-js/bundle.js, 9))`. `gzip -9 -c` gives 19,780 B because its header/method differs. |

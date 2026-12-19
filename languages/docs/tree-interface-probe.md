@@ -147,7 +147,7 @@ Uncovered bytes are simply not tokens.
 
 The opcode walks `field == "left"` to build the spine, then consumes `f:left`,
 `f:operator`, `f:right`. Those strings live in `crates/vici-lang/src/eval.rs` and
-`runtime-js/bundle.js`. They are not package data. A well-named left-nested
+`lang-js/src/bundle.js`. They are not package data. A well-named left-nested
 `aaa + bbb + ccc` formats, both runtimes, flat at 80 and broken at 4. The same
 tree with the fields renamed `lhs`/`rhs`/`op` is refused: `rule for \`sum\`
 wants Field("left") but found \`sum\``.

@@ -50,7 +50,10 @@ fn run() -> Result<String, Refusal> {
     eval::format(&tree, &packages, width)
 }
 
-/// Packages ship as data beside the runtime; the wrapper script points here.
+/// `FMT_PACKAGES` first; otherwise the checkout this executable was built
+/// from, fixed at compile time. A binary moved or kept after its checkout
+/// moved reads the old checkout's packages, or none: rebuild, or set
+/// `FMT_PACKAGES`, which `fmt-rust` always does from its own location.
 fn packages_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("FMT_PACKAGES") {
         return PathBuf::from(dir);

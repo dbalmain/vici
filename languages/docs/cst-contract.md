@@ -273,7 +273,7 @@ A runner where both columns were identical would prove nothing.
 
 ## The next adapter
 
-**Route C3's table-driven parser** (`harness/ts_lr.mjs`, branch
+**Route C3's table-driven parser** (`lang-js/src/ts_lr.mjs`, branch
 `wt/parse-tables`) is the first realistic non-tree-sitter client of this
 contract, and pointing the runner at it is the highest-value next step. Its API
 is already the right shape — `parse(blob, sourceBytes)` plus `visibleChildren`,

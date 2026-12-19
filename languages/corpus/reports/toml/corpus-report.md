@@ -210,7 +210,7 @@ No harness script was edited.
 
 ## Files touched outside `corpus/` and `harness/languages/`
 
-None. No `crates/vici-lang/`, no `runtime-js/`, no shared harness script. The grammar pin is
+None. No `crates/vici-lang/`, no `lang-js/`, no shared harness script. The grammar pin is
 in the manifest; it is not in anyone's inline `dependencies` block.
 
 ## Template delta

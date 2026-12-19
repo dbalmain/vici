@@ -74,7 +74,7 @@ would have wanted it: none shipping today; rustfmt wanted the inverse (`drop`).
 
 ## Runtime edits
 
-Two, both forced by `union_type`. Gzip of `runtime-js/bundle.js` vs main 13610:
+Two, both forced by `union_type`. Gzip of `lang-js/src/bundle.js` vs main 13610:
 
 1. **Fieldless `flatten` spine** (+61 B gzip JS; +517 B gzip `eval.rs`).
    tree-sitter-typescript's `union_type` / `intersection_type` are

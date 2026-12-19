@@ -16,7 +16,7 @@ takes only when asked, not the one it ships.
 This file lists the corpus, builds the controls, invokes the driver once, and
 writes the report. One process for the whole corpus, not one per file: the parse
 tables are JSON-parsed once, matching a warm editor tab. That is the departure
-from `bench_format_js.js`, which times an already-loaded formatter and so can
+from `bench_format_js.mjs`, which times an already-loaded formatter and so can
 afford a process per tree.
 
 Run from the repository root after `./web/gen.py` has written `web/data/blobs/`:
@@ -39,14 +39,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HARNESS = ROOT / "harness"
 BLOB_DIR = ROOT / "web" / "data" / "blobs"
-PARSE_LAYER = (
-    "ts_lr.mjs",
-    "ts_doc.mjs",
-    "ts_inject.mjs",
-    "ts_secondary.mjs",
-    "ts_scanner_vm.mjs",
-    "ts_scanner_pack.mjs",
-)
 NEGATIVE_SOURCE = "```\nx\n```\n"
 SYNTH_UNIT = "alpha *beta* gamma\n\n"
 SYNTH_COUNTS = (1, 4, 16, 64, 256, 1024)
@@ -69,35 +61,6 @@ def markdown_files() -> list[Path]:
         check=True,
     ).stdout.decode("utf-8")
     return sorted(ROOT / name for name in listed.split("\0") if name)
-
-
-def verify_parse_layer() -> list[str]:
-    """Fail if gen.py no longer copies the parse layer verbatim."""
-    notes = []
-    gen = (ROOT / "web" / "gen.py").read_text(encoding="utf-8")
-    if "PARSE_LAYER = (" not in gen:
-        raise SystemExit("web/gen.py no longer names PARSE_LAYER; Node numbers are not browser numbers")
-    if 'shutil.copy(ROOT / "harness" / name, VENDOR / name)' not in gen:
-        raise SystemExit("web/gen.py no longer shutil.copy's harness parse-layer files verbatim")
-    vendor = ROOT / "web" / "vendor"
-    if vendor.is_dir():
-        drifted = [
-            name for name in PARSE_LAYER
-            if (vendor / name).read_bytes() != (HARNESS / name).read_bytes()
-        ]
-        if drifted:
-            raise SystemExit(
-                "web/vendor/ has drifted from harness/ for "
-                + ", ".join(drifted)
-                + "; Node numbers are not browser numbers"
-            )
-        notes.append("web/vendor/ matches harness/ byte for byte")
-    else:
-        notes.append(
-            "web/vendor/ absent (gitignored); web/gen.py:96 still shutil.copy's "
-            "PARSE_LAYER from harness/ with no transformation"
-        )
-    return notes
 
 
 def ns_ms(ns: int) -> str:
@@ -499,11 +462,10 @@ def main() -> None:
         raise SystemExit(
             f"missing blobs in {BLOB_DIR}; run ./web/gen.py to transcode them"
         )
-    notes = verify_parse_layer()
-    notes.append(
-        "web/gen.py PARSE_LAYER is lines 88–89 (brief said 92); the copy at "
-        "line 96 is still shutil.copy with no transformation"
-    )
+    notes = [
+        "the browser imports the same lang-js/src/ modules this times, so Node "
+        "numbers measure the browser's parse layer"
+    ]
     notes.append(
         "markdown.js:298 opens with scheduleReparse(0); :302 defaults to 150 ms; "
         "dispatch at 497 resets that timer on every text-changing key; "

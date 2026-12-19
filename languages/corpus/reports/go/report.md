@@ -73,7 +73,7 @@ Every remaining pair is a design limit. Hashes are the current content hashes.
 
 ## Runtime edits
 
-Three commits, each measured as gzip of `runtime-js/bundle.js`. Isolated by
+Three commits, each measured as gzip of `lang-js/src/bundle.js`. Isolated by
 building with one, then both, then the attachment fix.
 
 | commit | construct | gzip Δ | case |

@@ -5,15 +5,14 @@
 // `harness/test_lang_parse.py` shells out to this, so `python3 -m unittest
 // discover -s harness` -- and therefore `./test.sh` -- runs it too.
 //
-// The corpus probe never calls `web/js/lang.js`. These tests cover what
+// The corpus probe never calls the browser adapter (`lang-js/src/lang.js`).
+// These tests cover what
 // nothing else does: the browser default is off, an explicit option wins
 // over `?secondaries=1`, and the 43 KB inline blob is not fetched when the
 // flag is off.
 //
-// `web/js/lang.js` imports `../vendor/` at module level, and that directory
-// is written by `./web/gen.py` (which also needs a vici checkout). A clean
-// checkout has neither, so this file remaps those imports to stubs
-// before loading `lang.js`. Flag resolution and which URLs `fetch` is asked
+// The adapter's imports of the parser, formatter and highlighter are remapped
+// to stubs before it loads, so no parse table is needed. Flag resolution and which URLs `fetch` is asked
 // for are the claims; CST agreement is the corpus probe, and the real
 // loader's laziness is `ts_secondary.test.mjs`.
 
@@ -22,7 +21,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
 const STUBS = {
-  "../vendor/ts_doc.mjs": `
+  "./ts_doc.mjs": `
     export function parseDoc(blob, name, source, sourceFile) {
       const text = new TextDecoder().decode(source);
       const end = source.length;
@@ -62,7 +61,7 @@ const STUBS = {
       return { language: name, source_file: sourceFile, source: "", root };
     }
   `,
-  "../vendor/ts_secondary.mjs": `
+  "./ts_secondary.mjs": `
     function* hostNodes(root, kind) {
       const stack = [root];
       while (stack.length > 0) {
@@ -96,13 +95,13 @@ const STUBS = {
       if (entries.length > 0) doc.secondary = entries;
     }
   `,
-  "../vendor/ts_inject.mjs": `
+  "./ts_inject.mjs": `
     export async function injectAll(doc) { return doc; }
   `,
-  "../vendor/prose.mjs": `
+  "./prose.mjs": `
     export function project(doc) { return { ...doc, projected: true }; }
   `,
-  "../vendor/runtime.mjs": `
+  "./bundle.js": `
     export function format(tree) {
       return JSON.stringify({
         projected: tree.projected === true,
@@ -111,7 +110,7 @@ const STUBS = {
     }
     export class Refusal extends Error {}
   `,
-  "../vendor/highlight.mjs": `
+  "./highlight.js": `
     export function highlight() { return []; }
     export function loadPackage(raw) { return raw; }
     export class Refusal extends Error {}
@@ -120,7 +119,8 @@ const STUBS = {
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (STUBS[specifier] && context.parentURL?.endsWith("/web/js/lang.js")) {
+    // Without its query, so a second, separately loaded instance is stubbed too.
+    if (STUBS[specifier] && context.parentURL?.split("?")[0].endsWith("/lang-js/src/lang.js")) {
       return {
         url: "data:text/javascript," + encodeURIComponent(STUBS[specifier]),
         shortCircuit: true,
@@ -130,7 +130,10 @@ registerHooks({
   },
 });
 
-const lang = await import("../web/js/lang.js");
+const ADAPTER = "../../lang-js/src/lang.js";
+const DATA = new URL("../web/data/", import.meta.url);
+const lang = await import(ADAPTER);
+lang.setDataUrl(DATA);
 
 const WITH_INLINE = "hello **world**\n";
 const FENCE_ONLY = "```\ncode\n```\n";
@@ -270,4 +273,46 @@ test("formatting without a package opt-in keeps the syntax view", async () => {
   assert.deepEqual(output, { projected: false, secondary: false });
   assert.equal(askedFor("secondaries.json"), false);
   assert.equal(askedFor("markdown_inline.blob.json"), false);
+});
+
+// The data directory is set once per loaded module. Each case below loads its
+// own instance (a distinct query string), so none sees another's setting.
+let instances = 0;
+const fresh = () => import(`${ADAPTER}?instance=${++instances}`);
+
+test("setDataUrl: the same directory again is accepted, with or without its slash", async () => {
+  const adapter = await fresh();
+  adapter.setDataUrl(DATA);
+  adapter.setDataUrl(DATA.href.replace(/\/$/, ""));
+  adapter.setDataUrl(new URL("../web/./data/", import.meta.url));
+  assert.equal(String(adapter.dataUrl("languages.json")), new URL("languages.json", DATA).href);
+});
+
+test("setDataUrl: a different directory throws, naming both", async () => {
+  const adapter = await fresh();
+  adapter.setDataUrl(DATA);
+  const other = new URL("../web/other/", import.meta.url).href;
+  assert.throws(() => adapter.setDataUrl(other), (error) =>
+    error.message.includes(DATA.href) && error.message.includes(other));
+  // The first setting still holds.
+  assert.equal(String(adapter.dataUrl("x.json")), new URL("x.json", DATA).href);
+});
+
+test("resetAssets keeps the data directory", async () => {
+  const adapter = await fresh();
+  adapter.setDataUrl(DATA);
+  adapter.resetAssets();
+  assert.equal(String(adapter.dataUrl("x.json")), new URL("x.json", DATA).href);
+});
+
+test("loading before setDataUrl throws and names the call, highlighting included", async () => {
+  const adapter = await fresh();
+  fetches.length = 0;
+  const names = /setDataUrl/;
+  await assert.rejects(adapter.languages(), names);
+  await assert.rejects(adapter.parse("x\n", "markdown"), names);
+  // The highlighter turns a failed fetch into an unhighlighted fence (null),
+  // so a missing directory must fail before it gets that far.
+  await assert.rejects(adapter.highlightFor("json"), names);
+  assert.deepEqual(fetches, []);
 });

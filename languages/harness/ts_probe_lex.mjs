@@ -11,7 +11,7 @@
 // interpreter against the real `ts_lex`, not two paraphrases of a table.
 
 import { readFileSync } from "node:fs";
-import { makeLexer } from "./ts_lr.mjs";
+import { makeLexer } from "../../lang-js/src/ts_lr.mjs";
 
 const MAX_STEPS = 64;
 

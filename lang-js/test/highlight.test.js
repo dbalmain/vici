@@ -1,28 +1,24 @@
-"use strict";
-
-const test = require("node:test");
-const assert = require("node:assert");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const { execFileSync } = require("node:child_process");
-
-const { highlight, loadPackage, Refusal } = require("./highlight.js");
-
-const root = path.join(__dirname, "..");
-const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(root, "..", "target"), "release-lang", "hl-rust");
+import test from "node:test";
+import assert from "node:assert";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { highlight, loadPackage, Refusal } from "../src/highlight.js";
+import { LANGUAGES, executable } from "./paths.js";
+const rust = executable("hl-rust");
 
 const pythonPackage = JSON.parse(
-  fs.readFileSync(path.join(root, "packages", "python.highlight.json"), "utf8"),
+  fs.readFileSync(path.join(LANGUAGES, "packages", "python.highlight.json"), "utf8"),
 );
 const jsonPackage = JSON.parse(
-  fs.readFileSync(path.join(root, "packages", "json.highlight.json"), "utf8"),
+  fs.readFileSync(path.join(LANGUAGES, "packages", "json.highlight.json"), "utf8"),
 );
 
 const pkg = loadPackage(pythonPackage);
 
 const readTreeIn = (directory, name) =>
-  JSON.parse(fs.readFileSync(path.join(root, "corpus", directory, name), "utf8"));
+  JSON.parse(fs.readFileSync(path.join(LANGUAGES, "corpus", directory, name), "utf8"));
 const readTree = (name) => readTreeIn("trees", name);
 const readDirtyTree = (name) => readTreeIn("trees-dirty", name);
 const readInjectedTree = (name) => readTreeIn("trees-injected", name);
@@ -147,7 +143,7 @@ test("a first-byte set loads as ASCII bytes and refuses anything else", () => {
   );
 
   const fixture = JSON.parse(fs.readFileSync(
-    path.join(root, "harness/fixtures/highlight/first-malformed.json"),
+    path.join(LANGUAGES, "harness/fixtures/highlight/first-malformed.json"),
     "utf8",
   ));
   for (const entry of fixture.cases) {
@@ -270,10 +266,10 @@ test("a bare arrow parameter is not a body reference", () => {
   ];
   for (const [language, packageName, fixture] of cases) {
     const rawPackage = JSON.parse(
-      fs.readFileSync(path.join(root, "packages", packageName), "utf8"),
+      fs.readFileSync(path.join(LANGUAGES, "packages", packageName), "utf8"),
     );
     const tree = JSON.parse(
-      fs.readFileSync(path.join(__dirname, "fixtures", fixture), "utf8"),
+      fs.readFileSync(path.join(import.meta.dirname, "fixtures", fixture), "utf8"),
     );
     const spans = assertIdentity(tree, { [language]: rawPackage });
     const binding = byteOffset(tree.source, "x");
@@ -288,11 +284,11 @@ test("a destructured method parameter is a parameter, not a pattern binding", ()
   // corpus/trees cannot hold this: the format package has no rule for
   // destructured_parameter, so both widths refuse.
   const rawPackage = JSON.parse(
-    fs.readFileSync(path.join(root, "packages", "ruby.highlight.json"), "utf8"),
+    fs.readFileSync(path.join(LANGUAGES, "packages", "ruby.highlight.json"), "utf8"),
   );
   const tree = JSON.parse(
     fs.readFileSync(
-      path.join(__dirname, "fixtures", "ruby-destructured-parameter.tree.json"),
+      path.join(import.meta.dirname, "fixtures", "ruby-destructured-parameter.tree.json"),
       "utf8",
     ),
   );
@@ -315,10 +311,10 @@ test("a view-pattern expression is not a parameter binding", () => {
   // corpus/trees cannot hold this: the format package has no rule for
   // view_pattern, so the file refuses.
   const rawPackage = JSON.parse(
-    fs.readFileSync(path.join(root, "packages", "haskell.highlight.json"), "utf8"),
+    fs.readFileSync(path.join(LANGUAGES, "packages", "haskell.highlight.json"), "utf8"),
   );
   const tree = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "fixtures", "haskell-view-pattern.tree.json"), "utf8"),
+    fs.readFileSync(path.join(import.meta.dirname, "fixtures", "haskell-view-pattern.tree.json"), "utf8"),
   );
   const spans = assertIdentity(tree, { haskell: rawPackage });
   const key = byteOffset(tree.source, "key");
@@ -339,7 +335,7 @@ test("a view-pattern expression is not a parameter binding", () => {
 
 test("SQL literals split on the first source byte", () => {
   const sqlPackage = JSON.parse(
-    fs.readFileSync(path.join(root, "packages", "sql.highlight.json"), "utf8"),
+    fs.readFileSync(path.join(LANGUAGES, "packages", "sql.highlight.json"), "utf8"),
   );
   const tree = readTree("sql__literals.tree.json");
   const spans = assertIdentity(tree, { sql: sqlPackage });
@@ -515,10 +511,10 @@ test("a starred name is a parameter only under a parameter list", () => {
   // and lambda *lrest. The parameter rows require parameters or
   // lambda_parameters. A star in a default is list_splat, a reference.
   const rawPackage = JSON.parse(
-    fs.readFileSync(path.join(root, "packages", "python.highlight.json"), "utf8"),
+    fs.readFileSync(path.join(LANGUAGES, "packages", "python.highlight.json"), "utf8"),
   );
   const tree = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "fixtures", "python-star-targets.tree.json"), "utf8"),
+    fs.readFileSync(path.join(import.meta.dirname, "fixtures", "python-star-targets.tree.json"), "utf8"),
   );
   const spans = assertIdentity(tree, { python: rawPackage });
   const scope = (text, after = 0) => {
@@ -547,10 +543,10 @@ test("a column qualifier inside a call is a type and the callee stays a function
   // sum(t.x) puts t under field. select t.sum(y) stores t as object_reference
   // field schema, not under a field node, so sum is still the callee.
   const rawPackage = JSON.parse(
-    fs.readFileSync(path.join(root, "packages", "sql.highlight.json"), "utf8"),
+    fs.readFileSync(path.join(LANGUAGES, "packages", "sql.highlight.json"), "utf8"),
   );
   const tree = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "fixtures", "sql-qualifier.tree.json"), "utf8"),
+    fs.readFileSync(path.join(import.meta.dirname, "fixtures", "sql-qualifier.tree.json"), "utf8"),
   );
   const spans = assertIdentity(tree, { sql: rawPackage });
   const scope = (text, after = 0) => {
@@ -706,10 +702,10 @@ test("recorded highlight limitations keep their current paint", () => {
   ];
   for (const item of cases) {
     const rawPackage = JSON.parse(
-      fs.readFileSync(path.join(root, "packages", item.packageName), "utf8"),
+      fs.readFileSync(path.join(LANGUAGES, "packages", item.packageName), "utf8"),
     );
     const tree = JSON.parse(
-      fs.readFileSync(path.join(__dirname, "fixtures", item.fixture), "utf8"),
+      fs.readFileSync(path.join(import.meta.dirname, "fixtures", item.fixture), "utf8"),
     );
     const spans = assertIdentity(tree, { [item.language]: rawPackage });
     for (const [text, nth, scope] of item.checks) {

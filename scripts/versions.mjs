@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CRATE = `${ROOT}crates/vici/Cargo.toml`;
 /** Every published JS package; the first is the core. */
-const PACKAGES = ['js', 'editor-js'].map((dir) => `${ROOT}${dir}/package.json`);
+const PACKAGES = ['js', 'lang-js', 'editor-js'].map((dir) => `${ROOT}${dir}/package.json`);
 
 /** The `version` of the `[package]` table — not a dependency's. */
 const CRATE_VERSION = /(\[package\][^[]*?\bversion\s*=\s*")([^"]+)(")/;

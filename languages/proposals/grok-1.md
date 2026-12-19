@@ -730,7 +730,7 @@ They are written once, as algorithms, and gate 1 checks them.
 
 Budgets from `docs/design.md`: printer ≤ 3 KB, interpreter ≤ 7 KB,
 Python package ≤ 15 KB, JSON package ≤ 2 KB; all gzipped. The
-scorer measures `runtime-js/bundle.js` and the whole `packages/`
+scorer measures `lang-js/src/bundle.js` and the whole `packages/`
 directory.
 
 ### 4.1 Packages, measured

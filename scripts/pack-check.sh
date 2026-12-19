@@ -19,7 +19,7 @@ else
   keep=0
 fi
 out=$(cd "$out" && pwd)
-packages="js editor-js"
+packages="js lang-js editor-js"
 
 cd "$root"
 for dir in $packages; do

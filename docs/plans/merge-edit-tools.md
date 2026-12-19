@@ -1,6 +1,6 @@
 # Plan: bring edit-tools into vici
 
-Status: under review (round 5); steps 1 to 3 are done. Work style: Bulk (one
+Status: under review (round 6); steps 1 to 4 are done. Work style: Bulk (one
 writer, then a detail series and a design series).
 
 ## Why
@@ -179,8 +179,10 @@ language with a discrepancy for the language page) go in `languages/README.md`.
   will create). Prose under `languages/` is checked for paths starting with
   `languages/`' own directories (the legacy prefixes stay eligible) plus the
   root directories that code moved out to, listed in `MOVED_OUT` and grown by
-  each step. Such a path resolves relative to `languages/` or to the root. Prose
-  elsewhere is checked for the root's directories, relative to the root.
+  each step. A path resolves against one base: the root if it starts with a
+  `MOVED_OUT` entry, `languages/` otherwise, so a `languages/` page naming
+  `docs/x.md` cannot pass on the root's `docs/`. Prose elsewhere is checked for
+  the root's directories, relative to the root.
 - Corpus case ids, branch references and document-scoped exceptions are kept,
   with exceptions keyed by root-relative document paths.
 - Negative controls: a missing path under `languages/`, a missing path under a
@@ -278,7 +280,7 @@ layout gate and the docs that name its paths in the same step.
      gain `lang-js` (`pnpm-workspace.yaml`, `versions.mjs`, `pack-check.sh`,
      the release loop, in the order `js lang-js editor-js`), and
      `test_web_serve.py` checks `/lang-js/src/` is served and
-     `/lang-js/package.json` is not. The benchmark drivers (`bench_format_js.js`,
+     `/lang-js/package.json` is not. The benchmark drivers (`bench_format_js.mjs`,
      `bench_secondary_cost`'s modules) import the moved sources, and
      `bench_secondary_cost.py`'s check that `gen.py` copied the parser goes.
      `test.sh`'s two runtime suites run from `lang-js/`, with package and corpus
@@ -306,6 +308,10 @@ layout gate and the docs that name its paths in the same step.
      URLs ending in `/lang.js`, the fetch-fixture mapping and the markdown
      page's dynamic import change in the same step. CI gains `lang-js`.
 5. **The markdown editor moves out to `markdown-js/`,** with `table.test.js`.
+   It imports the editor and the language adapter by package name
+   (`@dbalmain/vici-editor`, `@dbalmain/vici-lang`), not by relative sibling
+   paths, which pass in the checkout and fail from the tarballs; the demo pages
+   and the browser fixture map those names.
    `markdown.css` takes its `.md-*` rules and the two surface rules on the
    editor (`.md .vici-code` for wrapping, `.md .vici-view` for measure and
    padding), using `--editor-*` variables with fallbacks as `editor.css` does;

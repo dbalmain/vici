@@ -1,5 +1,3 @@
-"use strict";
-
 const FORMAT_PREFIX = "et-highlight/";
 const MIN_FORMAT_VERSION = 1;
 const MAX_FORMAT_VERSION = 2;
@@ -247,4 +245,4 @@ function highlight(tree, packages) {
   return merged;
 }
 
-module.exports = { highlight, loadPackage, Refusal };
+export { highlight, loadPackage, Refusal };

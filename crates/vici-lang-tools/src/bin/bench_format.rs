@@ -64,9 +64,11 @@ fn parse_number(label: &str, value: &str) -> Result<usize, Refusal> {
         .map_err(|_| Refusal(format!("{label} `{value}` is not a number")))
 }
 
-/// `FMT_PACKAGES` first, as `docfmt` does: under `CARGO_TARGET_DIR` the
-/// binary does not sit inside the checkout, so the fallback below finds no
-/// `packages/` there. The benchmark script always sets it.
+/// `FMT_PACKAGES` first; otherwise the checkout this executable was built
+/// from, fixed at compile time. A binary moved or kept after its checkout
+/// moved reads the old checkout's packages, or none: rebuild, or set
+/// `FMT_PACKAGES`, which `fmt-rust` always does from its own location.
+/// The benchmark script always sets it.
 fn packages_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("FMT_PACKAGES") {
         return PathBuf::from(dir);

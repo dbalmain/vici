@@ -15,8 +15,8 @@
 # `.ai/` and the rest of the checkout stay unserved.
 set -e
 cd "$(dirname "$0")"
-if [ ! -d data ] || [ ! -d vendor ]; then
-  echo "web/data or web/vendor is missing -- run ./web/gen.py first" >&2
+if [ ! -d data ]; then
+  echo "web/data is missing -- run ./web/gen.py first" >&2
   exit 1
 fi
 exec python3 serve.py "${1:-8017}"

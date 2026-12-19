@@ -399,8 +399,7 @@ node --test --test-isolation=none test/editor.browser.test.mjs   # needs Chromiu
 
 The browser suite launches headless Chromium (`chromium` on `PATH`, or
 `CHROMIUM` set to its path). It also opens the demo pages, so it needs
-`../languages/web/data/` and `../languages/web/vendor/` from
-`languages/web/gen.py`.
+`../languages/web/data/` from `languages/web/gen.py`.
 
 `test/types.test.js` is the d.ts staleness check. Reading `types/index.d.ts`
 with the TypeScript compiler, it checks that the runtime agrees on:

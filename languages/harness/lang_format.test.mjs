@@ -10,59 +10,25 @@
 // this one untouched fence its guest package refused took the whole page's
 // prose and tables down with it.
 //
-// Unlike `lang_parse.test.mjs`, nothing here is stubbed. `lang.js`'s
-// `../vendor/` imports are pointed at the real modules `web/gen.py` copies
-// them from (`harness/*.mjs`, and `runtime-js/bundle.js` re-exported as ESM),
-// and `fetch` serves the real packages and the generated parse tables under
-// `web/data/`, which `./test.sh` checks for before it starts. The claim is
+// Unlike `lang_parse.test.mjs`, nothing here is stubbed. The adapter
+// (`lang-js/src/lang.js`) runs the real parser and formatter, and `fetch`
+// serves the real packages and the generated parse tables under `web/data/`, which `./test.sh` checks for before it starts. The claim is
 // what the real formatter emits, so a stub would only restate it.
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import { readFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import MarkdownIt from "markdown-it";
 import deflist from "markdown-it-deflist";
-import runtime from "../runtime-js/bundle.js";
+import { format } from "../../lang-js/src/bundle.js";
+import * as lang from "../../lang-js/src/lang.js";
 
 const ROOT = new URL("../", import.meta.url);
 const HARNESS = new URL("harness/", ROOT);
-const BUNDLE = new URL("runtime-js/bundle.js", ROOT);
-const HIGHLIGHT = new URL("runtime-js/highlight.js", ROOT);
-
-const RUNTIME = `
-  import { createRequire } from "node:module";
-  const runtime = createRequire(${JSON.stringify(BUNDLE.href)})(${JSON.stringify(BUNDLE.pathname)});
-  export const format = runtime.format;
-  export const Refusal = runtime.Refusal;
-`;
-
-const HIGHLIGHTER = `
-  import { createRequire } from "node:module";
-  const hl = createRequire(${JSON.stringify(HIGHLIGHT.href)})(${JSON.stringify(HIGHLIGHT.pathname)});
-  export const highlight = hl.highlight;
-  export const loadPackage = hl.loadPackage;
-  export const Refusal = hl.Refusal;
-`;
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (context.parentURL?.endsWith("/web/js/lang.js") && specifier.startsWith("../vendor/")) {
-      const name = specifier.slice("../vendor/".length);
-      const shims = { "runtime.mjs": RUNTIME, "highlight.mjs": HIGHLIGHTER };
-      const url = shims[name] !== undefined
-        ? "data:text/javascript," + encodeURIComponent(shims[name])
-        : new URL(name, HARNESS).href;
-      return { url, shortCircuit: true };
-    }
-    return nextResolve(specifier, context);
-  },
-});
-
-const lang = await import("../web/js/lang.js");
+lang.setDataUrl(new URL("web/data/", ROOT));
 
 // `data/packages/` and `data/highlight/` are copies of `packages/`; read the
 // source so a stale copy cannot stand in for it. Everything else under `data/` is generated.
@@ -259,7 +225,7 @@ for (const [label, source, width, definitions, wraps = false] of [
     projection.child.stdin.end(JSON.stringify(parsed));
     const projected = JSON.parse((await projection).stdout);
     const pkg = await lang.packageFor("markdown");
-    const python = runtime.format(projected, new Map([["markdown", pkg]]), width);
+    const python = format(projected, new Map([["markdown", pkg]]), width);
     const js = await lang.formatText(source, "markdown", width, options);
     const expected = rendered(source);
     assert.equal(expected.match(/<dd>/g)?.length ?? 0, definitions);

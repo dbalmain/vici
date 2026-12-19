@@ -9,8 +9,8 @@ printer. There is no query engine and no matching: dispatch is a hash lookup on
 ```
 packages/python.json      the whole of Python: 77 rules, no code
 packages/json.json        the whole of JSON: 5 rules
-rust/src/                 the Rust runtime  (~1000 lines with tests)
-runtime-js/bundle.js      the JS runtime, one file, no dependencies
+../crates/vici-lang/      the Rust runtime
+../lang-js/src/bundle.js  the JS runtime, one file, no dependencies
 ```
 
 Adding a language means writing one JSON file. It does not mean touching either
@@ -34,7 +34,7 @@ if they are missing.
 An expression is a JSON array whose first element is the opcode. The set is
 small and closed — **twenty-nine opcodes**, listed in the tables below — and an
 unknown opcode is a load-time refusal in both runtimes. `crates/vici-lang/src/pkg.rs`'s
-`Expr` loader and `runtime-js/bundle.js`'s `validateExpr` are the contract; this
+`Expr` loader and `lang-js/src/bundle.js`'s `validateExpr` are the contract; this
 document explains it and has drifted behind it before.
 
 Repeated rule shapes can be named in `defs` and instantiated with `use`:

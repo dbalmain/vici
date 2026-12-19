@@ -38,7 +38,7 @@ in Rust. All four count Unicode scalar values.
 
 ### JavaScript — one function, used everywhere
 
-`runtime-js/bundle.js` line 560:
+`lang-js/src/bundle.js` line 560:
 
 ```js
 const width = (s) => [...s].length;
@@ -54,7 +54,7 @@ That single `width` is what `fits` subtracts from the remaining budget
 padding (`tableCell`, line 571) uses it too. There is no second, display-width
 path.
 
-A unit test at `runtime-js/bundle.test.js` line 293 already pins the astral
+A unit test at `lang-js/test/bundle.test.js` line 293 already pins the astral
 case: three 🙂 plus a space plus `x` is seven columns, so the group stays flat
 at width 7 and breaks at 6. That test is why the UTF-16 hypothesis was unlikely
 before this page existed. It was still the right hypothesis to measure; the test
@@ -125,7 +125,7 @@ a JSON `text` field:
 
 - **slice** — the atom is a UTF-8 source range; `verbatim` copies those bytes.
 - **leaf** — the atom carries a JSON `text` field; both evaluators emit it
-  without reading source (`runtime-js/bundle.js` line 1939, `crates/vici-lang/src/eval.rs`
+  without reading source (`lang-js/src/bundle.js` line 1939, `crates/vici-lang/src/eval.rs`
   line 87).
 
 Every case below is four measurements: two runtimes × two shapes. They never
@@ -209,7 +209,7 @@ not a parity defect.
 
 - **UTF-8 byte-range agreement**, the other half of A2.3's exit criterion. The
   loaders refuse a start or end offset that lands on a continuation byte
-  (`runtime-js/bundle.js` lines 35–42, `crates/vici-lang/src/tree.rs` lines 90–100). This
+  (`lang-js/src/bundle.js` lines 35–42, `crates/vici-lang/src/tree.rs` lines 90–100). This
   page did not re-prove that, and it did not prove that a `verbatim` slice of a
   non-ASCII atom round-trips byte-identical — only that the printer then
   measures the resulting string the same way.

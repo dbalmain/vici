@@ -3,7 +3,7 @@
 `vm.rs` is a deliberate transcription of `../vm.js`, not an idiomatic rewrite:
 the two have to agree instruction for instruction, and the cheapest way to keep
 them agreeing is for a side-by-side diff to be readable.  `../vm.js` is itself
-now a re-export of `harness/ts_scanner_vm.mjs`, so that is the file to diff
+now a re-export of `lang-js/src/ts_scanner_vm.mjs`, so that is the file to diff
 against.
 
 ```sh

@@ -29,8 +29,17 @@ use vici_lang::ts::subtree::Arena;
 /// crate's location the way the JS resolves it from `import.meta.dirname`. It
 /// both finds the corpus and stamps `source_file`, so it must stay the
 /// directory the frozen trees were written from.
+///
+/// Built by walking up, not by joining `../..`: `relative_path` compares
+/// components lexically, so a `..` left in the root would stamp an absolute
+/// input under `languages/` as `../../../../../languages/...`.
 fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../languages")
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    crate_dir
+        .ancestors()
+        .nth(2)
+        .unwrap_or(crate_dir)
+        .join("languages")
 }
 
 /// Node's `path.relative(from, to)`, lexically, over absolute paths.
@@ -298,5 +307,22 @@ fn main() -> ExitCode {
             eprintln!("ts_check_trees: {e}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `--emit` stamps an absolute corpus path relative to `languages/`, the
+    /// way the JS does. A root holding `..` stamped it five levels up instead.
+    #[test]
+    fn an_absolute_corpus_path_is_stamped_relative_to_languages() {
+        let root = repo_root();
+        // Canonical, as a path typed or produced by `find` would be: a root
+        // with `..` in it and an input built from that root would agree.
+        let input = std::fs::canonicalize(root.join("corpus/src/json/basic.json"))
+            .expect("the json corpus file exists");
+        assert_eq!(relative_path(&root, &input), "corpus/src/json/basic.json");
     }
 }

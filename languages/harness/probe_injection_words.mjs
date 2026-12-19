@@ -7,7 +7,7 @@
 //
 // Prints the guest alias found (e.g. "json"), or the literal string "null".
 
-import { pendingGuests } from "./ts_inject.mjs";
+import { pendingGuests } from "../../lang-js/src/ts_inject.mjs";
 
 const info = Buffer.from(process.argv[2], "base64");
 const prefix = Buffer.from("```");

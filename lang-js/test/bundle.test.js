@@ -1,11 +1,14 @@
-"use strict";
-// `node --test runtime-js/bundle.test.js` -- the JS mirror of rust/src/{doc,eval}.rs tests.
-// Not part of the shipped bundle; the two runtimes are written independently,
-// so both need their own evidence.
+// The JS mirror of `crates/vici-lang/src/{doc,eval}.rs`'s tests. The two
+// runtimes are written independently, so both need their own evidence.
 
-const test = require("node:test");
-const assert = require("node:assert");
-const { format, Refusal } = require("./bundle.js");
+import test from "node:test";
+import assert from "node:assert";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { format, Refusal } from "../src/bundle.js";
+import { LANGUAGES, executable } from "./paths.js";
 
 const toy = (rules) => ({
   format: "et-doc-rules/1",
@@ -353,9 +356,7 @@ test("width counts scalar values, not UTF-16 code units", () => {
 });
 
 test("Go alignment respects blank-line runs and matches gofmt", () => {
-  const fs = require("node:fs");
-  const path = require("node:path");
-  const root = path.join(__dirname, "..");
+  const root = LANGUAGES;
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "packages", "go.json"), "utf8"));
   const tree = JSON.parse(fs.readFileSync(path.join(root, "corpus", "trees", "go__alignment.tree.json"), "utf8"));
   const want = fs.readFileSync(path.join(root, "corpus", "reference", "go__alignment@80.txt"), "utf8");
@@ -1310,18 +1311,13 @@ test("both runtimes refuse the same corrupt verbatim tree", () => {
       /verbatim `quote`/.test(e.message) &&
       /leaf whose text does not match the source/.test(e.message),
   );
-
-  const fs = require("node:fs");
-  const os = require("node:os");
-  const path = require("node:path");
-  const { spawnSync } = require("node:child_process");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "verbatim-"));
   const treePath = path.join(dir, "tree.json");
   const pkgDir = path.join(dir, "packages");
   fs.mkdirSync(pkgDir);
   fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
   fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
-  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "..", "target"), "release-lang", "docfmt");
+  const rust = executable("docfmt");
   const result = spawnSync(rust, [treePath, "80"], {
     env: { ...process.env, FMT_PACKAGES: pkgDir },
     encoding: "utf8",
@@ -2319,15 +2315,11 @@ for (const [name, label] of [
 }
 
 test("both runtimes agree on blank_owner's partial-line and whitespace-only blank cases", (t) => {
-  const fs = require("node:fs");
-  const os = require("node:os");
-  const path = require("node:path");
-  const { spawnSync } = require("node:child_process");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blank-owner-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const pkgDir = path.join(dir, "packages");
   fs.mkdirSync(pkgDir);
-  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "..", "target"), "release-lang", "docfmt");
+  const rust = executable("docfmt");
   for (const name of Object.keys(spentCases)) {
     const { source, root, pkg } = spentCase(name);
     fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
@@ -2460,8 +2452,6 @@ test("whitespace declarations require v2, a list of kinds, and disjoint comments
 
 // Discriminating trees from the 889c3ac repro: a `prose_run` that claims
 // `[0, 16)` over `alpha beta gamma` but may omit children inside it.
-const fs = require("node:fs");
-const path = require("node:path");
 const partitionPkg = (fields = {}) => ({
   format: "et-doc-rules/3",
   indent: 2,
@@ -2475,7 +2465,7 @@ const partitionPkg = (fields = {}) => ({
   ...fields,
 });
 const readTreeIn = (directory, name) =>
-  JSON.parse(fs.readFileSync(path.join(__dirname, "..", "corpus", directory, name), "utf8"));
+  JSON.parse(fs.readFileSync(path.join(LANGUAGES, "corpus", directory, name), "utf8"));
 const partitionFixture = (stem) =>
   readTreeIn("trees-partition", `toy__partition_${stem}.tree.json`);
 
@@ -2553,16 +2543,13 @@ test("both runtimes refuse the same corrupt source partition", () => {
     () => runOn(pkg, source, root, 80),
     (e) => e instanceof Refusal && e.message === "source_partitions `prose_run` has a leading gap",
   );
-
-  const os = require("node:os");
-  const { spawnSync } = require("node:child_process");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "source-partitions-"));
   const treePath = path.join(dir, "tree.json");
   const pkgDir = path.join(dir, "packages");
   fs.mkdirSync(pkgDir);
   fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
   fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
-  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "..", "target"), "release-lang", "docfmt");
+  const rust = executable("docfmt");
   const result = spawnSync(rust, [treePath, "80"], {
     env: { ...process.env, FMT_PACKAGES: pkgDir },
     encoding: "utf8",
@@ -2582,7 +2569,7 @@ function headerPackageText(fix, row) {
 
 test("trail_min boundary rows agree on stdout and the exact refusal", () => {
   const fix = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "../harness/fixtures/trail_min_headers.json"), "utf8"),
+    fs.readFileSync(path.join(LANGUAGES, "harness/fixtures/trail_min_headers.json"), "utf8"),
   );
   for (const row of fix.cases) {
     const pkg = JSON.parse(headerPackageText(fix, row));
@@ -2606,10 +2593,10 @@ test("a macro invocation keeps its source punctuation", () => {
   // `macro_rules!` can shadow the prelude macro, and the list builder would
   // invent a comma that arm does not accept.
   const rustPkg = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "../packages/rust.json"), "utf8"),
+    fs.readFileSync(path.join(LANGUAGES, "packages/rust.json"), "utf8"),
   );
   const macros = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "../harness/fixtures/trail_min_macros.json"), "utf8"),
+    fs.readFileSync(path.join(LANGUAGES, "harness/fixtures/trail_min_macros.json"), "utf8"),
   );
   for (const name of ["exact", "punctuation", "shadowed"]) {
     const doc = macros[name];

@@ -533,7 +533,7 @@ git diff --stat main -- . ':(exclude)corpus' ':(exclude)harness/languages'
 
 (empty)
 
-No `crates/vici-lang/`, no `runtime-js/`, no `packages/`, no shared harness script. Neither
+No `crates/vici-lang/`, no `lang-js/`, no `packages/`, no shared harness script. Neither
 `gen_trees.py` nor `gen_reference.py` needed a change. `./test.sh` is green:
 haskell shows as `awaiting package`.
 `./harness/check_width.py . 20 120 --language haskell` is

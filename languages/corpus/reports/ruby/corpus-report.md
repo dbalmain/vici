@@ -463,7 +463,7 @@ git diff --stat main -- . ':(exclude)corpus' ':(exclude)harness/languages'
 
 No shared harness script was edited. No grammar was added to an inline
 `dependencies` block. No ruby branch was added to `score.py`, `gen_trees.py`
-or `gate3.py`. `crates/vici-lang/` and `runtime-js/` were not touched.
+or `gate3.py`. `crates/vici-lang/` and `lang-js/` were not touched.
 
 ## Template delta
 

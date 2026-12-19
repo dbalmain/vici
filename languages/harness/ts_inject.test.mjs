@@ -8,8 +8,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseDoc } from "./ts_doc.mjs";
-import { inject } from "./ts_inject.mjs";
+import { parseDoc } from "../../lang-js/src/ts_doc.mjs";
+import { inject } from "../../lang-js/src/ts_inject.mjs";
 
 const markdown = JSON.parse(
   readFileSync(new URL("../web/data/blobs/markdown.blob.json", import.meta.url), "utf8"),
