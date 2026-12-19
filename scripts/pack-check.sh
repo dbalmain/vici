@@ -10,8 +10,14 @@
 # checked is byte-for-byte what is uploaded.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
-out=${1:-$(mktemp -d)}
-mkdir -p "$out"
+if [ -n "${1:-}" ]; then
+  out=$1
+  mkdir -p "$out"
+  keep=1
+else
+  out=$(mktemp -d)
+  keep=0
+fi
 out=$(cd "$out" && pwd)
 packages="js editor-js"
 
@@ -21,7 +27,7 @@ for dir in $packages; do
 done
 
 project=$(mktemp -d)
-trap 'rm -rf "$project"' EXIT
+trap 'cd /; rm -rf "$project"; [ "$keep" -eq 1 ] || rm -rf "$out"' EXIT
 cd "$project"
 printf '{ "name": "pack-check", "private": true, "type": "module" }\n' > package.json
 npm install --silent --no-audit --no-fund "$out"/*.tgz

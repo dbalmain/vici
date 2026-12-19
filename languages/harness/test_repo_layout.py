@@ -141,8 +141,6 @@ UNRESOLVED_BY_DESIGN = {
     # predicate it measured. Appendix B of that file says so at each entry.
     ("languages/docs/a2-inline-price.md", "harness/probe_a2_coverage.py"),
     ("languages/docs/a2-inline-price.md", "harness/probe_a2_driver.mjs"),
-    # Frozen-note spellings: a typo for `corpus/reference`, and a corpus case id
-    # written without its extension.
     # The findings log names this path *as the defect* -- it moved to
     # `harness/scanners/` in `45c76a1` and `docs/parse-all-languages.md` did not
     # follow. Quoting a dead path to say why it was dead is the one case where
@@ -150,13 +148,6 @@ UNRESOLVED_BY_DESIGN = {
     # REVIEW.md means restoring the wrong path in the document it broke still
     # fails -- which a global exception did not.
     ("languages/REVIEW.md", "spike/scanner-vm/toml.program.js"),
-    # Same path, same reason, in the review record that found it. Enumerating
-    # these rather than exempting `.ai/reviews/**` wholesale is deliberate: a
-    # blanket rule would let a genuinely wrong route hide in a review note, and
-    # the reviewer who asked for document scoping also said that generating
-    # exemptions automatically would undermine the check.
-    # Frozen notes written while the editor lived in `web/js/`; it moved to
-    # `editor-js/src/` and `editor-js/test/` when it became a package (D54).
 }
 
 _PATH_IN_PROSE = re.compile(r"`([A-Za-z0-9_./-]+)`")
@@ -170,15 +161,19 @@ def _tracked() -> set[str]:
     return set(out.stdout.split())
 
 
-def _bases(document: str) -> tuple[str, ...]:
-    """Where a path written in `document` may be rooted.
+def _base(document: str, path: str) -> str:
+    """Where a path written in `document` is rooted.
 
     Prose under `languages/` was written when that tree was a repository of
-    its own, so its paths are relative to `languages/`. Prose that names code
-    which has since moved to the repo root uses the root path instead. Either
-    resolves; anything else in the repository is relative to the root.
+    its own, so its paths are relative to `languages/`, except paths naming
+    code that has since moved to the repo root, which use the root path. One
+    base per path: were both tried, `docs/x.md` under `languages/` would
+    resolve against the root's `docs/` too. Anything else in the repository
+    is relative to the root.
     """
-    return (BASE, "") if document.startswith(BASE) else ("",)
+    if document.startswith(BASE) and not path.startswith(tuple(MOVED_OUT)):
+        return BASE
+    return ""
 
 
 def _resolves(path: str, tracked: set[str], document: str) -> bool:
@@ -188,13 +183,10 @@ def _resolves(path: str, tracked: set[str], document: str) -> bool:
     id the scorer prints -- and live under `languages/corpus/src/`.
     """
     bare = path.rstrip("/")
-    for base in _bases(document):
-        full = base + bare
-        if full in tracked or f"{BASE}corpus/src/{bare}" in tracked:
-            return True
-        if any(entry.startswith(full + "/") for entry in tracked):
-            return True
-    return False
+    full = _base(document, path) + bare
+    if full in tracked or any(entry.startswith(full + "/") for entry in tracked):
+        return True
+    return document.startswith(BASE) and f"{BASE}corpus/src/{bare}" in tracked
 
 
 def broken_routes(
@@ -265,17 +257,26 @@ class ProseRoutesResolveTests(unittest.TestCase):
         )
 
     def test_a_root_page_resolves_against_the_root_only(self):
-        """The same route is good under `languages/` and broken at the root."""
-        page = "See `harness/score.py` and `editor-js/src/index.js`.\n"
+        """The same route is good under `languages/` and broken at the root,
+        and the other way round."""
+        # Tracked only as languages/docs/cst-contract.md.
+        here = "See `docs/cst-contract.md` and `editor-js/src/index.js`.\n"
+        # Tracked only as docs/ARCHITECTURE-LOG.md, at the root.
+        root = "See `docs/ARCHITECTURE-LOG.md`.\n"
 
-        self.assertEqual(broken_routes({"languages/x.md": page}, self.tracked), {})
+        self.assertEqual(broken_routes({"languages/x.md": here}, self.tracked), {})
+        self.assertEqual(broken_routes({"docs/x.md": root}, self.tracked), {})
+        self.assertEqual(
+            broken_routes({"docs/x.md": here}, self.tracked),
+            {"docs/cst-contract.md": {"docs/x.md"}},
+        )
+        self.assertEqual(
+            broken_routes({"languages/x.md": root}, self.tracked),
+            {"docs/ARCHITECTURE-LOG.md": {"languages/x.md"}},
+        )
         self.assertEqual(
             broken_routes({"languages/x.md": "`editor-js/no_such.js`"}, self.tracked),
             {"editor-js/no_such.js": {"languages/x.md"}},
-        )
-        self.assertEqual(
-            broken_routes({"docs/x.md": page.replace("harness/", "js/no_such/")}, self.tracked),
-            {"js/no_such/score.py": {"docs/x.md"}},
         )
 
     def test_an_exception_is_scoped_to_the_document_that_earned_it(self):

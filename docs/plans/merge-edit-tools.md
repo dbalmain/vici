@@ -1,6 +1,6 @@
 # Plan: bring edit-tools into vici
 
-Status: under review (round 4); steps 1 and 2 are done. Work style: Bulk (one
+Status: under review (round 5); steps 1 to 3 are done. Work style: Bulk (one
 writer, then a detail series and a design series).
 
 ## Why
@@ -239,12 +239,14 @@ layout gate and the docs that name its paths in the same step.
      `release-lang` (inherits `release`; `opt-level = "z"`, LTO, strip), so the
      core crates keep the default release profile they are benchmarked with.
    - Every caller points at `target/release-lang/`: `build.sh`, `test.sh`,
-     `fmt-rust`, the probes and the JS parity suites, which build with
-     `--profile release-lang` first. The scorers take a submission directory:
-     `score.py` and `score_highlight.py` keep submission-relative lookups for
-     other submissions and use the workspace artifact only for the in-tree one
-     (keeping `CARGO_TARGET_DIR`), failing if it is missing; the size test
-     asserts the measured runtime bytes. `ts_check_trees` uses its root both to
+     `fmt-rust`, the probes and the JS parity suites (which run the executables;
+     whatever runs them builds with `--profile release-lang` first, as
+     `test.sh` does through `build.sh` and as CI must before the `lang-js`
+     suite). `score_highlight.py` takes a submission directory: it keeps a
+     submission-relative lookup for other submissions and uses the workspace
+     artifact only for the in-tree one (keeping `CARGO_TARGET_DIR`), failing
+     if it is missing. (`score.py` runs the submission's `fmt-rust`, which
+     needed no change.) `ts_check_trees` uses its root both to
      find the corpus and to stamp `source_file` before comparing frozen bytes,
      so both stay relative to `languages/`. `docfmt`'s and `bench_format`'s
      fallback `packages/` lookup, which walks four directories up from the
@@ -253,7 +255,11 @@ layout gate and the docs that name its paths in the same step.
      `crates/vici-lang/src/pkg.rs`.
    - Rust tests that read pipeline fixtures, packages or the corpus, and the
      four that run Node against `runtime-js/bundle.js`, get their paths rebased.
-     CI's cargo job installs Node in this step.
+     CI's cargo job installs Node in this step. The import table gains the two
+     crates, since its check fails on an unlisted one. The layout gate keeps a
+     `RETIRED` set (`rust/`, then `runtime-js/`), so prose naming a moved path
+     still fails until it is rewritten, and `MOVED_OUT` takes the two crate
+     paths, not `crates/`, which `languages/` prose uses for other projects.
 4. **The language runtime moves out to `lang-js/`.**
    - The seven parser and prose modules move as they are; they import only one
      another. The formatter, highlighter and their tests become ES modules
@@ -261,11 +267,18 @@ layout gate and the docs that name its paths in the same step.
      `lang-js/test/fixtures/`, outside the package's `files`.
    - Every importer changes with them: the Node command-line tools (`fmt-js`,
      `hl-js`), the harness scripts and tests (`lang_format.test.mjs`'s default
-     import becomes named imports; `test_prose.py` stops reading `prose.mjs`
-     beside itself), `spike/scanner-vm/{vm,pack}.js`, and the four Rust tests
+     import becomes named imports and its `registerHooks` shim goes;
+     `lang_parse.test.mjs`'s stubs are keyed by the adapter's new specifiers
+     and parent URL; `highlight_rows.test.mjs`, `ts_doc_bom.test.mjs` and
+     `probe_highlight_only_guest.py` drop `createRequire`; `test_prose.py`
+     stops reading `prose.mjs` beside itself), `spike/scanner-vm/{vm,pack}.js`, and the four Rust tests
      that run Node against the formatter. `score.py` measures the moved bundle
      for the in-tree submission and fails rather than scoring zero bytes if it
-     is missing. The benchmark drivers (`bench_format_js.js`,
+     is missing, and `test_score.py`'s size test follows it. The package lists
+     gain `lang-js` (`pnpm-workspace.yaml`, `versions.mjs`, `pack-check.sh`,
+     the release loop, in the order `js lang-js editor-js`), and
+     `test_web_serve.py` checks `/lang-js/src/` is served and
+     `/lang-js/package.json` is not. The benchmark drivers (`bench_format_js.js`,
      `bench_secondary_cost`'s modules) import the moved sources, and
      `bench_secondary_cost.py`'s check that `gen.py` copied the parser goes.
      `test.sh`'s two runtime suites run from `lang-js/`, with package and corpus
@@ -276,7 +289,8 @@ layout gate and the docs that name its paths in the same step.
      review cases and divergences) stays with the review pages.
    - The data location: `lang-js` exports `setDataUrl(url)`, a one-time setting
      per loaded module. Repeating it with the same normalised URL is accepted; a
-     different URL throws, since the grammar and package caches are process-wide
+     different URL throws (the tests' `resetAssets()` clears the caches but
+     not the URL), since the grammar and package caches are process-wide
      and a second URL would mix assets mid-parse. Loading a language before it
      is set throws an error naming the call, checked before the highlighter's
      fetch-error handler, which would otherwise swallow it. `MarkdownEditor`'s

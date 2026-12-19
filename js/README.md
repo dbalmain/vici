@@ -389,7 +389,8 @@ major.minor must match**, so a fixture case that lands in both is reachable from
 one version number; patch is free to differ, because a bug in one engine is not
 a reason to publish the other. `node scripts/versions.mjs` reports both and
 `--check` fails when they drift; CI runs that check on every push. Pushing a
-`v*` tag publishes whichever side is not already on its registry.
+`v*` tag publishes the side whose version the tag names, or both when they
+agree; a version already on its registry is skipped.
 
 ## License
 

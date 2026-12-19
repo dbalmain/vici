@@ -1,10 +1,10 @@
 name: Release
 
-# Push a `v<major>.<minor>.<patch>` tag and both registries get whatever their
-# manifests say — the crate from `crates/vici/Cargo.toml`, the JS packages
-# (which share one version) from their package.json files. Each is skipped if
-# that exact version is already published, so a JavaScript-only patch does not
-# force a crate release and a re-run of a failed job cannot double-publish.
+# Push a `v<major>.<minor>.<patch>` tag and the registry whose version it names
+# publishes: the crate when the tag is `crates/vici/Cargo.toml`'s version, the
+# JS packages (which share one version) when it is theirs, both when they
+# agree. A version already published is skipped, so a re-run of a failed job
+# cannot double-publish.
 #
 # Neither registry needs a stored token: both authenticate with GitHub's OIDC
 # identity, which is why every publishing job asks for `id-token: write`.
