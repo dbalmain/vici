@@ -21,7 +21,7 @@ use std::ops::Range;
 use crate::buffer::Buffer;
 use crate::command::Scroll;
 use crate::editor::Effect;
-use crate::history::Step;
+use crate::history::HistoryStep;
 use crate::host::Indent;
 use crate::input::{HostView, Input, Status};
 use crate::input_key::InputKey;
@@ -476,14 +476,14 @@ impl Plain {
     /// then undo one step and restore its pre-edit directed selection.
     pub fn undo(&mut self, surface: &mut Surface) -> Vec<Effect> {
         self.break_group(surface);
-        let step = surface.undo();
+        let step = surface.undo_step();
         apply_step(surface, step)
     }
 
     /// Redo one step and restore its post-edit caret or directed selection.
     /// Does not split an open group when there is nothing to redo.
     pub fn redo(&mut self, surface: &mut Surface) -> Vec<Effect> {
-        let step = surface.redo();
+        let step = surface.redo_step();
         if !step.is_empty() {
             self.group_open = false;
         }
@@ -572,7 +572,7 @@ fn move_to(surface: &mut Surface, target: usize, extend: bool, sticky: Option<us
     surface.sticky = sticky.unwrap_or_else(|| motion::grapheme_col(surface.buffer(), target));
 }
 
-fn apply_step(surface: &mut Surface, step: Step) -> Vec<Effect> {
+fn apply_step(surface: &mut Surface, step: HistoryStep) -> Vec<Effect> {
     if step.is_empty() {
         return Vec::new();
     }

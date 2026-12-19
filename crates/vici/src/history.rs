@@ -7,26 +7,18 @@
 use crate::buffer::Buffer;
 use crate::edit::Change;
 
-/// Changes that reverse a step, and the caret or directed selection to restore.
+/// Changes that reverse a step, and the caret to put back with them.
 ///
 /// Text and caret travel together because restoring one without the other is
 /// jarring: undoing an `o` should put you back where you pressed it, not at the
-/// end of the row the newline was appended to. When a selection was active,
-/// [`anchor`](Step::anchor) records its fixed end alongside [`cursor`](Step::cursor)
-/// so an interpreter can restore the exact directed selection (Plain) or its
-/// visual marks (vi). A change recorded outside a group has no checkpoint, so
-/// [`cursor`](Step::cursor) and [`anchor`](Step::anchor) are `None` and the
-/// caller falls back to whatever it can infer from the changes.
+/// end of the row the newline was appended to. A change recorded outside a
+/// group has no caret, so [`cursor`](Step::cursor) is `None` and the caller
+/// falls back to whatever it can infer from the changes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Step {
     pub changes: Vec<Change>,
     /// Byte offset to restore the caret to, when the change was grouped.
     pub cursor: Option<usize>,
-    /// Selection anchor to restore alongside [`cursor`](Self::cursor), when a
-    /// selection was active at the group boundary.
-    pub anchor: Option<usize>,
-    /// Whether the recorded selection was linewise (vi's `V`).
-    pub linewise: bool,
 }
 
 impl Step {
@@ -34,6 +26,31 @@ impl Step {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.changes.is_empty()
+    }
+}
+
+/// Internal undo/redo result carrying the selection checkpoint alongside
+/// [`Step`]'s public fields, so [`Step`] keeps its two-field shape.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct HistoryStep {
+    pub changes: Vec<Change>,
+    pub cursor: Option<usize>,
+    pub anchor: Option<usize>,
+    pub linewise: bool,
+}
+
+impl HistoryStep {
+    #[must_use]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.changes.is_empty()
+    }
+
+    #[must_use]
+    pub(crate) fn into_step(self) -> Step {
+        Step {
+            changes: self.changes,
+            cursor: self.cursor,
+        }
     }
 }
 
@@ -138,7 +155,7 @@ impl LinearHistory {
     /// Open a group with a directed selection checkpoint.
     ///
     /// When `cursor` is `None`, `anchor` and `linewise` are ignored.
-    pub fn begin_group_selection(
+    pub(crate) fn begin_group_selection(
         &mut self,
         cursor: Option<usize>,
         anchor: Option<usize>,
@@ -162,7 +179,7 @@ impl LinearHistory {
     }
 
     /// Close the innermost open group with a directed selection checkpoint.
-    pub fn end_group_selection(
+    pub(crate) fn end_group_selection(
         &mut self,
         cursor: Option<usize>,
         anchor: Option<usize>,
@@ -210,13 +227,24 @@ impl LinearHistory {
 
     /// Changes that undo the most recent step, or an empty step when exhausted.
     pub fn undo(&mut self) -> Step {
+        self.undo_step().into_step()
+    }
+
+    /// Changes that reapply the most recently undone step, or an empty step
+    /// when exhausted.
+    pub fn redo(&mut self) -> Step {
+        self.redo_step().into_step()
+    }
+
+    /// Like [`Self::undo`], preserving the selection checkpoint for internal callers.
+    pub(crate) fn undo_step(&mut self) -> HistoryStep {
         self.commit_open();
         if self.cursor == 0 {
-            return Step::default();
+            return HistoryStep::default();
         }
         self.cursor -= 1;
         let group = &self.groups[self.cursor];
-        Step {
+        HistoryStep {
             // Reverse order: a group applied c1, c2, c3 is undone by inv(c3),
             // inv(c2), inv(c1).
             changes: group.changes.iter().rev().map(Change::inverted).collect(),
@@ -226,17 +254,16 @@ impl LinearHistory {
         }
     }
 
-    /// Changes that reapply the most recently undone step, or an empty step
-    /// when exhausted.
-    pub fn redo(&mut self) -> Step {
+    /// Like [`Self::redo`], preserving the selection checkpoint for internal callers.
+    pub(crate) fn redo_step(&mut self) -> HistoryStep {
         // No commit_open here: recording a change discards the redo tail, so
         // while an open group holds changes there is nothing to redo, and an
         // exhausted redo must not split the group.
         if self.cursor >= self.groups.len() {
-            return Step::default();
+            return HistoryStep::default();
         }
         let group = &self.groups[self.cursor];
-        let step = Step {
+        let step = HistoryStep {
             changes: group.changes.clone(),
             cursor: group.after.map(|checkpoint| checkpoint.cursor),
             anchor: group.after.and_then(|checkpoint| checkpoint.anchor),
@@ -318,12 +345,12 @@ mod tests {
             .history_mut()
             .end_group_selection(Some(11), None, false);
 
-        let undone = document.undo();
+        let undone = document.undo_step();
         assert_eq!(
             (undone.cursor, undone.anchor, undone.linewise),
             (Some(6), Some(11), false)
         );
-        let redone = document.redo();
+        let redone = document.redo_step();
         assert_eq!(
             (redone.cursor, redone.anchor, redone.linewise),
             (Some(11), None, false)

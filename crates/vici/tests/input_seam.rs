@@ -337,3 +337,21 @@ fn a_host_batch_is_its_own_undo_step_only_if_the_hooks_close_the_open_group() {
         );
     }
 }
+
+#[test]
+fn step_keeps_its_two_field_public_shape() {
+    let mut surface = Surface::from_text("abc");
+    surface.begin_group(0);
+    surface.replace(0..1, "X");
+    surface.end_group(1);
+
+    let vici::Step { changes, cursor } = surface.undo();
+    assert_eq!(changes.len(), 1);
+    assert_eq!(cursor, Some(0));
+
+    let rebuilt = vici::Step {
+        changes: Vec::new(),
+        cursor: None,
+    };
+    assert!(rebuilt.is_empty());
+}

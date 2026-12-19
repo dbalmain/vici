@@ -15,8 +15,8 @@ use std::ops::Range;
 use crate::buffer::Buffer;
 use crate::diff::common_ends;
 use crate::document::Document;
-use crate::edit::{Edit, EditError, TextEdit};
-use crate::history::Step;
+use crate::edit::{Change, Edit, EditError, TextEdit};
+use crate::history::{HistoryStep, Step};
 use crate::host::{Indent, Viewport};
 use crate::motion::{self, Bound, STICKY_END};
 
@@ -478,21 +478,29 @@ impl Surface {
     /// The jump list and the anchor are carried through its changes; the caret
     /// is the caller's to place.
     pub fn undo(&mut self) -> Step {
-        let step = self.doc.undo();
-        self.carry_through(&step);
-        step
+        self.undo_step().into_step()
     }
 
     /// Redo the most recently undone step, carrying positions as
     /// [`Self::undo`] does.
     pub fn redo(&mut self) -> Step {
-        let step = self.doc.redo();
-        self.carry_through(&step);
+        self.redo_step().into_step()
+    }
+
+    pub(crate) fn undo_step(&mut self) -> HistoryStep {
+        let step = self.doc.undo_step();
+        self.carry_through(&step.changes);
         step
     }
 
-    fn carry_through(&mut self, step: &Step) {
-        for change in &step.changes {
+    pub(crate) fn redo_step(&mut self) -> HistoryStep {
+        let step = self.doc.redo_step();
+        self.carry_through(&step.changes);
+        step
+    }
+
+    fn carry_through(&mut self, changes: &[Change]) {
+        for change in changes {
             self.shift_positions(&change.edit);
         }
     }

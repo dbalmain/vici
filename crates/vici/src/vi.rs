@@ -24,7 +24,7 @@ use crate::buffer::Buffer;
 use crate::command::{Command, InsertAt, Mode, Motion, Operator, Scroll, Target, VisualKind};
 use crate::edit::{Edit, Point};
 use crate::editor::Effect;
-use crate::history::Step;
+use crate::history::HistoryStep;
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::{InputKey, vi_key};
 use crate::key::Key;
@@ -700,12 +700,12 @@ impl<'a> Cx<'a> {
             Command::Put { before } => self.put(before, repeat, &mut effects),
 
             Command::Undo => {
-                let step = self.surface.undo();
+                let step = self.surface.undo_step();
                 self.revert(&step, &mut effects);
             }
 
             Command::Redo => {
-                let step = self.surface.redo();
+                let step = self.surface.redo_step();
                 self.revert(&step, &mut effects);
             }
 
@@ -1122,7 +1122,7 @@ impl<'a> Cx<'a> {
     /// The caret goes back to where the history says it was. Failing that — a
     /// change recorded outside a group — fall back to the last edit's site,
     /// which is at least where the text moved.
-    fn revert(&mut self, step: &Step, effects: &mut Vec<Effect>) {
+    fn revert(&mut self, step: &HistoryStep, effects: &mut Vec<Effect>) {
         if step.is_empty() {
             effects.push(Effect::Bell);
             return;
