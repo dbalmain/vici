@@ -201,9 +201,9 @@ same contract.
 reported it, every modifier kept, to whichever interpreter drives the editor.
 vi reads it through `coreKey`, the canonical key its keymap is bound on:
 Shift+Left is `<Left>`, Ctrl+Shift+Z is `<C-z>`, a space is `<Space>`, Ctrl+<
-is `<C-lt>` and Ctrl+I is `<Tab>`. `viKey` gives the same key in the spelling
-browser hosts have always handed their filters and hooks, where `<C-i>` is
-still `<C-i>`.
+is `<C-lt>`, Ctrl+> is `<C-gt>` and Ctrl+I is `<Tab>`. `viKey` gives the same
+key in the spelling browser hosts have always handed their filters and hooks,
+where `<C-i>` is still `<C-i>` and Ctrl+> is `<C->>`.
 
 ### Edits from outside
 

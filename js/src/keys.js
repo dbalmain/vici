@@ -87,7 +87,8 @@ function bracketed(name) {
   if (ctrl && !alt && !shift && (base === 'i' || base === 'I')) return '<Tab>';
   if (ctrl && !alt && !shift && base === '[') return '<Esc>';
   if (!ctrl && !alt && !shift) return special ? code : (BARE[base] ?? base);
-  const named = special ? base : (base === ' ' ? 'Space' : base === '<' ? 'lt' : base);
+  // `<` and `>` would end or confuse the brackets, so a modified one is named.
+  const named = special ? base : (base === ' ' ? 'Space' : base === '<' ? 'lt' : base === '>' ? 'gt' : base);
   return `<${ctrl ? 'C-' : ''}${alt ? 'M-' : ''}${shift ? 'S-' : ''}${named}>`;
 }
 

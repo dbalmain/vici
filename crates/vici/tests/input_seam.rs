@@ -183,9 +183,14 @@ fn vi_reads_each_reported_key_as_the_table_says() {
         let [name, mods, _spelling, core] = line.split_whitespace().collect::<Vec<_>>()[..] else {
             panic!("a row has four columns: {line}");
         };
+        // The core column is written out as the key displays, so it pins the
+        // canonical spelling itself, not only what parsing it gives.
         let projected = vi_key(reported(name, mods));
-        let expected = (core != "-").then(|| key(core).unwrap());
-        assert_eq!(projected, expected, "{line}");
+        let shown = projected.map(|key| key.to_string());
+        assert_eq!(shown.as_deref(), (core != "-").then_some(core), "{line}");
+        if let Some(projected) = projected {
+            assert_eq!(key(core), Ok(projected), "the spelling reads back: {line}");
+        }
         rows += 1;
     }
     assert!(rows >= 30, "the table has {rows} rows");

@@ -102,7 +102,10 @@ test("viKey spells each reported key as vi's hosts always have, and coreKey is t
   assert.ok(rows.length >= 30, `the table has ${rows.length} rows`);
   for (const { line, input, spelling, core } of rows) {
     assert.equal(viKey(input), spelling, line);
-    assert.equal(coreKey(input), core === null ? null : key(core), line);
+    // The core column is written out, so it pins the canonical spelling
+    // itself, and that spelling must read back as the same key.
+    assert.equal(coreKey(input), core, line);
+    if (core !== null) assert.equal(key(core), core, `the spelling reads back: ${line}`);
   }
 });
 

@@ -200,6 +200,8 @@ impl fmt::Display for Key {
             KeyCode::Char(' ') => "Space".to_owned(),
             KeyCode::Char('<') => "lt".to_owned(),
             KeyCode::Char(ch) if self.mods.is_empty() => return f.write_char(ch),
+            // A modified `>` would close the brackets early.
+            KeyCode::Char('>') => "gt".to_owned(),
             KeyCode::Char(ch) => ch.to_string(),
             KeyCode::Esc => "Esc".to_owned(),
             KeyCode::Enter => "CR".to_owned(),
