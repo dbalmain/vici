@@ -8802,3 +8802,34 @@ effects:
   edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
   edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
   edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== macro-exhausted-redo-keeps-the-macro-one-step ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "iy<Esc>"; recording: -
+effects:
+  recording @a
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  bell
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  recorded @a
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  bell
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)

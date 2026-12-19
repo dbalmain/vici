@@ -103,7 +103,7 @@ export class Document {
 
   /**
    * Commit the changes an open group holds so far as a step of their own.
-   * Undo and redo walk committed steps, so they must not run with
+   * Undo walks committed steps, so it must not run with
    * uncommitted changes in the buffer: undo would revert the step before them
    * and leave them in place. A macro that runs `u` is the case. The group
    * stays open; what it collects from here on is a later step, which starts
@@ -138,7 +138,9 @@ export class Document {
    * @returns {Step}
    */
   redo() {
-    this.#commitOpen();
+    // No #commitOpen: recording a change discards the redo tail, so while an
+    // open group holds changes there is nothing to redo, and an exhausted redo
+    // must not split the group.
     if (this.at >= this.groups.length) return EMPTY_STEP;
     const group = this.groups[this.at];
     this.at += 1;
