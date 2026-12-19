@@ -7,18 +7,26 @@
 use crate::buffer::Buffer;
 use crate::edit::Change;
 
-/// Changes that reverse a step, and where the caret was when it began.
+/// Changes that reverse a step, and the caret or directed selection to restore.
 ///
 /// Text and caret travel together because restoring one without the other is
 /// jarring: undoing an `o` should put you back where you pressed it, not at the
-/// end of the row the newline was appended to. A change recorded outside a group
-/// has no caret, so [`cursor`](Step::cursor) is `None` and the caller falls back
-/// to whatever it can infer from the changes.
+/// end of the row the newline was appended to. When a selection was active,
+/// [`anchor`](Step::anchor) records its fixed end alongside [`cursor`](Step::cursor)
+/// so an interpreter can restore the exact directed selection (Plain) or its
+/// visual marks (vi). A change recorded outside a group has no checkpoint, so
+/// [`cursor`](Step::cursor) and [`anchor`](Step::anchor) are `None` and the
+/// caller falls back to whatever it can infer from the changes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Step {
     pub changes: Vec<Change>,
     /// Byte offset to restore the caret to, when the change was grouped.
     pub cursor: Option<usize>,
+    /// Selection anchor to restore alongside [`cursor`](Self::cursor), when a
+    /// selection was active at the group boundary.
+    pub anchor: Option<usize>,
+    /// Whether the recorded selection was linewise (vi's `V`).
+    pub linewise: bool,
 }
 
 impl Step {
@@ -29,14 +37,22 @@ impl Step {
     }
 }
 
-/// One undo step: the changes it applied, bracketed by the caret on either side.
+/// Directed selection captured at one side of an undo group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Checkpoint {
+    cursor: usize,
+    anchor: Option<usize>,
+    linewise: bool,
+}
+
+/// One undo step: the changes it applied, bracketed by the selection on either side.
 #[derive(Debug, Clone)]
 struct Group {
     changes: Vec<Change>,
-    /// Caret before the changes, restored by `undo`.
-    before: Option<usize>,
-    /// Caret after them, restored by `redo`.
-    after: Option<usize>,
+    /// Selection before the changes, restored by `undo`.
+    before: Option<Checkpoint>,
+    /// Selection after them, restored by `redo`.
+    after: Option<Checkpoint>,
 }
 
 /// A linear undo stack with grouping.
@@ -52,8 +68,8 @@ pub struct LinearHistory {
     cursor: usize,
     depth: usize,
     open: Vec<Change>,
-    /// Caret at the moment the outermost open group began.
-    open_from: Option<usize>,
+    /// Selection at the moment the outermost open group began.
+    open_from: Option<Checkpoint>,
     limit: Option<usize>,
 }
 
@@ -116,8 +132,24 @@ impl LinearHistory {
     /// Only the outermost group's value is kept, since nesting lets an inner
     /// bracket be a no-op.
     pub fn begin_group(&mut self, cursor: Option<usize>) {
+        self.begin_group_selection(cursor, None, false);
+    }
+
+    /// Open a group with a directed selection checkpoint.
+    ///
+    /// When `cursor` is `None`, `anchor` and `linewise` are ignored.
+    pub fn begin_group_selection(
+        &mut self,
+        cursor: Option<usize>,
+        anchor: Option<usize>,
+        linewise: bool,
+    ) {
         if self.depth == 0 {
-            self.open_from = cursor;
+            self.open_from = cursor.map(|cursor| Checkpoint {
+                cursor,
+                anchor,
+                linewise: anchor.is_some() && linewise,
+            });
         }
         self.depth += 1;
     }
@@ -126,6 +158,16 @@ impl LinearHistory {
     ///
     /// `cursor` is the caret position the group ends at, restored by redo.
     pub fn end_group(&mut self, cursor: Option<usize>) {
+        self.end_group_selection(cursor, None, false);
+    }
+
+    /// Close the innermost open group with a directed selection checkpoint.
+    pub fn end_group_selection(
+        &mut self,
+        cursor: Option<usize>,
+        anchor: Option<usize>,
+        linewise: bool,
+    ) {
         self.depth = self.depth.saturating_sub(1);
         if self.depth > 0 {
             return;
@@ -133,10 +175,15 @@ impl LinearHistory {
         let before = self.open_from.take();
         if !self.open.is_empty() {
             let changes = core::mem::take(&mut self.open);
+            let after = cursor.map(|cursor| Checkpoint {
+                cursor,
+                anchor,
+                linewise: anchor.is_some() && linewise,
+            });
             self.push_group(Group {
                 changes,
                 before,
-                after: cursor,
+                after,
             });
         }
     }
@@ -173,7 +220,9 @@ impl LinearHistory {
             // Reverse order: a group applied c1, c2, c3 is undone by inv(c3),
             // inv(c2), inv(c1).
             changes: group.changes.iter().rev().map(Change::inverted).collect(),
-            cursor: group.before,
+            cursor: group.before.map(|checkpoint| checkpoint.cursor),
+            anchor: group.before.and_then(|checkpoint| checkpoint.anchor),
+            linewise: group.before.is_some_and(|checkpoint| checkpoint.linewise),
         }
     }
 
@@ -189,7 +238,9 @@ impl LinearHistory {
         let group = &self.groups[self.cursor];
         let step = Step {
             changes: group.changes.clone(),
-            cursor: group.after,
+            cursor: group.after.map(|checkpoint| checkpoint.cursor),
+            anchor: group.after.and_then(|checkpoint| checkpoint.anchor),
+            linewise: group.after.is_some_and(|checkpoint| checkpoint.linewise),
         };
         self.cursor += 1;
         step
@@ -254,5 +305,28 @@ mod tests {
         document.undo();
         assert_eq!(document.to_string(), "a");
         assert!(document.undo().is_empty());
+    }
+
+    #[test]
+    fn groups_record_directed_selection_before_and_after() {
+        let mut document = Document::from_text("hello world");
+        document
+            .history_mut()
+            .begin_group_selection(Some(6), Some(11), false);
+        document.replace(6..11, "there");
+        document
+            .history_mut()
+            .end_group_selection(Some(11), None, false);
+
+        let undone = document.undo();
+        assert_eq!(
+            (undone.cursor, undone.anchor, undone.linewise),
+            (Some(6), Some(11), false)
+        );
+        let redone = document.redo();
+        assert_eq!(
+            (redone.cursor, redone.anchor, redone.linewise),
+            (Some(11), None, false)
+        );
     }
 }

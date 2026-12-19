@@ -445,15 +445,33 @@ impl Surface {
     // -- history ---------------------------------------------------------
 
     /// Open an undo group, or nest inside the open one. Undo puts the caret
-    /// back at `caret` when this is the outermost group.
+    /// and any active selection anchor back when this is the outermost group.
     pub fn begin_group(&mut self, caret: usize) {
-        self.doc.history_mut().begin_group(Some(caret));
+        self.begin_group_linewise(caret, false);
     }
 
-    /// Close the innermost undo group. Redo puts the caret at `caret` when
-    /// this closes the outermost one.
+    /// Close the innermost undo group. Redo puts the caret and any active
+    /// selection anchor at this boundary when closing the outermost one.
     pub fn end_group(&mut self, caret: usize) {
-        self.doc.history_mut().end_group(Some(caret));
+        self.end_group_linewise(caret, false);
+    }
+
+    /// Like [`Self::begin_group`], recording whether an active selection is
+    /// linewise (used by vi's `V`).
+    pub(crate) fn begin_group_linewise(&mut self, caret: usize, linewise: bool) {
+        let anchor = self.anchor;
+        self.doc
+            .history_mut()
+            .begin_group_selection(Some(caret), anchor, linewise);
+    }
+
+    /// Like [`Self::end_group`], recording whether an active selection is
+    /// linewise.
+    pub(crate) fn end_group_linewise(&mut self, caret: usize, linewise: bool) {
+        let anchor = self.anchor;
+        self.doc
+            .history_mut()
+            .end_group_selection(Some(caret), anchor, linewise);
     }
 
     /// Undo the most recent step, committing what an open group holds first.

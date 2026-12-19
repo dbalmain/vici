@@ -514,21 +514,23 @@ export class Surface {
   // -- history ---------------------------------------------------------
 
   /**
-   * Open an undo group, or nest inside the open one. Undo puts the caret back
-   * at `caret` when this is the outermost group.
+   * Open an undo group, or nest inside the open one. Undo puts the caret and
+   * any active selection anchor back when this is the outermost group.
    * @param {number} caret
+   * @param {boolean} [linewise]
    */
-  beginGroup(caret) {
-    this.doc.beginGroup(caret);
+  beginGroup(caret, linewise = false) {
+    this.doc.beginGroup(caret, this.anchor, linewise);
   }
 
   /**
-   * Close the innermost undo group. Redo puts the caret at `caret` when this
-   * closes the outermost one.
+   * Close the innermost undo group. Redo puts the caret and any active
+   * selection anchor at this boundary when closing the outermost one.
    * @param {number} caret
+   * @param {boolean} [linewise]
    */
-  endGroup(caret) {
-    this.doc.endGroup(caret);
+  endGroup(caret, linewise = false) {
+    this.doc.endGroup(caret, this.anchor, linewise);
   }
 
   /**

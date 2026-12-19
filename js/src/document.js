@@ -9,11 +9,16 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
 
 /** @typedef {import('./buffer.js').Change} Change */
 /** @typedef {import('./buffer.js').Edit} Edit */
-/** @typedef {{ changes: Change[], cursor: number | null }} Step */
+/** @typedef {{ changes: Change[], cursor: number | null, anchor: number | null, linewise: boolean }} Step */
 
 /**
- * One undo step: the changes it applied, bracketed by the caret on either side.
- * @typedef {{ changes: Change[], before: number | null, after: number | null }} Group
+ * Directed selection captured at one side of an undo group.
+ * @typedef {{ cursor: number, anchor: number | null, linewise: boolean }} Checkpoint
+ */
+
+/**
+ * One undo step: the changes it applied, bracketed by the selection on either side.
+ * @typedef {{ changes: Change[], before: Checkpoint | null, after: Checkpoint | null }} Group
  */
 
 /** A buffer paired with a linear undo history. */
@@ -27,7 +32,7 @@ export class Document {
     this.depth = 0;
     /** @type {Change[]} */
     this.open = [];
-    /** @type {number | null} Caret at the moment the outermost open group began. */
+    /** @type {Checkpoint | null} Selection at the moment the outermost open group began. */
     this.openFrom = null;
     /** @type {number | null} */
     this.limit = null;
@@ -75,28 +80,37 @@ export class Document {
 
   /**
    * Open a group. Changes through the matching `endGroup` undo as one step.
-   * `cursor` is the caret the group starts from, restored by undo. Only the
-   * outermost group's value is kept, so nesting lets an inner bracket be a
-   * no-op.
+   * `cursor` (and optional `anchor` / `linewise`) is the selection the group
+   * starts from, restored by undo. Only the outermost group's value is kept,
+   * so nesting lets an inner bracket be a no-op.
    * @param {number | null} cursor
+   * @param {number | null} [anchor]
+   * @param {boolean} [linewise]
    */
-  beginGroup(cursor) {
-    if (this.depth === 0) this.openFrom = cursor;
+  beginGroup(cursor, anchor = null, linewise = false) {
+    if (this.depth === 0) {
+      this.openFrom =
+        cursor === null ? null : { cursor, anchor, linewise: anchor !== null && linewise };
+    }
     this.depth += 1;
   }
 
   /**
-   * Close the innermost open group. `cursor` is the caret it ends at, restored
-   * by redo.
+   * Close the innermost open group. `cursor` (and optional `anchor` /
+   * `linewise`) is the selection it ends at, restored by redo.
    * @param {number | null} cursor
+   * @param {number | null} [anchor]
+   * @param {boolean} [linewise]
    */
-  endGroup(cursor) {
+  endGroup(cursor, anchor = null, linewise = false) {
     this.depth = Math.max(this.depth - 1, 0);
     if (this.depth > 0) return;
     const before = this.openFrom;
     this.openFrom = null;
     if (this.open.length > 0) {
-      this.#push({ changes: this.open, before, after: cursor });
+      const after =
+        cursor === null ? null : { cursor, anchor, linewise: anchor !== null && linewise };
+      this.#push({ changes: this.open, before, after });
       this.open = [];
     }
   }
@@ -130,7 +144,12 @@ export class Document {
     // inv(c1).
     const changes = group.changes.map(invertChange).reverse();
     for (const change of changes) this.buffer.apply(change);
-    return { changes, cursor: group.before };
+    return {
+      changes,
+      cursor: group.before?.cursor ?? null,
+      anchor: group.before?.anchor ?? null,
+      linewise: group.before?.linewise ?? false,
+    };
   }
 
   /**
@@ -145,7 +164,12 @@ export class Document {
     const group = this.groups[this.at];
     this.at += 1;
     for (const change of group.changes) this.buffer.apply(change);
-    return { changes: group.changes, cursor: group.after };
+    return {
+      changes: group.changes,
+      cursor: group.after?.cursor ?? null,
+      anchor: group.after?.anchor ?? null,
+      linewise: group.after?.linewise ?? false,
+    };
   }
 
   /**
@@ -177,4 +201,4 @@ export class Document {
 }
 
 /** @type {Step} */
-const EMPTY_STEP = { changes: [], cursor: null };
+const EMPTY_STEP = { changes: [], cursor: null, anchor: null, linewise: false };

@@ -174,6 +174,18 @@ test('a limit discards the oldest steps', () => {
   assert.equal(document.undo().changes.length, 0);
 });
 
+test('groups record directed selection before and after', () => {
+  const document = new Document('hello world');
+  document.beginGroup(6, 11, false);
+  document.replace(6, 11, 'there');
+  document.endGroup(11, null, false);
+
+  const undone = document.undo();
+  assert.deepEqual([undone.cursor, undone.anchor, undone.linewise], [6, 11, false]);
+  const redone = document.redo();
+  assert.deepEqual([redone.cursor, redone.anchor, redone.linewise], [11, null, false]);
+});
+
 /**
  * The row index answers from a pending shift rather than rewriting every entry
  * after an edit. This walks it against a from-scratch recomputation, which is
