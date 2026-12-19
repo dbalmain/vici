@@ -9,15 +9,25 @@ Node 24 or later, or any browser with ES modules.
 
 ## Entry points
 
-| Import                          | What                                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------------------ |
-| `@dbalmain/vici-lang`           | the adapter: `setDataUrl`, `parse`, `formatText`, `guestSpans`, `syntaxOf`, ...      |
-| `@dbalmain/vici-lang/format`    | `format(tree, packages, width)` and `Refusal`                                        |
-| `@dbalmain/vici-lang/highlight` | `highlight(tree, packages)`, `loadPackage`                                           |
-| `@dbalmain/vici-lang/parse`     | `parseDoc(blob, name, source)`: a parse table and UTF-8 bytes to a tree              |
-| `@dbalmain/vici-lang/inject`    | the second pass that parses embedded regions (a fenced block) with their own grammar |
-| `@dbalmain/vici-lang/secondary` | parallel grammars attached beside the main tree                                      |
-| `@dbalmain/vici-lang/prose`     | the formatter's view of a markdown document's prose                                  |
+| Import                          | What                                                                                   |
+| ------------------------------- | -------------------------------------------------------------------------------------- |
+| `@dbalmain/vici-lang`           | the adapter, below                                                                     |
+| `@dbalmain/vici-lang/format`    | `format(tree, packages, width)` and `Refusal`                                          |
+| `@dbalmain/vici-lang/highlight` | `highlight(tree, packages)`, `loadPackage` and `Refusal`                               |
+| `@dbalmain/vici-lang/parse`     | `parseDoc(blob, name, source)`: a parse table and UTF-8 bytes to a tree; `Unsupported` |
+
+Every entry point throws the same `Refusal` class when it declines its input.
+
+The adapter's exports:
+
+- set up: `setDataUrl(url)`, and `dataUrl(path)` for a URL under it;
+- the registry: `languages()`, `language(name)`, `syntaxOf(name)`;
+- per document: `parse(text, name)`, `formatText(text, name, width)`,
+  `guestSpans(tree)`, `treeLanguages(tree)`;
+- per language, cached: `blobFor`, `packageFor`, `highlightFor`,
+  `injectionConfig`, `secondaryConfig`;
+- for tests: `resetAssets()` drops the caches (not the data URL), and
+  `secondariesWanted(options, search)` is the `?secondaries=1` switch.
 
 The formatter and highlighter take a tree and packages you already hold. The
 adapter fetches them for you, from a data directory.

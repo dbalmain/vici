@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Serve the demo pages from the repo root, answering only allowlisted paths.
 
-The pages import the editor package from the repo's `editor-js/src/` and vici
-from `js/src/` through an import map, so the server is rooted at the repo, two
-levels above this directory. A plain `python3 -m http.server` there would also serve `.git/`,
+The pages import the packages at the repo root (`js/`, `editor-js/`,
+`lang-js/`, `markdown-js/`) through an import map, so the server is rooted at
+the repo, two levels above this directory. A plain `python3 -m http.server` there would also serve `.git/`,
 `.ai/` and `.claude/`; this one answers the prefixes in `serve-allow.txt` and
 nothing else, lists no directories, and refuses a `Host` other than
 localhost, so a page on another origin cannot reach it by DNS rebinding.

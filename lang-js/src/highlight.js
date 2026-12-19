@@ -2,7 +2,7 @@ const FORMAT_PREFIX = "et-highlight/";
 const MIN_FORMAT_VERSION = 1;
 const MAX_FORMAT_VERSION = 2;
 
-class Refusal extends Error {}
+import { Refusal } from "./refusal.js";
 
 function formatName(version) {
   return `${FORMAT_PREFIX}${version}`;

@@ -1,6 +1,6 @@
 """`web/serve.py` answers only the prefixes in `web/serve-allow.txt`.
 
-It is rooted at the repo so the pages can reach `editor-js/` and `js/`, which puts
+It is rooted at the repo so the pages can reach the packages there, which puts
 `.git/`, `.ai/` and `.claude/` under the same root. Discriminating cases: a
 path outside the list, an encoded `..` that steps out of an allowed prefix,
 a directory listing inside one, and a `Host` other than localhost (a page on

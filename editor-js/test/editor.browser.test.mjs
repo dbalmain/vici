@@ -1354,11 +1354,16 @@ test("the shipped lsp.html demo runs over HTTP in a real module Web Worker witho
     assert.equal(await page("window.lspTransportKind"), "worker", "http:// constructs the real module Worker");
     assert.ok(srv.requests.includes("/languages/web/js/lsp-demo-worker.js"), `expected worker request; saw ${JSON.stringify(srv.requests)}`);
     assert.ok((await page("performance.getEntriesByType('resource').length")) > 0);
-    assert.equal(
-      srv.requests.some((u) => u.includes("/data/blobs/") || u.endsWith("/lang.js") || u.includes("ts_lr")),
-      false,
-      JSON.stringify(srv.requests),
-    );
+    // Nothing from the language runtime: not its package, not the review
+    // pages' adapter wrapper, not a parse table.
+    const languageLoads = {
+      "the lang-js package": (u) => u.startsWith("/lang-js/"),
+      "the review pages' lang.js": (u) => u === "/languages/web/js/lang.js",
+      "a parse table": (u) => u.includes("/data/blobs/"),
+    };
+    for (const [what, loaded] of Object.entries(languageLoads)) {
+      assert.equal(srv.requests.some(loaded), false, `${what}: ${JSON.stringify(srv.requests)}`);
+    }
 
     // Semantic tokens painted keyword, string, number, comment from the module Worker.
     assert.equal(await page("editor.code.querySelector('.hl-keyword').textContent"), "def");
@@ -1385,14 +1390,16 @@ test("the shipped lsp.html demo runs over HTTP in a real module Web Worker witho
     await waitFor("editor.code.querySelector('.vici-diag-error')?.textContent === 'unknown'");
     assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unknown identifier 'unknown'/);
 
-    // Control: markdown.html over the same HTTP server genuinely fetches
-    // BOTH lang.js AND /data/blobs/*.blob.json, proving neither clause above is vacuous.
+    // Control: markdown.html over the same HTTP server makes each kind of
+    // request above, so none of those checks is vacuous.
     srv.requests.length = 0;
     const mdUrl = `${srv.baseUrl}/languages/web/markdown.html`;
     await command("Page.navigate", { url: mdUrl });
     await waitFor(`location.href === ${JSON.stringify(mdUrl)} && document.querySelector(".vici-code .hl-keyword") !== null`);
-    assert.equal(srv.requests.some((u) => u.endsWith("/lang.js")), true, JSON.stringify(srv.requests));
-    assert.equal(srv.requests.some((u) => u.includes("/data/blobs/")), true, JSON.stringify(srv.requests));
+    for (const [what, loaded] of Object.entries(languageLoads)) {
+      assert.equal(srv.requests.some(loaded), true, `${what}: ${JSON.stringify(srv.requests)}`);
+    }
+    assert.ok(srv.requests.includes("/lang-js/src/lang.js"), "the adapter itself, not only a module beside it");
 
     // Also verify the file:// MessageChannel fallback still works.
     const fileUrl = new URL("../../languages/web/lsp.html", import.meta.url);

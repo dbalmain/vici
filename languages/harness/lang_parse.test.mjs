@@ -298,11 +298,50 @@ test("setDataUrl: a different directory throws, naming both", async () => {
   assert.equal(String(adapter.dataUrl("x.json")), new URL("x.json", DATA).href);
 });
 
-test("resetAssets keeps the data directory", async () => {
+test("resetAssets keeps the data directory, and its lock", async () => {
   const adapter = await fresh();
   adapter.setDataUrl(DATA);
   adapter.resetAssets();
   assert.equal(String(adapter.dataUrl("x.json")), new URL("x.json", DATA).href);
+  assert.throws(() => adapter.setDataUrl(new URL("../web/other/", import.meta.url)), /cannot change/);
+});
+
+test("setDataUrl: a slashless first setting is still a directory", async () => {
+  const adapter = await fresh();
+  adapter.setDataUrl("https://shop.example/assets/data");
+  assert.equal(String(adapter.dataUrl("languages.json")), "https://shop.example/assets/data/languages.json");
+});
+
+test("setDataUrl: a string is normalised before it is compared", async () => {
+  const adapter = await fresh();
+  adapter.setDataUrl("https://shop.example/web/./data/");
+  adapter.setDataUrl("https://shop.example/web/data");
+  assert.throws(() => adapter.setDataUrl("https://shop.example/web/data/x/../../other/"), /cannot change/);
+});
+
+test("setDataUrl: a relative URL resolves against the page", async () => {
+  const adapter = await fresh();
+  globalThis.location = { href: "https://shop.example/cart/checkout.html" };
+  try {
+    adapter.setDataUrl("/assets/vici-lang/");
+    adapter.setDataUrl("../assets/vici-lang");
+  } finally {
+    delete globalThis.location;
+  }
+  assert.equal(String(adapter.dataUrl("languages.json")), "https://shop.example/assets/vici-lang/languages.json");
+});
+
+test("setDataUrl: refuses what is not a directory URL", async () => {
+  const adapter = await fresh();
+  for (const bad of [undefined, null, "", 42]) {
+    assert.throws(() => adapter.setDataUrl(bad), /expected a URL or a non-empty string/, String(bad));
+  }
+  assert.throws(() => adapter.setDataUrl("assets/"), /no page to resolve it against/);
+  assert.throws(() => adapter.setDataUrl("https://shop.example/data/?v=1"), /query or fragment/);
+  assert.throws(() => adapter.setDataUrl("https://shop.example/data/#top"), /query or fragment/);
+  assert.throws(() => adapter.setDataUrl("data:text/plain,x"), /not a directory URL/);
+  // None of those took: the module is still unset.
+  assert.throws(() => adapter.dataUrl("x.json"), /call setDataUrl/);
 });
 
 test("loading before setDataUrl throws and names the call, highlighting included", async () => {

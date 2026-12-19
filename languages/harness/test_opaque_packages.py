@@ -2,7 +2,7 @@
 
 Both formatter CLIs used to keep walking under an opaque node, so a nested
 `unshipped` stamp made them refuse even though the evaluator never formats
-that descendant. The browser collector is `web/js/lang.js` `treeLanguages`,
+that descendant. The browser collector is `treeLanguages` in `lang-js/src/lang.js`,
 covered by `lang_parse.test.mjs`. This file is the two CLIs.
 """
 

@@ -1,4 +1,4 @@
-"""Gate for `formatText(..., { injections: false })` in `web/js/lang.js`.
+"""Gate for `formatText(..., { injections: false })` in the adapter, `lang-js/src/lang.js`.
 
 The suite itself is `harness/lang_format.test.mjs`. It drives the real parse
 layer, projection and runtime, so it needs the generated parse tables and

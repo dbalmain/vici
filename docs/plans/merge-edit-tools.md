@@ -300,16 +300,19 @@ layout gate and the docs that name its paths in the same step.
      is set throws an error naming the call, checked before the highlighter's
      fetch-error handler, which would otherwise swallow it. `MarkdownEditor`'s
      constructor does not change, and every host resolves the same adapter
-     module. Hosts that call it: the dashboard, language and markdown pages, the
-     browser fixture, and `lang_format`/`lang_parse` tests. The README says that
+     module. Hosts that call it: the review pages' `web/js/lang.js`, at import,
+     which the dashboard, language and markdown pages load; the browser
+     fixture; and the `lang_format`/`lang_parse` tests. A host that sets its
+     own directory must not also load that wrapper, which would throw. The README says that
      two editors sharing the adapter share one data directory, and how an npm
      consumer generates and serves it. A per-instance adapter belongs to the
      language-service interface, later.
    - `gen.py` stops copying code and keeps writing data, and `test_gen_blobs`'
      vendor test goes with it. `serve.sh` stops requiring `web/vendor/`. The
      allow-list serves `lang-js/src/`; the browser suite's two assertions on
-     URLs ending in `/lang.js`, the fetch-fixture mapping and the markdown
-     page's dynamic import change in the same step. CI gains `lang-js`.
+     URLs ending in `/lang.js` change in the same step (the markdown page's
+     import changes in step 5). There is no fetch-fixture mapping to change:
+     the browser suite serves the real `web/data/`. CI gains `lang-js`.
 5. **The markdown editor moves out to `markdown-js/`,** with `table.test.js`.
    It imports the editor and the language adapter by package name
    (`@dbalmain/vici-editor`, `@dbalmain/vici-lang`), not by relative sibling
@@ -349,3 +352,13 @@ step 9 needs step 7.
   tag, so it is exercised long before.
 - **Size.** If the corpus passes about 50 MB compressed, revisit a separate repo
   for it.
+
+## Left for after the move
+
+- **Types for `lang-js` and `markdown-js`.** Neither ships declarations, so a
+  strict TypeScript host gets `TS7016` on import. The core and the editor do,
+  and check them against their runtime exports; the same check should come
+  with these. Not done in the move because the adapter's surface is still
+  changing (the language-service interface replaces part of it).
+- **The Rust parity tests `require()` the formatter**, which is now an ES
+  module. Node 24 allows that (`require(esm)`); they could import it instead.

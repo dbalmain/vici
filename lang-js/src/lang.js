@@ -1,10 +1,10 @@
 // The browser adapter: the language registry, and how to parse, format and
-// highlight each language from the generated data directory.
+// highlight each language from the generated data directory (see
+// `setDataUrl`).
 //
 // Everything here is lazy and cached. A page load costs one `languages.json`
-// (a few KB); a parse table is fetched only when something first needs a parse,
-// which -- because the left pane holds our formatter's output, pre-computed by
-// `gen.py` -- means only on the first `:w`.
+// (a few KB); a parse table is fetched only when something first needs a
+// parse, which on a page that shows text it has not yet edited may be never.
 //
 // That ordering is the point. The blobs run from 6 KB (json) to 7.1 MB
 // (kotlin), and a page that fetched one eagerly would pay for a parser most
@@ -30,10 +30,25 @@ let DATA = null;
  * (after normalising, and with a trailing slash added) is accepted, and a
  * different one throws. `resetAssets()` clears the caches, not this.
  *
+ * The URL must be a directory: no query or fragment, which every asset URL
+ * resolved against it would drop, and a hierarchical scheme.
+ *
  * @param {string | URL} url absolute, or relative to the page in a browser
  */
 export function setDataUrl(url) {
-  const next = new URL(String(url), globalThis.location?.href);
+  if (!(url instanceof URL) && (typeof url !== "string" || url === "")) {
+    throw new TypeError(`setDataUrl: expected a URL or a non-empty string, not ${String(url)}`);
+  }
+  let next;
+  try {
+    next = new URL(url, globalThis.location?.href);
+  } catch {
+    throw new TypeError(`setDataUrl: ${String(url)} is not absolute, and there is no page to resolve it against`);
+  }
+  if (next.search !== "" || next.hash !== "") {
+    throw new TypeError(`setDataUrl: ${next.href} has a query or fragment, which the asset URLs would drop`);
+  }
+  if (!next.pathname.startsWith("/")) throw new TypeError(`setDataUrl: ${next.href} is not a directory URL`);
   if (!next.pathname.endsWith("/")) next.pathname += "/";
   if (DATA === null) {
     DATA = next;

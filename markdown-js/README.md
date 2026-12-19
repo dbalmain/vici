@@ -43,7 +43,10 @@ nothing; each `new MarkdownEditor` is one editor.
 
 Give the host element the `md` class: `markdown.css` scopes its surface rules
 to `.md` (`.md .vici-code` wraps long lines, `.md .vici-view` sets the measure
-and padding) and styles the rendered blocks through `.md-*` classes. Colours
+and padding) and styles the rendered blocks through `.md-*` classes. Links in
+rendered blocks take `--editor-accent`. Code in a fence is highlighted like
+the editor's own, except that `variable`, `parameter` and `property` are never
+painted there, whatever their `--editor-hl-*` variables say. Colours
 and fonts come from the editor's `--editor-*` variables, with the fallbacks
 `editor.css` uses; rendered prose uses `--editor-prose-font-family`.
 

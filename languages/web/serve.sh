@@ -9,8 +9,8 @@
 # root works too, but serves the whole checkout.
 #
 # It serves the repo root rather than `web/` because the pages import the
-# editor package from `editor-js/src/`, and vici from `js/src/` through an
-# import map; a server rooted at `web/` could not reach either.
+# packages at the root (`js/`, `editor-js/`, `lang-js/`, `markdown-js/`)
+# through an import map; a server rooted at `web/` could reach none of them.
 # `serve.py` answers only the prefixes in `serve-allow.txt`, so `.git/`,
 # `.ai/` and the rest of the checkout stay unserved.
 set -e

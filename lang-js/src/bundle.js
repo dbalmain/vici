@@ -4,7 +4,7 @@
 // never `.length`, which counts UTF-16 code units and would put an astral
 // character at two columns here and one in Rust.
 
-class Refusal extends Error {}
+import { Refusal } from "./refusal.js";
 
 function validateTree(root, bytes) {
   validateNode(root, bytes);

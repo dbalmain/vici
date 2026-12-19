@@ -32,8 +32,18 @@ cd "$project"
 printf '{ "name": "pack-check", "private": true, "type": "module" }\n' > package.json
 npm install --silent --no-audit --no-fund "$out"/*.tgz
 
+# Every export each package declares, from the installed copy: a subpath the
+# tarball does not carry, or one whose imports only resolve in the checkout,
+# fails here.
 for dir in $packages; do
-  name=$(node -p "require('$root/$dir/package.json').name")
-  node --input-type=module -e "await import('$name')"
-  echo "ok  $name"
+  node --input-type=module -e "
+    const manifest = (await import('$root/$dir/package.json', { with: { type: 'json' } })).default;
+    for (const key of Object.keys(manifest.exports)) {
+      const spec = manifest.name + key.slice(1);
+      if (key.endsWith('.css')) (await import('node:fs')).accessSync(new URL(import.meta.resolve(spec)));
+      else if (key.endsWith('.json')) await import(spec, { with: { type: 'json' } });
+      else await import(spec);
+    }
+    console.log('ok  ' + manifest.name + ' (' + Object.keys(manifest.exports).length + ' exports)');
+  "
 done

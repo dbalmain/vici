@@ -13,7 +13,10 @@
 // apps, which run in a browser and hold their source in a buffer. Neither
 // should own the serialiser the other depends on.
 
-import { parse, visibleChildren } from "./ts_lr.mjs";
+import { parse, visibleChildren, Unsupported } from "./ts_lr.mjs";
+
+/** Thrown when a parse table uses a feature this parser does not implement. */
+export { Unsupported };
 
 // `ignoreBOM` keeps a leading U+FEFF that Python's `bytes.decode("utf-8")` also
 // keeps; stripping it desyncs `source` from the byte offsets every node in the

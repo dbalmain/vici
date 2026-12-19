@@ -22,8 +22,9 @@ pnpm install                     # at the repo root: the editor and vici
 ```
 
 `serve.sh` serves the repository root, not `web/`, because the pages import
-the root's `editor-js/src/index.js` and `lang-js/src/lang.js`, and map
-`@dbalmain/vici` to the root's `js/src/index.js`. So every page URL has a `/languages/web/` prefix:
+packages at the root (`editor-js/src/`, `lang-js/src/`, `markdown-js/src/`)
+and map `@dbalmain/vici` and the other package names to them with an import
+map. So every page URL has a `/languages/web/` prefix:
 `http://localhost:8017/languages/web/markdown.html`. It answers
 only the path prefixes listed in `web/serve-allow.txt` (`web/serve.py` is the
 server), so `.git/` and the rest of the checkout are not served; a page that

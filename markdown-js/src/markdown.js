@@ -285,8 +285,11 @@ function editRegion(old, now) {
 }
 
 /**
- * Scopes that get no colour in app.css. Wrapping them would only add DOM
- * nodes (31% of spans on a Python-heavy page; Neon paint review P2.2).
+ * Scopes left unwrapped in fences: `editor.css` paints them `currentcolor`
+ * unless a host sets their `--editor-hl-*` variables, and wrapping them would
+ * add DOM nodes (31% of spans on a Python-heavy page; Neon paint review P2.2).
+ * So in a fence they stay unpainted even when a host does set them; the README
+ * says so.
  */
 const UNPAINTED = new Set(["variable", "parameter", "property"]);
 
