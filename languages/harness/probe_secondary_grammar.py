@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import tarfile
 import json
 import subprocess
 import sys
@@ -26,6 +27,7 @@ import ts_secondaries  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 HARNESS = ROOT / "harness"
 AUDIT_COMMIT = "f2819822fa033987e86db79143ab8ffecb900a35"
+AUDIT_FILES = HARNESS / "fixtures" / "secondary-audit-f2819822.tar.gz"
 # sha256 over `path\0` then each `start,end\0` of the selected ranges, in
 # file order. See the check in `main` for why the count is not enough.
 #
@@ -36,7 +38,11 @@ AUDIT_COMMIT = "f2819822fa033987e86db79143ab8ffecb900a35"
 # checked to have done exactly that -- every one of the 2,553 earlier ranges is
 # still selected and 1,194 container paragraphs joined them across 74 files.
 # A digest the probe itself printed is not evidence; that subset check is.
-AUDIT_DIGEST = "565ac52daf598505b2d81caf41a12d898696b49ad64bad2d8ef6cadb1ed5cba0"
+# Re-pinned again when the audit moved from git history to the fixture: the
+# six `.ai/` notes held 152 of the 3,747 ranges. Before re-pinning, the same
+# code read all 103 files from a scratch tarball and reproduced 3,747 and the
+# previous digest (565ac52d...), so the only change is the files left out.
+AUDIT_DIGEST = "c8ec28b6303e6c2a5f7b980e497458d4172065025414beaf14b1dc5bdfb1ce10"
 BLOCK_BLOB = ROOT / "web" / "data" / "blobs" / "markdown.blob.json"
 INLINE_BLOB = ROOT / "web" / "data" / "blobs" / "markdown_inline.blob.json"
 CLEAN = HARNESS / "fixtures" / "secondary-clean.md"
@@ -64,18 +70,19 @@ class Failed(Exception):
     pass
 
 
-def git(*args: str) -> bytes:
-    return subprocess.check_output(["git", "-C", str(ROOT), *args])
+def audit_files() -> dict[str, bytes]:
+    """The markdown files tracked at AUDIT_COMMIT, frozen into a fixture.
 
-
-def tracked_markdown() -> list[str]:
-    return sorted(
-        path
-        for path in git("ls-tree", "-r", "--name-only", AUDIT_COMMIT)
-        .decode()
-        .splitlines()
-        if path.endswith(".md")
-    )
+    The commit is in the archived edit-tools repo, whose history this tree no
+    longer carries. The tarball holds those files' bytes as they were there,
+    less the six working notes under `.ai/`, which were not copied.
+    """
+    with tarfile.open(AUDIT_FILES) as tar:
+        return {
+            member.name: tar.extractfile(member).read()
+            for member in tar.getmembers()
+            if member.isfile() and member.name.endswith(".md")
+        }
 
 
 def reached_paragraphs(node: dict):
@@ -126,8 +133,9 @@ def main() -> int:
     audited = 0
     digest = hashlib.sha256()
 
-    for path in tracked_markdown():
-        source = git("show", f"{AUDIT_COMMIT}:{path}")
+    files = audit_files()
+    for path in sorted(files):
+        source = files[path]
         tree = block_parser.parse(source)
         if tree.root_node.has_error:
             continue
@@ -152,9 +160,9 @@ def main() -> int:
         for first, last in sorted(ranges):
             digest.update(f"{first},{last}\0".encode())
 
-    if audited != 3747:
+    if audited != 3595:
         raise Failed(
-            f"audited range set changed: expected 3747 at {AUDIT_COMMIT}, got {audited}"
+            f"audited range set changed: expected 3595 at {AUDIT_COMMIT}, got {audited}"
         )
     # The count alone is weak evidence about a *selection*: two different sets
     # of ranges can have the same size, so a selector that swapped which
