@@ -661,8 +661,8 @@ function applyStep(surface, step) {
   if (step.changes.length === 0) return [];
   const at = step.cursor ?? step.changes[step.changes.length - 1].edit.startByte;
   surface.place(at, M.PAST_END);
-  if (step.anchor !== null) {
-    const clamped = M.clamp(surface.buffer, step.anchor, M.PAST_END);
+  if (step.selection !== null) {
+    const clamped = M.clamp(surface.buffer, step.selection.anchor, M.PAST_END);
     surface.anchor = clamped !== surface.cursor ? clamped : null;
   } else {
     surface.anchor = null;

@@ -189,9 +189,12 @@ test('groups record directed selection before and after', () => {
   document.endGroup(11, null, false);
 
   const undone = document.undo();
-  assert.deepEqual([undone.cursor, undone.anchor, undone.linewise], [6, 11, false]);
+  assert.deepEqual(
+    [undone.cursor, undone.selection],
+    [6, { anchor: 11, cursor: 6, linewise: false }],
+  );
   const redone = document.redo();
-  assert.deepEqual([redone.cursor, redone.anchor, redone.linewise], [11, null, false]);
+  assert.deepEqual([redone.cursor, redone.selection], [11, null]);
 });
 
 /**

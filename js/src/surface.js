@@ -259,6 +259,8 @@ export class Surface {
     this.sticky = 0;
     /** @type {number | null} The selection's other end; the caret is the end that moves. */
     this.anchor = null;
+    /** Whether the active selection is linewise (vi's `V`), so host transactions capture it too. */
+    this.linewise = false;
     /** @type {number[]} Places left by far moves and host jumps, oldest first. */
     this.jumps = [];
     /** An entry being visited, or `jumps.length` when the caret is at the present. */
@@ -397,6 +399,7 @@ export class Surface {
     this.cursor = 0;
     this.sticky = 0;
     this.anchor = null;
+    this.linewise = false;
     this.jumps = [];
     this.jumpAt = 0;
     return edit;
@@ -529,20 +532,18 @@ export class Surface {
    * Open an undo group, or nest inside the open one. Undo puts the caret and
    * any active selection anchor back when this is the outermost group.
    * @param {number} caret
-   * @param {boolean} [linewise]
    */
-  beginGroup(caret, linewise = false) {
-    this.doc.beginGroup(caret, this.anchor, linewise);
+  beginGroup(caret) {
+    this.doc.beginGroup(caret, this.anchor, this.linewise);
   }
 
   /**
    * Close the innermost undo group. Redo puts the caret and any active
    * selection anchor at this boundary when closing the outermost one.
    * @param {number} caret
-   * @param {boolean} [linewise]
    */
-  endGroup(caret, linewise = false) {
-    this.doc.endGroup(caret, this.anchor, linewise);
+  endGroup(caret) {
+    this.doc.endGroup(caret, this.anchor, this.linewise);
   }
 
   /**

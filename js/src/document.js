@@ -9,11 +9,16 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
 
 /** @typedef {import('./buffer.js').Change} Change */
 /** @typedef {import('./buffer.js').Edit} Edit */
-/** @typedef {{ changes: Change[], cursor: number | null, anchor: number | null, linewise: boolean }} Step */
+/**
+ * Directed selection captured alongside an undo checkpoint.
+ * @typedef {{ anchor: number, cursor: number, linewise: boolean }} Selection
+ */
+
+/** @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null }} Step */
 
 /**
- * Directed selection captured at one side of an undo group.
- * @typedef {{ cursor: number, anchor: number | null, linewise: boolean }} Checkpoint
+ * Caret and optional directed selection captured at one side of an undo group.
+ * @typedef {{ cursor: number, selection: Selection | null }} Checkpoint
  */
 
 /**
@@ -34,6 +39,13 @@ export class Document {
     this.open = [];
     /** @type {Checkpoint | null} Selection at the moment the outermost open group began. */
     this.openFrom = null;
+    /**
+     * Selection of an active nested group (e.g. a visual operator running
+     * inside a macro's outer group), promoted into `openFrom.selection` when
+     * the group records its first change.
+     * @type {{ depth: number, selection: Selection } | null}
+     */
+    this.nestedSelection = null;
     /** @type {number | null} */
     this.limit = null;
   }
@@ -70,6 +82,9 @@ export class Document {
   #record(change) {
     if (isNoop(change)) return;
     if (this.depth > 0) {
+      if (this.open.length === 0 && this.nestedSelection !== null && this.openFrom !== null) {
+        this.openFrom.selection = this.nestedSelection.selection;
+      }
       this.groups.length = this.at;
       this.open.push(change);
     } else {
@@ -88,9 +103,13 @@ export class Document {
    * @param {boolean} [linewise]
    */
   beginGroup(cursor, anchor = null, linewise = false) {
+    /** @type {Selection | null} */
+    const selection = cursor !== null && anchor !== null ? { anchor, cursor, linewise } : null;
     if (this.depth === 0) {
-      this.openFrom =
-        cursor === null ? null : { cursor, anchor, linewise: anchor !== null && linewise };
+      this.openFrom = cursor === null ? null : { cursor, selection };
+      this.nestedSelection = null;
+    } else if (selection !== null) {
+      this.nestedSelection = { depth: this.depth + 1, selection };
     }
     this.depth += 1;
   }
@@ -104,12 +123,17 @@ export class Document {
    */
   endGroup(cursor, anchor = null, linewise = false) {
     this.depth = Math.max(this.depth - 1, 0);
+    if (this.nestedSelection !== null && this.nestedSelection.depth > this.depth) {
+      this.nestedSelection = null;
+    }
     if (this.depth > 0) return;
+    this.nestedSelection = null;
     const before = this.openFrom;
     this.openFrom = null;
     if (this.open.length > 0) {
-      const after =
-        cursor === null ? null : { cursor, anchor, linewise: anchor !== null && linewise };
+      /** @type {Selection | null} */
+      const selection = cursor !== null && anchor !== null ? { anchor, cursor, linewise } : null;
+      const after = cursor === null ? null : { cursor, selection };
       this.#push({ changes: this.open, before, after });
       this.open = [];
     }
@@ -147,8 +171,7 @@ export class Document {
     return {
       changes,
       cursor: group.before?.cursor ?? null,
-      anchor: group.before?.anchor ?? null,
-      linewise: group.before?.linewise ?? false,
+      selection: group.before?.selection ?? null,
     };
   }
 
@@ -167,8 +190,7 @@ export class Document {
     return {
       changes: group.changes,
       cursor: group.after?.cursor ?? null,
-      anchor: group.after?.anchor ?? null,
-      linewise: group.after?.linewise ?? false,
+      selection: group.after?.selection ?? null,
     };
   }
 
@@ -201,4 +223,4 @@ export class Document {
 }
 
 /** @type {Step} */
-const EMPTY_STEP = { changes: [], cursor: null, anchor: null, linewise: false };
+const EMPTY_STEP = { changes: [], cursor: null, selection: null };

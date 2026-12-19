@@ -519,6 +519,7 @@ export class Vi {
   #setMode(mode, effects) {
     if (this.mode === mode) return;
     this.mode = mode;
+    this.#surface.linewise = mode === C.VISUAL_LINE;
     this.#surface.cursor = M.clamp(this.buffer, this.#surface.cursor, this.#bound());
     effects.push({ type: 'mode', mode });
   }
@@ -582,10 +583,10 @@ export class Vi {
    * @returns {Effect[]}
    */
   #run(command, count) {
-    this.#surface.beginGroup(this.#surface.cursor, this.mode === C.VISUAL_LINE);
+    this.#surface.beginGroup(this.#surface.cursor);
     const effects = this.#dispatch(command, count);
     this.#rememberChange(effects);
-    this.#surface.endGroup(this.#surface.cursor, this.mode === C.VISUAL_LINE);
+    this.#surface.endGroup(this.#surface.cursor);
     return effects;
   }
 
@@ -1114,10 +1115,10 @@ export class Vi {
       effects.push({ type: 'edit', edit: change.edit });
     }
     this.#place(step.cursor ?? step.changes[step.changes.length - 1].edit.startByte);
-    if (step.anchor !== null) {
-      const cursor = this.#surface.cursor;
-      const anchor = M.clamp(this.buffer, step.anchor, M.ON_CHAR);
-      const kind = step.linewise ? C.VISUAL_LINE : C.VISUAL;
+    if (step.selection !== null) {
+      const anchor = M.clamp(this.buffer, step.selection.anchor, M.ON_CHAR);
+      const cursor = M.clamp(this.buffer, step.selection.cursor, M.ON_CHAR);
+      const kind = step.selection.linewise ? C.VISUAL_LINE : C.VISUAL;
       const selection = this.#visualRange(anchor, cursor, kind);
       this.lastVisual = { anchor, cursor, kind };
       this.#setMark('<', selection[0]);
@@ -1279,6 +1280,7 @@ export class Vi {
         this.#edit(start, end, '', effects);
         this.#surface.cursor = start;
         this.#surface.anchor = null;
+        this.#surface.linewise = false;
         this.#openInsertGroup();
         this.#setMode(C.INSERT, effects);
         this.#openSession(1, false, null);

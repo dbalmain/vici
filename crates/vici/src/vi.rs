@@ -414,6 +414,7 @@ impl<'a> Cx<'a> {
     fn set_mode(&mut self, mode: Mode, effects: &mut Vec<Effect>) {
         if self.vi.mode != mode {
             self.vi.mode = mode;
+            self.surface.linewise = mode == Mode::Visual(VisualKind::Line);
             self.surface.cursor = motion::clamp(self.buffer(), self.surface.cursor, self.bound());
             effects.push(Effect::ModeChanged(mode));
         }
@@ -483,14 +484,10 @@ impl<'a> Cx<'a> {
     /// session opened, which is what makes undoing an `o` land where you pressed
     /// it. An empty group is never pushed, so non-editing commands cost nothing.
     fn run(&mut self, command: Command, count: Option<usize>) -> Vec<Effect> {
-        let before_linewise = self.vi.mode == Mode::Visual(VisualKind::Line);
-        self.surface
-            .begin_group_linewise(self.surface.cursor, before_linewise);
+        self.surface.begin_group(self.surface.cursor);
         let effects = self.dispatch(command, count);
         self.remember_change(&effects);
-        let after_linewise = self.vi.mode == Mode::Visual(VisualKind::Line);
-        self.surface
-            .end_group_linewise(self.surface.cursor, after_linewise);
+        self.surface.end_group(self.surface.cursor);
         effects
     }
 
@@ -1135,10 +1132,10 @@ impl<'a> Cx<'a> {
             .cursor
             .unwrap_or_else(|| step.changes[step.changes.len() - 1].edit.start_byte);
         self.place_cursor(at);
-        if let Some(anchor) = step.anchor {
-            let cursor = self.surface.cursor;
-            let anchor = motion::clamp(self.buffer(), anchor, Bound::OnChar);
-            let kind = if step.linewise {
+        if let Some(sel) = step.selection {
+            let anchor = motion::clamp(self.buffer(), sel.anchor, Bound::OnChar);
+            let cursor = motion::clamp(self.buffer(), sel.cursor, Bound::OnChar);
+            let kind = if sel.linewise {
                 VisualKind::Line
             } else {
                 VisualKind::Char
@@ -1356,6 +1353,7 @@ impl<'a> Cx<'a> {
                 self.edit(range, "", effects);
                 self.surface.cursor = start;
                 self.surface.anchor = None;
+                self.surface.linewise = false;
                 self.open_insert_group();
                 self.set_mode(Mode::Insert, effects);
                 self.open_session(1, false, None);

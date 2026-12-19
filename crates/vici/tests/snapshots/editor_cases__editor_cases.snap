@@ -9025,3 +9025,123 @@ effects:
   edit 0..0 -> 6; (0,0)..(0,0) -> (1,0)
   edit 1..1 -> 9; (0,1)..(0,1) -> (1,2)
   mode Visual(Char)
+
+== visual-line-host-edit-undo-preserves-linewise-gv ==
+text: "abcdef\nghijkl\nmnopqr"
+cursor: 7 @ 1:0
+mode: Visual(Line); selection: 0..14
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:13, [:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Line)
+
+== visual-line-host-edit-undo-restores-end-mark ==
+text: "abcdef\nghijkl\nmnopqr"
+cursor: 7 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:13, [:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== macro-visual-undo-gv-reselects-deleted-range ==
+text: "abcdef"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
+register: char "ab"
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:1, [:0, ]:1]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  recording @a
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  recorded @a
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+
+== macro-visual-offset-undo-keeps-outer-caret-and-marks ==
+text: "abcdef"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "bc"
+history: undo=0 redo=1
+jumps: []
+marks: [<:1, >:2, [:1, ]:2]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  recording @a
+  mode Visual(Char)
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Normal
+  recorded @a
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Visual(Char)
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Normal
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+
+== macro-visual-offset-undo-gv-reselects-range ==
+text: "adef"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char "bc"
+history: undo=1 redo=0
+jumps: []
+marks: [<:1, >:1, [:1, ]:0]
+pending: ""; last-change: "gvd"; recording: -
+effects:
+  recording @a
+  mode Visual(Char)
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Normal
+  recorded @a
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Visual(Char)
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Normal
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Visual(Char)
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Normal
+
+== macro-visual-line-undo-gv ==
+text: "abcdef\nghijkl\nmnopqr"
+cursor: 7 @ 1:0
+mode: Visual(Line); selection: 0..14
+register: line "abcdef\nghijkl\n"
+history: undo=0 redo=1
+jumps: [0]
+marks: [<:0, >:13, [:0, ]:13]
+pending: ""; last-change: "Vjd"; recording: -
+effects:
+  recording @a
+  mode Visual(Line)
+  edit 0..14 -> 0; (0,0)..(2,0) -> (0,0)
+  mode Normal
+  recorded @a
+  edit 0..0 -> 14; (0,0)..(0,0) -> (2,0)
+  mode Visual(Line)
+  edit 0..14 -> 0; (0,0)..(2,0) -> (0,0)
+  mode Normal
+  edit 0..0 -> 14; (0,0)..(0,0) -> (2,0)
+  mode Visual(Line)

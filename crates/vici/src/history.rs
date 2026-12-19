@@ -29,14 +29,21 @@ impl Step {
     }
 }
 
+/// Directed selection captured alongside an undo checkpoint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Selection {
+    pub anchor: usize,
+    pub cursor: usize,
+    pub linewise: bool,
+}
+
 /// Internal undo/redo result carrying the selection checkpoint alongside
 /// [`Step`]'s public fields, so [`Step`] keeps its two-field shape.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct HistoryStep {
     pub changes: Vec<Change>,
     pub cursor: Option<usize>,
-    pub anchor: Option<usize>,
-    pub linewise: bool,
+    pub selection: Option<Selection>,
 }
 
 impl HistoryStep {
@@ -54,12 +61,11 @@ impl HistoryStep {
     }
 }
 
-/// Directed selection captured at one side of an undo group.
+/// Caret and optional directed selection captured at one side of an undo group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Checkpoint {
     cursor: usize,
-    anchor: Option<usize>,
-    linewise: bool,
+    selection: Option<Selection>,
 }
 
 /// One undo step: the changes it applied, bracketed by the selection on either side.
@@ -87,6 +93,10 @@ pub struct LinearHistory {
     open: Vec<Change>,
     /// Selection at the moment the outermost open group began.
     open_from: Option<Checkpoint>,
+    /// Selection of an active nested group (e.g. a visual operator running
+    /// inside a macro's outer group), promoted into `open_from.selection` when
+    /// the group records its first change.
+    nested_selection: Option<(usize, Selection)>,
     limit: Option<usize>,
 }
 
@@ -126,6 +136,12 @@ impl LinearHistory {
             return;
         }
         if self.depth > 0 {
+            if self.open.is_empty()
+                && let Some((_, selection)) = self.nested_selection
+                && let Some(open_from) = &mut self.open_from
+            {
+                open_from.selection = Some(selection);
+            }
             self.groups.truncate(self.cursor);
             self.open.push(change.clone());
         } else {
@@ -161,12 +177,16 @@ impl LinearHistory {
         anchor: Option<usize>,
         linewise: bool,
     ) {
+        let selection = cursor.zip(anchor).map(|(cursor, anchor)| Selection {
+            anchor,
+            cursor,
+            linewise,
+        });
         if self.depth == 0 {
-            self.open_from = cursor.map(|cursor| Checkpoint {
-                cursor,
-                anchor,
-                linewise: anchor.is_some() && linewise,
-            });
+            self.open_from = cursor.map(|cursor| Checkpoint { cursor, selection });
+            self.nested_selection = None;
+        } else if let Some(selection) = selection {
+            self.nested_selection = Some((self.depth + 1, selection));
         }
         self.depth += 1;
     }
@@ -186,16 +206,26 @@ impl LinearHistory {
         linewise: bool,
     ) {
         self.depth = self.depth.saturating_sub(1);
+        if self
+            .nested_selection
+            .is_some_and(|(saved_depth, _)| saved_depth > self.depth)
+        {
+            self.nested_selection = None;
+        }
         if self.depth > 0 {
             return;
         }
+        self.nested_selection = None;
         let before = self.open_from.take();
         if !self.open.is_empty() {
             let changes = core::mem::take(&mut self.open);
             let after = cursor.map(|cursor| Checkpoint {
                 cursor,
-                anchor,
-                linewise: anchor.is_some() && linewise,
+                selection: anchor.map(|anchor| Selection {
+                    anchor,
+                    cursor,
+                    linewise,
+                }),
             });
             self.push_group(Group {
                 changes,
@@ -249,8 +279,7 @@ impl LinearHistory {
             // inv(c2), inv(c1).
             changes: group.changes.iter().rev().map(Change::inverted).collect(),
             cursor: group.before.map(|checkpoint| checkpoint.cursor),
-            anchor: group.before.and_then(|checkpoint| checkpoint.anchor),
-            linewise: group.before.is_some_and(|checkpoint| checkpoint.linewise),
+            selection: group.before.and_then(|checkpoint| checkpoint.selection),
         }
     }
 
@@ -266,8 +295,7 @@ impl LinearHistory {
         let step = HistoryStep {
             changes: group.changes.clone(),
             cursor: group.after.map(|checkpoint| checkpoint.cursor),
-            anchor: group.after.and_then(|checkpoint| checkpoint.anchor),
-            linewise: group.after.is_some_and(|checkpoint| checkpoint.linewise),
+            selection: group.after.and_then(|checkpoint| checkpoint.selection),
         };
         self.cursor += 1;
         step
@@ -347,13 +375,13 @@ mod tests {
 
         let undone = document.undo_step();
         assert_eq!(
-            (undone.cursor, undone.anchor, undone.linewise),
-            (Some(6), Some(11), false)
+            (
+                undone.cursor,
+                undone.selection.map(|s| (s.anchor, s.cursor, s.linewise))
+            ),
+            (Some(6), Some((11, 6, false)))
         );
         let redone = document.redo_step();
-        assert_eq!(
-            (redone.cursor, redone.anchor, redone.linewise),
-            (Some(11), None, false)
-        );
+        assert_eq!((redone.cursor, redone.selection), (Some(11), None));
     }
 }

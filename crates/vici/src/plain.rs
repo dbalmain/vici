@@ -610,8 +610,8 @@ fn apply_step(surface: &mut Surface, step: HistoryStep) -> Vec<Effect> {
         .unwrap_or_else(|| step.changes[step.changes.len() - 1].edit.start_byte);
     surface.place(at, Bound::PastEnd);
     surface.anchor = step
-        .anchor
-        .map(|a| motion::clamp(surface.buffer(), a, Bound::PastEnd))
+        .selection
+        .map(|sel| motion::clamp(surface.buffer(), sel.anchor, Bound::PastEnd))
         .filter(|&a| a != surface.cursor);
     step.changes
         .into_iter()

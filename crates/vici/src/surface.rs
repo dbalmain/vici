@@ -145,6 +145,9 @@ pub struct Surface {
     /// The selection's other end, when there is one; the caret is the end
     /// that moves.
     pub(crate) anchor: Option<usize>,
+    /// Whether the active selection is linewise (vi's `V`), so undo groups
+    /// opened by host transactions capture the visual kind too.
+    pub(crate) linewise: bool,
     /// Places left by far moves and host jumps, oldest first.
     jumps: Vec<usize>,
     /// An entry being visited, or `jumps.len()` when the caret is at the present.
@@ -161,6 +164,7 @@ impl Surface {
             cursor: 0,
             sticky: 0,
             anchor: None,
+            linewise: false,
             jumps: Vec::new(),
             jump_at: 0,
         }
@@ -341,6 +345,7 @@ impl Surface {
         self.cursor = 0;
         self.sticky = 0;
         self.anchor = None;
+        self.linewise = false;
         self.jumps.clear();
         self.jump_at = 0;
         edit
@@ -457,28 +462,18 @@ impl Surface {
     /// Open an undo group, or nest inside the open one. Undo puts the caret
     /// and any active selection anchor back when this is the outermost group.
     pub fn begin_group(&mut self, caret: usize) {
-        self.begin_group_linewise(caret, false);
-    }
-
-    /// Close the innermost undo group. Redo puts the caret and any active
-    /// selection anchor at this boundary when closing the outermost one.
-    pub fn end_group(&mut self, caret: usize) {
-        self.end_group_linewise(caret, false);
-    }
-
-    /// Like [`Self::begin_group`], recording whether an active selection is
-    /// linewise (used by vi's `V`).
-    pub(crate) fn begin_group_linewise(&mut self, caret: usize, linewise: bool) {
         let anchor = self.anchor;
+        let linewise = self.linewise;
         self.doc
             .history_mut()
             .begin_group_selection(Some(caret), anchor, linewise);
     }
 
-    /// Like [`Self::end_group`], recording whether an active selection is
-    /// linewise.
-    pub(crate) fn end_group_linewise(&mut self, caret: usize, linewise: bool) {
+    /// Close the innermost undo group. Redo puts the caret and any active
+    /// selection anchor at this boundary when closing the outermost one.
+    pub fn end_group(&mut self, caret: usize) {
         let anchor = self.anchor;
+        let linewise = self.linewise;
         self.doc
             .history_mut()
             .end_group_selection(Some(caret), anchor, linewise);
