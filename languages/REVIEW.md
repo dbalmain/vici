@@ -472,7 +472,7 @@ findings). Each should name the guard that will eventually retire it.
 ### 2026-09-11 — rustfmt churn rides along with every Rust slice
 
 - **What:** the `source_partitions` slice carried ~14 pure-`cargo fmt` hunks in
-  `rust/src/eval.rs`, tripling its reviewable surface, and left `align.rs` still
+  `crates/vici-lang/src/eval.rs`, tripling its reviewable surface, and left `align.rs` still
   drifting — so the repo is now formatted inconsistently.
 - **Why missed:** no earlier review looked, because `cargo fmt` is in neither
   `build.sh` nor `test.sh` and nothing declares whether the repo uses it. An

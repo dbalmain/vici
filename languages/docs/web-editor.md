@@ -160,8 +160,8 @@ run, on real files rather than the ~600-byte corpus ones:
 | `harness/ts_lr.mjs` | javascript | 90,882 | 5 ms | 61 ms | 1.45 MB/s |
 | `runtime-js/bundle.js` | javascript | 59,842 | 5 ms | 61 ms | 0.96 MB/s |
 | `harness/ts_transcode.py` | python | 45,733 | 6 ms | 55 ms | 0.81 MB/s |
-| `rust/src/eval.rs` | rust | 116,908 | 16 ms | 111 ms | 1.03 MB/s |
-| `rust/src/pkg.rs` | rust | 40,828 | 12 ms | 39 ms | 1.03 MB/s |
+| `crates/vici-lang/src/eval.rs` | rust | 116,908 | 16 ms | 111 ms | 1.03 MB/s |
+| `crates/vici-lang/src/pkg.rs` | rust | 40,828 | 12 ms | 39 ms | 1.03 MB/s |
 | `docs/parse-all-languages.md` | markdown | 41,459 | 4 ms | 81 ms | 0.50 MB/s |
 
 Roughly **1 MB/s**, and flat across languages within a factor of three. Two

@@ -175,10 +175,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn repo_root() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .expect("rust/ has a parent")
-            .to_path_buf()
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../languages")
     }
 
     /// The clean/dirty invariant is enforced, not merely documented.

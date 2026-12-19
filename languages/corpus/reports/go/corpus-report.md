@@ -244,7 +244,7 @@ paths is empty:
 $ git diff --stat main...HEAD -- . ':(exclude)corpus' ':(exclude)harness/languages'
 ```
 
-No `rust/`, no `runtime-js/`, no `packages/`, no shared harness script. The
+No `crates/vici-lang/`, no `runtime-js/`, no `packages/`, no shared harness script. The
 grammar pin is in the manifest; it is not in anyone's inline `dependencies`
 block.
 

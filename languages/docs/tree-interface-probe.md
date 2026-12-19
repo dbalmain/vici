@@ -44,7 +44,7 @@ shipped binaries. Recorded under the named cases below.
 
 ## What the runtime required that the tree format does not say
 
-`rust/src/tree.rs` is 36 lines and honest as far as it goes: a node is
+`crates/vici-lang/src/tree.rs` is 36 lines and honest as far as it goes: a node is
 `{type, start, end, field?, text?, children?}`. Everything below was discovered
 by reading the evaluator, the package, and `gen_trees.py`, then confirmed by the
 probe. A parser author working from the tree shape alone would not have it.
@@ -146,7 +146,7 @@ Uncovered bytes are simply not tokens.
 > header was the right home.
 
 The opcode walks `field == "left"` to build the spine, then consumes `f:left`,
-`f:operator`, `f:right`. Those strings live in `rust/src/eval.rs` and
+`f:operator`, `f:right`. Those strings live in `crates/vici-lang/src/eval.rs` and
 `runtime-js/bundle.js`. They are not package data. A well-named left-nested
 `aaa + bbb + ccc` formats, both runtimes, flat at 80 and broken at 4. The same
 tree with the fields renamed `lhs`/`rhs`/`op` is refused: `rule for \`sum\`

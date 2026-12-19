@@ -10,7 +10,7 @@ const { execFileSync } = require("node:child_process");
 const { highlight, loadPackage, Refusal } = require("./highlight.js");
 
 const root = path.join(__dirname, "..");
-const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(root, "rust", "target"), "release", "hl-rust");
+const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(root, "..", "target"), "release-lang", "hl-rust");
 
 const pythonPackage = JSON.parse(
   fs.readFileSync(path.join(root, "packages", "python.highlight.json"), "utf8"),

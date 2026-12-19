@@ -120,7 +120,7 @@ constructs you chose to refuse and why.
 
 ## Changing the runtime
 
-You may edit `rust/` and `runtime-js/`. Try hard not to: the runtime is shared
+You may edit `crates/vici-lang/` and `runtime-js/`. Try hard not to: the runtime is shared
 by every language, every byte counts against a 25 KiB budget, and other agents
 are working in parallel worktrees.
 

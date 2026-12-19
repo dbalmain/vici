@@ -80,7 +80,7 @@ A node is:
 ```
 
 `source_file` is harness-only; the runtimes ignore it. Unknown keys are ignored
-by both runtimes — `rust/src/tree.rs` deserialises without
+by both runtimes — `crates/vici-lang/src/tree.rs` deserialises without
 `deny_unknown_fields`, and the JS loader reads named properties — which is what
 lets `corpus/trees-edited/` carry `edit`, `problems`, `oracle` and `missing`
 without any consumer changing.

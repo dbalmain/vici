@@ -1321,7 +1321,7 @@ test("both runtimes refuse the same corrupt verbatim tree", () => {
   fs.mkdirSync(pkgDir);
   fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
   fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
-  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
+  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "..", "target"), "release-lang", "docfmt");
   const result = spawnSync(rust, [treePath, "80"], {
     env: { ...process.env, FMT_PACKAGES: pkgDir },
     encoding: "utf8",
@@ -2327,7 +2327,7 @@ test("both runtimes agree on blank_owner's partial-line and whitespace-only blan
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const pkgDir = path.join(dir, "packages");
   fs.mkdirSync(pkgDir);
-  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
+  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "..", "target"), "release-lang", "docfmt");
   for (const name of Object.keys(spentCases)) {
     const { source, root, pkg } = spentCase(name);
     fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
@@ -2562,7 +2562,7 @@ test("both runtimes refuse the same corrupt source partition", () => {
   fs.mkdirSync(pkgDir);
   fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
   fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
-  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
+  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "..", "target"), "release-lang", "docfmt");
   const result = spawnSync(rust, [treePath, "80"], {
     env: { ...process.env, FMT_PACKAGES: pkgDir },
     encoding: "utf8",

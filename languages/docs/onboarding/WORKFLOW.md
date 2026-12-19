@@ -310,7 +310,7 @@ user-declared custom operators. It deserves the most mature template.
 
 ## Runtime changes
 
-Dave's decision: builders may edit `rust/` and `runtime-js/` freely. The
+Dave's decision: builders may edit `crates/vici-lang/` and `runtime-js/` freely. The
 reviewer judges **after the fact** whether the change was warranted, pushes back
 if not, and may recommend freezing the runtime from that point on.
 

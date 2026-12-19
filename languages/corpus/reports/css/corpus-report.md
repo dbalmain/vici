@@ -351,7 +351,7 @@ written. No harness script was edited.
 $ git diff --stat main -- . ':(exclude)corpus' ':(exclude)harness/languages'
 ```
 
-Empty. No `rust/`, no `runtime-js/`, no shared harness script. The grammar
+Empty. No `crates/vici-lang/`, no `runtime-js/`, no shared harness script. The grammar
 pin is in the manifest; it is not in anyone's inline `dependencies` block.
 
 ## Template delta

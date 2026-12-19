@@ -38,7 +38,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
 FMT_JS = ROOT / "fmt-js"
 FMT_RUST = ROOT / "fmt-rust"
 
@@ -269,7 +269,7 @@ def main() -> int:
         if not exe.exists():
             print(f"missing {exe}; run ./build.sh", file=sys.stderr)
             return 1
-    rust_bin = RUST_TARGET / "release" / "docfmt"
+    rust_bin = RUST_TARGET / "release-lang" / "docfmt"
     if not rust_bin.exists():
         print(f"missing {rust_bin}; run ./build.sh", file=sys.stderr)
         return 1

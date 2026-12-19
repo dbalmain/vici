@@ -163,7 +163,7 @@ paths. JSON does not need them.
 
 Lezer paths are parent chains because Lezer trees often do not carry
 tree-sitter-style field names. Ours do (`field` is on the node in
-`rust/src/tree.rs`). The same distinctions collapse to
+`crates/vici-lang/src/tree.rs`). The same distinctions collapse to
 `(parent.type, node.field, node.type)` plus, for `obj.method()`, the parent
 node's own field.
 
@@ -248,7 +248,7 @@ A capture table in the tree-sitter sense is a query file. We do not need one.
 Type-only dispatch, the formatter's bet, is not enough. Parent type plus field
 is.
 
-The formatter dispatches on `node.type` alone (`rust/src/eval.rs` `Fmt::node`,
+The formatter dispatches on `node.type` alone (`crates/vici-lang/src/eval.rs` `Fmt::node`,
 `self.pkg.rules.get(&node.kind)`). Selectors (`f:name`, `t:identifier`, `named`,
 `*`) pick _children_. They do not change which rule runs. `DESIGN.md` names this
 as a limit: "Context-dependent rules. Dispatch is on node type alone."
@@ -386,7 +386,7 @@ partition invariant. A well-argued absence is the result.**
 The formatter refuses a tree containing an `ERROR` node. `harness/gen_trees.py`
 will not even emit one. `tree-interface-probe.md`: an extra child the rule does
 not mention — whitespace, a wrapper, an `ERROR` — is a refusal, not a skip.
-`rust/src/eval.rs` is the same sentence in code: unknown type refuses,
+`crates/vici-lang/src/eval.rs` is the same sentence in code: unknown type refuses,
 unconsumed child refuses.
 
 A highlighter must colour the buffer anyway. Nothing in the current design says
@@ -1391,7 +1391,7 @@ Pilot only. JSON and Python, already merged. No roster language. No parser.
 ### PR 1 — `et-highlight/1` loader
 
 - **Title:** load `et-highlight/1`, refuse everything else
-- **Affects:** `rust/src/hl_pkg.rs` (new), `rust/src/pkg.rs` only if
+- **Affects:** `crates/vici-lang/src/hl_pkg.rs` (new), `crates/vici-lang/src/pkg.rs` only if
   format-string helpers are worth sharing, unit tests next to the loader
 - **Depends on:** nothing
 - **Does:** parse the header, expand keyword then operator then punctuation into
@@ -1403,7 +1403,7 @@ Pilot only. JSON and Python, already merged. No roster language. No parser.
 ### PR 2 — Rust walker + ERROR rule
 
 - **Title:** highlight walker, never refuse a tree
-- **Affects:** `rust/src/hl_eval.rs` (new), `rust/src/bin/hl-rust.rs` (new),
+- **Affects:** `crates/vici-lang/src/hl_eval.rs` (new), `crates/vici-lang-tools/src/bin/hl-rust.rs` (new),
   toy-tree unit tests
 - **Depends on:** PR 1
 - **Does:** preorder walk, first-listed context, leaf default, ERROR child-range
@@ -1507,8 +1507,8 @@ package key.
 - `docs/injection.md` — `language` on a node; degrade vs refuse.
 - `docs/tree-interface-probe.md` — CST requirements; ERROR as an extra child is
   a formatter refusal.
-- `rust/src/tree.rs` — `{type, start, end, field?, text xor children}`.
-- `rust/src/eval.rs` — unknown type / unconsumed child / `verbatim` refusals.
+- `crates/vici-lang/src/tree.rs` — `{type, start, end, field?, text xor children}`.
+- `crates/vici-lang/src/eval.rs` — unknown type / unconsumed child / `verbatim` refusals.
 - `harness/gen_trees.py` — no ERROR/MISSING in the formatter corpus.
 - `harness/score.py` — `gzip.compress(data, 9)`.
 - `packages/json.json`, `packages/python.json` — shipped format packages,

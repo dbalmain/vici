@@ -404,7 +404,7 @@ git diff --stat main -- . ':(exclude)corpus' ':(exclude)harness/languages'
 
 (empty)
 
-No `rust/`, no `runtime-js/`, no shared harness script. The grammar pin lives in
+No `crates/vici-lang/`, no `runtime-js/`, no shared harness script. The grammar pin lives in
 the manifest; nothing was added to any script's inline `dependencies`.
 
 ## Stage B review (Opus, 2026-08-18)

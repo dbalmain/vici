@@ -91,7 +91,7 @@ fn width(s: &str) -> usize {
 ```
 
 `eval.rs` line 124 notes that the table helper is "the same measure the align
-pass uses." A unit test at `rust/src/doc.rs` line 454 is the Rust twin of the JS
+pass uses." A unit test at `crates/vici-lang/src/doc.rs` line 454 is the Rust twin of the JS
 one: three 🙂 are three columns.
 
 `s.chars()` yields Unicode scalar values. For any valid UTF-8 string that is the
@@ -125,7 +125,7 @@ a JSON `text` field:
 
 - **slice** — the atom is a UTF-8 source range; `verbatim` copies those bytes.
 - **leaf** — the atom carries a JSON `text` field; both evaluators emit it
-  without reading source (`runtime-js/bundle.js` line 1939, `rust/src/eval.rs`
+  without reading source (`runtime-js/bundle.js` line 1939, `crates/vici-lang/src/eval.rs`
   line 87).
 
 Every case below is four measurements: two runtimes × two shapes. They never
@@ -209,7 +209,7 @@ not a parity defect.
 
 - **UTF-8 byte-range agreement**, the other half of A2.3's exit criterion. The
   loaders refuse a start or end offset that lands on a continuation byte
-  (`runtime-js/bundle.js` lines 35–42, `rust/src/tree.rs` lines 90–100). This
+  (`runtime-js/bundle.js` lines 35–42, `crates/vici-lang/src/tree.rs` lines 90–100). This
   page did not re-prove that, and it did not prove that a `verbatim` slice of a
   non-ASCII atom round-trips byte-identical — only that the printer then
   measures the resulting string the same way.
@@ -231,9 +231,9 @@ not a parity defect.
 
 ## Brief divergences
 
-- `rust/src/align.rs` and `rust/src/doc.rs` are width sites, as guessed. The
+- `crates/vici-lang/src/align.rs` and `crates/vici-lang/src/doc.rs` are width sites, as guessed. The
   printer's function is named `scalars`, not `width`. A third copy lives at
-  `rust/src/eval.rs` line 125, used for markdown pipe tables.
+  `crates/vici-lang/src/eval.rs` line 125, used for markdown pipe tables.
 - `harness/check_width.py` is a corpus wrap-sweep, not a character-width oracle.
   The measurement that answers the entry condition is
   `harness/probe_a23_width.py`.

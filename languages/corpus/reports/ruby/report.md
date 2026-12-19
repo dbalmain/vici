@@ -191,7 +191,7 @@ Three things cost real time, and all three are grammar shape rather than layout:
 **`DESIGN.md`'s opcode tables are missing seven opcodes, and one of them was
 load-bearing here.** The document says the set is "small and closed" and then
 lists `seq group indent line soft hard sp blank child each fill tok opt verbatim
-flatten when trail paren autoparen`. `rust/src/pkg.rs` also accepts **`drop`,
+flatten when trail paren autoparen`. `crates/vici-lang/src/pkg.rs` also accepts **`drop`,
 `srcline`, `srcsoft`, `srcbreak`, `srctrail`, `cell`, `cellblock`** and a
 fractional max on `group`. Four of those are in shipped packages already — Go
 uses three, Kotlin and JavaScript one each — so this is documentation drift, not
@@ -201,7 +201,7 @@ The stage-C brief tells a builder to read `DESIGN.md`, `packages/python.json`
 and `packages/json.json`. A builder who does exactly that cannot discover
 `srcsoft`, which is the opcode Ruby's heredocs need; I found it by reading the
 package loader. Either the brief should say "the opcode set is defined by
-`rust/src/pkg.rs`; DESIGN.md explains the important ones", or DESIGN.md should
+`crates/vici-lang/src/pkg.rs`; DESIGN.md explains the important ones", or DESIGN.md should
 be brought level. The first is cheaper and more honest about which file is the
 contract.
 

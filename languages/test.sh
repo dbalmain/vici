@@ -53,8 +53,8 @@ if [ ! -d ../editor-js/node_modules/@dbalmain/vici ]; then
     exit 1
 fi
 ./build.sh
-cargo test --manifest-path rust/Cargo.toml
-cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+cargo test -p vici-lang -p vici-lang-tools
+cargo clippy -p vici-lang -p vici-lang-tools --all-targets -- -D warnings
 node --test runtime-js/bundle.test.js
 node --test runtime-js/highlight.test.js
 # The editor package's Node suites: host policy, the LSP client, and the

@@ -23,14 +23,14 @@ import manifest as mf  # noqa: E402
 import score  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
 FIXTURES = ROOT / "harness" / "fixtures" / "injection"
 SOURCE = FIXTURES / "regions.md"
 MARKDOWN_MANIFEST = FIXTURES / "markdown.toml"
 MARKDOWN_PACKAGE = FIXTURES / "markdown.json"
 JSON_PACKAGE = ROOT / "packages" / "json.json"
 FMT_JS = ROOT / "fmt-js"
-RUST_BIN = RUST_TARGET / "release" / "docfmt"
+RUST_BIN = RUST_TARGET / "release-lang" / "docfmt"
 QUOTED_SOURCE = (
     b'> ```json\n'
     b'> {\n'

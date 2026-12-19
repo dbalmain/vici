@@ -41,6 +41,10 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      # vici-lang's parity tests run the JS formatter under Node.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

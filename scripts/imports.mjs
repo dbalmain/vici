@@ -27,6 +27,8 @@ export const CRATES = {
   vici: [],
   'vici-harness': ['vici'],
   'vici-oracle': ['vici'],
+  'vici-lang': [],
+  'vici-lang-tools': ['vici-lang'],
 };
 
 const SPECIFIER = [

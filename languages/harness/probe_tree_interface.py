@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import json_cst  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
 SRC = ROOT / "corpus" / "src" / "json"
 TREES = ROOT / "corpus" / "trees"
 WIDTHS = (88, 60)
@@ -42,7 +42,7 @@ JSON_PKG = ROOT / "packages" / "json.json"
 # honours the env var.
 FMT_RUST = ROOT / "fmt-rust"
 FMT_JS = ROOT / "fmt-js"
-RUST_BIN = RUST_TARGET / "release" / "docfmt"
+RUST_BIN = RUST_TARGET / "release-lang" / "docfmt"
 
 
 class Failed(Exception):

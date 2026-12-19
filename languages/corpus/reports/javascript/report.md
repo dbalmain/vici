@@ -61,7 +61,7 @@ No package-bug left on purpose, no reference-quirk, no house-rule. The 1-item `t
 ## Runtime edits
 
 None. Two that would be warranted, not made, because another builder is in
-`rust/` / `runtime-js/`:
+`crates/vici-lang/` / `runtime-js/`:
 
 1. **`fill` + line suffixes.** Fill packs prettier's number arrays, then
    reorders `// trailing on the first item` onto the next item. Isolated

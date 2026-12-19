@@ -1,7 +1,13 @@
 [workspace]
-members = ["crates/vici", "crates/vici-harness", "crates/vici-oracle"]
-# Copied from edit-tools; each builds standalone until it joins the workspace.
-exclude = ["languages/rust", "languages/reference/rust"]
+members = [
+  "crates/vici",
+  "crates/vici-harness",
+  "crates/vici-oracle",
+  "crates/vici-lang",
+  "crates/vici-lang-tools",
+]
+# The reference formatter is a standalone crate with its own lockfile.
+exclude = ["languages/reference/rust"]
 resolver = "3"
 
 [workspace.package]
@@ -18,3 +24,12 @@ pedantic = { level = "warn", priority = -1 }
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 module_name_repetitions = "allow"
+
+# The language executables were built for size (edit-tools' release profile).
+# A named profile keeps that for them without changing the default release
+# profile the core crates are benchmarked with.
+[profile.release-lang]
+inherits = "release"
+opt-level = "z"
+lto = true
+strip = true

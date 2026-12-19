@@ -6,7 +6,7 @@
 
 use std::io::{self, Read};
 
-use docfmt::align;
+use vici_lang::align;
 
 fn main() {
     let mut input = String::new();

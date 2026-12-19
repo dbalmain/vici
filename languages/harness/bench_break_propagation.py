@@ -23,10 +23,10 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
 RUNTIMES = (("rust", ROOT / "fmt-rust"), ("js", ROOT / "fmt-js"))
 BENCH_DRIVERS = (
-    ("rust", RUST_TARGET / "release" / "bench_format"),
+    ("rust", RUST_TARGET / "release-lang" / "bench_format"),
     ("js", ROOT / "harness" / "bench_format_js.js"),
 )
 WIDTH = 1_000_000

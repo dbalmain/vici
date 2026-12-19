@@ -237,10 +237,15 @@ def package_sizes(submission: Path, only: str | None) -> dict:
 
 def score(submission: Path, only: str | None, update: bool, verbose: bool) -> Report:
     report = Report(submission=submission.name)
-    target = submission / "rust" / "target"
-    if os.environ.get("CARGO_TARGET_DIR") and submission.resolve() == ROOT:
-        target = Path(os.environ["CARGO_TARGET_DIR"])
-    rust = target / "release" / "hl-rust"
+    if submission.resolve() == ROOT:
+        # In-tree, the executable is the workspace's, built by ./build.sh with
+        # the size-optimised profile; another submission carries its own.
+        target = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT.parent / "target")
+        rust = target / "release-lang" / "hl-rust"
+        if not rust.is_file():
+            raise SystemExit(f"{rust} is missing; run ./build.sh")
+    else:
+        rust = submission / "rust" / "target" / "release" / "hl-rust"
     js = submission / "hl-js"
     all_trees = corpus(only)
     highlighted = []

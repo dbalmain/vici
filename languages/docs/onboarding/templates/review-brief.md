@@ -108,7 +108,7 @@ so, which is the right answer; the deliberation it displaced was the waste.
    200 on a 100-column line and got byte-identical output. Either shape is
    enough; asserting `fixed` without one of them is not.
 8. **What did the builder change outside `corpus/` and `harness/languages/`?**
-   Every such edit needs a reason. Edits to `rust/` or `runtime-js/` at stage A
+   Every such edit needs a reason. Edits to `crates/vici-lang/` or `runtime-js/` at stage A
    are a strong smell.
 9. **List the reference's options and their defaults.** Not what it does — what
    it _chose_, which the output cannot tell you. Two shapes, and the second is
@@ -233,7 +233,7 @@ whether the package is right. Budget your effort here:
    a limit, and a held branch accumulates these silently — TypeScript, unreviewed
    for one round, had three, and two of them came back for a one-word edit.
    Before accepting a `design limit` that names a missing opcode or policy, check
-   `rust/src/pkg.rs` for whether it is still missing.
+   `crates/vici-lang/src/pkg.rs` for whether it is still missing.
 
 4. **Verdict each runtime edit**: `warranted` | `unnecessary` |
    `needs-redesign`. A verdict of `unnecessary` is a **retroactive freeze for

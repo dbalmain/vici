@@ -22,8 +22,8 @@ editor. Only their tests and the web pages use both.
 | ---------------------- | ------------------------------------------------------------------------ | ------------------------------------- | ------------------------------------------------ |
 | vici                   | its own repo; [JS API][vici]                                             | anything; no DOM                      | npm, `@dbalmain/vici`; also a Rust crate         |
 | The editor             | `editor-js/`                                                             | the browser                           | git install of `editor-js/` at a pinned commit   |
-| Parser                 | `harness/ts_*.mjs`, with a Rust port in `rust/src/ts/` for corpus checks | browser, Node, native (corpus checks) | not packaged; `web/gen.py` copies it             |
-| Formatter, highlighter | `runtime-js/`, with a Rust twin in `rust/`                               | browser, Node, native                 | not packaged; `web/gen.py` copies the JavaScript |
+| Parser                 | `harness/ts_*.mjs`, with a Rust port in `crates/vici-lang/src/ts/` for corpus checks | browser, Node, native (corpus checks) | not packaged; `web/gen.py` copies it             |
+| Formatter, highlighter | `runtime-js/`, with a Rust twin in `crates/vici-lang/`                               | browser, Node, native                 | not packaged; `web/gen.py` copies the JavaScript |
 | Language registry      | `web/js/lang.js`                                                         | the browser                           | not packaged                                     |
 | Markdown editor        | `web/js/markdown.js`                                                     | the browser                           | not packaged                                     |
 

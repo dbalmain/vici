@@ -33,7 +33,7 @@ if they are missing.
 
 An expression is a JSON array whose first element is the opcode. The set is
 small and closed — **twenty-nine opcodes**, listed in the tables below — and an
-unknown opcode is a load-time refusal in both runtimes. `rust/src/pkg.rs`'s
+unknown opcode is a load-time refusal in both runtimes. `crates/vici-lang/src/pkg.rs`'s
 `Expr` loader and `runtime-js/bundle.js`'s `validateExpr` are the contract; this
 document explains it and has drifted behind it before.
 
@@ -252,7 +252,7 @@ node, and refuses if the token carries a comment. Ruby uses it to turn
 `x = 1; y = 2` into two statements.
 
 `["cell"]` and `["cellblock", e…]` mark column positions for the alignment pass
-in `rust/src/align.rs`, which the `comment_cells` header field scopes. They are
+in `crates/vici-lang/src/align.rs`, which the `comment_cells` header field scopes. They are
 not layout in the Wadler sense and a package that does not align uses neither.
 
 `["group", 0.18, e…]` takes an optional leading fraction: the group must fit

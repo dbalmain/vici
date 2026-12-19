@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn loads_the_json_package_from_the_design() {
-        let raw = include_str!("../../packages/json.highlight.json");
+        let raw = include_str!("../../../languages/packages/json.highlight.json");
         let package = Package::load(raw).expect("shipped JSON package loads");
         assert!(package.scopes.contains("string.escape"));
         assert_eq!(package.leaf["string_content"], "string");
@@ -423,7 +423,7 @@ mod tests {
     #[test]
     fn refuses_malformed_first_and_unknown_row_keys_from_the_shared_fixture() {
         let fixture: Value = serde_json::from_str(include_str!(
-            "../../harness/fixtures/highlight/first-malformed.json"
+            "../../../languages/harness/fixtures/highlight/first-malformed.json"
         ))
         .expect("shared fixture parses");
         let scopes = fixture["scopes"].clone();

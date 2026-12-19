@@ -9,11 +9,11 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use docfmt::eval;
-use docfmt::eval::PackageMap;
-use docfmt::pkg::Package;
-use docfmt::tree::TreeDoc;
-use docfmt::Refusal;
+use vici_lang::eval;
+use vici_lang::eval::PackageMap;
+use vici_lang::pkg::Package;
+use vici_lang::tree::TreeDoc;
+use vici_lang::Refusal;
 
 fn main() -> ExitCode {
     match run() {
@@ -55,9 +55,11 @@ fn packages_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("FMT_PACKAGES") {
         return PathBuf::from(dir);
     }
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.ancestors().nth(4).map(PathBuf::from))
-        .unwrap_or_default()
-        .join("packages")
+    // The pipeline's packages, wherever the target directory is: an
+    // executable's own location says nothing about the checkout once
+    // `CARGO_TARGET_DIR` moves it. A missing package fails when it is loaded.
+    PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../languages/packages"
+    ))
 }

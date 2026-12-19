@@ -19,7 +19,7 @@ Two channels, both high-recall:
 1. The reason cites a FINDINGS entry as the cause, and that entry's status
    now says the capability was built (including "Opcode built" while parked).
 2. The reason uses absence language next to an opcode or predicate name that
-   `rust/src/pkg.rs` actually implements.
+   `crates/vici-lang/src/pkg.rs` actually implements.
 
 Package JSON is evidence that a capability is in use, not a third matching
 channel. Exact English parsing is not on: each hit prints the quoted phrase,
@@ -40,7 +40,7 @@ import review_ledger  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FINDINGS_PATH = ROOT / "docs" / "onboarding" / "FINDINGS.md"
-PKG_RS = ROOT / "rust" / "src" / "pkg.rs"
+PKG_RS = ROOT.parent / "crates" / "vici-lang" / "src" / "pkg.rs"
 PACKAGES = ROOT / "packages"
 REVIEWS = review_ledger.ROOT
 
@@ -441,11 +441,11 @@ def name_claims(reason: str, inv: Inventory) -> list[Hit]:
 def _name_evidence(name: str, inv: Inventory) -> tuple[str, ...]:
     lines = []
     if name in inv.opcodes:
-        lines.append(f"{name} is an opcode in rust/src/pkg.rs")
+        lines.append(f"{name} is an opcode in crates/vici-lang/src/pkg.rs")
     if name in inv.predicates:
-        lines.append(f"{name} is a predicate in rust/src/pkg.rs")
+        lines.append(f"{name} is a predicate in crates/vici-lang/src/pkg.rs")
     if name in inv.headers:
-        lines.append(f"{name} is a package header field in rust/src/pkg.rs")
+        lines.append(f"{name} is a package header field in crates/vici-lang/src/pkg.rs")
     users = inv.package_uses.get(name, ())
     if users:
         shown = ", ".join(users[:6])

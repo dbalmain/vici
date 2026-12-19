@@ -31,7 +31,7 @@ The **harness splices** — `gen_trees.py` parses the outer document, finds the
 injection sites, parses each embedded region with that language's grammar,
 rebases the child tree's offsets onto the outer source, and stamps `language` on
 the node. The runtime never learns to parse; it continues to only read.
-`rust/src/tree.rs` says "The harness owns all parsing; we only read", and that
+`crates/vici-lang/src/tree.rs` says "The harness owns all parsing; we only read", and that
 stays true.
 
 The routing is manifest data in both directions. Every guest declares its exact

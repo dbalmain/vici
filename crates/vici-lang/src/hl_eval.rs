@@ -224,13 +224,17 @@ mod tests {
         HashMap::from([
             (
                 "json".to_owned(),
-                Package::load(include_str!("../../packages/json.highlight.json"))
-                    .expect("shipped JSON package loads"),
+                Package::load(include_str!(
+                    "../../../languages/packages/json.highlight.json"
+                ))
+                .expect("shipped JSON package loads"),
             ),
             (
                 "python".to_owned(),
-                Package::load(include_str!("../../packages/python.highlight.json"))
-                    .expect("shipped Python package loads"),
+                Package::load(include_str!(
+                    "../../../languages/packages/python.highlight.json"
+                ))
+                .expect("shipped Python package loads"),
             ),
         ])
     }
@@ -241,7 +245,7 @@ mod tests {
 
     fn corpus_in(directory: &str, name: &str) -> TreeDoc {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../corpus")
+            .join("../../languages/corpus")
             .join(directory)
             .join(name);
         let raw = std::fs::read_to_string(path).expect("corpus tree exists");
@@ -633,8 +637,10 @@ mod tests {
 
     #[test]
     fn sql_literals_split_on_the_first_source_byte() {
-        let package = Package::load(include_str!("../../packages/sql.highlight.json"))
-            .expect("shipped SQL package loads");
+        let package = Package::load(include_str!(
+            "../../../languages/packages/sql.highlight.json"
+        ))
+        .expect("shipped SQL package loads");
         let tree = corpus("sql__literals.tree.json");
         let packages = HashMap::from([("sql".to_owned(), package)]);
         let spans = highlight(&tree, &packages);

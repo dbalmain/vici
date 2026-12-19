@@ -1924,7 +1924,10 @@ mod tests {
             "rust: {rust_err}"
         );
 
-        let bundle = concat!(env!("CARGO_MANIFEST_DIR"), "/../runtime-js/bundle.js");
+        let bundle = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../languages/runtime-js/bundle.js"
+        );
         let script = format!(
             r#"
 const {{ format }} = require({bundle:?});
@@ -2497,7 +2500,10 @@ try {{
                 "`flatten_fields` field names must be distinct",
             ),
         ];
-        let bundle = concat!(env!("CARGO_MANIFEST_DIR"), "/../runtime-js/bundle.js");
+        let bundle = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../languages/runtime-js/bundle.js"
+        );
         for (value, want) in cases {
             let pkg_json = json!({
                 "format": "et-doc-rules/1",
@@ -2661,7 +2667,10 @@ try {{
             rust_err.0
         );
 
-        let bundle = concat!(env!("CARGO_MANIFEST_DIR"), "/../runtime-js/bundle.js");
+        let bundle = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../languages/runtime-js/bundle.js"
+        );
         let script = format!(
             r#"
 const {{ format }} = require({bundle:?});
@@ -4136,7 +4145,7 @@ try {{
 
     fn corpus_in(directory: &str, name: &str) -> (String, serde_json::Value) {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../corpus")
+            .join("../../languages/corpus")
             .join(directory)
             .join(name);
         let raw =
@@ -4246,7 +4255,10 @@ try {{
             "source_partitions `prose_run` has a leading gap"
         );
 
-        let bundle = concat!(env!("CARGO_MANIFEST_DIR"), "/../runtime-js/bundle.js");
+        let bundle = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../languages/runtime-js/bundle.js"
+        );
         let script = format!(
             r#"
 const {{ format }} = require({bundle:?});
@@ -4278,7 +4290,7 @@ try {{
 
     fn read_fixture(name: &str) -> serde_json::Value {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../harness/fixtures")
+            .join("../../languages/harness/fixtures")
             .join(name);
         let raw =
             std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -4361,7 +4373,7 @@ try {{
         // whose name is `vec`. A local `macro_rules!` can shadow the prelude
         // macro, and the list builder would invent a comma that arm rejects.
         let fix = read_fixture("trail_min_macros.json");
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../packages");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languages/packages");
         let pkg = Package::load(&dir, "rust").expect("rust package");
         let packages = PackageMap::from([("rust".to_owned(), pkg)]);
         for name in ["exact", "punctuation", "shadowed"] {

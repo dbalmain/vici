@@ -399,7 +399,7 @@ including installing the pinned grammar. No harness script was edited.
 git diff --stat main -- . ':(exclude)corpus' ':(exclude)harness/languages'
 ```
 
-(empty) at stage A. No `rust/`, no `runtime-js/`, no `packages/`, no shared
+(empty) at stage A. No `crates/vici-lang/`, no `runtime-js/`, no `packages/`, no shared
 harness script. The grammar pin is in the manifest; it is not in anyone's inline
 `dependencies` block. Verified independently at stage B.
 

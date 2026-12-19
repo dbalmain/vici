@@ -15,7 +15,6 @@ TOP_LEVEL_DIRECTORIES = {
     "proposals",
     "reference",
     "runtime-js",
-    "rust",
     "spike",
     "web",
 }
@@ -38,11 +37,20 @@ REPO_DIRECTORIES = {
     "scripts",
 }
 
-# Root directories that prose under `languages/` may name: the code that left
-# this tree. The rest of the root's names collide with words that prose here
-# uses in other senses (`crates/` in another project, `js/` under `web/`).
+# Root paths that prose under `languages/` may name: the code that left this
+# tree. The rest of the root's names collide with words that prose here uses in
+# other senses (`crates/` in another project, `js/` under `web/`).
 MOVED_OUT = {
-    "editor-js",
+    "editor-js/",
+    "crates/vici-lang/",
+    "crates/vici-lang-tools/",
+}
+
+# Directories that used to be here and moved to the repo root. Prose that
+# still names them is checked, so it fails until it is rewritten to the new
+# root path, rather than silently going unchecked.
+RETIRED = {
+    "rust",
 }
 
 # Plans name the paths they will create, so they are not routes yet.
@@ -202,8 +210,8 @@ def broken_routes(
     """
     repo_roots = tuple(f"{name}/" for name in REPO_DIRECTORIES)
     language_roots = tuple(
-        f"{name}/" for name in TOP_LEVEL_DIRECTORIES | MOVED_OUT
-    ) + (".ai/",)
+        f"{name}/" for name in TOP_LEVEL_DIRECTORIES | RETIRED
+    ) + tuple(MOVED_OUT) + (".ai/",)
     broken: dict[str, set[str]] = {}
     for name, text in documents.items():
         if name in UNCHECKED_DOCUMENTS:

@@ -3,4 +3,4 @@
 # The JS runtime is already a single file; only Rust needs compiling.
 set -e
 cd "$(dirname "$0")"
-cargo build --release --manifest-path rust/Cargo.toml
+cargo build --profile release-lang -p vici-lang-tools

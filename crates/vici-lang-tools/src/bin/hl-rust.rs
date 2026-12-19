@@ -5,10 +5,10 @@
 use std::fmt;
 use std::process::ExitCode;
 
-use docfmt::hl_eval;
-use docfmt::hl_eval::PackageMap;
-use docfmt::hl_pkg::Package;
-use docfmt::tree::TreeDoc;
+use vici_lang::hl_eval;
+use vici_lang::hl_eval::PackageMap;
+use vici_lang::hl_pkg::Package;
+use vici_lang::tree::TreeDoc;
 
 #[derive(Debug)]
 struct CliError(String);

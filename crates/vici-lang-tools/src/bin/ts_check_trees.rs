@@ -19,19 +19,18 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
-use docfmt::ts::blob::{Blob, Language};
-use docfmt::ts::doc::{to_frozen_bytes, TreeDoc, TreeNode};
-use docfmt::ts::node::{visible_children, VisibleChild};
-use docfmt::ts::parser::Parser;
-use docfmt::ts::subtree::Arena;
+use vici_lang::ts::blob::{Blob, Language};
+use vici_lang::ts::doc::{to_frozen_bytes, TreeDoc, TreeNode};
+use vici_lang::ts::node::{visible_children, VisibleChild};
+use vici_lang::ts::parser::Parser;
+use vici_lang::ts::subtree::Arena;
 
-/// The repository root, resolved at compile time from the crate's location the
-/// way the JS resolves it from `import.meta.dirname`.
+/// The pipeline's root (`languages/`), resolved at compile time from the
+/// crate's location the way the JS resolves it from `import.meta.dirname`. It
+/// both finds the corpus and stamps `source_file`, so it must stay the
+/// directory the frozen trees were written from.
 fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap_or(Path::new("."))
-        .to_path_buf()
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../languages")
 }
 
 /// Node's `path.relative(from, to)`, lexically, over absolute paths.

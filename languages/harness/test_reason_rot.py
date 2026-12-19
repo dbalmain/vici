@@ -274,7 +274,7 @@ class CliAndRenderTests(unittest.TestCase):
             phrase="lacks fill",
             capability="fill",
             kind="opcode",
-            evidence=("fill is an opcode in rust/src/pkg.rs",),
+            evidence=("fill is an opcode in crates/vici-lang/src/pkg.rs",),
         )
         text = reason_rot.render([hit], of=142)
         self.assertIn("reason-rot: 1 hits in 142 records", text)
