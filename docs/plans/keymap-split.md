@@ -1,6 +1,6 @@
 # Plan: split the input interpreter out of the editor
 
-Status: draft for review, revised after Sol's second round (2026-12-20). Branch
+Status: draft for review, revised after Sol's third round (2026-12-20). Branch
 `keymap-split`, from `merge-edit-tools`.
 
 ## Why
@@ -47,10 +47,13 @@ operation once (validation, trimming, placement), and tells the interpreter at
 the points where vi acts today:
 
 - `apply_edits`: `before_host_edit` sees the validated, trimmed batch and its
-  placement options before any mutation (vi closes its insert group here and
-  drops a count's copies, even for a batch that changes no text but moves the
-  caret); `after_host_edit` gets the ordered edits and the final caret, before
-  vi reopens its group.
+  placement options before any mutation. Vi decides there as it does today: a
+  batch that changes text splits an open insert group unless `join_insert` is
+  set; a batch that changes no text leaves the group open, so one undo still
+  removes the typing on both sides of the move. `after_host_edit` gets the
+  ordered edits, the caret the edits alone would have produced, and the final
+  caret after any requested placement, before vi reopens its group; vi drops a
+  count's copies only if those two carets differ.
 - `set_text`: `before_reset` at the old caret (vi closes its insert group
   there) and `after_reset` once the buffer is replaced (vi clears its state).
 - `jump_to`: `on_jump` with the clamped carets before and after (a count
@@ -72,22 +75,26 @@ put the shared mutation sequence back into every interpreter.
   macros, last find and search, the replay allowance, insert sessions.
 - `Document` stays the owner of buffer and history; Surface wraps it.
 
-**Undo never walks past pending edits.** History's undo and redo commit what an
-open group holds as a step of its own first (c8f6b38). Before that fix, a macro
+**Undo never walks past pending edits.** History's undo commits what an open
+group holds as a step of its own first (c8f6b38). Before that fix, a macro
 containing `u` undid the step before the macro while the macro's own edits sat
-in the open group: Rust panicked and JS restored the wrong text. Plain still
-closes its typing group explicitly before undo, so each group carries the
-checkpoints undo restores.
+in the open group: Rust panicked and JS restored the wrong text. Redo does not
+commit (903ab18): recording a change discards the redo tail, so there is
+nothing to redo under pending edits, and committing only split the group.
+Plain still closes its typing group explicitly before undo, so each group
+carries the checkpoints undo restores.
 
-**Keys arrive losslessly, and vi's spelling is kept.** Rust `Key::new` and the
-JS notation parser fold `<C-i>` into Tab and `<C-[>` into Escape, and the
-browser adapter drops Shift from navigation keys and lowercases Ctrl+Shift+Z.
-Vi depends on that spelling beyond the core: Shift+Left is `<Left>`,
-Ctrl+Shift+R redoes as `<C-r>`, Shift+Tab stays `<S-Tab>`, and the DOM editor
-passes these strings to its extension hooks before core dispatch. So a lossless
-`InputKey` sits beside the canonical vi `Key`: the browser builds the
-`InputKey`, and the vi path converts it to today's `Key` before the hooks, the
-keymap and the core. The vi notation and keymap APIs stay as they are.
+**Keys arrive losslessly, and vi's spelling is kept, in two stages.** Rust
+`Key::new` and the JS notation parser fold `<C-i>` into Tab and `<C-[>` into
+Escape, and the browser adapter drops Shift from navigation keys and lowercases
+Ctrl+Shift+Z. Vi depends on that spelling beyond the core: Shift+Left is
+`<Left>`, Ctrl+Shift+R redoes as `<C-r>`, Shift+Tab stays `<S-Tab>`, and the DOM
+editor passes these strings to its filters, extension hooks and completion
+before core dispatch, where `<C-i>` is still distinct from `<Tab>`. So the
+browser builds a lossless `InputKey`; the vi path first projects it to today's
+browser spelling for filtering, hooks and host dispatch, and only at core entry
+folds the aliases into the canonical `Key`, as today. The vi notation and keymap
+APIs stay as they are.
 
 **Compatibility.** `Editor` keeps `mode()`, `Effect::ModeChanged`, the fixture
 renderer and the harness on the vi path, and stays `Clone` and `Debug` (the
@@ -114,10 +121,11 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    state moves into `Vi`. A test-only interpreter proves the seam: with a
    committed group already in history, type `x` at the end of `ab`, undo, redo;
    text, caret and effects round-trip, and the earlier group is untouched.
-4. **Lossless keys.** `InputKey` beside vi's `Key`, with the conversion that
-   reproduces today's spelling. Browser tests both ways: Plain receives
-   Shift+Left and Ctrl+Shift+Z distinctly, and vi's hooks see exactly the
-   strings they see today.
+4. **Lossless keys.** `InputKey`, its projection to today's browser spelling,
+   and the fold at core entry. Browser tests both ways: the step 3 test
+   interpreter receives Shift+Left and Ctrl+Shift+Z distinctly, and vi's hooks
+   see exactly the strings they see today, Ctrl+I apart from Tab included (so
+   Ctrl+I neither triggers nor accepts completion).
 5. **Plain's primitives, specified by fixtures before bindings.** Selection
    preserve-or-collapse on each edit kind; whether undo restores the selection
    (history stores only a caret today; see open question 5); arrows across row
@@ -141,10 +149,13 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    from Enter. Markdown's dispatch route stays. The demo gets a vi/plain switch.
 8. **Completion's contract.** Hosts pass edit origin (typed, completion, host)
    and typing-group identity instead of completion reading `changeKeys`,
-   and which keys accept, and the acceptance policy is the interpreter's too:
-   vi keeps its replayable backspaces plus a quiet edit joined to the insert
-   group; Plain replaces the range atomically, in a group of its own. Ctrl+Y's
-   precedence between redo and accept is decided per interpreter;
+   `doc.open` and the mode name. The interpreter answers whether completion is
+   eligible, replacing the `mode === "insert"` gate everywhere it is checked:
+   opening, keeping the popup, accepting, and when an asynchronous result
+   returns. It also says which keys accept, and the acceptance policy is its
+   too: vi keeps its replayable backspaces plus a quiet edit joined to the
+   insert group; Plain replaces the range atomically, in a group of its own.
+   Ctrl+Y's precedence between redo and accept is decided per interpreter;
    `formatOnInsertLeave` stays with vi. Until this step, completion's current
    vi accessors keep working through the façade.
 
