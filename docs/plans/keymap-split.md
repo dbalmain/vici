@@ -1,6 +1,6 @@
 # Plan: split the input interpreter out of the editor
 
-Status: draft for review, revised after Sol's first round (2026-12-20). Branch
+Status: draft for review, revised after Sol's second round (2026-12-20). Branch
 `keymap-split`, from `merge-edit-tools`.
 
 ## Why
@@ -36,13 +36,28 @@ Editor<I = Vi>   the façade hosts hold; Editor (no parameter) is today's API
   Surface        document, history, caret, directed selection, preferred
                  column, jump list, viewport, indent; offset remapping;
                  edit transactions and undo groups
-  I: Input       handle_key(&mut Surface, Input key) -> effects
-                 before_host_edit / after_reset / on_jump: the interpreter's
-                 say in host operations, after validation, before mutation
-                 status() for generic hosts
+  I: Input       handle_key(&mut Surface, InputKey) -> effects
+                 phased host-operation hooks (below); status() for hosts
 Vi               today's interpreter, unchanged in behaviour (the default)
 Plain            a non-modal interpreter with VS Code-style keys
 ```
+
+**Host operations are phased, per operation.** The surface prepares a host
+operation once (validation, trimming, placement), and tells the interpreter at
+the points where vi acts today:
+
+- `apply_edits`: `before_host_edit` sees the validated, trimmed batch and its
+  placement options before any mutation (vi closes its insert group here and
+  drops a count's copies, even for a batch that changes no text but moves the
+  caret); `after_host_edit` gets the ordered edits and the final caret, before
+  vi reopens its group.
+- `set_text`: `before_reset` at the old caret (vi closes its insert group
+  there) and `after_reset` once the buffer is replaced (vi clears its state).
+- `jump_to`: `on_jump` with the clamped carets before and after (a count
+  survives a jump that does not move the caret).
+
+One callback owning the whole transaction was considered and rejected: it would
+put the shared mutation sequence back into every interpreter.
 
 **Ownership, state by state** (Sol's round-1 split):
 
@@ -57,16 +72,22 @@ Plain            a non-modal interpreter with VS Code-style keys
   macros, last find and search, the replay allowance, insert sessions.
 - `Document` stays the owner of buffer and history; Surface wraps it.
 
-**Undo through the surface only.** Surface's undo and redo close an open typing
-group first, so committed history is never walked under pending edits. (Today,
-after committing `a` and typing `b` into an open group, a direct history undo
-removes `a` and leaves `b`.)
+**Undo never walks past pending edits.** History's undo and redo commit what an
+open group holds as a step of its own first (c8f6b38). Before that fix, a macro
+containing `u` undid the step before the macro while the macro's own edits sat
+in the open group: Rust panicked and JS restored the wrong text. Plain still
+closes its typing group explicitly before undo, so each group carries the
+checkpoints undo restores.
 
-**Keys arrive losslessly.** Rust `Key::new` and the JS notation parser fold
-`<C-i>` into Tab and `<C-[>` into Escape, and the browser adapter drops Shift
-from navigation keys and lowercases Ctrl+Shift+Z. The interpreter receives the
-key as pressed, and vi applies its folding at its own boundary; the vi notation
-entry points (`type_keys`, `typeKeys`) stay as adapters.
+**Keys arrive losslessly, and vi's spelling is kept.** Rust `Key::new` and the
+JS notation parser fold `<C-i>` into Tab and `<C-[>` into Escape, and the
+browser adapter drops Shift from navigation keys and lowercases Ctrl+Shift+Z.
+Vi depends on that spelling beyond the core: Shift+Left is `<Left>`,
+Ctrl+Shift+R redoes as `<C-r>`, Shift+Tab stays `<S-Tab>`, and the DOM editor
+passes these strings to its extension hooks before core dispatch. So a lossless
+`InputKey` sits beside the canonical vi `Key`: the browser builds the
+`InputKey`, and the vi path converts it to today's `Key` before the hooks, the
+keymap and the core. The vi notation and keymap APIs stay as they are.
 
 **Compatibility.** `Editor` keeps `mode()`, `Effect::ModeChanged`, the fixture
 renderer and the harness on the vi path, and stays `Clone` and `Debug` (the
@@ -93,9 +114,10 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    state moves into `Vi`. A test-only interpreter proves the seam: with a
    committed group already in history, type `x` at the end of `ab`, undo, redo;
    text, caret and effects round-trip, and the earlier group is untouched.
-4. **Lossless keys.** A key value that carries Shift and the original character;
-   vi folds at its boundary; the browser adapter stops dropping Shift and case.
-   A browser test for Shift+Left and Ctrl+Shift+Z reaching the core.
+4. **Lossless keys.** `InputKey` beside vi's `Key`, with the conversion that
+   reproduces today's spelling. Browser tests both ways: Plain receives
+   Shift+Left and Ctrl+Shift+Z distinctly, and vi's hooks see exactly the
+   strings they see today.
 5. **Plain's primitives, specified by fixtures before bindings.** Selection
    preserve-or-collapse on each edit kind; whether undo restores the selection
    (history stores only a caret today; see open question 5); arrows across row
@@ -109,7 +131,8 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    selection; Ctrl+A; Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y. Cut, copy and paste are host
    effects. Undo groups break deterministically: on a caret move, a change of
    edit kind, undo or redo, and a host edit; paste and completion are a group of
-   their own. A host may also request a break (open question 3).
+   their own. These land first. A host-requested break (open question 3) names
+   the typing group it was armed for, so a stale timer cannot close a newer one.
 7. **The DOM editor takes an interpreter.** An `input` option, vi by default
    with its leader, `:` and mode label. The interpreter says which keys it
    claims. Plain needs a selection drawn (today only a block caret is), the
@@ -118,9 +141,12 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    from Enter. Markdown's dispatch route stays. The demo gets a vi/plain switch.
 8. **Completion's contract.** Hosts pass edit origin (typed, completion, host)
    and typing-group identity instead of completion reading `changeKeys`,
-   `doc.open` and the mode name. The interpreter says when completion may open
-   and which keys accept; Ctrl+Y's precedence between redo and accept is decided
-   per interpreter; `formatOnInsertLeave` stays with vi.
+   and which keys accept, and the acceptance policy is the interpreter's too:
+   vi keeps its replayable backspaces plus a quiet edit joined to the insert
+   group; Plain replaces the range atomically, in a group of its own. Ctrl+Y's
+   precedence between redo and accept is decided per interpreter;
+   `formatOnInsertLeave` stays with vi. Until this step, completion's current
+   vi accessors keep working through the façade.
 
 Out of this plan, each its own later piece: markdown's extension contract, the
 instance-scoped language service, and an emacs interpreter.
@@ -148,8 +174,8 @@ Sol's answers (round 1) are folded into the recommendations.
 4. **Name.** `Plain`, `Standard` or `VsCode`. Recommendation: `Plain`; it is a
    text field's default behaviour, and VS Code is one flavour of it.
 5. **Does undo restore a selection?** VS Code restores it; vi restores only a
-   caret, and history stores only a caret. A: store the selection in history
-   (both runtimes' history and snapshot formats change; vi ignores the anchor).
-   B: Plain collapses the selection on undo. Recommendation: A, as Plain users
-   expect it; it changes if the history format change ripples into the vi
-   snapshots, which it should not.
+   caret, and history stores only a caret. A: store directed selection
+   checkpoints before and after each Plain group (vi's snapshots are
+   unchanged, since the renderer prints only the current selection and history
+   depths, and Rust's public `Step` keeps its shape). B: Plain collapses the
+   selection on undo. Recommendation: A, as Plain users expect it.
