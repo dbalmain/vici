@@ -311,9 +311,11 @@ export class Editor {
       ({ edits: applied, caret: carried } = this.surface.applyBatch(batch, start));
       if (batch.placed !== null) this.surface.place(batch.placed, bound);
       else this.surface.carry(carried, before, bound);
+      this.surface.clampAnchor(bound);
       this.surface.endGroup(this.surface.cursor);
     } else if (batch.placed !== null) {
       this.surface.place(batch.placed, bound);
+      this.surface.clampAnchor(bound);
     }
     // Copies: the applied edits are the history's own records and the effects
     // the host gets, so a hook must not be able to rewrite them.

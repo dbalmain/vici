@@ -280,8 +280,10 @@ export class TextBuffer {
   rowContentEnd(row) {
     const start = this.rowStart(row);
     let end = this.rowEnd(row);
-    if (end > start && this.byteAt(end - 1) === LF) end -= 1;
-    if (end > start && this.byteAt(end - 1) === CR) end -= 1;
+    if (end > start && this.byteAt(end - 1) === LF) {
+      end -= 1;
+      if (end > start && this.byteAt(end - 1) === CR) end -= 1;
+    }
     return end;
   }
 

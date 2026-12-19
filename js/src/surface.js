@@ -298,6 +298,18 @@ export class Surface {
     }
   }
 
+  /**
+   * Normalize the selection anchor against the current buffer so a host edit
+   * that merges graphemes cannot leave it mid-cluster. Under `PAST_END`
+   * (Plain), an anchor equal to the caret collapses.
+   * @param {number} bound
+   */
+  clampAnchor(bound) {
+    if (this.anchor === null) return;
+    const clamped = M.clamp(this.buffer, this.anchor, bound);
+    this.anchor = bound === M.ON_CHAR || clamped !== this.cursor ? clamped : null;
+  }
+
   // -- the jump list ---------------------------------------------------
 
   /** Remember the caret and discard destinations beyond it. */

@@ -350,11 +350,13 @@ impl<I: Input> Editor<I> {
                 Some(at) => self.surface.place(at, bound),
                 None => self.surface.carry(carried, before, bound),
             }
+            self.surface.clamp_anchor(bound);
             self.surface.end_group(self.surface.cursor());
             (applied, carried)
         } else {
             if let Some(at) = batch.placed() {
                 self.surface.place(at, bound);
+                self.surface.clamp_anchor(bound);
             }
             (Vec::new(), start)
         };

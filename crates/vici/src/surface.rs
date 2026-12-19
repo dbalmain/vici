@@ -242,6 +242,16 @@ impl Surface {
         }
     }
 
+    /// Normalize the selection anchor against the current buffer so a host
+    /// edit that merges graphemes cannot leave it mid-cluster. Under
+    /// [`Bound::PastEnd`] (Plain), an anchor equal to the caret collapses.
+    pub(crate) fn clamp_anchor(&mut self, bound: Bound) {
+        self.anchor = self.anchor.and_then(|anchor| {
+            let clamped = motion::clamp(self.buffer(), anchor, bound);
+            (bound == Bound::OnChar || clamped != self.cursor).then_some(clamped)
+        });
+    }
+
     // -- the jump list ---------------------------------------------------
 
     /// Remember the caret and discard destinations beyond it.

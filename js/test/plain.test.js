@@ -7,7 +7,7 @@ const all = plainCases();
 const expected = plainSnapshot();
 
 test('the plain fixture file still holds every case', () => {
-  assert.equal(all.length, 82);
+  assert.equal(all.length, 86);
 });
 
 test('every plain case matches the Rust snapshot', () => {
