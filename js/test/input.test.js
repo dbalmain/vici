@@ -312,3 +312,16 @@ test('an interpreter drives one editor, and two editors keep their insert groups
   b.typeKeys('u');
   assert.deepEqual([a.text(), b.text()], ['one', 'two']);
 });
+
+test("an editor's interpreter cannot be swapped for another editor's", () => {
+  const a = new Editor('one');
+  const b = new Editor('two');
+  const own = b.input;
+  assert.throws(() => { /** @type {any} */ (b).input = a.input; }, TypeError);
+  assert.equal(b.input, own);
+  a.typeKeys('ix');
+  b.typeKeys('iy<Esc>');
+  a.typeKeys('z<Esc>u');
+  b.typeKeys('u');
+  assert.deepEqual([a.text(), b.text()], ['one', 'two']);
+});

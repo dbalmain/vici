@@ -73,6 +73,13 @@ function attach(input) {
   return input;
 }
 
+/**
+ * The interpreter `withInput` hands the constructor, which takes it in place
+ * of a new `Vi`; null otherwise.
+ * @type {Input | null}
+ */
+let given = null;
+
 /** An editing surface driven by an input interpreter, vi by default. */
 export class Editor {
   /**
@@ -80,10 +87,14 @@ export class Editor {
    * @param {string} [text]
    * @param {import('./keymap.js').Keymap} [keymap]
    */
+  /** @type {Input} */
+  #input;
+
   constructor(text = '', keymap = undefined) {
     this.surface = new Surface(text);
-    /** @type {Input} */
-    this.input = attach(new Vi(keymap));
+    const input = given ?? new Vi(keymap);
+    given = null;
+    this.#input = attach(input);
   }
 
   /**
@@ -96,13 +107,20 @@ export class Editor {
    * @returns {Editor}
    */
   static withInput(text, input) {
-    const editor = /** @type {Editor} */ (Object.create(Editor.prototype));
-    editor.surface = new Surface(text);
-    editor.input = attach(input);
-    return editor;
+    given = input;
+    try {
+      return new Editor(text);
+    } finally {
+      given = null;
+    }
   }
 
   // -- queries ---------------------------------------------------------
+
+  /** The interpreter, fixed for the editor's life. @returns {Input} */
+  get input() {
+    return this.#input;
+  }
 
   /** @returns {import('./buffer.js').TextBuffer} */
   get buffer() {
@@ -146,15 +164,15 @@ export class Editor {
 
   /** What a host shows of the interpreter's state. @returns {import('./input.js').Status} */
   status() {
-    return this.input.status();
+    return this.#input.status();
   }
 
   // -- vi's queries ----------------------------------------------------
 
   /** The interpreter, when it is vi. @returns {Vi} */
   get vi() {
-    if (!(this.input instanceof Vi)) throw new TypeError('this editor is not driven by vi');
-    return this.input;
+    if (!(this.#input instanceof Vi)) throw new TypeError('this editor is not driven by vi');
+    return this.#input;
   }
 
   /** vi's mode. @returns {number} */
@@ -220,8 +238,8 @@ export class Editor {
     byteOffset(offset);
     this.surface.pushJump();
     const before = this.surface.cursor;
-    this.surface.place(offset, this.input.bound());
-    this.input.onJump?.(new HostView(this.surface), before, this.surface.cursor);
+    this.surface.place(offset, this.#input.bound());
+    this.#input.onJump?.(new HostView(this.surface), before, this.surface.cursor);
   }
 
   /**
@@ -233,9 +251,9 @@ export class Editor {
    * @returns {Edit}
    */
   setText(text) {
-    this.input.beforeReset?.(new HostView(this.surface));
+    this.#input.beforeReset?.(new HostView(this.surface));
     const edit = this.surface.reset(text);
-    this.input.afterReset?.(new HostView(this.surface));
+    this.#input.afterReset?.(new HostView(this.surface));
     return edit;
   }
 
@@ -279,8 +297,8 @@ export class Editor {
     // Frozen, so a hook can read the batch but not rewrite what was validated.
     for (const change of batch.changes) Object.freeze(change);
     Object.freeze(batch.changes);
-    this.input.beforeHostEdit?.(new HostView(this.surface), Object.freeze(batch));
-    const bound = this.input.bound();
+    this.#input.beforeHostEdit?.(new HostView(this.surface), Object.freeze(batch));
+    const bound = this.#input.bound();
     const start = this.surface.cursor;
     /** @type {Edit[]} */
     let applied = [];
@@ -298,7 +316,7 @@ export class Editor {
     // Copies: the applied edits are the history's own records and the effects
     // the host gets, so a hook must not be able to rewrite them.
     const done = { edits: Object.freeze(applied.map(frozenEdit)), placed: batch.placed !== null, carried };
-    this.input.afterHostEdit?.(new HostView(this.surface), Object.freeze(done));
+    this.#input.afterHostEdit?.(new HostView(this.surface), Object.freeze(done));
     return applied.map((edit) => /** @type {Effect} */ ({ type: 'edit', edit }));
   }
 
@@ -321,7 +339,7 @@ export class Editor {
    * @returns {Effect[]}
    */
   handleInput(input) {
-    return this.input.handleInput(this.surface, input);
+    return this.#input.handleInput(this.surface, input);
   }
 
   /**
