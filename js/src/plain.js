@@ -8,6 +8,7 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
 import { shift } from './buffer.js';
+import { surfaceOf } from './surface.js';
 
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
 /** @typedef {import('./document.js').Step} Step */
@@ -50,8 +51,11 @@ import { shift } from './buffer.js';
 /** Non-modal editing interpreter. */
 export class Plain {
   constructor() {
-    /** True while Plain holds an undo group open across edits. */
-    this.groupOpen = false;
+    /**
+     * Post-edit checkpoint of the open undo group, when Plain holds one open.
+     * @type {{ cursor: number, anchor: number | null } | null}
+     */
+    this.openGroup = null;
   }
 
   /**
@@ -438,6 +442,7 @@ export class Plain {
     }
     surface.place(cursor, M.PAST_END);
     surface.anchor = anchor !== surface.cursor ? anchor : null;
+    this.#noteGroupEnd(surface);
     return effects;
   }
 
@@ -484,6 +489,7 @@ export class Plain {
     } else {
       surface.anchor = null;
     }
+    this.#noteGroupEnd(surface);
     return effects;
   }
 
@@ -491,9 +497,10 @@ export class Plain {
 
   /** @param {Surface} surface */
   breakGroup(surface) {
-    if (this.groupOpen) {
-      surface.endGroup(surface.cursor);
-      this.groupOpen = false;
+    if (this.openGroup !== null) {
+      const { cursor, anchor } = this.openGroup;
+      this.openGroup = null;
+      surface.endGroupAt(cursor, anchor);
     }
   }
 
@@ -533,15 +540,23 @@ export class Plain {
     const edit = surface.replace(start, end, text);
     surface.anchor = null;
     surface.place(edit.newEndByte, M.PAST_END);
+    this.#noteGroupEnd(surface);
     return [{ type: 'edit', edit }];
   }
 
   /** @param {Surface} surface */
   #ensureGroup(surface) {
-    if (!this.groupOpen) {
-      if (surface.anchor === surface.cursor) surface.anchor = null;
-      surface.beginGroup(surface.cursor);
-      this.groupOpen = true;
+    if (this.openGroup === null) {
+      const anchor = this.anchor(surface);
+      surface.beginGroupAt(surface.cursor, anchor);
+      this.openGroup = { cursor: surface.cursor, anchor };
+    }
+  }
+
+  /** @param {Surface} surface */
+  #noteGroupEnd(surface) {
+    if (this.openGroup !== null) {
+      this.openGroup = { cursor: surface.cursor, anchor: this.anchor(surface) };
     }
   }
 
@@ -556,6 +571,7 @@ export class Plain {
     const edit = surface.replace(start, end, '');
     surface.anchor = null;
     surface.place(start, M.PAST_END);
+    this.#noteGroupEnd(surface);
     return [{ type: 'edit', edit }];
   }
 
@@ -586,23 +602,20 @@ export class Plain {
    * @param {Readonly<EditBatch>} batch
    */
   beforeHostEdit(view, batch) {
-    if (batch.changes.length > 0 && this.groupOpen) {
-      view.endGroup(view.cursor);
-      this.groupOpen = false;
-    }
+    if (batch.changes.length > 0) this.breakGroup(surfaceOf(view));
   }
 
   /** @param {HostView} view */
   beforeReset(view) {
-    if (this.groupOpen) {
-      view.endGroup(view.cursor);
-      this.groupOpen = false;
-    }
+    const surface = surfaceOf(view);
+    this.breakGroup(surface);
+    surface.beginGroupAt(surface.cursor, this.anchor(surface));
   }
 
-  /** @param {HostView} _view */
-  afterReset(_view) {
-    this.groupOpen = false;
+  /** @param {HostView} view */
+  afterReset(view) {
+    const surface = surfaceOf(view);
+    surface.endGroupAt(surface.cursor, null);
   }
 
   /**
@@ -611,10 +624,7 @@ export class Plain {
    * @param {number} after
    */
   onJump(view, before, after) {
-    if (before !== after && this.groupOpen) {
-      view.endGroup(before);
-      this.groupOpen = false;
-    }
+    if (before !== after) this.breakGroup(surfaceOf(view));
   }
 }
 

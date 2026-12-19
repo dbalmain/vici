@@ -484,6 +484,22 @@ impl Surface {
             .end_group_selection(Some(caret), anchor, linewise);
     }
 
+    /// Open a group with an explicit caret and selection anchor.
+    pub(crate) fn begin_group_at(&mut self, caret: usize, anchor: Option<usize>) {
+        self.doc
+            .history_mut()
+            .begin_group_selection(Some(caret), anchor, false);
+    }
+
+    /// Close the innermost group with an explicit caret and selection anchor
+    /// (used by Plain to record the post-edit selection captured when the edit
+    /// finished rather than any later navigation).
+    pub(crate) fn end_group_at(&mut self, caret: usize, anchor: Option<usize>) {
+        self.doc
+            .history_mut()
+            .end_group_selection(Some(caret), anchor, false);
+    }
+
     /// Undo the most recent step, committing what an open group holds first.
     /// The jump list and the anchor are carried through its changes; the caret
     /// is the caller's to place.

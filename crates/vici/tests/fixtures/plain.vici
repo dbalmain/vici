@@ -543,3 +543,33 @@ do insert Y
 break
 do undo
 do redo
+---
+case host-set-text-undo-restores-backward-selection
+text abcdef
+do doc-end
+do select-doc-start
+set-text fresh
+do undo
+---
+case host-set-text-redo-restores-reset-state
+text abcdef
+do doc-end
+do select-doc-start
+set-text fresh
+do undo
+do redo
+---
+case navigation-after-edit-does-not-pollute-redo-checkpoint
+text abc
+do insert x
+do select-doc-end
+do undo
+do redo
+---
+case navigation-after-indent-preserves-post-indent-redo-selection
+text one\ntwo
+do select-all
+do indent
+do left
+do undo
+do redo

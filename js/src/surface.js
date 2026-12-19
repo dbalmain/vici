@@ -546,6 +546,24 @@ export class Surface {
   }
 
   /**
+   * Open a group with an explicit caret and selection anchor.
+   * @param {number} caret
+   * @param {number | null} anchor
+   */
+  beginGroupAt(caret, anchor) {
+    this.doc.beginGroup(caret, anchor, false);
+  }
+
+  /**
+   * Close the innermost group with an explicit caret and selection anchor.
+   * @param {number} caret
+   * @param {number | null} anchor
+   */
+  endGroupAt(caret, anchor) {
+    this.doc.endGroup(caret, anchor, false);
+  }
+
+  /**
    * Undo the most recent step, committing what an open group holds first. The
    * jump list and the anchor are carried through its changes; the caret is the
    * caller's to place.

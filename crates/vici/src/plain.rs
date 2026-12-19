@@ -58,17 +58,25 @@ pub enum PlainOp {
     Redo,
 }
 
+/// Post-edit caret and selection saved when a Plain edit finishes, so later
+/// navigation before the group closes cannot overwrite the redo checkpoint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PostEdit {
+    cursor: usize,
+    anchor: Option<usize>,
+}
+
 /// Non-modal editing interpreter.
 #[derive(Debug, Clone, Default)]
 pub struct Plain {
-    /// True while Plain holds an undo group open across edits.
-    group_open: bool,
+    /// Post-edit checkpoint of the open undo group, when Plain holds one open.
+    open_group: Option<PostEdit>,
 }
 
 impl Plain {
     #[must_use]
     pub const fn new() -> Self {
-        Self { group_open: false }
+        Self { open_group: None }
     }
 
     /// The active selection as a non-empty half-open byte range, or `None` when
@@ -414,6 +422,7 @@ impl Plain {
         }
         surface.place(cursor, Bound::PastEnd);
         surface.anchor = (anchor != surface.cursor).then_some(anchor);
+        self.note_group_end(surface);
         effects
     }
 
@@ -450,17 +459,17 @@ impl Plain {
         surface.anchor = anchor
             .map(|a| motion::clamp(surface.buffer(), a, Bound::PastEnd))
             .filter(|&a| a != surface.cursor);
+        self.note_group_end(surface);
         effects
     }
 
     // -- history ---------------------------------------------------------
 
-    /// Explicitly close any open undo group, recording the current caret and
-    /// selection as its post-edit checkpoint.
+    /// Explicitly close any open undo group, recording the saved post-edit
+    /// caret and selection as its redo checkpoint.
     pub fn break_group(&mut self, surface: &mut Surface) {
-        if self.group_open {
-            surface.end_group(surface.cursor);
-            self.group_open = false;
+        if let Some(after) = self.open_group.take() {
+            surface.end_group_at(after.cursor, after.anchor);
         }
     }
 
@@ -498,18 +507,27 @@ impl Plain {
         let edit = surface.replace(range, text);
         surface.anchor = None;
         surface.place(edit.new_end_byte, Bound::PastEnd);
+        self.note_group_end(surface);
         vec![Effect::Edit(edit)]
     }
 
     fn ensure_group(&mut self, surface: &mut Surface) {
-        if !self.group_open {
-            // Normalize a stale collapsed anchor (e.g. after a host edit that
-            // deleted the entire selection) before capturing the checkpoint.
-            if surface.anchor == Some(surface.cursor) {
-                surface.anchor = None;
-            }
-            surface.begin_group(surface.cursor);
-            self.group_open = true;
+        if self.open_group.is_none() {
+            let anchor = self.anchor(surface);
+            surface.begin_group_at(surface.cursor, anchor);
+            self.open_group = Some(PostEdit {
+                cursor: surface.cursor,
+                anchor,
+            });
+        }
+    }
+
+    fn note_group_end(&mut self, surface: &Surface) {
+        if self.open_group.is_some() {
+            self.open_group = Some(PostEdit {
+                cursor: surface.cursor,
+                anchor: self.anchor(surface),
+            });
         }
     }
 
@@ -519,6 +537,7 @@ impl Plain {
         let edit = surface.replace(range, "");
         surface.anchor = None;
         surface.place(start, Bound::PastEnd);
+        self.note_group_end(surface);
         vec![Effect::Edit(edit)]
     }
 }
@@ -538,27 +557,26 @@ impl Input for Plain {
     }
 
     fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
-        if batch.changes_text() && self.group_open {
-            view.end_group(view.surface().cursor());
-            self.group_open = false;
+        if batch.changes_text() {
+            self.break_group(view.surface_mut());
         }
     }
 
     fn before_reset(&mut self, view: &mut HostView<'_>) {
-        if self.group_open {
-            view.end_group(view.surface().cursor());
-            self.group_open = false;
-        }
+        let surface = view.surface_mut();
+        self.break_group(surface);
+        let anchor = self.anchor(surface);
+        surface.begin_group_at(surface.cursor, anchor);
     }
 
-    fn after_reset(&mut self, _view: &mut HostView<'_>) {
-        self.group_open = false;
+    fn after_reset(&mut self, view: &mut HostView<'_>) {
+        let surface = view.surface_mut();
+        surface.end_group_at(surface.cursor, None);
     }
 
     fn on_jump(&mut self, view: &mut HostView<'_>, before: usize, after: usize) {
-        if before != after && self.group_open {
-            view.end_group(before);
-            self.group_open = false;
+        if before != after {
+            self.break_group(view.surface_mut());
         }
     }
 }

@@ -604,7 +604,7 @@ effects:
 
 == host-set-text-closes-open-group-and-clears-selection ==
 text: "c"
-cursor: 0 @ 0:0; anchor: -; selection: -
+cursor: 1 @ 0:1; anchor: -; selection: -
 history: undo=1 redo=1
 jumps: []
 effects:
@@ -733,3 +733,45 @@ effects:
   edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
   edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
   edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== host-set-text-undo-restores-backward-selection ==
+text: "abcdef"
+cursor: 0 @ 0:0; anchor: 6; selection: 0..6
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 0..6 -> 5; (0,0)..(0,6) -> (0,5)
+  edit 0..5 -> 6; (0,0)..(0,5) -> (0,6)
+
+== host-set-text-redo-restores-reset-state ==
+text: "fresh"
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=1 redo=0
+jumps: []
+effects:
+  edit 0..6 -> 5; (0,0)..(0,6) -> (0,5)
+  edit 0..5 -> 6; (0,0)..(0,5) -> (0,6)
+  edit 0..6 -> 5; (0,0)..(0,6) -> (0,5)
+
+== navigation-after-edit-does-not-pollute-redo-checkpoint ==
+text: "xabc"
+cursor: 1 @ 0:1; anchor: -; selection: -
+history: undo=1 redo=0
+jumps: []
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== navigation-after-indent-preserves-post-indent-redo-selection ==
+text: "    one\n    two"
+cursor: 15 @ 1:7; anchor: 0; selection: 0..15
+history: undo=1 redo=0
+jumps: []
+effects:
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+  edit 4..8 -> 4; (1,0)..(1,4) -> (1,0)
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
