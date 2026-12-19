@@ -1,2 +1,10 @@
 #!/bin/sh
-exec "${CARGO_TARGET_DIR:-$(dirname "$0")/rust/target}/release/reference-fmt" "$@"
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# build.sh runs cargo from this directory, so a relative CARGO_TARGET_DIR is
+# relative to it, wherever this script is run from.
+case "${CARGO_TARGET_DIR:-}" in
+  '') target="$here/rust/target" ;;
+  /*) target=$CARGO_TARGET_DIR ;;
+  *) target="$here/$CARGO_TARGET_DIR" ;;
+esac
+exec "$target/release/reference-fmt" "$@"

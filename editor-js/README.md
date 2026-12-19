@@ -22,8 +22,12 @@ install both tarballs together:
 
 ```sh
 cd /path/to/vici && pnpm install && pnpm -r --filter ./js --filter ./editor-js pack --pack-destination /tmp/vici-packs
-cd /path/to/project && pnpm add /tmp/vici-packs/*.tgz
 ```
+
+The editor depends on `@dbalmain/vici` by version, so override it with the
+tarball, or pnpm fetches the registry's copy. The
+[markdown package's recipe](../markdown-js/README.md) shows how, for all
+four packages; for these two, list `vici` and `vici-editor`.
 
 pnpm's default `minimumReleaseAge` holds back a package version for a day after
 it is published. In the day after a release, pnpm installs it anyway and adds

@@ -50,8 +50,9 @@ languages/build.sh && languages/web/gen.py    # writes languages/web/data/
 ```
 
 The packages depend on each other by version, so pnpm looks the other three
-up in the registry unless the project overrides them. pnpm 10 and later read
-overrides from `pnpm-workspace.yaml`:
+up in the registry unless the project overrides them. pnpm 10.6 and later read
+overrides from `pnpm-workspace.yaml`. In a project with a `package.json` and
+no `overrides:` in that file yet:
 
 ```sh
 cd /path/to/project
