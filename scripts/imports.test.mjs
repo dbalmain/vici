@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { badCrates, badDependencies, badImports, specifiers } from './imports.mjs';
+import { TEST_EDGES, badCrates, badDependencies, badImports, specifiers } from './imports.mjs';
 
 test('every form of import is read', () => {
   const text = [
@@ -49,4 +49,51 @@ test('a manifest dependency on a package outside the row is reported', () => {
 test('a crate path dependency outside the row is reported', () => {
   assert.deepEqual(badCrates('vici-oracle', 'vici = { path = "../vici" }\n'), []);
   assert.equal(badCrates('vici', 'vici-oracle = { path = "../vici-oracle" }\n').length, 1);
+});
+
+test('the markdown editor may import the editor and the adapter, not the core', () => {
+  const files = {
+    'markdown-js/src/x.js': [
+      "import { VimEditor } from '@dbalmain/vici-editor';",
+      "import { parse } from '@dbalmain/vici-lang';",
+      "import { Editor } from '@dbalmain/vici';",
+    ].join('\n'),
+  };
+  assert.deepEqual(badImports('markdown-js', files), ["markdown-js/src/x.js: imports @dbalmain/vici (js)"]);
+});
+
+test("the editor's tests may use their listed edges and nothing else under languages/", () => {
+  const files = {
+    'editor-js/test/x.test.js': [
+      "import { attachToyLspServer } from '../../languages/web/js/lsp-demo-worker.js';",
+      "import { MarkdownEditor } from '@dbalmain/vici-markdown';",
+      "import { lang } from '../../languages/web/js/lang.js';",
+    ].join('\n'),
+  };
+  assert.deepEqual(badImports('editor-js', files, TEST_EDGES['editor-js']), [
+    'editor-js/test/x.test.js: imports ../../languages/web/js/lang.js (languages)',
+  ]);
+  // The same file as production code gets none of them.
+  assert.equal(badImports('editor-js', { 'editor-js/src/x.js': files['editor-js/test/x.test.js'] }).length, 3);
+});
+
+test('code run in the browser fixture resolves against the page, not the test file', () => {
+  // From editor-js/test/ these name src/completion.js at the root and a
+  // directory above the repository; from the fixture page they name the
+  // editor's own source and the toy server.
+  const file = 'editor-js/test/editor.browser.test.mjs';
+  const files = {
+    [file]: [
+      "await page.evaluate(async () => { await import('../../src/completion.js'); });",
+      "await page.evaluate(async () => { await import('../../../languages/web/js/lsp-demo-worker.js'); });",
+    ].join('\n'),
+  };
+  assert.deepEqual(badImports('editor-js', files, TEST_EDGES['editor-js']), []);
+  const { pages, ...withoutPage } = TEST_EDGES['editor-js'];
+  assert.equal(badImports('editor-js', files, withoutPage).length, 2);
+  // The page does not widen what may be imported.
+  const reach = { [file]: "await import('../../../languages/web/js/lang.js');" };
+  assert.deepEqual(badImports('editor-js', reach, TEST_EDGES['editor-js']), [
+    `${file}: imports ../../../languages/web/js/lang.js (languages)`,
+  ]);
 });

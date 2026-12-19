@@ -1,6 +1,6 @@
 # Plan: bring edit-tools into vici
 
-Status: under review (round 6); steps 1 to 5 are done. Work style: Bulk (one
+Status: under review (round 6); steps 1 to 6 are done. Work style: Bulk (one
 writer, then a detail series and a design series).
 
 ## Why
@@ -76,7 +76,8 @@ dependencies.
 
 Tests may also use these integration edges, and no others:
 
-- the editor's browser suite loads `markdown-js` and the `languages/web/` pages;
+- the editor's browser suite loads `markdown-js` and the `languages/web/` pages,
+  and its fixture imports `lang-js` to point the adapter at the generated data;
 - the editor's Node suite imports the toy language server in
   `languages/web/js/lsp-demo-worker.js`;
 - `lang-js`'s tests run the `docfmt` and `hl-rust` executables and read fixtures
@@ -88,9 +89,11 @@ Tests may also use these integration edges, and no others:
 A test reads every static import, re-export, literal dynamic import and
 `require` in production code, every `package.json` dependency and every Cargo
 path dependency, and fails on an edge not in the tables. The editor never
-imports the parser: a host joins them, as today. `markdown-js` reaching into the
-editor's internals stays as it is for now; the internals it uses are listed in
-its README, and the test cannot see them.
+imports the parser: a host joins them, as today. Test files are read the same
+way against `TEST_EDGES` in `scripts/imports.mjs`; code the browser suite runs
+inside its fixture page resolves against that page. `markdown-js` reaching into
+the editor's internals stays as it is for now; the internals it uses are listed
+in its README, and the test cannot see them.
 
 The parser's tree is already a written contract, `et-cst/1`
 (`languages/docs/cst-contract.md`), with a conformance suite and a

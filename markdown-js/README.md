@@ -47,6 +47,23 @@ and padding) and styles the rendered blocks through `.md-*` classes. Colours
 and fonts come from the editor's `--editor-*` variables, with the fallbacks
 `editor.css` uses; rendered prose uses `--editor-prose-font-family`.
 
+## What it uses that the editor does not export
+
+`MarkdownEditor` subclasses `VimEditor` and reaches past its typed API. These
+members are not in `@dbalmain/vici-editor`'s `types/index.d.ts`, so a change to
+any of them in the editor can break this package without failing the editor's
+own type check:
+
+- read: `editor` (the core buffer), `caret`, `ex`, `leaderPending`;
+- called: `drawText`, `drawStatus`;
+- overridden, calling the editor's version: `draw`, `syntax`, `replaceAll`,
+  `onEdited`, `dispatch`, `autoIndent`;
+- overridden as a hook the editor calls when its view is rebuilt:
+  `forgetView`.
+
+The editor's browser suite drives this package, which is what catches such a
+break today.
+
 ## Tests
 
 ```sh

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Which part of the repository may depend on which.
 //
-// The table is the one in docs/plans/merge-edit-tools.md ("Allowed imports"):
-// production code only, meaning each JS package's `src/` and `package.json`
-// dependencies, and each crate's path dependencies. It checks module and
-// manifest edges. Tests reach further (fixture files, executables run as
-// subprocesses, pages loaded in a browser), and the suites that do so are what
-// exercise those edges; a scanner cannot see them.
+// The tables are the ones in docs/plans/merge-edit-tools.md ("Allowed
+// imports"). Production code is each JS package's `src/` and `package.json`
+// dependencies, and each crate's path dependencies. A package's `test/` may
+// import what its `src/` may, plus the integration edges in TEST_EDGES. This
+// checks module and manifest edges only: tests also read fixture files and
+// run executables, and the suites that do so are what exercise those edges.
 //
 //   node scripts/imports.mjs        # exit 1 and list each edge not allowed
 
@@ -22,6 +22,24 @@ export const PACKAGES = {
   'lang-js': { name: '@dbalmain/vici-lang', may: [] },
   'editor-js': { name: '@dbalmain/vici-editor', may: ['js'] },
   'markdown-js': { name: '@dbalmain/vici-markdown', may: ['editor-js', 'lang-js'] },
+};
+
+/**
+ * What a package's tests may import beyond what its `src/` may: other
+ * packages, single files elsewhere in the repository, and, for a suite that
+ * runs code inside a page, the page whose URL that code's relative imports
+ * resolve against.
+ * @type {Record<string, {packages?: string[], paths?: string[], pages?: Record<string, string>}>}
+ */
+export const TEST_EDGES = {
+  'editor-js': {
+    // The browser fixture mounts the markdown editor and points the language
+    // adapter at the generated data.
+    packages: ['markdown-js', 'lang-js'],
+    // The Node and browser suites both drive the toy language server.
+    paths: ['languages/web/js/lsp-demo-worker.js'],
+    pages: { 'editor-js/test/editor.browser.test.mjs': 'editor-js/test/fixtures/' },
+  },
 };
 
 /** Crates: directory under crates/, and the crates it may depend on by path. */
@@ -61,21 +79,35 @@ function owner(path) {
   return path.startsWith('languages/') ? 'languages' : undefined;
 }
 
+/** @param {string} from repo-relative directory @param {string} spec */
+function repoPath(from, spec) {
+  return relative(ROOT, resolve(ROOT, from, spec)).split(sep).join('/');
+}
+
 /**
- * Edges from one package's source files that the table does not allow.
+ * Edges from one package's files that the table does not allow.
  * @param {string} dir package directory, repo-relative
  * @param {Record<string, string>} files repo-relative path -> source text
+ * @param {{packages?: string[], paths?: string[], pages?: Record<string, string>}} [extra]
+ *   what tests may import besides; see TEST_EDGES
  * @returns {string[]}
  */
-export function badImports(dir, files) {
-  const allowed = new Set([dir, ...PACKAGES[dir].may]);
+export function badImports(dir, files, extra = {}) {
+  const allowed = new Set([dir, ...PACKAGES[dir].may, ...(extra.packages ?? [])]);
+  const paths = new Set(extra.paths ?? []);
   const byName = Object.fromEntries(Object.entries(PACKAGES).map(([d, p]) => [p.name, d]));
   const bad = [];
   for (const [file, text] of Object.entries(files)) {
     for (const spec of specifiers(text)) {
       let target;
       if (spec.startsWith('.')) {
-        target = owner(relative(ROOT, resolve(ROOT, dirname(file), spec)).split(sep).join('/'));
+        let path = repoPath(dirname(file), spec);
+        const page = extra.pages?.[file];
+        // Code run inside the page: a path no package owns from the file's own
+        // directory is that code's, relative to the page.
+        if (owner(path) === undefined && page !== undefined) path = repoPath(page, spec);
+        if (paths.has(path)) continue;
+        target = owner(path);
         if (target === undefined) target = `outside the packages (${spec})`;
       } else {
         const name = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
@@ -125,15 +157,24 @@ function walk(dir) {
   });
 }
 
+/** Repo-relative path -> text, for the scanned files under one directory. */
+function sources(dir, pattern) {
+  return Object.fromEntries(
+    walk(join(ROOT, dir))
+      .filter((path) => pattern.test(path))
+      .map((path) => [relative(ROOT, path).split(sep).join('/'), readFileSync(path, 'utf8')]),
+  );
+}
+
 function main() {
   const problems = [];
+  let tests = 0;
   for (const dir of Object.keys(PACKAGES)) {
-    const files = Object.fromEntries(
-      walk(join(ROOT, dir, 'src'))
-        .filter((path) => /\.[cm]?js$/.test(path))
-        .map((path) => [relative(ROOT, path).split(sep).join('/'), readFileSync(path, 'utf8')]),
-    );
-    problems.push(...badImports(dir, files));
+    problems.push(...badImports(dir, sources(join(dir, 'src'), /\.[cm]?js$/)));
+    // Module scripts in a test page, and type tests, import too.
+    const testFiles = sources(join(dir, 'test'), /\.([cm]?js|ts|html)$/);
+    tests += Object.keys(testFiles).length;
+    problems.push(...badImports(dir, testFiles, TEST_EDGES[dir]));
     problems.push(...badDependencies(dir, JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8'))));
   }
   for (const crate of Object.keys(CRATES)) {
@@ -143,7 +184,7 @@ function main() {
   for (const crate of found) if (!(crate in CRATES)) problems.push(`crates/${crate}: not in the table`);
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exitCode = 1;
-  else console.log(`imports: ${Object.keys(PACKAGES).length} packages and ${found.size} crates as allowed`);
+  else console.log(`imports: ${Object.keys(PACKAGES).length} packages (${tests} test files) and ${found.size} crates as allowed`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();
