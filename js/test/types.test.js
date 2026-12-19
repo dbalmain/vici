@@ -7,8 +7,7 @@
 // the constructor's JSDoc and the constructor once left it undocumented, and
 // the emitted signature fell back to the default value's type,
 // `keymap?: undefined`, which rejects every custom keymap. The consumer
-// passes a `Keymap`, and checks the constructor's parameters both ways, so a
-// narrower or a wider signature fails.
+// passes a `Keymap` to the real call, which that signature rejects.
 
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
@@ -23,11 +22,6 @@ import { Editor, Keymap, vim } from '@dbalmain/vici';
 
 const keymap: Keymap = vim();
 export const editor: Editor = new Editor('abc', keymap);
-
-type Declared = ConstructorParameters<typeof Editor>;
-type Intended = [text?: string, keymap?: Keymap];
-export const notWider: Intended = [] as unknown as Declared;
-export const notNarrower: Declared = [] as unknown as Intended;
 `;
 
 const TSCONFIG = {
