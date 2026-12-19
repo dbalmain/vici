@@ -109,8 +109,9 @@ const SURFACES = new WeakMap();
  * read, and undo groups opened or closed on request. Nothing else can change
  * through it, so a hook cannot invalidate the batch the editor is applying or
  * make an edit the effects returned to the host leave out. Positions come back
- * as copies; the buffer is the editor's own, as `Editor.buffer` gives a host,
- * and is for reading. Rust's `HostView` is the same.
+ * as copies, and the buffer is read through the view's queries (those
+ * `Editor.buffer` documents for a host), never handed out. Rust's `HostView`
+ * is the same.
  */
 export class HostView {
   /** @type {Surface} */
@@ -122,13 +123,60 @@ export class HostView {
     SURFACES.set(this, surface);
   }
 
-  get buffer() {
-    return this.#surface.buffer;
-  }
-
   /** @returns {string} */
   text() {
     return this.#surface.buffer.toString();
+  }
+
+  /** Bytes in the buffer. @returns {number} */
+  get length() {
+    return this.#surface.buffer.length;
+  }
+
+  /** @returns {number} */
+  get rowCount() {
+    return this.#surface.buffer.rowCount;
+  }
+
+  /**
+   * @param {number} start
+   * @param {number} end
+   * @returns {string}
+   */
+  textIn(start, end) {
+    return this.#surface.buffer.textIn(start, end);
+  }
+
+  /**
+   * @param {number} at
+   * @returns {number}
+   */
+  byteAt(at) {
+    return this.#surface.buffer.byteAt(at);
+  }
+
+  /**
+   * @param {number} row
+   * @returns {number}
+   */
+  rowStart(row) {
+    return this.#surface.buffer.rowStart(row);
+  }
+
+  /**
+   * @param {number} row
+   * @returns {number}
+   */
+  rowContentEnd(row) {
+    return this.#surface.buffer.rowContentEnd(row);
+  }
+
+  /**
+   * @param {number} at
+   * @returns {import('./buffer.js').Point}
+   */
+  pointAt(at) {
+    return this.#surface.buffer.pointAt(at);
   }
 
   get cursor() {

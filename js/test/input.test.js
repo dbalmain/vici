@@ -192,10 +192,19 @@ class Session {
         ['move the caret', () => { /** @type {any} */ (view).cursor = 0; }],
         ['replace text', () => /** @type {any} */ (view).replace(0, 0, 'Z')],
         ['undo', () => /** @type {any} */ (view).undo()],
+        ['write the buffer', () => {
+          const buffer = /** @type {any} */ (view).buffer;
+          buffer.apply(buffer.stage(0, 0, 'Z'));
+        }],
       ];
       for (const [what, attempt] of attempts) {
         assert.throws(attempt, TypeError, what);
       }
+      assert.deepEqual(
+        [view.length, view.rowCount, view.textIn(2, 3), view.pointAt(2), view.rowStart(0), view.rowContentEnd(0), view.byteAt(0)],
+        [3, 1, 'b', { row: 0, col: 2 }, 0, 3, 0x78],
+        'the buffer reads through the view',
+      );
     }
     if (this.split && this.open && batch.changes.length > 0) {
       view.endGroup(view.cursor);

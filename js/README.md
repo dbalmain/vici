@@ -190,8 +190,9 @@ in.
 interpreter: an object with `handleInput(surface, key)`, `status()` and
 `bound()`, and optional hooks the host operations call (`src/input.js` lists
 them, and the undo-step rule). Hooks get a `HostView`: they read the surface
-and may open or close undo groups, nothing more, and the batch they see is
-frozen. An interpreter drives one editor: `withInput` throws for one that
+(the text through `text()`, `textIn`, `pointAt` and the other buffer queries
+above, never the buffer itself) and may open or close undo groups, nothing
+more; the batch and the applied edits they see are frozen. An interpreter drives one editor: `withInput` throws for one that
 already drives another, since its state belongs to that document. It gets the same `applyEdits`, `setText` and `jumpTo`; vi's own queries
 (`mode`, `selection()`, `register`, …) throw on it. Rust's `Input` trait is the
 same contract.
