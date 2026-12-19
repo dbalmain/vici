@@ -17,6 +17,9 @@ this list is the current one.
   each step, for Plain, which restores it on undo. vi keeps Vim's behaviour,
   where undo moves only the cursor, and `gv` straight after an undo reselects
   exactly what the undone change had selected.
+- **`replaceText(text)` in the editor package**: replace the whole buffer as
+  one undo step, keeping the caret on its character, marks and mode; a named
+  wrapper over `applyEdits(editsBetween(text(), next))`.
 - **Later: try vi without the `gv` rule**, plain Vim behaviour, and compare it
   with the rule above in use.
 - **Later, each its own piece:** markdown's extension contract, an
