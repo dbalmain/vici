@@ -31,7 +31,7 @@ use crate::key::Key;
 use crate::keymap::Keymap;
 use crate::motion::{self, Bound, Find, STICKY_END, Span};
 use crate::pending::{Pending, Resolution};
-use crate::surface::{EditBatch, Surface};
+use crate::surface::{EditBatch, Surface, row_shift};
 
 /// How deep `.` and `@` may nest before the editor refuses, so a macro that plays
 /// itself terminates instead of overflowing the stack.
@@ -1421,46 +1421,15 @@ impl<'a> Cx<'a> {
         amount: usize,
         effects: &mut Vec<Effect>,
     ) {
-        let columns = self.surface.indent.shift_width.saturating_mul(amount);
-        let tab_width = self.surface.indent.tab_width.max(1);
+        let right = match operator {
+            Operator::ShiftRight => true,
+            Operator::ShiftLeft => false,
+            _ => unreachable!("shift_rows only receives shift operators"),
+        };
+        let indent = self.surface.indent;
         for row in (first..=last).rev() {
-            let content = self.buffer().row_content_range(row);
-            if content.is_empty() {
-                continue;
-            }
-            let text = self.buffer().text_in(content.clone());
-            let indent_len = text
-                .bytes()
-                .take_while(|byte| matches!(byte, b' ' | b'\t'))
-                .count();
-            let old =
-                text.as_bytes()[..indent_len]
-                    .iter()
-                    .fold(0_usize, |width, byte| match byte {
-                        b' ' => width + 1,
-                        b'\t' => width + (tab_width - width % tab_width),
-                        _ => width,
-                    });
-            let new = match operator {
-                Operator::ShiftRight => old.saturating_add(columns),
-                Operator::ShiftLeft => old.saturating_sub(columns),
-                _ => unreachable!("shift_rows only receives shift operators"),
-            };
-            let rendered = if self.surface.indent.use_tabs {
-                format!(
-                    "{}{}",
-                    "\t".repeat(new / tab_width),
-                    " ".repeat(new % tab_width)
-                )
-            } else {
-                " ".repeat(new)
-            };
-            if rendered != text[..indent_len] {
-                self.edit(
-                    content.start..content.start + indent_len,
-                    &rendered,
-                    effects,
-                );
+            if let Some((range, rendered)) = row_shift(self.buffer(), row, indent, right, amount) {
+                self.edit(range, &rendered, effects);
             }
         }
     }

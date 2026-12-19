@@ -8,7 +8,7 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
 import { shift } from './buffer.js';
-import { surfaceOf } from './surface.js';
+import { rowShift, surfaceOf } from './surface.js';
 
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
 /** @typedef {import('./document.js').Step} Step */
@@ -416,34 +416,9 @@ export class Plain {
     if (sel === null) {
       return this.insertText(surface, tabInsertion(surface.buffer, surface.cursor, surface.indent));
     }
-    const unit = surface.indent.useTabs ? '\t' : ' '.repeat(surface.indent.shiftWidth);
-    if (unit.length === 0) return [];
+    if (surface.indent.shiftWidth === 0) return [];
     const [first, last] = coveredRows(surface.buffer, sel[0], sel[1]);
-    let any = false;
-    for (let row = first; row <= last; row += 1) {
-      if (surface.buffer.rowStart(row) < surface.buffer.rowContentEnd(row)) {
-        any = true;
-        break;
-      }
-    }
-    if (!any) return [];
-    this.#ensureGroup(surface);
-    let anchor = /** @type {number} */ (surface.anchor);
-    let cursor = surface.cursor;
-    /** @type {Effect[]} */
-    const effects = [];
-    for (let row = last; row >= first; row -= 1) {
-      const start = surface.buffer.rowStart(row);
-      if (start === surface.buffer.rowContentEnd(row)) continue;
-      const edit = surface.replace(start, start, unit);
-      anchor = shift(edit, anchor);
-      cursor = shift(edit, cursor);
-      effects.push({ type: 'edit', edit });
-    }
-    surface.place(cursor, M.PAST_END);
-    surface.anchor = anchor !== surface.cursor ? anchor : null;
-    this.#noteGroupEnd(surface);
-    return effects;
+    return this.#shiftRows(surface, first, last, true);
   }
 
   /**
@@ -451,6 +426,7 @@ export class Plain {
    * @returns {Effect[]}
    */
   dedent(surface) {
+    if (surface.indent.shiftWidth === 0) return [];
     const sel = this.selection(surface);
     const [first, last] =
       sel !== null
@@ -459,25 +435,32 @@ export class Plain {
             const row = surface.buffer.rowOf(surface.cursor);
             return [row, row];
           })();
-    const shiftWidth = surface.indent.shiftWidth;
-    let any = false;
-    for (let row = first; row <= last; row += 1) {
-      if (dedentBytes(surface.buffer, row, shiftWidth) > 0) {
-        any = true;
-        break;
-      }
+    return this.#shiftRows(surface, first, last, false);
+  }
+
+  /**
+   * @param {Surface} surface
+   * @param {number} first
+   * @param {number} last
+   * @param {boolean} right
+   * @returns {Effect[]}
+   */
+  #shiftRows(surface, first, last, right) {
+    const indent = surface.indent;
+    /** @type {{ start: number, end: number, text: string }[]} */
+    const edits = [];
+    for (let row = last; row >= first; row -= 1) {
+      const change = rowShift(surface.buffer, row, indent, right, 1);
+      if (change !== null) edits.push(change);
     }
-    if (!any) return [];
+    if (edits.length === 0) return [];
     this.#ensureGroup(surface);
     let anchor = this.anchor(surface);
     let cursor = surface.cursor;
     /** @type {Effect[]} */
     const effects = [];
-    for (let row = last; row >= first; row -= 1) {
-      const remove = dedentBytes(surface.buffer, row, shiftWidth);
-      if (remove === 0) continue;
-      const start = surface.buffer.rowStart(row);
-      const edit = surface.replace(start, start + remove, '');
+    for (const { start, end, text } of edits) {
+      const edit = surface.replace(start, end, text);
       cursor = shift(edit, cursor);
       if (anchor !== null) anchor = shift(edit, anchor);
       effects.push({ type: 'edit', edit });
@@ -832,21 +815,4 @@ function tabInsertion(buf, byte, indent) {
   if (indent.shiftWidth === 0) return '';
   const col = visualCol(buf, byte, indent.tabWidth);
   return ' '.repeat(indent.shiftWidth - (col % indent.shiftWidth));
-}
-
-/**
- * @param {TextBuffer} buf
- * @param {number} row
- * @param {number} shiftWidth
- * @returns {number}
- */
-function dedentBytes(buf, row, shiftWidth) {
-  const start = buf.rowStart(row);
-  const end = buf.rowContentEnd(row);
-  if (start === end) return 0;
-  if (buf.byteAt(start) === 0x09) return 1;
-  const limit = Math.min(start + shiftWidth, end);
-  let at = start;
-  while (at < limit && buf.byteAt(at) === 0x20) at += 1;
-  return at - start;
 }

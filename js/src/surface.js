@@ -84,6 +84,39 @@ export function stayOnChar(edit, at) {
 }
 
 /**
+ * Compute the leading-whitespace replacement that shifts `row` by `amount`
+ * steps right or left under `indent`, or `null` when the row is empty or its
+ * rendered indentation would not change.
+ * @param {import('./buffer.js').TextBuffer} buf
+ * @param {number} row
+ * @param {{ shiftWidth: number, tabWidth: number, useTabs: boolean }} indent
+ * @param {boolean} right
+ * @param {number} amount
+ * @returns {{ start: number, end: number, text: string } | null}
+ */
+export function rowShift(buf, row, indent, right, amount) {
+  const start = buf.rowStart(row);
+  const contentEnd = buf.rowContentEnd(row);
+  if (start === contentEnd) return null;
+  const columns = indent.shiftWidth * amount;
+  const tabWidth = Math.max(indent.tabWidth, 1);
+  let indentEnd = start;
+  let old = 0;
+  for (; indentEnd < contentEnd; indentEnd += 1) {
+    const byte = buf.byteAt(indentEnd);
+    if (byte === 0x20) old += 1;
+    else if (byte === 0x09) old += tabWidth - (old % tabWidth);
+    else break;
+  }
+  const width = right ? old + columns : Math.max(old - columns, 0);
+  const rendered = indent.useTabs
+    ? '\t'.repeat(Math.floor(width / tabWidth)) + ' '.repeat(width % tabWidth)
+    : ' '.repeat(width);
+  if (rendered === buf.textIn(start, indentEnd)) return null;
+  return { start, end: indentEnd, text: rendered };
+}
+
+/**
  * Where edit `index`'s text ends once the whole batch is applied, given the
  * batch's order by start. Edits before it in that order shift it by their
  * change in length; edits after it cannot reach it.

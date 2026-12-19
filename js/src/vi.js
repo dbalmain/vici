@@ -21,7 +21,7 @@ import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
 import { vim } from './keymap.js';
 import { coreKey } from './input-key.js';
-import { surfaceOf } from './surface.js';
+import { rowShift, surfaceOf } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
 /** @typedef {import('./surface.js').Surface} Surface */
@@ -1321,27 +1321,10 @@ export class Vi {
    * @param {Effect[]} effects
    */
   #shiftRows(first, last, right, amount, effects) {
-    const columns = this.#surface.indent.shiftWidth * amount;
-    const tabWidth = Math.max(this.#surface.indent.tabWidth, 1);
+    const indent = this.#surface.indent;
     for (let row = last; row >= first; row -= 1) {
-      const start = this.buffer.rowStart(row);
-      const contentEnd = this.buffer.rowContentEnd(row);
-      if (start === contentEnd) continue;
-      let indentEnd = start;
-      let old = 0;
-      for (; indentEnd < contentEnd; indentEnd += 1) {
-        const byte = this.buffer.byteAt(indentEnd);
-        if (byte === 0x20) old += 1;
-        else if (byte === 0x09) old += tabWidth - (old % tabWidth);
-        else break;
-      }
-      const width = right ? old + columns : Math.max(old - columns, 0);
-      const rendered = this.#surface.indent.useTabs
-        ? '\t'.repeat(Math.floor(width / tabWidth)) + ' '.repeat(width % tabWidth)
-        : ' '.repeat(width);
-      if (rendered !== this.buffer.textIn(start, indentEnd)) {
-        this.#edit(start, indentEnd, rendered, effects);
-      }
+      const change = rowShift(this.buffer, row, indent, right, amount);
+      if (change !== null) this.#edit(change.start, change.end, change.text, effects);
     }
   }
 

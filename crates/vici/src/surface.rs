@@ -118,6 +118,52 @@ pub(crate) fn stay_on_char(edit: &Edit, at: usize) -> usize {
     }
 }
 
+/// Compute the leading-whitespace replacement that shifts `row` by `amount`
+/// steps right or left under `indent`, or `None` when the row is empty or its
+/// rendered indentation would not change.
+pub(crate) fn row_shift(
+    buf: &Buffer,
+    row: usize,
+    indent: Indent,
+    right: bool,
+    amount: usize,
+) -> Option<(Range<usize>, String)> {
+    let content = buf.row_content_range(row);
+    if content.is_empty() {
+        return None;
+    }
+    let columns = indent.shift_width.saturating_mul(amount);
+    let tab_width = indent.tab_width.max(1);
+    let text = buf.text_in(content.clone());
+    let indent_len = text
+        .bytes()
+        .take_while(|byte| matches!(byte, b' ' | b'\t'))
+        .count();
+    let old = text.as_bytes()[..indent_len]
+        .iter()
+        .fold(0_usize, |width, byte| match byte {
+            b' ' => width + 1,
+            b'\t' => width + (tab_width - width % tab_width),
+            _ => width,
+        });
+    let new = if right {
+        old.saturating_add(columns)
+    } else {
+        old.saturating_sub(columns)
+    };
+    let rendered = if indent.use_tabs {
+        format!(
+            "{}{}",
+            "\t".repeat(new / tab_width),
+            " ".repeat(new % tab_width)
+        )
+    } else {
+        " ".repeat(new)
+    };
+    (rendered != text[..indent_len])
+        .then_some((content.start..content.start + indent_len, rendered))
+}
+
 /// Where edit `index`'s text ends once the whole batch is applied, given the
 /// batch's order by start. Edits before it in that order shift it by their
 /// change in length; edits after it cannot reach it.

@@ -26,7 +26,7 @@ use crate::host::Indent;
 use crate::input::{HostView, Input, Status};
 use crate::input_key::InputKey;
 use crate::motion::{self, Bound, Class, STICKY_END};
-use crate::surface::{EditBatch, Surface};
+use crate::surface::{EditBatch, Surface, row_shift};
 
 /// One primitive operation of [`Plain`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -397,60 +397,49 @@ impl Plain {
             let text = tab_insertion(surface.buffer(), surface.cursor, surface.indent);
             return self.insert_text(surface, &text);
         };
-        let unit = indent_unit(surface.indent);
-        if unit.is_empty() {
+        if surface.indent.shift_width == 0 {
             return Vec::new();
         }
         let (first, last) = covered_rows(surface.buffer(), selection);
-        let any = (first..=last).any(|row| !surface.buffer().row_content_range(row).is_empty());
-        if !any {
-            return Vec::new();
-        }
-        self.ensure_group(surface);
-        let mut anchor = surface.anchor.expect("checked by selection");
-        let mut cursor = surface.cursor;
-        let mut effects = Vec::new();
-        for row in (first..=last).rev() {
-            let content = surface.buffer().row_content_range(row);
-            if content.is_empty() {
-                continue;
-            }
-            let edit = surface.replace(content.start..content.start, &unit);
-            anchor = edit.shift(anchor);
-            cursor = edit.shift(cursor);
-            effects.push(Effect::Edit(edit));
-        }
-        surface.place(cursor, Bound::PastEnd);
-        surface.anchor = (anchor != surface.cursor).then_some(anchor);
-        self.note_group_end(surface);
-        effects
+        self.shift_rows(surface, first, last, true)
     }
 
     /// Dedent every covered row (or the current row when collapsed) by up to
     /// one indent level, preserving any directed selection.
     pub fn dedent(&mut self, surface: &mut Surface) -> Vec<Effect> {
+        if surface.indent.shift_width == 0 {
+            return Vec::new();
+        }
         let (first, last) = if let Some(selection) = self.selection(surface) {
             covered_rows(surface.buffer(), selection)
         } else {
             let row = surface.buffer().byte_to_point(surface.cursor).row;
             (row, row)
         };
-        let shift_width = surface.indent.shift_width;
-        let any = (first..=last).any(|row| dedent_bytes(surface.buffer(), row, shift_width) > 0);
-        if !any {
+        self.shift_rows(surface, first, last, false)
+    }
+
+    fn shift_rows(
+        &mut self,
+        surface: &mut Surface,
+        first: usize,
+        last: usize,
+        right: bool,
+    ) -> Vec<Effect> {
+        let indent = surface.indent;
+        let edits: Vec<_> = (first..=last)
+            .rev()
+            .filter_map(|row| row_shift(surface.buffer(), row, indent, right, 1))
+            .collect();
+        if edits.is_empty() {
             return Vec::new();
         }
         self.ensure_group(surface);
         let mut anchor = self.anchor(surface);
         let mut cursor = surface.cursor;
         let mut effects = Vec::new();
-        for row in (first..=last).rev() {
-            let remove = dedent_bytes(surface.buffer(), row, shift_width);
-            if remove == 0 {
-                continue;
-            }
-            let start = surface.buffer().row_content_range(row).start;
-            let edit = surface.replace(start..start + remove, "");
+        for (range, rendered) in edits {
+            let edit = surface.replace(range, &rendered);
             cursor = edit.shift(cursor);
             anchor = anchor.map(|a| edit.shift(a));
             effects.push(Effect::Edit(edit));
@@ -729,14 +718,6 @@ fn covered_rows(buf: &Buffer, selection: Range<usize>) -> (usize, usize) {
     (first, last)
 }
 
-fn indent_unit(indent: Indent) -> String {
-    if indent.use_tabs {
-        "\t".to_owned()
-    } else {
-        " ".repeat(indent.shift_width)
-    }
-}
-
 fn visual_col(buf: &Buffer, byte: usize, tab_width: usize) -> usize {
     let row = buf.byte_to_point(byte).row;
     let bounds = motion::boundaries(buf, row);
@@ -764,20 +745,4 @@ fn tab_insertion(buf: &Buffer, byte: usize, indent: Indent) -> String {
     }
     let col = visual_col(buf, byte, indent.tab_width);
     " ".repeat(indent.shift_width - (col % indent.shift_width))
-}
-
-fn dedent_bytes(buf: &Buffer, row: usize, shift_width: usize) -> usize {
-    let content = buf.row_content_range(row);
-    if content.is_empty() {
-        return 0;
-    }
-    if buf.byte(content.start) == b'\t' {
-        return 1;
-    }
-    let limit = (content.start + shift_width).min(content.end);
-    let mut at = content.start;
-    while at < limit && buf.byte(at) == b' ' {
-        at += 1;
-    }
-    at - content.start
 }

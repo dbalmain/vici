@@ -470,13 +470,13 @@ effects:
   edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
 
 == dedent-selection-preserves-directed-selection ==
-text: "one\ntwo\nthree"
-cursor: 0 @ 0:0; anchor: 13; selection: 0..13
+text: "one\n    two\nthree"
+cursor: 0 @ 0:0; anchor: 17; selection: 0..17
 history: undo=0 redo=0
 jumps: []
 effects:
   edit 13..15 -> 13; (2,0)..(2,2) -> (2,0)
-  edit 8..9 -> 8; (1,0)..(1,1) -> (1,0)
+  edit 8..9 -> 12; (1,0)..(1,1) -> (1,4)
   edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
 
 == dedent-collapsed-carries-caret-and-noop-when-unindented ==
@@ -775,3 +775,27 @@ effects:
   edit 4..8 -> 4; (1,0)..(1,4) -> (1,0)
   edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
   edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+
+== indent-selection-on-tab-increases-visual-indent ==
+text: "            foo"
+cursor: 15 @ 0:15; anchor: 0; selection: 0..15
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 0..1 -> 12; (0,0)..(0,1) -> (0,12)
+
+== dedent-on-tab-removes-one-shift-width ==
+text: "    foo"
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 0..1 -> 4; (0,0)..(0,1) -> (0,4)
+
+== indent-selection-tabs-normalizes-spaces-to-tab ==
+text: "\tfoo"
+cursor: 4 @ 0:4; anchor: 0; selection: 0..4
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 0..4 -> 1; (0,0)..(0,4) -> (0,1)
