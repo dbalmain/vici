@@ -67,7 +67,14 @@ const SPECIFIER = [
  * @returns {string[]}
  */
 export function specifiers(text) {
-  return SPECIFIER.flatMap((pattern) => [...text.matchAll(pattern)].map((m) => m[1]));
+  const found = SPECIFIER.flatMap((pattern) => [...text.matchAll(pattern)].map((m) => m[1]));
+  // An import map's targets are imports the page makes under another name.
+  for (const m of text.matchAll(/<script\b[^>]*\btype\s*=\s*['"]importmap['"][^>]*>([\s\S]*?)<\/script>/g)) {
+    const map = JSON.parse(m[1]);
+    found.push(...Object.values(map.imports ?? {}));
+    for (const scope of Object.values(map.scopes ?? {})) found.push(...Object.values(scope));
+  }
+  return found;
 }
 
 /**

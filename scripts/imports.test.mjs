@@ -102,11 +102,14 @@ test('a test may not reach a file outside its edges by any spelling', () => {
     'editor-js/test/a.test.mjs': "import '../../scripts/imports.mjs';",
     'editor-js/test/b.test.mjs': "await import('/languages/web/js/lang.js');",
     'editor-js/test/fixtures/c.html': '<script type="module" src="../../../languages/web/js/lang.js"></script>',
+    'editor-js/test/fixtures/d.html':
+      '<script type="importmap">{ "imports": { "@dbalmain/vici-lang": "../../../languages/web/js/lang.js" } }</script>',
   };
   assert.deepEqual(badImports('editor-js', files, edges), [
     'editor-js/test/a.test.mjs: imports ../../scripts/imports.mjs (outside the packages (../../scripts/imports.mjs))',
     'editor-js/test/b.test.mjs: imports /languages/web/js/lang.js (languages)',
     'editor-js/test/fixtures/c.html: imports ../../../languages/web/js/lang.js (languages)',
+    'editor-js/test/fixtures/d.html: imports ../../../languages/web/js/lang.js (languages)',
   ]);
 });
 

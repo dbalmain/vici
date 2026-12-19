@@ -25,7 +25,7 @@ The adapter's exports:
 - set up: `setDataUrl(url)`, and `dataUrl(path)` for a URL under it;
 - the registry: `languages()`, `language(name)`, `syntaxOf(name)`;
 - per document: `parse(text, name)`, `formatText(text, name, width)`,
-  `guestSpans(tree)`, `treeLanguages(tree)`;
+  `guestSpans(tree, guests)`, `treeLanguages(tree)`;
 - per language, cached: `blobFor`, `packageFor`, `highlightFor`,
   `injectionConfig`, `secondaryConfig`;
 - for tests: `resetAssets()` drops the caches (not the data URL), and

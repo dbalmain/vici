@@ -68,9 +68,9 @@ members are not in `@dbalmain/vici-editor`'s `types/index.d.ts`, so a change to
 any of them in the editor can break this package without failing the editor's
 own type check:
 
-- read: `editor` (the core buffer), `code` (the element it draws into), `caret`,
-  `ex`, `leaderPending`;
-- called: `drawText`, `drawStatus`;
+- read: `editor` (the core buffer), `code` (the element it draws into), `ex`,
+  `leaderPending`;
+- called: `caret`, `drawText`, `drawStatus`;
 - overridden, calling the editor's version: `draw`, `syntax`, `replaceAll`,
   `onEdited`, `dispatch`, `autoIndent`;
 - overridden as a hook the editor calls when its view is rebuilt:

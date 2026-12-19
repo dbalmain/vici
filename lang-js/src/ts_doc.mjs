@@ -23,7 +23,7 @@ export { Unsupported };
 // tree carries (see `ea4e8a5` for the same fix in `prose.mjs`).
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-export function convert(lang, node, source) {
+function convert(lang, node, source) {
   const symbol = node.alias || node.subtree.symbol;
   const start = node.start;
   const end = start + node.subtree.size;
