@@ -120,7 +120,7 @@ const memo = { buf: null, row: -1, stamp: -1, at: [] };
  * @param {number} row
  * @returns {number[]}
  */
-function boundaries(buf, row) {
+export function boundaries(buf, row) {
   if (memo.buf === buf && memo.row === row && memo.stamp === buf.stamp) return memo.at;
   const start = buf.rowStart(row);
   const end = buf.rowContentEnd(row);
@@ -180,7 +180,7 @@ export function graphemeCol(buf, byte) {
  * @param {number} bound
  * @returns {number}
  */
-function byteAtCol(buf, row, col, bound) {
+export function byteAtCol(buf, row, col, bound) {
   if (buf.asciiRow(row)) {
     const start = buf.rowStart(row);
     return start + Math.min(col, maxCol(buf.rowContentEnd(row) - start, bound));

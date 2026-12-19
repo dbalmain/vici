@@ -107,7 +107,7 @@ pub(crate) const STICKY_END: usize = usize::MAX;
 // character stepping
 // ---------------------------------------------------------------------------
 
-fn char_at(buf: &Buffer, byte: usize) -> Option<char> {
+pub(crate) fn char_at(buf: &Buffer, byte: usize) -> Option<char> {
     if byte >= buf.len_bytes() {
         None
     } else {
@@ -132,7 +132,7 @@ fn retreat_char(buf: &Buffer, byte: usize) -> usize {
 
 /// Byte offsets of every grapheme boundary in `row`, absolute, including the
 /// row's end.
-fn boundaries(buf: &Buffer, row: usize) -> Vec<usize> {
+pub(crate) fn boundaries(buf: &Buffer, row: usize) -> Vec<usize> {
     let range = buf.row_content_range(row);
     let text = buf.text_in(range.clone());
     // No two ASCII characters share a grapheme, short of a CRLF, which a row's
@@ -171,7 +171,7 @@ pub fn grapheme_col(buf: &Buffer, byte: usize) -> usize {
 }
 
 /// The byte offset of grapheme column `col` on `row`, clamped.
-fn byte_at_col(buf: &Buffer, row: usize, col: usize, bound: Bound) -> usize {
+pub(crate) fn byte_at_col(buf: &Buffer, row: usize, col: usize, bound: Bound) -> usize {
     let boundaries = boundaries(buf, row);
     boundaries[col.min(max_col(&boundaries, bound))]
 }
@@ -230,7 +230,7 @@ fn blank_row(buf: &Buffer, row: usize) -> bool {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Class {
+pub(crate) enum Class {
     Blank,
     Word,
     Punct,
@@ -238,7 +238,7 @@ enum Class {
 
 /// vi's three character classes. A `big` word (`W`, `B`, `E`) collapses word and
 /// punctuation into one, so `foo.bar` is one WORD but three words.
-fn class(ch: char, big: bool) -> Class {
+pub(crate) fn class(ch: char, big: bool) -> Class {
     if ch.is_whitespace() {
         Class::Blank
     } else if big || ch.is_alphanumeric() || ch == '_' {

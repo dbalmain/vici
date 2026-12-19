@@ -19,6 +19,7 @@ use crate::input_key::InputKey;
 use crate::key::{Key, ParseError, keys};
 use crate::keymap::Keymap;
 use crate::motion;
+use crate::plain::{Plain, PlainOp};
 use crate::surface::{ApplyOptions, Surface};
 use crate::vi::{Register, Vi};
 
@@ -139,6 +140,26 @@ impl Editor {
     /// If `spec` is not valid key notation.
     pub fn type_keys(&mut self, spec: &str) -> Result<Vec<Effect>, ParseError> {
         Ok(self.handle_keys(&keys(spec)?))
+    }
+}
+
+impl Editor<Plain> {
+    /// An editor over `text`, driven by [`Plain`].
+    #[must_use]
+    pub fn plain(text: &str) -> Self {
+        Self::with_input(text, Plain::new())
+    }
+
+    /// The active selection as a non-empty half-open byte range, or `None` when
+    /// collapsed.
+    #[must_use]
+    pub fn selection(&self) -> Option<Range<usize>> {
+        self.input.selection(&self.surface)
+    }
+
+    /// Run one primitive operation of [`Plain`].
+    pub fn perform(&mut self, op: PlainOp) -> Vec<Effect> {
+        self.input.perform(&mut self.surface, op)
     }
 }
 

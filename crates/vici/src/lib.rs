@@ -52,6 +52,7 @@ mod key;
 mod keymap;
 mod motion;
 mod pending;
+mod plain;
 mod surface;
 mod vi;
 
@@ -75,6 +76,7 @@ pub use motion::{
     row_span,
 };
 pub use pending::{Pending, Resolution};
+pub use plain::{Plain, PlainOp};
 pub use surface::{ApplyOptions, EditBatch, Surface};
 pub use vi::{Register, Vi};
 
