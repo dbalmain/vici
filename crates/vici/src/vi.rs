@@ -1,0 +1,1890 @@
+//! vi, as an input interpreter: `(state, Key) -> (state, Vec<Effect>)`.
+//!
+//! [`Vi`] owns vi's state: the mode, the pending parser, the register, marks,
+//! macros and what `.` replays. It drives a [`Surface`], which owns the
+//! document, the caret, the selection's anchor and the jump list.
+//!
+//! # Why the reducer shape earns its keep
+//!
+//! Because a keystroke is the unit of input and [`Resolution`] hands back the keys
+//! it consumed, three features collapse into one mechanism:
+//!
+//! - **dot-repeat** stores the keys of the last change and re-feeds them,
+//! - **macros** store the keys between `q{reg}` and `q` and re-feed them,
+//! - **tests** are keystroke scripts, which is why every test reads like
+//!   something you would actually type.
+//!
+//! Replaying keys rather than re-executing commands is what makes `.` correct for
+//! `ciwfoo<Esc>` without any special handling of the typed text.
+
+use std::collections::BTreeMap;
+use std::ops::Range;
+
+use crate::buffer::Buffer;
+use crate::command::{Command, InsertAt, Mode, Motion, Operator, Scroll, Target, VisualKind};
+use crate::edit::{Edit, Point};
+use crate::editor::Effect;
+use crate::history::Step;
+use crate::input::{HostEdit, Input, Status};
+use crate::key::Key;
+use crate::keymap::Keymap;
+use crate::motion::{self, Bound, Find, STICKY_END, Span};
+use crate::pending::{Pending, Resolution};
+use crate::surface::{EditBatch, Surface};
+
+/// How deep `.` and `@` may nest before the editor refuses, so a macro that plays
+/// itself terminates instead of overflowing the stack.
+const MAX_REPLAY_DEPTH: usize = 64;
+/// What one keystroke may repeat, in bytes of text. Past it, the command that
+/// would repeat more does nothing and rings the bell.
+///
+/// A count, or a macro that plays itself, can ask for more text than there is
+/// memory. Refusing beats making as many copies as fit, because nobody asked for
+/// that number either. The size is what the JavaScript side can hold in well
+/// under a gigabyte when the text is all line breaks, and both sides must agree.
+const MAX_REPEATED: usize = 16 << 20;
+/// What replaying one key costs of [`MAX_REPEATED`]. An undo entry and an effect
+/// take far more room than the character they insert.
+const REPLAYED_KEY_COST: usize = 128;
+/// Automatic marks occupy the slots after the lowercase user marks.
+const AUTO_MARKS: [char; 5] = ['<', '>', '[', ']', '^'];
+const MARK_COUNT: usize = 26 + AUTO_MARKS.len();
+
+/// The unnamed register.
+///
+/// `linewise` decides whether `p` pastes onto a new row or inline — the same text
+/// behaves differently depending on how it was yanked.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Register {
+    pub text: String,
+    pub linewise: bool,
+}
+
+/// What an insert or replace session has to remember until it ends.
+#[derive(Debug, Clone, Copy)]
+struct InsertSession {
+    /// Where its text starts, carried through every edit. `start..cursor` is
+    /// what `<C-u>` deletes and what a count repeats.
+    start: usize,
+    /// How many copies of the text `<Esc>` leaves behind: the count of `3i`,
+    /// or 1 once the caret has moved somewhere the session did not type to.
+    copies: usize,
+    /// `o` and `O` put each copy on a row of its own.
+    rows: bool,
+    /// The column `<Up>` and `<Down>` aim for instead of the caret's. In vi a
+    /// counted insert leaves the remembered column where it was before the
+    /// command, until the caret first moves; then it is the one reached. `None` without a count.
+    column: Option<usize>,
+}
+
+/// vi's state, and the interpreter that drives a [`Surface`] with it.
+#[derive(Debug, Clone)]
+pub struct Vi {
+    keymap: Keymap,
+    pending: Pending,
+    mode: Mode,
+    register: Register,
+    /// Named and automatic positions, shifted with jumps through every edit.
+    marks: [Option<usize>; MARK_COUNT],
+    last_find: Option<Find>,
+    last_search: Option<(String, bool)>,
+    /// Keys of the last buffer-changing command, for `.`.
+    last_change: Vec<Key>,
+    /// Where the edit begins in [`Self::last_change`], past the keys that shaped
+    /// the selection it ran on. Zero when the change had no selection.
+    last_change_edit: usize,
+    /// Keys accumulated while an insert session is open.
+    change_keys: Option<Vec<Key>>,
+    /// [`Self::last_change_edit`] for the session [`Self::change_keys`] is
+    /// collecting, since a visual `c` opens one and the seam has to outlive it.
+    change_edit: usize,
+    /// Keys that have shaped the current visual selection, for `.` to replay.
+    visual_keys: Vec<Key>,
+    recording: Option<(char, Vec<Key>)>,
+    macros: BTreeMap<char, Vec<Key>>,
+    replay_depth: usize,
+    /// The command being run asked for more than [`MAX_REPEATED`] and did
+    /// nothing, so `.` must not remember it either.
+    refused: bool,
+    /// What is left of [`MAX_REPEATED`] for the keystroke being handled.
+    allowance: usize,
+    /// True while an insert session's undo group is open.
+    insert_group: bool,
+    /// `Some` exactly while in insert or replace mode.
+    session: Option<InsertSession>,
+    /// A host edit split the insert session's undo group, which reopens once
+    /// the edit is applied.
+    host_split: bool,
+}
+
+impl Default for Vi {
+    fn default() -> Self {
+        Self::new(Keymap::vim())
+    }
+}
+
+impl Vi {
+    #[must_use]
+    pub fn new(keymap: Keymap) -> Self {
+        Self {
+            keymap,
+            pending: Pending::new(),
+            mode: Mode::Normal,
+            register: Register::default(),
+            marks: [None; MARK_COUNT],
+            last_find: None,
+            last_search: None,
+            last_change: Vec::new(),
+            last_change_edit: 0,
+            change_keys: None,
+            change_edit: 0,
+            visual_keys: Vec::new(),
+            recording: None,
+            macros: BTreeMap::new(),
+            replay_depth: 0,
+            refused: false,
+            allowance: MAX_REPEATED,
+            insert_group: false,
+            session: None,
+            host_split: false,
+        }
+    }
+
+    // -- queries ---------------------------------------------------------
+
+    #[must_use]
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    /// The offset remembered under a named or automatic mark name.
+    #[must_use]
+    pub fn mark(&self, name: char) -> Option<usize> {
+        self.marks[mark_index(name)?]
+    }
+
+    /// The visual selection on `surface` as a byte range, inclusive of the
+    /// character under the cursor — which is what makes `vd` delete what you
+    /// can see.
+    #[must_use]
+    pub fn selection(&self, surface: &Surface) -> Option<Range<usize>> {
+        let anchor = surface.anchor?;
+        let cursor = surface.cursor;
+        let buf = surface.buffer();
+        match self.mode {
+            Mode::Visual(VisualKind::Char) => {
+                let (start, end) = (anchor.min(cursor), anchor.max(cursor));
+                Some(
+                    start
+                        ..motion::resolve(
+                            buf,
+                            end,
+                            Motion::Right,
+                            None,
+                            0,
+                            None,
+                            None,
+                            surface.viewport,
+                            Bound::PastEnd,
+                        )
+                        .unwrap_or(end),
+                )
+            }
+            Mode::Visual(VisualKind::Line) => {
+                let first = buf.byte_to_point(anchor.min(cursor)).row;
+                let last = buf.byte_to_point(anchor.max(cursor)).row;
+                Some(motion::row_span(buf, first, last))
+            }
+            _ => None,
+        }
+    }
+
+    /// Keys of a partially-typed command, for a `showcmd` indicator.
+    #[must_use]
+    pub fn pending_keys(&self) -> &[Key] {
+        self.pending.keys()
+    }
+
+    #[must_use]
+    pub fn register(&self) -> &Register {
+        &self.register
+    }
+
+    #[must_use]
+    pub fn keymap(&self) -> &Keymap {
+        &self.keymap
+    }
+
+    pub fn keymap_mut(&mut self) -> &mut Keymap {
+        &mut self.keymap
+    }
+
+    /// The register being recorded into, if any.
+    #[must_use]
+    pub fn recording(&self) -> Option<char> {
+        self.recording.as_ref().map(|(register, _)| *register)
+    }
+
+    /// Keys `.` would replay.
+    #[must_use]
+    pub fn last_change(&self) -> &[Key] {
+        &self.last_change
+    }
+
+    /// Where the caret may sit: on a character in normal and visual mode,
+    /// past the row's end while inserting.
+    fn bound(&self) -> Bound {
+        match self.mode {
+            Mode::Insert | Mode::Replace => Bound::PastEnd,
+            Mode::Normal | Mode::Visual(_) => Bound::OnChar,
+        }
+    }
+}
+
+impl Input for Vi {
+    fn handle_key(&mut self, surface: &mut Surface, key: Key) -> Vec<Effect> {
+        Cx { vi: self, surface }.handle_key(key)
+    }
+
+    fn status(&self) -> Status {
+        Status::new(match self.mode {
+            Mode::Normal => "normal",
+            Mode::Insert => "insert",
+            Mode::Replace => "replace",
+            Mode::Visual(VisualKind::Char) => "visual",
+            Mode::Visual(VisualKind::Line) => "visual-line",
+        })
+    }
+
+    fn bound(&self) -> Bound {
+        Vi::bound(self)
+    }
+
+    /// A batch that changes text gets its own undo step, so the typing before
+    /// and after it undo separately, unless it asks to join the insert
+    /// session. Splitting also ends a pending insert count (the `3` of
+    /// `3ix`), whose copies could no longer undo along with the typing. A
+    /// batch that changes nothing leaves the group open, so one undo still
+    /// removes the typing on both sides of it.
+    fn before_host_edit(&mut self, surface: &mut Surface, batch: &EditBatch<'_>) {
+        self.host_split = batch.changes_text() && self.insert_group && !batch.join_insert();
+        if self.host_split {
+            let mut cx = Cx { vi: self, surface };
+            cx.drop_copies();
+            cx.close_insert_group();
+        }
+    }
+
+    /// Carry vi's positions through the edits, remember their extent as the
+    /// last change's marks, and keep the session's text ending at the caret.
+    /// Anywhere but `carried`, where the edits alone would have left the
+    /// caret, the session's text may hold text nobody typed, so a count must
+    /// not copy it. `.` and macros never see the edits.
+    fn after_host_edit(&mut self, surface: &mut Surface, edit: &HostEdit<'_>) {
+        let mut cx = Cx { vi: self, surface };
+        for applied in edit.edits {
+            cx.shift_positions(applied);
+        }
+        cx.remember_edits(edit.edits);
+        cx.note_caret();
+        if edit.placed && cx.surface.cursor != edit.carried {
+            cx.drop_copies();
+        }
+        if core::mem::take(&mut cx.vi.host_split) {
+            cx.open_insert_group();
+        }
+    }
+
+    /// An open insert session ends here: what it typed is the step before,
+    /// and `.` still repeats the change before it.
+    fn before_reset(&mut self, surface: &mut Surface) {
+        Cx { vi: self, surface }.close_insert_group();
+        self.change_keys = None;
+    }
+
+    fn after_reset(&mut self, _surface: &mut Surface) {
+        self.pending.reset();
+        self.mode = Mode::Normal;
+        self.marks = [None; MARK_COUNT];
+        self.session = None;
+    }
+
+    /// As in vi, a jump that moves the caret ends an insert count.
+    fn on_jump(&mut self, surface: &mut Surface, before: usize, _after: usize) {
+        let mut cx = Cx { vi: self, surface };
+        cx.note_caret();
+        cx.note_session_move(before);
+    }
+}
+
+/// vi's state and the surface it drives, borrowed together for one call.
+struct Cx<'a> {
+    vi: &'a mut Vi,
+    surface: &'a mut Surface,
+}
+
+impl Cx<'_> {
+    fn buffer(&self) -> &Buffer {
+        self.surface.buffer()
+    }
+
+    fn cursor_point(&self) -> Point {
+        self.buffer().byte_to_point(self.surface.cursor)
+    }
+
+    fn selection(&self) -> Option<Range<usize>> {
+        self.vi.selection(self.surface)
+    }
+
+    /// Feed one key.
+    fn handle_key(&mut self, key: Key) -> Vec<Effect> {
+        // A bare `q` stops recording, so it must be caught before the parser can
+        // treat it as "await a register". Recording is editor state, which is why
+        // the parser cannot decide this.
+        if self.vi.replay_depth == 0
+            && self.vi.mode == Mode::Normal
+            && self.vi.pending.is_idle()
+            && key == Key::char('q')
+            && let Some((register, script)) = self.vi.recording.take()
+        {
+            self.vi.macros.insert(register, script);
+            return vec![Effect::RecordingStopped(register)];
+        }
+
+        // Record raw keys, not resolved commands. Replayed keys are excluded, so
+        // `@a` inside a recording stores `@a` rather than its expansion.
+        if self.vi.replay_depth == 0
+            && let Some((_, script)) = &mut self.vi.recording
+        {
+            script.push(key);
+        }
+        if let Some(script) = &mut self.vi.change_keys {
+            script.push(key);
+        }
+
+        if self.vi.replay_depth == 0 {
+            self.vi.allowance = MAX_REPEATED;
+        }
+
+        match self.vi.pending.feed(key, self.vi.mode, &self.vi.keymap) {
+            Resolution::Pending | Resolution::Cancelled { .. } => Vec::new(),
+            Resolution::Rejected { .. } => vec![Effect::Bell],
+            Resolution::Command {
+                command,
+                count,
+                keys: consumed,
+            } => {
+                let was_visual = self.vi.mode.is_visual();
+                self.vi.refused = false;
+                let effects = self.run(command.clone(), count);
+                if self.vi.refused {
+                    return effects;
+                }
+                // Everything typed since the selection opened, so that `.` can
+                // replay the shape and not just the operator. The operator's own
+                // key is not among them: by the time it runs, visual mode is over.
+                if self.vi.mode.is_visual() {
+                    if !was_visual {
+                        self.vi.visual_keys.clear();
+                    }
+                    self.vi.visual_keys.extend_from_slice(&consumed);
+                }
+                self.note_change(&command, &consumed);
+                effects
+            }
+        }
+    }
+
+    // -- execution -------------------------------------------------------
+
+    fn bound(&self) -> Bound {
+        self.vi.bound()
+    }
+
+    fn set_mode(&mut self, mode: Mode, effects: &mut Vec<Effect>) {
+        if self.vi.mode != mode {
+            self.vi.mode = mode;
+            self.surface.cursor = motion::clamp(self.buffer(), self.surface.cursor, self.bound());
+            effects.push(Effect::ModeChanged(mode));
+        }
+    }
+
+    /// Whether `times` copies of `size` bytes fit in what is left of
+    /// [`MAX_REPEATED`], which they then use up. Everything that multiplies text
+    /// or replays keys has to ask here before it does either.
+    fn may_repeat(&mut self, size: usize, times: usize) -> bool {
+        match self.vi.allowance.checked_sub(size.saturating_mul(times)) {
+            Some(left) => {
+                self.vi.allowance = left;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Turn down a command that asked for too much, before it changed anything.
+    fn refuse(&mut self, effects: &mut Vec<Effect>) {
+        self.vi.refused = true;
+        effects.push(Effect::Bell);
+    }
+
+    /// [`Self::may_repeat`] for a command whose count of one is no repetition: a
+    /// `p` typed directly puts back what was yanked, however large. Inside a
+    /// replay even one counts, or a macro could double a register without end.
+    fn may_run(&mut self, size: usize, times: usize) -> bool {
+        (times <= 1 && self.vi.replay_depth == 0) || self.may_repeat(size, times)
+    }
+
+    fn edit(&mut self, range: Range<usize>, text: &str, effects: &mut Vec<Effect>) {
+        if range.is_empty() && text.is_empty() {
+            return;
+        }
+        let edit = self.surface.replace(range, text);
+        self.shift_positions(&edit);
+        effects.push(Effect::Edit(edit));
+    }
+
+    fn yank(&mut self, span: &Span) {
+        let buf = self.buffer();
+        let (range, text, linewise) = match span {
+            Span::Chars(range) => (range.clone(), buf.text_in(range.clone()), false),
+            Span::Lines(rows) => {
+                let first = *rows.start();
+                let last = *rows.end();
+                let range = buf.row_range(first).start..buf.row_range(last).end;
+                let mut text = buf.text_in(range.clone());
+                if !text.ends_with('\n') {
+                    text.push('\n');
+                }
+                (range, text, true)
+            }
+        };
+        self.vi.register = Register { text, linewise };
+        self.set_mark('[', range.start);
+        self.set_mark(']', self.previous_grapheme(range.end));
+    }
+
+    /// Every command runs inside an undo group, bracketed by the caret on either
+    /// side so undo and redo can put it back where the user was.
+    ///
+    /// Groups nest, so this is safe while an insert session's group is already
+    /// open: the inner begin/end pair changes nothing and the session still
+    /// collapses to one step — and the caret recorded is the one from before the
+    /// session opened, which is what makes undoing an `o` land where you pressed
+    /// it. An empty group is never pushed, so non-editing commands cost nothing.
+    fn run(&mut self, command: Command, count: Option<usize>) -> Vec<Effect> {
+        self.surface.begin_group(self.surface.cursor);
+        let effects = self.dispatch(command, count);
+        self.remember_change(&effects);
+        self.surface.end_group(self.surface.cursor);
+        effects
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn dispatch(&mut self, command: Command, count: Option<usize>) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        let repeat = count.unwrap_or(1);
+
+        match command {
+            Command::Move(target) => {
+                let Some(target) = self.resolve_mark(target) else {
+                    effects.push(Effect::Bell);
+                    return effects;
+                };
+                // A submitted pattern becomes the last search even when it has
+                // no match; `n` then repeats that same failed search, as vi does.
+                self.remember_search(&target);
+                let vertical = matches!(target, Motion::Up | Motion::Down);
+                let column = self
+                    .vi
+                    .session
+                    .and_then(|session| session.column)
+                    .filter(|_| vertical);
+                let bound = self.bound();
+                match motion::resolve(
+                    self.buffer(),
+                    self.surface.cursor,
+                    target.clone(),
+                    count,
+                    column.unwrap_or(self.surface.sticky),
+                    self.vi.last_find,
+                    self.vi
+                        .last_search
+                        .as_ref()
+                        .map(|(pattern, backward)| (pattern.as_str(), *backward)),
+                    self.surface.viewport,
+                    bound,
+                ) {
+                    Some(landed) => {
+                        let before = self.surface.cursor;
+                        let row = |byte| self.buffer().byte_to_point(byte).row;
+                        // With no row to go to the caret stays, even if it is
+                        // not at the column aimed for.
+                        let landed = if vertical && row(landed) == row(before) {
+                            before
+                        } else {
+                            landed
+                        };
+                        if landed != before && pushes_jump(&target) {
+                            self.surface.push_jump();
+                        }
+                        self.surface.cursor = landed;
+                        self.note_session_move(before);
+                        self.remember_find(&target);
+                        if column.is_some() {
+                            // Where that column led is the one to keep.
+                            self.surface.sticky =
+                                motion::grapheme_col(self.buffer(), self.surface.cursor);
+                        } else {
+                            self.update_sticky(&target);
+                        }
+                    }
+                    None => effects.push(Effect::Bell),
+                }
+            }
+
+            Command::Operate { operator, target } => {
+                self.remember_target_find(&target);
+                self.remember_target_search(&target);
+                match self.span_of(operator, target, count) {
+                    Some(span) => {
+                        let amount = if self.vi.mode.is_visual() {
+                            count.unwrap_or(1)
+                        } else {
+                            1
+                        };
+                        self.operate(operator, span, amount, &mut effects);
+                    }
+                    None => effects.push(Effect::Bell),
+                }
+            }
+
+            Command::SelectObject { scope, object } => {
+                match motion::object_span(self.buffer(), self.surface.cursor, scope, object, repeat)
+                {
+                    Some(span) => {
+                        let range = match span {
+                            Span::Chars(range) => range,
+                            Span::Lines(rows) => {
+                                self.buffer().row_range(*rows.start()).start
+                                    ..self.buffer().row_range(*rows.end()).end
+                            }
+                        };
+                        self.surface.anchor = Some(range.start);
+                        let end = motion::clamp(
+                            self.buffer(),
+                            range.end.saturating_sub(1),
+                            Bound::OnChar,
+                        );
+                        self.place_cursor(end);
+                    }
+                    None => effects.push(Effect::Bell),
+                }
+            }
+
+            Command::EnterInsert(at) => self.enter_insert(at, repeat, &mut effects),
+
+            Command::EnterReplace => {
+                self.open_insert_group();
+                self.set_mode(Mode::Replace, &mut effects);
+                self.open_session(1, false, None);
+            }
+
+            Command::EnterVisual(kind) => {
+                if self.vi.mode == Mode::Visual(kind) {
+                    self.leave_visual(true, &mut effects);
+                } else {
+                    self.surface.anchor = Some(self.surface.cursor);
+                    self.set_mode(Mode::Visual(kind), &mut effects);
+                }
+            }
+
+            Command::EnterNormal => self.leave_mode(true, &mut effects),
+
+            // The interrupt stops the copies being made, not the count from
+            // being part of the change: `.` and a macro still make them all.
+            Command::AbortInsert => self.leave_mode(self.vi.replay_depth > 0, &mut effects),
+
+            Command::DeleteChar { before } => {
+                let range = if before {
+                    let start = self.step(self.surface.cursor, Motion::Left, repeat, Bound::OnChar);
+                    start..self.surface.cursor
+                } else {
+                    let end = self.step(self.surface.cursor, Motion::Right, repeat, Bound::PastEnd);
+                    self.surface.cursor..end
+                };
+                if range.is_empty() {
+                    effects.push(Effect::Bell);
+                } else {
+                    self.yank(&Span::Chars(range.clone()));
+                    let start = range.start;
+                    self.edit(range, "", &mut effects);
+                    self.place_cursor(start);
+                }
+            }
+
+            Command::ReplaceChar(ch) => {
+                let end = self.step(self.surface.cursor, Motion::Right, repeat, Bound::PastEnd);
+                if end == self.surface.cursor {
+                    effects.push(Effect::Bell);
+                } else if !self.may_repeat(ch.len_utf8(), repeat) {
+                    self.refuse(&mut effects);
+                } else {
+                    let replacement: String = core::iter::repeat_n(ch, repeat).collect();
+                    self.edit(self.surface.cursor..end, &replacement, &mut effects);
+                }
+            }
+
+            Command::ChangeSurround { from, to } => {
+                self.change_surround(from, to, &mut effects);
+            }
+
+            Command::DeleteSurround(target) => {
+                self.delete_surround(target, &mut effects);
+            }
+
+            Command::SurroundSelection(delimiter) => {
+                self.surround_selection(delimiter, &mut effects);
+            }
+
+            Command::SwapCase => {
+                let end = self.step(self.surface.cursor, Motion::Right, repeat, Bound::PastEnd);
+                if end == self.surface.cursor {
+                    effects.push(Effect::Bell);
+                } else {
+                    let swapped: String = self
+                        .buffer()
+                        .text_in(self.surface.cursor..end)
+                        .chars()
+                        .map(swap_case)
+                        .collect();
+                    self.edit(self.surface.cursor..end, &swapped, &mut effects);
+                    self.place_cursor(end);
+                }
+            }
+
+            Command::JoinRows => self.join_rows(repeat.max(2), &mut effects),
+
+            Command::JoinSelection => self.join_selection(&mut effects),
+
+            Command::Put { before } => self.put(before, repeat, &mut effects),
+
+            Command::Undo => {
+                let step = self.surface.undo();
+                self.revert(&step, &mut effects);
+            }
+
+            Command::Redo => {
+                let step = self.surface.redo();
+                self.revert(&step, &mut effects);
+            }
+
+            Command::Repeat => {
+                let script = self.vi.last_change.clone();
+                if self.vi.mode.is_visual() {
+                    // In visual mode `.` repeats the *edit* against the selection
+                    // in hand, so the keys that shaped the old one are dropped:
+                    // `viwS)` then `viw.` surrounds the second word too. Reading
+                    // through `get` rather than `script[at..]` keeps this sound
+                    // without depending on the invariant that a recorded change
+                    // always ends with the operator that closed it.
+                    match script.get(self.vi.last_change_edit..) {
+                        // A change with no selection behind it has no edit to
+                        // lift out of it, and replaying the whole of `dw` here
+                        // would leave a stray motion after the operator.
+                        Some(edit) if self.vi.last_change_edit > 0 => {
+                            // The selection is spent by the first application, so
+                            // a count could only repeat the tail in normal mode
+                            // afterwards — not what asking for it means.
+                            effects.extend(self.replay(edit, 1));
+                        }
+                        _ => effects.push(Effect::Bell),
+                    }
+                } else if script.is_empty() {
+                    effects.push(Effect::Bell);
+                } else {
+                    effects.extend(self.replay(&script, repeat));
+                }
+            }
+
+            Command::RecordMacro(register) => {
+                self.vi.recording = Some((register, Vec::new()));
+                effects.push(Effect::RecordingStarted(register));
+            }
+
+            Command::PlayMacro(register) => match self.vi.macros.get(&register).cloned() {
+                Some(script) => effects.extend(self.replay(&script, repeat)),
+                None => effects.push(Effect::Bell),
+            },
+
+            Command::SetMark(name) => match mark_index(name) {
+                Some(index) => self.vi.marks[index] = Some(self.surface.cursor),
+                None => effects.push(Effect::Bell),
+            },
+
+            Command::JumpBack => self.jump_back(&mut effects),
+
+            Command::JumpForward => self.jump_forward(&mut effects),
+
+            Command::Scroll(scroll) => {
+                if self.surface.viewport.height != 0 {
+                    let (motion, rows) = match scroll {
+                        Scroll::HalfPageDown => {
+                            (Motion::Down, (self.surface.viewport.height / 2).max(1))
+                        }
+                        Scroll::HalfPageUp => {
+                            (Motion::Up, (self.surface.viewport.height / 2).max(1))
+                        }
+                        // vi preserves two rows of overlap between full pages.
+                        Scroll::PageDown => (
+                            Motion::Down,
+                            self.surface.viewport.height.saturating_sub(2).max(1),
+                        ),
+                        Scroll::PageUp => (
+                            Motion::Up,
+                            self.surface.viewport.height.saturating_sub(2).max(1),
+                        ),
+                        // These only ask the host to position its window; they do
+                        // not move the caret.
+                        Scroll::Center | Scroll::Top | Scroll::Bottom => {
+                            effects.push(Effect::Scroll(scroll));
+                            return effects;
+                        }
+                    };
+                    let landed = self.step(self.surface.cursor, motion, rows, self.bound());
+                    if landed != self.surface.cursor {
+                        self.surface.push_jump();
+                        self.surface.cursor = landed;
+                    }
+                }
+                effects.push(Effect::Scroll(scroll));
+            }
+            Command::CommandPrompt => effects.push(Effect::CommandPrompt),
+
+            Command::InsertText(ch) => {
+                let text = ch.to_string();
+                if self.vi.mode == Mode::Replace {
+                    let end = self.step(self.surface.cursor, Motion::Right, 1, Bound::PastEnd);
+                    self.edit(self.surface.cursor..end, &text, &mut effects);
+                } else {
+                    self.edit(
+                        self.surface.cursor..self.surface.cursor,
+                        &text,
+                        &mut effects,
+                    );
+                }
+                self.surface.cursor += text.len();
+                self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+            }
+
+            Command::InsertNewline => {
+                self.edit(self.surface.cursor..self.surface.cursor, "\n", &mut effects);
+                self.surface.cursor += 1;
+                self.surface.sticky = 0;
+            }
+
+            Command::DeleteBack => {
+                let start = self.prev_position();
+                if start == self.surface.cursor {
+                    effects.push(Effect::Bell);
+                } else {
+                    self.edit(start..self.surface.cursor, "", &mut effects);
+                    self.surface.cursor = start;
+                    self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+                }
+            }
+
+            Command::DeleteWordBack => {
+                let start = motion::resolve(
+                    self.buffer(),
+                    self.surface.cursor,
+                    Motion::WordBackward { big: false },
+                    None,
+                    self.surface.sticky,
+                    None,
+                    None,
+                    self.surface.viewport,
+                    Bound::PastEnd,
+                )
+                .unwrap_or(self.surface.cursor);
+                if start >= self.surface.cursor {
+                    effects.push(Effect::Bell);
+                } else {
+                    self.edit(start..self.surface.cursor, "", &mut effects);
+                    self.surface.cursor = start;
+                    self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+                }
+            }
+
+            Command::DeleteLineBack => {
+                let point = self.cursor_point();
+                let start = if point.col == 0 {
+                    self.prev_position()
+                } else {
+                    let row_start = self.buffer().row_range(point.row).start;
+                    match self.vi.session {
+                        Some(InsertSession { start, .. })
+                            if start >= row_start && start < self.surface.cursor =>
+                        {
+                            start
+                        }
+                        // Nothing entered on this row, so all of it goes.
+                        _ => row_start,
+                    }
+                };
+                if start == self.surface.cursor {
+                    effects.push(Effect::Bell);
+                } else {
+                    self.edit(start..self.surface.cursor, "", &mut effects);
+                    self.place_cursor(start);
+                }
+            }
+        }
+
+        effects
+    }
+
+    // -- helpers ---------------------------------------------------------
+
+    /// Apply `motion` `times` from `at`, under `bound`.
+    fn step(&self, at: usize, motion: Motion, times: usize, bound: Bound) -> usize {
+        motion::resolve(
+            self.buffer(),
+            at,
+            motion,
+            Some(times),
+            self.surface.sticky,
+            self.vi.last_find,
+            self.vi
+                .last_search
+                .as_ref()
+                .map(|(pattern, backward)| (pattern.as_str(), *backward)),
+            self.surface.viewport,
+            bound,
+        )
+        .unwrap_or(at)
+    }
+
+    /// One position back, crossing a row boundary if need be — which plain `h`
+    /// deliberately will not do.
+    fn prev_position(&self) -> usize {
+        let point = self.cursor_point();
+        if point.col > 0 {
+            return self.step(self.surface.cursor, Motion::Left, 1, Bound::PastEnd);
+        }
+        if point.row == 0 {
+            return self.surface.cursor;
+        }
+        self.buffer().row_content_range(point.row - 1).end
+    }
+
+    /// The grapheme immediately before an exclusive selection or edit endpoint.
+    ///
+    /// `h` deliberately stops at a row boundary, but a linewise selection's end
+    /// can be the start of the following row after its trailing newline.
+    fn previous_grapheme(&self, byte: usize) -> usize {
+        let byte = byte.min(self.buffer().len_bytes());
+        let point = self.buffer().byte_to_point(byte);
+        if byte > 0 && point.col == 0 {
+            // The row above ends at its content end, not at `byte - 1`: a `\r\n`
+            // terminator is two bytes and one grapheme, so stepping back a single
+            // byte would land between them.
+            self.buffer().row_content_range(point.row - 1).end
+        } else {
+            self.step(byte, Motion::Left, 1, Bound::PastEnd)
+        }
+    }
+
+    fn set_mark(&mut self, name: char, offset: usize) {
+        if let Some(index) = mark_index(name) {
+            self.vi.marks[index] = Some(offset);
+        }
+    }
+
+    /// Remember the outer extent of every edit emitted by one command.
+    fn remember_change(&mut self, effects: &[Effect]) {
+        let edits: Vec<Edit> = effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Edit(edit) => Some(*edit),
+                _ => None,
+            })
+            .collect();
+        self.remember_edits(&edits);
+    }
+
+    /// [`Self::remember_change`] for edits in the order applied.
+    fn remember_edits(&mut self, edits: &[Edit]) {
+        if edits.is_empty() {
+            return;
+        }
+        // `shift_rows` edits from bottom to top. Each edit's coordinates are in
+        // the buffer as it stood when that one happened, so carry the extent so
+        // far through each later edit before widening it. `shift` never
+        // reorders two offsets, so carrying only the extent's ends is exact,
+        // and linear. The start needs no carrying: `shift` leaves an offset
+        // before an edit alone and moves one past it to no less than its start.
+        let (mut start, mut end) = (edits[0].start_byte, edits[0].new_end_byte);
+        for edit in &edits[1..] {
+            start = start.min(edit.start_byte);
+            end = edit.shift(end).max(edit.new_end_byte);
+        }
+        self.set_mark('[', start);
+        self.set_mark(']', self.previous_grapheme(end));
+    }
+
+    /// Capture visual marks before an operator changes the selection's buffer.
+    fn remember_visual_selection(&mut self) {
+        let Some(selection) = self.selection() else {
+            return;
+        };
+        self.set_mark('<', selection.start);
+        self.set_mark('>', self.previous_grapheme(selection.end));
+    }
+
+    /// The operator semantics `;` or `,` inherits from the remembered find.
+    ///
+    /// Any other motion is already concrete and passes through. Without this,
+    /// [`Motion::is_inclusive`] has no direction to answer from and falls back to
+    /// exclusive, which silently costs `d;` a character.
+    fn motion_semantics(&self, motion: &Motion) -> (bool, bool) {
+        match (motion, self.vi.last_find) {
+            (Motion::RepeatFind { reverse }, Some(find)) => {
+                let effective = Motion::Find(Find {
+                    backward: find.backward != *reverse,
+                    ..find
+                });
+                (effective.is_linewise(), effective.is_inclusive())
+            }
+            _ => (motion.is_linewise(), motion.is_inclusive()),
+        }
+    }
+
+    /// Turn an editor-owned mark into the pure resolver's concrete vocabulary.
+    fn resolve_mark(&self, motion: Motion) -> Option<Motion> {
+        match motion {
+            Motion::Mark { name, exact } => {
+                // `''` and ``` `` ``` return to where the latest jump started,
+                // which is the newest ring entry. Going there pushes the position
+                // being left in turn, so repeating the key toggles between the
+                // two rather than walking further back as `<C-o>` does.
+                let offset = if matches!(name, '\'' | '`') {
+                    *self.surface.jumps().last()?
+                } else {
+                    self.vi.mark(name)?
+                };
+                Some(Motion::ToOffset {
+                    offset,
+                    linewise: !exact,
+                })
+            }
+            motion => Some(motion),
+        }
+    }
+
+    fn remember_find(&mut self, motion: &Motion) {
+        if let Motion::Find(find) = motion {
+            self.vi.last_find = Some(*find);
+        }
+    }
+
+    fn remember_target_find(&mut self, target: &Target) {
+        if let Target::Motion(motion) = target {
+            self.remember_find(motion);
+        }
+    }
+
+    fn remember_search(&mut self, motion: &Motion) {
+        if let Motion::Search { pattern, backward } = motion {
+            self.vi.last_search = Some((pattern.clone(), *backward));
+        }
+    }
+
+    fn remember_target_search(&mut self, target: &Target) {
+        if let Target::Motion(motion) = target {
+            self.remember_search(motion);
+        }
+    }
+
+    /// Reposition the cursor and refresh the remembered column with it.
+    ///
+    /// Anything that moves the cursor *other than a motion* has to come through
+    /// here. Leaving `sticky` behind makes the next `j`/`k` aim at where the cursor
+    /// used to be, which shows up as the cursor drifting sideways a keystroke later.
+    ///
+    /// Motions are the deliberate exception: [`Self::update_sticky`] preserves
+    /// `$`'s stickiness, which an unconditional refresh would destroy.
+    ///
+    /// `byte` is clamped to whatever the current mode allows, so a caller that has
+    /// just deleted the text it was aiming at need not work out where the end of the
+    /// row went.
+    fn place_cursor(&mut self, byte: usize) {
+        self.surface.place(byte, self.bound());
+        self.note_caret();
+    }
+
+    /// The caret was placed: `start..cursor` must stay a range.
+    fn note_caret(&mut self) {
+        if let Some(session) = &mut self.vi.session {
+            session.start = session.start.min(self.surface.cursor);
+        }
+    }
+
+    fn update_sticky(&mut self, motion: &Motion) {
+        match motion {
+            // Vertical movement consumes the sticky column without changing it.
+            Motion::Up | Motion::Down => {}
+            // `$` sticks to row ends, so subsequent `j` stays at the end.
+            Motion::LastColumn => self.surface.sticky = STICKY_END,
+            _ => self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor),
+        }
+    }
+
+    fn jump_back(&mut self, effects: &mut Vec<Effect>) {
+        match self.surface.jump_back() {
+            Some(offset) => self.place_cursor(offset),
+            None => effects.push(Effect::Bell),
+        }
+    }
+
+    /// Return towards the present, ringing at the newest position as
+    /// [`Self::jump_back`] does at the oldest.
+    fn jump_forward(&mut self, effects: &mut Vec<Effect>) {
+        match self.surface.jump_forward() {
+            Some(offset) => self.place_cursor(offset),
+            None => effects.push(Effect::Bell),
+        }
+    }
+
+    /// Shift the positions vi keeps through an applied edit. The surface has
+    /// already carried its own: the jump list, and the anchor, which some
+    /// commands (`X`, `p`, `r`) edit and stay in visual mode around.
+    fn shift_positions(&mut self, edit: &Edit) {
+        for mark in self.vi.marks.iter_mut().flatten() {
+            *mark = edit.shift(*mark);
+        }
+        if let Some(session) = &mut self.vi.session {
+            // `<BS>`, say, went back past where the session started: what is
+            // left is no longer only what was typed.
+            if edit.start_byte < session.start && edit.old_end_byte >= session.start {
+                session.copies = 1;
+            }
+            session.start = edit.shift(session.start);
+        }
+    }
+
+    /// Apply the outcome of an undo or redo.
+    ///
+    /// The caret goes back to where the history says it was. Failing that — a
+    /// change recorded outside a group — fall back to the last edit's site,
+    /// which is at least where the text moved.
+    fn revert(&mut self, step: &Step, effects: &mut Vec<Effect>) {
+        if step.is_empty() {
+            effects.push(Effect::Bell);
+            return;
+        }
+        for change in &step.changes {
+            self.shift_positions(&change.edit);
+            effects.push(Effect::Edit(change.edit));
+        }
+        let at = step
+            .cursor
+            .unwrap_or_else(|| step.changes[step.changes.len() - 1].edit.start_byte);
+        self.place_cursor(at);
+    }
+
+    // -- operators -------------------------------------------------------
+
+    /// Resolve an operator's target to a span.
+    fn span_of(&self, operator: Operator, target: Target, count: Option<usize>) -> Option<Span> {
+        let buf = self.buffer();
+        let span = match target {
+            Target::Motion(motion) => {
+                let motion = self.resolve_mark(motion)?;
+                // vi's one famous irregularity: `cw` behaves like `ce`, so that
+                // changing a word does not swallow the space after it.
+                let motion = if operator == Operator::Change
+                    && matches!(motion, Motion::WordForward { .. })
+                {
+                    match motion {
+                        Motion::WordForward { big } => Motion::WordEnd { big },
+                        other => other,
+                    }
+                } else {
+                    motion
+                };
+
+                // Resolution keeps the `RepeatFind` form, because that is what tells
+                // `motion::resolve` to skip the target a `t` is already parked on.
+                // Operator semantics have to come from the concrete find it stands
+                // for, or `d;` after `f,` stops one character short.
+                let (linewise, inclusive) = self.motion_semantics(&motion);
+                // An exclusive motion's landing place is the span's *end boundary*,
+                // not somewhere the cursor has to be able to sit, so it may be one
+                // past the last character — otherwise `dw` on the last word of the
+                // file leaves its final character behind. An inclusive motion does
+                // land on a character, and extends over it below.
+                let bound = if inclusive {
+                    Bound::OnChar
+                } else {
+                    Bound::PastEnd
+                };
+                let landed = motion::resolve(
+                    buf,
+                    self.surface.cursor,
+                    motion,
+                    count,
+                    self.surface.sticky,
+                    self.vi.last_find,
+                    self.vi
+                        .last_search
+                        .as_ref()
+                        .map(|(pattern, backward)| (pattern.as_str(), *backward)),
+                    self.surface.viewport,
+                    bound,
+                )?;
+                if linewise {
+                    let first = buf.byte_to_point(self.surface.cursor.min(landed)).row;
+                    let last = buf.byte_to_point(self.surface.cursor.max(landed)).row;
+                    Span::Lines(first..=last)
+                } else {
+                    let (start, mut end) = (
+                        self.surface.cursor.min(landed),
+                        self.surface.cursor.max(landed),
+                    );
+                    if inclusive {
+                        end = motion::resolve(
+                            buf,
+                            end,
+                            Motion::Right,
+                            None,
+                            0,
+                            None,
+                            None,
+                            self.surface.viewport,
+                            Bound::PastEnd,
+                        )
+                        .unwrap_or(end);
+                    }
+                    Span::Chars(start..end)
+                }
+            }
+            Target::CurrentRow => {
+                let first = self.cursor_point().row;
+                let last = first
+                    .saturating_add(count.unwrap_or(1).saturating_sub(1))
+                    .min(buf.len_rows() - 1);
+                Span::Lines(first..=last)
+            }
+            Target::Object { scope, object } => {
+                motion::object_span(buf, self.surface.cursor, scope, object, count.unwrap_or(1))?
+            }
+            Target::Selection => match self.vi.mode {
+                Mode::Visual(VisualKind::Char) => Span::Chars(self.selection()?),
+                Mode::Visual(VisualKind::Line) => {
+                    let anchor = self.surface.anchor?;
+                    let first = buf.byte_to_point(anchor.min(self.surface.cursor)).row;
+                    let last = buf.byte_to_point(anchor.max(self.surface.cursor)).row;
+                    Span::Lines(first..=last)
+                }
+                _ => return None,
+            },
+        };
+        if operator.forces_linewise() {
+            match span {
+                Span::Chars(range) => {
+                    let first = buf.byte_to_point(range.start).row;
+                    let last = buf
+                        .byte_to_point(range.end.saturating_sub(1).max(range.start))
+                        .row;
+                    Some(Span::Lines(first..=last))
+                }
+                Span::Lines(_) => Some(span),
+            }
+        } else {
+            Some(span)
+        }
+    }
+
+    fn operate(
+        &mut self,
+        operator: Operator,
+        span: Span,
+        amount: usize,
+        effects: &mut Vec<Effect>,
+    ) {
+        if let (Operator::ShiftRight, Span::Lines(rows)) = (operator, &span) {
+            // What every row would get; a row that is empty gets nothing.
+            let width = self
+                .surface
+                .indent
+                .shift_width
+                .saturating_mul(rows.clone().count());
+            if !self.may_repeat(width, amount) {
+                self.refuse(effects);
+                return;
+            }
+        }
+        let was_visual = self.vi.mode.is_visual();
+        if was_visual {
+            self.remember_visual_selection();
+        }
+        let span_is_empty = match &span {
+            Span::Chars(range) => range.is_empty(),
+            Span::Lines(_) => self.buffer().len_bytes() == 0,
+        };
+        if span_is_empty && operator != Operator::Change && !operator.forces_linewise() {
+            effects.push(Effect::Bell);
+            // Still drop the selection: a no-op operator must not strand the
+            // editor in visual mode, or the next keystroke is interpreted against
+            // a selection the user thinks they have dismissed.
+            if self.vi.mode.is_visual() {
+                self.leave_visual(false, effects);
+            }
+            return;
+        }
+        if operator.yanks() {
+            self.yank(&span);
+        }
+        match operator {
+            Operator::ShiftRight | Operator::ShiftLeft => {
+                let Span::Lines(rows) = span else {
+                    unreachable!("shift spans are widened to rows by span_of")
+                };
+                let first = *rows.start();
+                let last = *rows.end();
+                self.shift_rows(first, last, operator, amount, effects);
+                self.surface.cursor = self.buffer().row_content_range(first).start;
+                self.surface.cursor =
+                    self.step(self.surface.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
+            }
+            Operator::Lower | Operator::Upper | Operator::SwapCase => {
+                let range = span.content_range(self.buffer());
+                let start = span.home(self.buffer());
+                let linewise = span.is_linewise();
+                let text = self.buffer().text_in(range.clone());
+                let recased = recase(&text, operator);
+                self.edit(range, &recased, effects);
+                self.surface.cursor = motion::clamp(self.buffer(), start, self.bound());
+                if linewise {
+                    self.surface.cursor =
+                        self.step(self.surface.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
+                }
+            }
+            Operator::Yank => {
+                let home = span.home(self.buffer());
+                self.surface.cursor = motion::clamp(self.buffer(), home, self.bound());
+            }
+            Operator::Delete => {
+                let range = span.delete_range(self.buffer());
+                let start = span.home(self.buffer());
+                let linewise = span.is_linewise();
+                self.edit(range, "", effects);
+                self.surface.cursor = motion::clamp(self.buffer(), start, self.bound());
+                if linewise {
+                    self.surface.cursor =
+                        self.step(self.surface.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
+                }
+            }
+            Operator::Change => {
+                // Linewise change empties the rows but keeps one, so insert begins
+                // on a blank row rather than joining the next one up. That is
+                // exactly the content range: it stops short of the terminator.
+                let range = span.content_range(self.buffer());
+                let start = range.start;
+                self.edit(range, "", effects);
+                self.surface.cursor = start;
+                self.open_insert_group();
+                self.set_mode(Mode::Insert, effects);
+                self.open_session(1, false, None);
+            }
+        }
+
+        if was_visual && self.vi.mode.is_visual() {
+            self.leave_visual(false, effects);
+        }
+        self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+    }
+
+    /// Shift rows from bottom to top so replacing one indent cannot invalidate an
+    /// offset still needed by an earlier row. Empty rows stay untouched, while a
+    /// whitespace-only row is deliberately still an indent worth changing.
+    fn shift_rows(
+        &mut self,
+        first: usize,
+        last: usize,
+        operator: Operator,
+        amount: usize,
+        effects: &mut Vec<Effect>,
+    ) {
+        let columns = self.surface.indent.shift_width.saturating_mul(amount);
+        let tab_width = self.surface.indent.tab_width.max(1);
+        for row in (first..=last).rev() {
+            let content = self.buffer().row_content_range(row);
+            if content.is_empty() {
+                continue;
+            }
+            let text = self.buffer().text_in(content.clone());
+            let indent_len = text
+                .bytes()
+                .take_while(|byte| matches!(byte, b' ' | b'\t'))
+                .count();
+            let old =
+                text.as_bytes()[..indent_len]
+                    .iter()
+                    .fold(0_usize, |width, byte| match byte {
+                        b' ' => width + 1,
+                        b'\t' => width + (tab_width - width % tab_width),
+                        _ => width,
+                    });
+            let new = match operator {
+                Operator::ShiftRight => old.saturating_add(columns),
+                Operator::ShiftLeft => old.saturating_sub(columns),
+                _ => unreachable!("shift_rows only receives shift operators"),
+            };
+            let rendered = if self.surface.indent.use_tabs {
+                format!(
+                    "{}{}",
+                    "\t".repeat(new / tab_width),
+                    " ".repeat(new % tab_width)
+                )
+            } else {
+                " ".repeat(new)
+            };
+            if rendered != text[..indent_len] {
+                self.edit(
+                    content.start..content.start + indent_len,
+                    &rendered,
+                    effects,
+                );
+            }
+        }
+    }
+
+    fn leave_visual(&mut self, remember_selection: bool, effects: &mut Vec<Effect>) {
+        if remember_selection {
+            self.remember_visual_selection();
+        }
+        self.surface.anchor = None;
+        self.set_mode(Mode::Normal, effects);
+    }
+
+    // -- insert ----------------------------------------------------------
+
+    fn enter_insert(&mut self, at: InsertAt, repeat: usize, effects: &mut Vec<Effect>) {
+        let column = (repeat > 1).then_some(self.surface.sticky);
+        self.open_insert_group();
+        match at {
+            InsertAt::Cursor => {}
+            InsertAt::After => {
+                self.surface.cursor =
+                    self.step(self.surface.cursor, Motion::Right, 1, Bound::PastEnd);
+            }
+            InsertAt::FirstNonBlank => {
+                self.surface.cursor =
+                    self.step(self.surface.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
+            }
+            InsertAt::EndOfRow => {
+                self.surface.cursor = self.buffer().row_content_range(self.cursor_point().row).end;
+            }
+            InsertAt::RowBelow => {
+                let end = self.buffer().row_content_range(self.cursor_point().row).end;
+                self.edit(end..end, "\n", effects);
+                self.surface.cursor = end + 1;
+            }
+            InsertAt::RowAbove => {
+                let start = self.buffer().row_range(self.cursor_point().row).start;
+                self.edit(start..start, "\n", effects);
+                self.surface.cursor = start;
+            }
+        }
+        self.set_mode(Mode::Insert, effects);
+        self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+        self.open_session(
+            repeat,
+            matches!(at, InsertAt::RowBelow | InsertAt::RowAbove),
+            column,
+        );
+    }
+
+    /// Return to normal mode, making a counted insert's other copies first if
+    /// `copy` says so.
+    fn leave_mode(&mut self, copy: bool, effects: &mut Vec<Effect>) {
+        let leaving_insert = matches!(self.vi.mode, Mode::Insert | Mode::Replace);
+        if let Some(session) = self.vi.session.take()
+            && copy
+            && session.copies > 1
+        {
+            let mut text = self.buffer().text_in(session.start..self.surface.cursor);
+            if session.rows {
+                text.insert(0, '\n');
+            }
+            let copies = session.copies - 1;
+            if self.may_repeat(text.len(), copies) {
+                // One edit, inside the session's undo group.
+                let text = text.repeat(copies);
+                self.edit(self.surface.cursor..self.surface.cursor, &text, effects);
+                self.surface.cursor += text.len();
+            } else {
+                effects.push(Effect::Bell);
+            }
+        }
+        self.close_insert_group();
+        if leaving_insert {
+            // vi's insert cursor sits *between* characters, so leaving puts
+            // it on the character to the left. This has to happen before
+            // the mode switch: `set_mode` clamps to `OnChar`, and doing
+            // both would move the cursor twice.
+            self.surface.cursor = self.step(self.surface.cursor, Motion::Left, 1, Bound::PastEnd);
+            self.set_mark('^', self.surface.cursor);
+        }
+        if self.vi.mode.is_visual() {
+            self.leave_visual(true, effects);
+        } else {
+            self.surface.anchor = None;
+            self.set_mode(Mode::Normal, effects);
+        }
+        if leaving_insert {
+            // The cursor moved, so the column `j`/`k` aim for has to follow
+            // it. Insert advances the sticky column with every character
+            // typed; leaving it stale here lands the next `j` one column to
+            // the right of where the cursor visibly is.
+            self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+        }
+    }
+
+    /// Start a session at the caret, whose text ends up there `copies` times.
+    fn open_session(&mut self, copies: usize, rows: bool, column: Option<usize>) {
+        self.vi.session = Some(InsertSession {
+            start: self.surface.cursor,
+            copies,
+            rows,
+            column,
+        });
+    }
+
+    /// The count no longer applies, nor does what it did to the column.
+    fn drop_copies(&mut self) {
+        if let Some(session) = &mut self.vi.session {
+            session.copies = 1;
+            session.column = None;
+        }
+    }
+
+    /// The caret moved from `before` without typing. As in vi that ends the
+    /// count. The session starts again from here if nothing lay between its
+    /// start and the caret, or if the caret left the row; otherwise what was
+    /// typed still counts as entered.
+    fn note_session_move(&mut self, before: usize) {
+        let Some(InsertSession { start, .. }) = self.vi.session else {
+            return;
+        };
+        if self.surface.cursor == before {
+            return;
+        }
+        self.drop_copies();
+        let row = |byte| self.buffer().byte_to_point(byte).row;
+        if start == before || row(self.surface.cursor) != row(start) {
+            self.open_session(1, false, None);
+        }
+    }
+
+    /// Open the undo group that spans a whole insert session.
+    ///
+    /// This is the coarser of the two granularities: the [`Edit`] stream still
+    /// reports one edit per keystroke so highlighting keeps up, but the user gets
+    /// one `u`.
+    fn open_insert_group(&mut self) {
+        if !self.vi.insert_group {
+            // Nested inside the current command's group, so the caret passed here
+            // is never the one recorded — see `run`.
+            self.surface.begin_group(self.surface.cursor);
+            self.vi.insert_group = true;
+        }
+    }
+
+    fn close_insert_group(&mut self) {
+        if self.vi.insert_group {
+            self.surface.end_group(self.surface.cursor);
+            self.vi.insert_group = false;
+        }
+    }
+
+    // -- edits that need more than a span --------------------------------
+
+    fn change_surround(&mut self, from: char, to: char, effects: &mut Vec<Effect>) {
+        let Some((new_open, new_close, new_padding)) = surround_pair(to) else {
+            effects.push(Effect::Bell);
+            return;
+        };
+        let Some((open, close, open_width, close_width)) = self.surround_offsets(from) else {
+            effects.push(Effect::Bell);
+            return;
+        };
+        let old_padding = self.surround_has_padding(open, close, open_width);
+        let close_start = if old_padding { close - 1 } else { close };
+        let close_text = if new_padding {
+            format!(" {new_close}")
+        } else {
+            new_close.to_string()
+        };
+        // Offsets belong to the original buffer. Editing the later delimiter
+        // first keeps the opening edit from shifting the closing one.
+        self.edit(close_start..close + close_width, &close_text, effects);
+
+        let open_end = open + open_width + usize::from(old_padding);
+        let open_text = if new_padding {
+            format!("{new_open} ")
+        } else {
+            new_open.to_string()
+        };
+        self.edit(open..open_end, &open_text, effects);
+        self.place_cursor(open);
+    }
+
+    fn delete_surround(&mut self, target: char, effects: &mut Vec<Effect>) {
+        let Some((open, close, open_width, close_width)) = self.surround_offsets(target) else {
+            effects.push(Effect::Bell);
+            return;
+        };
+        // Open and close target spellings deliberately behave alike. Padding is
+        // a property of the existing pair, not of the key used to name it.
+        let padding = self.surround_has_padding(open, close, open_width);
+        let close_start = if padding { close - 1 } else { close };
+        self.edit(close_start..close + close_width, "", effects);
+        let open_end = open + open_width + usize::from(padding);
+        self.edit(open..open_end, "", effects);
+        self.place_cursor(open);
+    }
+
+    fn surround_selection(&mut self, delimiter: char, effects: &mut Vec<Effect>) {
+        let Some((open, close, padding)) = surround_pair(delimiter) else {
+            effects.push(Effect::Bell);
+            return;
+        };
+        let Some(selection) = self.selection() else {
+            effects.push(Effect::Bell);
+            return;
+        };
+        self.remember_visual_selection();
+        // A linewise selection puts its delimiters on rows of their own, as
+        // surround.vim does. Wrapping the raw span instead would leave the
+        // closing delimiter prefixed to the row *after* the selection, since a
+        // linewise span carries the trailing newline. Padding is meaningless
+        // once each delimiter owns a row, so `S(` and `S)` agree here.
+        let home = if self.vi.mode == Mode::Visual(VisualKind::Line) {
+            let anchor = self.surface.anchor.unwrap_or(self.surface.cursor);
+            let buf = self.buffer();
+            let first = buf.byte_to_point(anchor.min(self.surface.cursor)).row;
+            let last = buf.byte_to_point(anchor.max(self.surface.cursor)).row;
+            let start = buf.row_range(first).start;
+            let end = buf.row_content_range(last).end;
+            self.edit(end..end, &format!("\n{close}"), effects);
+            self.edit(start..start, &format!("{open}\n"), effects);
+            start
+        } else {
+            let close_text = if padding {
+                format!(" {close}")
+            } else {
+                close.to_string()
+            };
+            self.edit(selection.end..selection.end, &close_text, effects);
+            let open_text = if padding {
+                format!("{open} ")
+            } else {
+                open.to_string()
+            };
+            self.edit(selection.start..selection.start, &open_text, effects);
+            selection.start
+        };
+        self.leave_visual(false, effects);
+        self.place_cursor(home);
+    }
+
+    fn surround_offsets(&self, target: char) -> Option<(usize, usize, usize, usize)> {
+        let object = self.vi.keymap.object(Key::char(target))?;
+        let (open_width, close_width) = match object {
+            crate::TextObject::Delimited { open, close } => (open.len_utf8(), close.len_utf8()),
+            crate::TextObject::Quoted(quote) => (quote.len_utf8(), quote.len_utf8()),
+            crate::TextObject::Word { .. } | crate::TextObject::Paragraph => return None,
+        };
+        let (open, close) = motion::delimiters(self.buffer(), self.surface.cursor, object)?;
+        Some((open, close, open_width, close_width))
+    }
+
+    fn surround_has_padding(&self, open: usize, close: usize, open_width: usize) -> bool {
+        let inner_start = open + open_width;
+        // Remove one space from each edge only when both exist. Requiring two
+        // distinct bytes avoids treating the sole payload of `( )` twice.
+        inner_start < close.saturating_sub(1)
+            && self.buffer().byte(inner_start) == b' '
+            && self.buffer().byte(close - 1) == b' '
+    }
+
+    fn join_rows(&mut self, rows: usize, effects: &mut Vec<Effect>) {
+        for _ in 1..rows.max(2) {
+            let row = self.cursor_point().row;
+            if row + 1 >= self.buffer().len_rows() {
+                effects.push(Effect::Bell);
+                return;
+            }
+            let end = self.buffer().row_content_range(row).end;
+            let next = self.buffer().row_range(row + 1);
+            let next_text = self.buffer().text_in(next.clone());
+            let trimmed = next_text.trim_start();
+            let leading = next_text.len() - trimmed.len();
+            // A single space replaces the newline and the next row's indent.
+            let separator = if trimmed.is_empty() || end == self.buffer().row_range(row).start {
+                ""
+            } else {
+                " "
+            };
+            self.edit(end..next.start + leading, separator, effects);
+            self.surface.cursor = end;
+        }
+        self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+    }
+
+    /// Visual `J`: every selected row is joined onto the first, and the
+    /// selection is spent.
+    ///
+    /// A selection that never leaves one row still joins it with the row below,
+    /// so `VJ` means what `J` means. The count is deliberately ignored: the
+    /// selection already says how many rows this is about.
+    fn join_selection(&mut self, effects: &mut Vec<Effect>) {
+        let Some(anchor) = self.surface.anchor else {
+            effects.push(Effect::Bell);
+            return;
+        };
+        let buf = self.buffer();
+        let first = buf.byte_to_point(anchor.min(self.surface.cursor)).row;
+        let last = buf.byte_to_point(anchor.max(self.surface.cursor)).row;
+        self.remember_visual_selection();
+        // Join from the top of the selection downwards: `join_rows` works from
+        // wherever the caret sits, and in visual mode that is either end.
+        self.surface.cursor = self.buffer().row_range(first).start;
+        self.join_rows((last - first + 1).max(2), effects);
+        self.leave_visual(false, effects);
+    }
+
+    fn put(&mut self, before: bool, repeat: usize, effects: &mut Vec<Effect>) {
+        let size = self.vi.register.text.len();
+        if size == 0 {
+            effects.push(Effect::Bell);
+            return;
+        }
+        if !self.may_run(size, repeat) {
+            self.refuse(effects);
+            return;
+        }
+        let text = self.vi.register.text.repeat(repeat);
+        if self.vi.register.linewise {
+            let row = self.cursor_point().row;
+            let rows = self.buffer().row_range(row);
+            // Ensure the pasted block is newline-terminated so rows stay whole.
+            let text = if text.ends_with('\n') {
+                text
+            } else {
+                format!("{text}\n")
+            };
+            // A file that does not end in a newline has no row break to paste
+            // after, so putting below its final row has to supply one — and give
+            // up its own trailing newline in exchange, so the file ends as it
+            // began.
+            let last_byte = self.buffer().len_bytes();
+            let break_first = !before
+                && rows.end == last_byte
+                && last_byte > 0
+                && self.buffer().byte(last_byte - 1) != b'\n';
+            let (at, text) = if before {
+                (rows.start, text)
+            } else if break_first {
+                (
+                    rows.end,
+                    format!("\n{}", text.strip_suffix('\n').unwrap_or(&text)),
+                )
+            } else {
+                (rows.end, text)
+            };
+            self.edit(at..at, &text, effects);
+            // The pasted rows start after the break this had to open.
+            let home = if break_first { at + 1 } else { at };
+            self.surface.cursor = self.step(home, Motion::FirstNonBlank, 1, Bound::OnChar);
+        } else {
+            let at = if before {
+                self.surface.cursor
+            } else {
+                self.step(self.surface.cursor, Motion::Right, 1, Bound::PastEnd)
+            };
+            self.edit(at..at, &text, effects);
+            self.surface.cursor = motion::clamp(self.buffer(), at + text.len() - 1, Bound::OnChar);
+        }
+        self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+    }
+
+    // -- replay ----------------------------------------------------------
+
+    fn replay(&mut self, script: &[Key], times: usize) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        let cost = script.len().saturating_mul(REPLAYED_KEY_COST);
+        if self.vi.replay_depth >= MAX_REPLAY_DEPTH || !self.may_run(cost, times) {
+            self.refuse(&mut effects);
+            return effects;
+        }
+        self.vi.replay_depth += 1;
+        for _ in 0..times {
+            for key in script {
+                effects.extend(self.handle_key(*key));
+            }
+        }
+        self.vi.replay_depth -= 1;
+        // A replayed command's refusal is its own, not that of the replay.
+        self.vi.refused = false;
+        effects
+    }
+
+    /// Track what `.` should replay.
+    ///
+    /// Commands that enter insert mode open a *session*: keys accumulate until the
+    /// mode ends, so `.` after `ciwfoo<Esc>` replays the typed text too. One-shot
+    /// changes record immediately.
+    fn note_change(&mut self, command: &Command, consumed: &[Key]) {
+        // A visual operator is only half of what happened: replaying a bare `>`
+        // would leave an operator pending for whatever gets typed next. The keys
+        // that opened and shaped the selection go in front of it, so `Vj>` repeats
+        // as `Vj>` — the same two rows, from wherever the caret now is.
+        let mut script = match command {
+            Command::Operate {
+                target: Target::Selection,
+                ..
+            }
+            | Command::SurroundSelection(_)
+            | Command::JoinSelection => core::mem::take(&mut self.vi.visual_keys),
+            _ => Vec::new(),
+        };
+        // Where the operator starts, so visual `.` can replay that half alone.
+        let edit = script.len();
+        script.extend_from_slice(consumed);
+
+        match command {
+            Command::EnterInsert(_)
+            | Command::EnterReplace
+            | Command::Operate {
+                operator: Operator::Change,
+                ..
+            } => {
+                self.vi.change_keys = Some(script);
+                self.vi.change_edit = edit;
+            }
+            Command::EnterNormal | Command::AbortInsert => {
+                if let Some(script) = self.vi.change_keys.take() {
+                    self.vi.last_change = script;
+                    self.vi.last_change_edit = self.vi.change_edit;
+                }
+            }
+            // One-shot changes record immediately — but only outside a session,
+            // whose keys are already accumulating.
+            Command::Operate {
+                operator:
+                    Operator::Delete
+                    | Operator::Lower
+                    | Operator::Upper
+                    | Operator::SwapCase
+                    | Operator::ShiftRight
+                    | Operator::ShiftLeft,
+                ..
+            }
+            | Command::DeleteChar { .. }
+            | Command::ReplaceChar(_)
+            | Command::ChangeSurround { .. }
+            | Command::DeleteSurround(_)
+            | Command::SurroundSelection(_)
+            | Command::JoinRows
+            | Command::JoinSelection
+            | Command::Put { .. }
+            | Command::SwapCase
+                if self.vi.change_keys.is_none() =>
+            {
+                self.vi.last_change = script;
+                self.vi.last_change_edit = edit;
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The delimiters and padding convention selected by a surround key.
+const fn surround_pair(delimiter: char) -> Option<(char, char, bool)> {
+    match delimiter {
+        '(' => Some(('(', ')', true)),
+        '[' => Some(('[', ']', true)),
+        '{' => Some(('{', '}', true)),
+        '<' => Some(('<', '>', true)),
+        ')' => Some(('(', ')', false)),
+        ']' => Some(('[', ']', false)),
+        '}' => Some(('{', '}', false)),
+        '>' => Some(('<', '>', false)),
+        quote @ ('"' | '\'' | '`') => Some((quote, quote, false)),
+        _ => None,
+    }
+}
+
+/// Motions that cross enough of the buffer to deserve a return point.
+const fn pushes_jump(motion: &Motion) -> bool {
+    matches!(
+        motion,
+        Motion::GotoRow
+            | Motion::GotoFirstRow
+            | Motion::Paragraph { .. }
+            | Motion::MatchPair
+            | Motion::ScreenTop
+            | Motion::ScreenMiddle
+            | Motion::ScreenBottom
+            | Motion::ToOffset { .. }
+            | Motion::Search { .. }
+            | Motion::RepeatSearch { .. }
+    )
+}
+
+const fn mark_index(name: char) -> Option<usize> {
+    if name.is_ascii_lowercase() {
+        Some((name as u8 - b'a') as usize)
+    } else {
+        match name {
+            '<' => Some(26),
+            '>' => Some(27),
+            '[' => Some(28),
+            ']' => Some(29),
+            '^' => Some(30),
+            _ => None,
+        }
+    }
+}
+
+/// Apply a case-changing operator to a stretch of text.
+///
+/// Lowering and raising go through `char::to_lowercase`/`to_uppercase`, which are
+/// one-to-many — `ß` uppercases to `SS` — so the result can be longer than the
+/// input. Swapping stays one-to-one, since there is no sensible reverse of that.
+fn recase(text: &str, operator: Operator) -> String {
+    match operator {
+        Operator::Lower => text.chars().flat_map(char::to_lowercase).collect(),
+        Operator::Upper => text.chars().flat_map(char::to_uppercase).collect(),
+        Operator::SwapCase => text.chars().map(swap_case).collect(),
+        Operator::Delete
+        | Operator::Change
+        | Operator::Yank
+        | Operator::ShiftRight
+        | Operator::ShiftLeft => unreachable!("recase only receives case operators"),
+    }
+}
+
+fn swap_case(ch: char) -> char {
+    if ch.is_uppercase() {
+        ch.to_lowercase().next().unwrap_or(ch)
+    } else if ch.is_lowercase() {
+        ch.to_uppercase().next().unwrap_or(ch)
+    } else {
+        ch
+    }
+}
