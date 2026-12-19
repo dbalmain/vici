@@ -97,6 +97,18 @@ test("inputKeyOf keeps every modifier and the case the browser reported", () => 
   assert.equal(inputKeyOf({ key: "a", isComposing: true }), null);
 });
 
+test("keyOf hands filters and hooks the spellings browser hosts always have", () => {
+  // Written out, not derived: these are the strings extension hooks and
+  // completion were keyed on before the core read keys losslessly.
+  assert.equal(keyOf({ key: " " }), " ");
+  assert.equal(keyOf({ key: "<", ctrlKey: true }), "<C-<>");
+  assert.equal(keyOf({ key: ">", ctrlKey: true, shiftKey: true }), "<C->>");
+  assert.equal(keyOf({ key: "R", ctrlKey: true, shiftKey: true }), "<C-r>");
+  assert.equal(keyOf({ key: "İ", ctrlKey: true }), "<C-i̇>", "Ctrl+İ, lowercased to two code points");
+  assert.equal(keyOf({ key: "i", ctrlKey: true }), "<C-i>");
+  assert.equal(keyOf({ key: "Tab" }), "<Tab>");
+});
+
 test("a key the IME is composing with is not a vi key", () => {
   // Chrome's spelling and the other platforms' spelling of the same thing.
   assert.equal(keyOf({ key: "Process", keyCode: 229, ctrlKey: false }), null);

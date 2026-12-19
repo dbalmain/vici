@@ -61,8 +61,10 @@ export function inputKey(key, { ctrl = false, alt = false, shift = false, meta =
  * - Shift is read only as Shift+Tab without Ctrl. A shifted character's case
  *   already carries it, and vi has no use for a shifted arrow, so Shift+Left
  *   is `<Left>`.
- * - A character under Ctrl is lowercased: Ctrl+Shift+R is `<C-r>`. One whose
- *   lowercase is longer than one character (İ) stays as it is, as in Rust.
+ * - A character under Ctrl is lowercased: Ctrl+Shift+R is `<C-r>`, and
+ *   Ctrl+İ is `<C-i̇>`, two code points, as browser hosts have always spelled
+ *   it. `coreKey` keeps İ as it is, as Rust does, since the core cannot read
+ *   that spelling.
  * - A function key has no vi name and is null.
  *
  * `<C-i>` and `<C-[>` are spelled as such: the core folds them into `<Tab>`
@@ -71,28 +73,39 @@ export function inputKey(key, { ctrl = false, alt = false, shift = false, meta =
  * @returns {string | null}
  */
 export function viKey(input) {
-  const named = Object.hasOwn(NAMES, input.key) ? NAMES[input.key] : null;
-  if (named === 'Tab' && input.shift && !input.ctrl) return '<S-Tab>';
-  if (named !== null) return input.ctrl ? `<C-${named}>` : `<${named}>`;
-  if ([...input.key].length !== 1) return null;
-  if (input.ctrl) return `<C-${lowercase(input.key)}>`;
-  return input.key === '<' ? '<lt>' : input.key;
+  return spell(input, (ch) => ch.toLowerCase());
 }
 
 /**
  * The key vi's core reads for `input`: `viKey`'s spelling parsed, so a space
  * is `<Space>` (what keymaps bind), `<C-<>` is `<C-lt>`, and `<C-i>` and
- * `<C-[>` fold into `<Tab>` and `<Esc>`; or null. Rust's `vi_key` returns the
+ * `<C-[>` fold into `<Tab>` and `<Esc>`, except that a character whose
+ * lowercase is longer than one (İ) keeps its case; or null. Rust's `vi_key` returns the
  * same key.
  * @param {InputKey} input
  * @returns {Key | null}
  */
 export function coreKey(input) {
-  const spelling = viKey(input);
+  const spelling = spell(input, lowercase);
   if (spelling === null) return null;
   // `<C->>` closes at its first `>`; it is the one spelling the parser
   // cannot read as written.
   return key(spelling === '<C->>' ? '<C-gt>' : spelling);
+}
+
+/**
+ * `viKey`'s rules, with `lower` as the lowercasing a character under Ctrl gets.
+ * @param {InputKey} input
+ * @param {(ch: string) => string} lower
+ * @returns {string | null}
+ */
+function spell(input, lower) {
+  const named = Object.hasOwn(NAMES, input.key) ? NAMES[input.key] : null;
+  if (named === 'Tab' && input.shift && !input.ctrl) return '<S-Tab>';
+  if (named !== null) return input.ctrl ? `<C-${named}>` : `<${named}>`;
+  if ([...input.key].length !== 1) return null;
+  if (input.ctrl) return `<C-${lower(input.key)}>`;
+  return input.key === '<' ? '<lt>' : input.key;
 }
 
 /**
