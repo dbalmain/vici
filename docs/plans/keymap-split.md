@@ -1,7 +1,9 @@
 # Plan: split the input interpreter out of the editor
 
-Status: reviewed (Sol, five rounds, closed 2026-12-20); waiting on the open
-questions below. Branch `keymap-split`, from `merge-edit-tools`.
+Status: reviewed (Sol, five rounds, closed 2026-12-20); open questions answered
+2026-12-20 (two still pending research, neither blocking steps 1 to 4); steps 1
+to 4 in progress on `keymap-impl`. Branch `keymap-split`, from
+`merge-edit-tools`.
 
 ## Why
 
@@ -168,7 +170,8 @@ instance-scoped language service, and an emacs interpreter.
 
 ## Open questions for Dave
 
-Sol's answers (round 1) are folded into the recommendations.
+Sol's answers (round 1) are folded into the recommendations. Dave answered on
+2026-12-20; each answer follows its question.
 
 1. **Both runtimes in lockstep, or JS first?** Lockstep keeps the oracle's
    guarantee and the Rust crate as the reference, at about twice the work per
@@ -176,21 +179,36 @@ Sol's answers (round 1) are folded into the recommendations.
    and the fixtures checked in one runtime. Recommendation: lockstep, with Plain
    fixtures running in both from its first case. It changes if the agent harness
    will drive the JS package and not the crate.
+
+   **Answered: lockstep.** The core (`crates/vici` and `js/`) moves together:
+   every step lands in Rust and JS at once, and the fixtures check that they
+   agree. The web editor component (`editor-js`) is JS-only until there is a
+   Rust UI component.
 2. **Who writes?** A: I write steps 1 to 5 and the first end-to-end host case,
    which set the boundary and the contracts; a cheaper writer (Neon in agy)
    writes the bindings and the remaining host work against those fixtures. B: I
    write everything. C: Neon writes everything. Recommendation: A. A wrong cut
    in steps 1 to 5 is expensive; step 6 is mostly table-driven.
+
+   **Answered: B, with review.** Claude writes; Sol reviews each step.
 3. **How Plain groups typing for undo.** VS Code also breaks a group after a
    pause, which needs a clock the core does not have. A: deterministic breaks
    only. B: those, plus a host-requested break the DOM editor makes after an
    idle interval. Recommendation: B, with the timer in the host so the core
    stays clock-free.
+
+   **Pending:** research first into what VS Code, Zed and other editors do.
+   It affects steps 5 and 6, not steps 1 to 4.
 4. **Name.** `Plain`, `Standard` or `VsCode`. Recommendation: `Plain`; it is a
    text field's default behaviour, and VS Code is one flavour of it.
+
+   **Answered: `Plain`.**
 5. **Does undo restore a selection?** VS Code restores it; vi restores only a
    caret, and history stores only a caret. A: store directed selection
    checkpoints before and after each Plain group (vi's snapshots are
    unchanged, since the renderer prints only the current selection and history
    depths, and Rust's public `Step` keeps its shape). B: Plain collapses the
    selection on undo. Recommendation: A, as Plain users expect it.
+
+   **Pending:** a follow-up question, whether vi gets selection restore too.
+   It affects step 5, not steps 1 to 4.
