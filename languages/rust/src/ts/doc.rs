@@ -141,7 +141,6 @@ impl TryFrom<TreeSecondaryWire> for TreeSecondary {
     }
 }
 
-
 /// The whole document: one frozen `.tree.json` file.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -200,16 +199,24 @@ mod tests {
         assert_eq!(clean.outcome, Outcome::Clean);
         assert!(clean.root.is_some());
 
-        let dirty: TreeSecondary =
-            serde_json::from_str(&format!(r#"{base},"outcome":"dirty"}}"#))
-                .expect("dirty without a root is the other point");
+        let dirty: TreeSecondary = serde_json::from_str(&format!(r#"{base},"outcome":"dirty"}}"#))
+            .expect("dirty without a root is the other point");
         assert_eq!(dirty.outcome, Outcome::Dirty);
         assert!(dirty.root.is_none());
 
         for (json, why) in [
-            (format!(r#"{base},"outcome":"clean"}}"#), "clean with no root"),
-            (format!(r#"{base},"outcome":"dirty"{leaf}}}"#), "dirty with a root"),
-            (format!(r#"{base},"outcome":"banana"{leaf}}}"#), "an outcome that is neither"),
+            (
+                format!(r#"{base},"outcome":"clean"}}"#),
+                "clean with no root",
+            ),
+            (
+                format!(r#"{base},"outcome":"dirty"{leaf}}}"#),
+                "dirty with a root",
+            ),
+            (
+                format!(r#"{base},"outcome":"banana"{leaf}}}"#),
+                "an outcome that is neither",
+            ),
         ] {
             assert!(
                 serde_json::from_str::<TreeSecondary>(&json).is_err(),

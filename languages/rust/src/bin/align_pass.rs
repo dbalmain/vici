@@ -4,10 +4,9 @@
 //! `--align-only` no longer measures agreement. The full formatter is the
 //! probe that counts.
 
-#[path = "../align.rs"]
-mod align;
-
 use std::io::{self, Read};
+
+use docfmt::align;
 
 fn main() {
     let mut input = String::new();

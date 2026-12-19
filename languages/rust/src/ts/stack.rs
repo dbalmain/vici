@@ -82,6 +82,12 @@ pub struct Stack {
     base_node: StackNodeId,
 }
 
+impl Default for Stack {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Stack {
     pub fn new() -> Self {
         let mut stack = Stack {

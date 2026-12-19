@@ -13,20 +13,17 @@
 
 #![forbid(unsafe_code)]
 
-#[path = "../ts/mod.rs"]
-mod ts;
-
 use serde::Serialize;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
-use ts::blob::{Blob, Language};
-use ts::doc::{to_frozen_bytes, TreeDoc, TreeNode};
-use ts::node::{visible_children, VisibleChild};
-use ts::parser::Parser;
-use ts::subtree::Arena;
+use docfmt::ts::blob::{Blob, Language};
+use docfmt::ts::doc::{to_frozen_bytes, TreeDoc, TreeNode};
+use docfmt::ts::node::{visible_children, VisibleChild};
+use docfmt::ts::parser::Parser;
+use docfmt::ts::subtree::Arena;
 
 /// The repository root, resolved at compile time from the crate's location the
 /// way the JS resolves it from `import.meta.dirname`.

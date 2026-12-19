@@ -144,23 +144,17 @@ fn emit_run(
     };
     let body = |r: usize| -> &str {
         let cells = &rows[r];
-        cells.get(cells.len().wrapping_sub(2)).map_or("", String::as_str)
+        cells
+            .get(cells.len().wrapping_sub(2))
+            .map_or("", String::as_str)
     };
     let note = |r: usize| -> &str { rows[r].last().map_or("", String::as_str) };
-    let hopeless =
-        |r: usize| width(&indents[r]) + width(body(r)) + 1 + width(note(r)) > cols;
+    let hopeless = |r: usize| width(&indents[r]) + width(body(r)) + 1 + width(note(r)) > cols;
     let holds = |from: usize, to: usize, column: usize| {
-        (from..=to).all(|r| {
-            hopeless(r) || width(&indents[r]) + column + width(note(r)) <= cols
-        })
+        (from..=to).all(|r| hopeless(r) || width(&indents[r]) + column + width(note(r)) <= cols)
     };
     let flush = |from: usize, to: usize, lines: &mut [String]| {
-        tabwrite_cells(
-            lines,
-            &at[from..=to],
-            &rows[from..=to],
-            &indents[from..=to],
-        );
+        tabwrite_cells(lines, &at[from..=to], &rows[from..=to], &indents[from..=to]);
     };
 
     let mut start = 0;

@@ -2,37 +2,16 @@
 
 #![forbid(unsafe_code)]
 
-#[path = "../align.rs"]
-mod align;
-#[path = "../attach.rs"]
-mod attach;
-#[path = "../doc.rs"]
-mod doc;
-#[path = "../eval.rs"]
-mod eval;
-#[path = "../pkg.rs"]
-mod pkg;
-#[path = "../tree.rs"]
-mod tree;
-
-use std::fmt;
 use std::hint::black_box;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use eval::PackageMap;
-use pkg::Package;
-use tree::TreeDoc;
-
-#[derive(Debug)]
-pub struct Refusal(pub String);
-
-impl fmt::Display for Refusal {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
+use docfmt::eval;
+use docfmt::eval::PackageMap;
+use docfmt::pkg::Package;
+use docfmt::tree::TreeDoc;
+use docfmt::Refusal;
 
 fn main() -> ExitCode {
     match run() {

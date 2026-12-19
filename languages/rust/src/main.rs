@@ -6,30 +6,14 @@
 
 #![forbid(unsafe_code)]
 
-mod align;
-mod attach;
-mod doc;
-mod eval;
-mod pkg;
-mod tree;
-
-use std::fmt;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use crate::eval::PackageMap;
-use crate::pkg::Package;
-use crate::tree::TreeDoc;
-
-/// Why we will not format this file.
-#[derive(Debug)]
-pub struct Refusal(pub String);
-
-impl fmt::Display for Refusal {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
+use docfmt::eval;
+use docfmt::eval::PackageMap;
+use docfmt::pkg::Package;
+use docfmt::tree::TreeDoc;
+use docfmt::Refusal;
 
 fn main() -> ExitCode {
     match run() {

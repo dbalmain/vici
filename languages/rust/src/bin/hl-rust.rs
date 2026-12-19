@@ -2,22 +2,13 @@
 
 #![forbid(unsafe_code)]
 
-#[path = "../hl_eval.rs"]
-mod hl_eval;
-#[path = "../hl_pkg.rs"]
-pub mod hl_pkg;
-// This CLI deserializes the formatter's complete shared tree shape, although
-// highlighting deliberately ignores leaf text and formatter-only helpers.
-#[allow(dead_code)]
-#[path = "../tree.rs"]
-mod tree;
-
 use std::fmt;
 use std::process::ExitCode;
 
-use hl_eval::PackageMap;
-use hl_pkg::Package;
-use tree::TreeDoc;
+use docfmt::hl_eval;
+use docfmt::hl_eval::PackageMap;
+use docfmt::hl_pkg::Package;
+use docfmt::tree::TreeDoc;
 
 #[derive(Debug)]
 struct CliError(String);
