@@ -370,3 +370,34 @@ step 9 needs step 7.
   changing (the language-service interface replaces part of it).
 - **The Rust parity tests `require()` the formatter**, which is now an ES
   module. Node 24 allows that (`require(esm)`); they could import it instead.
+
+### From the design review (Astra, 2026-12-20)
+
+These are design changes, not to-dos, and they decide what the declarations
+for `lang-js` and `markdown-js` should say, so they come before those.
+
+- **The keymap split replaces the input interpreter, not the tries.** Today
+  the mode lives in the core `Editor`, `Pending` uses it to pick a grammar,
+  and the editor aliases keys, stops macro recording on `q`, computes visual
+  ranges and records dot-repeat. A VS Code-style keymap that only supplied
+  different tries would still run all of that. First step: one headless case
+  (type `x` at the end of `ab`, Ctrl+Z, redo) through an injected, per-editor
+  handler with a small editing surface (caret, selection, replace a range,
+  undo group, undo and redo), with the Vim interpreter as the default
+  handler and the existing Vim scripts as its contract in JS and Rust. The
+  DOM editor takes the handler as a constructor option and lets it claim
+  keys and committed text.
+- **Completion reads the undo journal's representation.** It identifies an
+  insert session by `changeKeys` identity, walks `doc.open` and keeps array
+  indices, and only opens in mode `"insert"`. Give it a typing-group identity
+  and edit notifications instead, and let the binding say when it is
+  available.
+- **Markdown needs an extension contract.** Table navigation checks `ex`,
+  `leaderPending` and the mode before Tab may move a cell, and the renderer
+  works around `draw()` running in the base constructor. Let the binding
+  invoke `moveCell`, and give renderers a typed mount and draw lifecycle. Do
+  not publish the README's list of internals as API.
+- **A language service per asset URL.** Replace the module-level
+  `setDataUrl` with a service the host constructs and passes to any number
+  of editors; keep parse results per document, so highlighting, formatting
+  and the LSP share one tree per revision.
