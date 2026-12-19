@@ -329,6 +329,17 @@ assert_eq!(typed("aa\nbb\ncc", "qa~jq@a@a"), "Aa\nBb\nCc");
 
 The API will change. A `vici-ratatui` widget crate is planned.
 
+**Until 1.0, breaking changes are made freely.** When a better design needs a
+break, it ships as the next minor version (0.5 to 0.6), with no deprecation
+period and no compatibility shims, and the projects that depend on vici are
+fixed afterwards. Pin an exact version if that matters to you.
+
+Each high-level review asks whether a different design would have made the
+change under review easier, and records the answer in
+[`docs/ARCHITECTURE-LOG.md`](docs/ARCHITECTURE-LOG.md), including when the
+answer is no. Before an architectural change is made on the strength of a
+recurring problem, that log is the evidence that the problem really recurs.
+
 ## License
 
 MIT OR Apache-2.0, at your option.
