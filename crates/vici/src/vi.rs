@@ -86,6 +86,24 @@ struct LastVisual {
     kind: VisualKind,
 }
 
+/// Visual selection geometry recorded when a change ran on a selection built
+/// with `gv`, so `.` repeats the same shape rather than re-reading the mutated
+/// `last_visual`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct VisualShape {
+    kind: VisualKind,
+    rows: usize,
+    cols: usize,
+}
+
+/// How the current visual selection was built: from explicit keys (replayed as
+/// keys by `.`) or through `gv` (replayed by its recorded [`VisualShape`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum VisualOrigin {
+    Keys,
+    Reselected,
+}
+
 /// vi's state, and the interpreter that drives a [`Surface`] with it.
 #[derive(Debug, Clone)]
 pub struct Vi {
@@ -104,13 +122,19 @@ pub struct Vi {
     /// Where the edit begins in [`Self::last_change`], past the keys that shaped
     /// the selection it ran on. Zero when the change had no selection.
     last_change_edit: usize,
+    /// Selection shape for `.` when the recorded change ran through `gv`.
+    last_change_shape: Option<VisualShape>,
     /// Keys accumulated while an insert session is open.
     change_keys: Option<Vec<Key>>,
     /// [`Self::last_change_edit`] for the session [`Self::change_keys`] is
     /// collecting, since a visual `c` opens one and the seam has to outlive it.
     change_edit: usize,
+    /// [`Self::last_change_shape`] for the open change session.
+    change_shape: Option<VisualShape>,
     /// Keys that have shaped the current visual selection, for `.` to replay.
     visual_keys: Vec<Key>,
+    /// Whether the current visual selection was entered or swapped via `gv`.
+    visual_origin: VisualOrigin,
     recording: Option<(char, Vec<Key>)>,
     macros: BTreeMap<char, Vec<Key>>,
     replay_depth: usize,
@@ -148,9 +172,12 @@ impl Vi {
             last_search: None,
             last_change: Vec::new(),
             last_change_edit: 0,
+            last_change_shape: None,
             change_keys: None,
             change_edit: 0,
+            change_shape: None,
             visual_keys: Vec::new(),
+            visual_origin: VisualOrigin::Keys,
             recording: None,
             macros: BTreeMap::new(),
             replay_depth: 0,
@@ -301,6 +328,7 @@ impl Input for Vi {
     fn before_reset(&mut self, view: &mut HostView<'_>) {
         Cx::hooked(self, view).close_insert_group();
         self.change_keys = None;
+        self.change_shape = None;
     }
 
     fn after_reset(&mut self, _view: &mut HostView<'_>) {
@@ -308,6 +336,7 @@ impl Input for Vi {
         self.mode = Mode::Normal;
         self.marks = [None; MARK_COUNT];
         self.last_visual = None;
+        self.visual_origin = VisualOrigin::Keys;
         self.session = None;
     }
 
@@ -385,6 +414,12 @@ impl<'a> Cx<'a> {
                 keys: consumed,
             } => {
                 let was_visual = self.vi.mode.is_visual();
+                let visual_shape =
+                    if was_visual && self.vi.visual_origin == VisualOrigin::Reselected {
+                        self.visual_shape()
+                    } else {
+                        None
+                    };
                 self.vi.refused = false;
                 let effects = self.run(command.clone(), count);
                 if self.vi.refused {
@@ -399,7 +434,7 @@ impl<'a> Cx<'a> {
                     }
                     self.vi.visual_keys.extend_from_slice(&consumed);
                 }
-                self.note_change(&command, &consumed);
+                self.note_change(&command, &consumed, visual_shape);
                 effects
             }
         }
@@ -605,6 +640,7 @@ impl<'a> Cx<'a> {
                 if self.vi.mode == Mode::Visual(kind) {
                     self.leave_visual(true, &mut effects);
                 } else {
+                    self.vi.visual_origin = VisualOrigin::Keys;
                     self.surface.anchor = Some(self.surface.cursor);
                     self.set_mode(Mode::Visual(kind), &mut effects);
                 }
@@ -620,6 +656,7 @@ impl<'a> Cx<'a> {
                 }
                 let anchor = motion::clamp(self.buffer(), prev.anchor, Bound::OnChar);
                 let cursor = motion::clamp(self.buffer(), prev.cursor, Bound::OnChar);
+                self.vi.visual_origin = VisualOrigin::Reselected;
                 self.surface.anchor = Some(anchor);
                 self.surface.cursor = cursor;
                 self.surface.sticky = motion::grapheme_col(self.buffer(), cursor);
@@ -729,6 +766,13 @@ impl<'a> Cx<'a> {
                     }
                 } else if script.is_empty() {
                     effects.push(Effect::Bell);
+                } else if let Some(shape) = self.vi.last_change_shape {
+                    match script.get(self.vi.last_change_edit..) {
+                        Some(edit) if !edit.is_empty() => {
+                            effects.extend(self.replay_shaped(shape, edit, repeat));
+                        }
+                        _ => effects.push(Effect::Bell),
+                    }
                 } else {
                     effects.extend(self.replay(&script, repeat));
                 }
@@ -1425,6 +1469,7 @@ impl<'a> Cx<'a> {
         if remember_selection {
             self.remember_visual_selection();
         }
+        self.vi.visual_origin = VisualOrigin::Keys;
         self.surface.anchor = None;
         self.set_mode(Mode::Normal, effects);
     }
@@ -1803,25 +1848,107 @@ impl<'a> Cx<'a> {
         effects
     }
 
+    fn visual_shape(&self) -> Option<VisualShape> {
+        let Mode::Visual(kind) = self.vi.mode else {
+            return None;
+        };
+        let anchor = self.surface.anchor?;
+        let buf = self.buffer();
+        let start = anchor.min(self.surface.cursor);
+        let end = anchor.max(self.surface.cursor);
+        let start_row = buf.byte_to_point(start).row;
+        let end_row = buf.byte_to_point(end).row;
+        let rows = end_row - start_row;
+        let cols = match kind {
+            VisualKind::Line => 0,
+            VisualKind::Char if rows == 0 => {
+                motion::grapheme_col(buf, end) - motion::grapheme_col(buf, start)
+            }
+            VisualKind::Char => motion::grapheme_col(buf, end),
+        };
+        Some(VisualShape { kind, rows, cols })
+    }
+
+    fn apply_visual_shape(&mut self, shape: VisualShape, effects: &mut Vec<Effect>) {
+        let buf = self.buffer();
+        let start = self.surface.cursor;
+        let row = buf.byte_to_point(start).row;
+        let target = match shape.kind {
+            VisualKind::Line => {
+                let target_row = row.saturating_add(shape.rows).min(buf.len_rows() - 1);
+                motion::byte_at_col(buf, target_row, 0, Bound::OnChar)
+            }
+            VisualKind::Char if shape.rows == 0 => {
+                let col = motion::grapheme_col(buf, start).saturating_add(shape.cols);
+                motion::byte_at_col(buf, row, col, Bound::OnChar)
+            }
+            VisualKind::Char => {
+                let target_row = row.saturating_add(shape.rows).min(buf.len_rows() - 1);
+                motion::byte_at_col(buf, target_row, shape.cols, Bound::OnChar)
+            }
+        };
+        self.vi.visual_origin = VisualOrigin::Reselected;
+        self.surface.anchor = Some(start);
+        self.surface.cursor = target;
+        self.surface.sticky = motion::grapheme_col(self.buffer(), target);
+        self.set_mode(Mode::Visual(shape.kind), effects);
+    }
+
+    fn replay_shaped(&mut self, shape: VisualShape, edit: &[Key], times: usize) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        let cost = (edit.len() + 1).saturating_mul(REPLAYED_KEY_COST);
+        if self.vi.replay_depth >= MAX_REPLAY_DEPTH || !self.may_run(cost, times) {
+            self.refuse(&mut effects);
+            return effects;
+        }
+        let saved_change = self.vi.last_change.clone();
+        let saved_edit = self.vi.last_change_edit;
+        let saved_shape = self.vi.last_change_shape;
+        self.vi.replay_depth += 1;
+        for _ in 0..times {
+            self.apply_visual_shape(shape, &mut effects);
+            for key in edit {
+                effects.extend(self.handle_key(*key));
+            }
+        }
+        self.vi.replay_depth -= 1;
+        self.vi.last_change = saved_change;
+        self.vi.last_change_edit = saved_edit;
+        self.vi.last_change_shape = saved_shape;
+        // A replayed command's refusal is its own, not that of the replay.
+        self.vi.refused = false;
+        effects
+    }
+
     /// Track what `.` should replay.
     ///
     /// Commands that enter insert mode open a *session*: keys accumulate until the
     /// mode ends, so `.` after `ciwfoo<Esc>` replays the typed text too. One-shot
     /// changes record immediately.
-    fn note_change(&mut self, command: &Command, consumed: &[Key]) {
+    fn note_change(
+        &mut self,
+        command: &Command,
+        consumed: &[Key],
+        visual_shape: Option<VisualShape>,
+    ) {
         // A visual operator is only half of what happened: replaying a bare `>`
         // would leave an operator pending for whatever gets typed next. The keys
         // that opened and shaped the selection go in front of it, so `Vj>` repeats
         // as `Vj>` — the same two rows, from wherever the caret now is.
-        let mut script = match command {
+        let is_visual_op = matches!(
+            command,
             Command::Operate {
                 target: Target::Selection,
                 ..
-            }
-            | Command::SurroundSelection(_)
-            | Command::JoinSelection => core::mem::take(&mut self.vi.visual_keys),
-            _ => Vec::new(),
+            } | Command::SurroundSelection(_)
+                | Command::JoinSelection
+        );
+        let mut script = if is_visual_op {
+            core::mem::take(&mut self.vi.visual_keys)
+        } else {
+            Vec::new()
         };
+        let shape = if is_visual_op { visual_shape } else { None };
         // Where the operator starts, so visual `.` can replay that half alone.
         let edit = script.len();
         script.extend_from_slice(consumed);
@@ -1835,11 +1962,13 @@ impl<'a> Cx<'a> {
             } => {
                 self.vi.change_keys = Some(script);
                 self.vi.change_edit = edit;
+                self.vi.change_shape = shape;
             }
             Command::EnterNormal | Command::AbortInsert => {
                 if let Some(script) = self.vi.change_keys.take() {
                     self.vi.last_change = script;
                     self.vi.last_change_edit = self.vi.change_edit;
+                    self.vi.last_change_shape = self.vi.change_shape.take();
                 }
             }
             // One-shot changes record immediately — but only outside a session,
@@ -1867,6 +1996,7 @@ impl<'a> Cx<'a> {
             {
                 self.vi.last_change = script;
                 self.vi.last_change_edit = edit;
+                self.vi.last_change_shape = shape;
             }
             _ => {}
         }

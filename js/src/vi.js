@@ -175,6 +175,11 @@ export class Vi {
      * @type {number}
      */
     this.lastChangeEdit = 0;
+    /**
+     * Selection shape for `.` when the recorded change ran through `gv`.
+     * @type {{ kind: number, rows: number, cols: number } | null}
+     */
+    this.lastChangeShape = null;
     /** @type {Key[] | null} Keys accumulated while an insert session is open. */
     this.changeKeys = null;
     /**
@@ -183,8 +188,12 @@ export class Vi {
      * @type {number}
      */
     this.changeEdit = 0;
+    /** @type {{ kind: number, rows: number, cols: number } | null} */
+    this.changeShape = null;
     /** @type {Key[]} Keys that have shaped the current visual selection, for `.` to replay. */
     this.visualKeys = [];
+    /** Whether the current visual selection was entered or swapped via `gv`. */
+    this.visualUsedGv = false;
     /** @type {{ register: string, script: Key[] } | null} */
     this.recording = null;
     /** @type {Map<string, Key[]>} */
@@ -391,6 +400,7 @@ export class Vi {
     try {
       this.#closeInsertGroup();
       this.changeKeys = null;
+      this.changeShape = null;
     } finally {
       this.#surface = outer;
     }
@@ -402,6 +412,7 @@ export class Vi {
     this.mode = C.NORMAL;
     this.marks.fill(null);
     this.lastVisual = null;
+    this.visualUsedGv = false;
     this.session = null;
   }
 
@@ -464,6 +475,7 @@ export class Vi {
     const command = resolution.command;
     const consumed = /** @type {Key[]} */ (resolution.keys);
     const wasVisual = C.isVisual(this.mode);
+    const visualShape = wasVisual && this.visualUsedGv ? this.#visualShape() : null;
     this.refused = false;
     const effects = this.#run(command, /** @type {number | null} */ (resolution.count));
     if (this.refused) return effects;
@@ -474,7 +486,7 @@ export class Vi {
       if (!wasVisual) this.visualKeys.length = 0;
       for (const k of consumed) this.visualKeys.push(k);
     }
-    this.#noteChange(command, consumed);
+    this.#noteChange(command, consumed, visualShape);
     return effects;
   }
 
@@ -678,6 +690,7 @@ export class Vi {
         if (this.mode === command.kind) {
           this.#leaveVisual(true, effects);
         } else {
+          this.visualUsedGv = false;
           this.#surface.anchor = this.#surface.cursor;
           this.#setMode(command.kind, effects);
         }
@@ -692,6 +705,7 @@ export class Vi {
         if (C.isVisual(this.mode)) this.#rememberVisualSelection();
         const anchor = M.clamp(this.buffer, prev.anchor, M.ON_CHAR);
         const cursor = M.clamp(this.buffer, prev.cursor, M.ON_CHAR);
+        this.visualUsedGv = true;
         this.#surface.anchor = anchor;
         this.#surface.cursor = cursor;
         this.#surface.sticky = M.graphemeCol(this.buffer, cursor);
@@ -791,7 +805,11 @@ export class Vi {
             for (const effect of this.#replay(script.slice(this.lastChangeEdit), 1)) effects.push(effect);
           }
         } else if (script.length === 0) effects.push(BELL);
-        else for (const effect of this.#replay(script, repeat)) effects.push(effect);
+        else if (this.lastChangeShape !== null) {
+          const edit = script.slice(this.lastChangeEdit);
+          if (edit.length === 0) effects.push(BELL);
+          else for (const effect of this.#replayShaped(this.lastChangeShape, edit, repeat)) effects.push(effect);
+        } else for (const effect of this.#replay(script, repeat)) effects.push(effect);
         break;
       }
 
@@ -1333,6 +1351,7 @@ export class Vi {
    */
   #leaveVisual(remember, effects) {
     if (remember) this.#rememberVisualSelection();
+    this.visualUsedGv = false;
     this.#surface.anchor = null;
     this.#setMode(C.NORMAL, effects);
   }
@@ -1696,14 +1715,89 @@ export class Vi {
     return effects;
   }
 
+  /** @returns {{ kind: number, rows: number, cols: number } | null} */
+  #visualShape() {
+    if (!C.isVisual(this.mode) || this.#surface.anchor === null) return null;
+    const buf = this.buffer;
+    const start = Math.min(this.#surface.anchor, this.#surface.cursor);
+    const end = Math.max(this.#surface.anchor, this.#surface.cursor);
+    const startRow = buf.rowOf(start);
+    const endRow = buf.rowOf(end);
+    const rows = endRow - startRow;
+    let cols = 0;
+    if (this.mode === C.VISUAL) {
+      cols = rows === 0 ? M.graphemeCol(buf, end) - M.graphemeCol(buf, start) : M.graphemeCol(buf, end);
+    }
+    return { kind: this.mode, rows, cols };
+  }
+
+  /**
+   * @param {{ kind: number, rows: number, cols: number }} shape
+   * @param {Effect[]} effects
+   */
+  #applyVisualShape(shape, effects) {
+    const buf = this.buffer;
+    const start = this.#surface.cursor;
+    const row = buf.rowOf(start);
+    let target;
+    if (shape.kind === C.VISUAL_LINE) {
+      const targetRow = Math.min(row + shape.rows, buf.rowCount - 1);
+      target = M.byteAtCol(buf, targetRow, 0, M.ON_CHAR);
+    } else if (shape.rows === 0) {
+      target = M.byteAtCol(buf, row, M.graphemeCol(buf, start) + shape.cols, M.ON_CHAR);
+    } else {
+      const targetRow = Math.min(row + shape.rows, buf.rowCount - 1);
+      target = M.byteAtCol(buf, targetRow, shape.cols, M.ON_CHAR);
+    }
+    this.visualUsedGv = true;
+    this.#surface.anchor = start;
+    this.#surface.cursor = target;
+    this.#surface.sticky = M.graphemeCol(this.buffer, target);
+    this.#setMode(shape.kind, effects);
+  }
+
+  /**
+   * @param {{ kind: number, rows: number, cols: number }} shape
+   * @param {readonly Key[]} edit
+   * @param {number} times
+   * @returns {Effect[]}
+   */
+  #replayShaped(shape, edit, times) {
+    const cost = (edit.length + 1) * REPLAYED_KEY_COST;
+    /** @type {Effect[]} */
+    const effects = [];
+    if (this.replayDepth >= MAX_REPLAY_DEPTH || !this.#mayRun(cost, times)) {
+      this.#refuse(effects);
+      return effects;
+    }
+    const savedChange = this.lastChange;
+    const savedEdit = this.lastChangeEdit;
+    const savedShape = this.lastChangeShape;
+    this.replayDepth += 1;
+    for (let i = 0; i < times; i += 1) {
+      this.#applyVisualShape(shape, effects);
+      for (const key of edit) {
+        for (const effect of this.#key(key)) effects.push(effect);
+      }
+    }
+    this.replayDepth -= 1;
+    this.lastChange = savedChange;
+    this.lastChangeEdit = savedEdit;
+    this.lastChangeShape = savedShape;
+    // A replayed command's refusal is its own, not that of the replay.
+    this.refused = false;
+    return effects;
+  }
+
   /**
    * Track what `.` should replay. Commands that enter insert mode open a
    * *session*: keys accumulate until the mode ends, so `.` after `ciwfoo<Esc>`
    * replays the typed text too. One-shot changes record immediately.
    * @param {any} command
    * @param {readonly Key[]} consumed
+   * @param {{ kind: number, rows: number, cols: number } | null} visualShape
    */
-  #noteChange(command, consumed) {
+  #noteChange(command, consumed, visualShape) {
     // A visual operator is only half of what happened: replaying a bare `>`
     // would leave an operator pending for whatever gets typed next. The keys
     // that opened and shaped the selection go in front of it, so `Vj>` repeats
@@ -1718,6 +1812,7 @@ export class Vi {
       script = this.visualKeys;
       this.visualKeys = [];
     }
+    const shape = visual ? visualShape : null;
     // Where the operator starts, so visual `.` can replay that half alone.
     const edit = script.length;
     for (const key of consumed) script.push(key);
@@ -1726,13 +1821,16 @@ export class Vi {
     if (c === C.ENTER_INSERT || c === C.ENTER_REPLACE || (c === C.OPERATE && command.operator === C.CHANGE)) {
       this.changeKeys = script;
       this.changeEdit = edit;
+      this.changeShape = shape;
       return;
     }
     if (c === C.ENTER_NORMAL || c === C.ABORT_INSERT) {
       if (this.changeKeys !== null) {
         this.lastChange = this.changeKeys;
         this.lastChangeEdit = this.changeEdit;
+        this.lastChangeShape = this.changeShape;
         this.changeKeys = null;
+        this.changeShape = null;
       }
       return;
     }
@@ -1753,6 +1851,7 @@ export class Vi {
     if (oneShot) {
       this.lastChange = script;
       this.lastChangeEdit = edit;
+      this.lastChangeShape = shape;
     }
   }
 }
