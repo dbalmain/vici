@@ -141,8 +141,29 @@ impl LinearHistory {
         }
     }
 
+    /// Commit the changes an open group holds so far as a step of their own.
+    ///
+    /// Undo and redo walk committed steps, so they must not run with
+    /// uncommitted changes in the buffer: undo would revert the step before
+    /// them and leave them in place. A macro that runs `u` is the case: its
+    /// command's group is open around everything the macro does. The group
+    /// stays open; what it collects from here on is a later step, which
+    /// starts from no recorded caret.
+    fn commit_open(&mut self) {
+        if !self.open.is_empty() {
+            let changes = core::mem::take(&mut self.open);
+            let before = self.open_from.take();
+            self.push_group(Group {
+                changes,
+                before,
+                after: None,
+            });
+        }
+    }
+
     /// Changes that undo the most recent step, or an empty step when exhausted.
     pub fn undo(&mut self) -> Step {
+        self.commit_open();
         if self.cursor == 0 {
             return Step::default();
         }
@@ -159,6 +180,7 @@ impl LinearHistory {
     /// Changes that reapply the most recently undone step, or an empty step
     /// when exhausted.
     pub fn redo(&mut self) -> Step {
+        self.commit_open();
         if self.cursor >= self.groups.len() {
             return Step::default();
         }

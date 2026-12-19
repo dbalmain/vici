@@ -8755,3 +8755,50 @@ effects:
   mode Visual(Char)
   edit 8..10 -> 10; (0,8)..(0,10) -> (0,10)
   mode Normal
+
+== macro-undo-commits-the-macros-own-edits-first ==
+text: "Yabc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=1
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "iX<Esc>"; recording: -
+effects:
+  recording @a
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  recorded @a
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+
+== macro-edits-after-its-undo-are-a-later-step ==
+text: "abc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  recording @a
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  recorded @a
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)

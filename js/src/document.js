@@ -102,10 +102,27 @@ export class Document {
   }
 
   /**
+   * Commit the changes an open group holds so far as a step of their own.
+   * Undo and redo walk committed steps, so they must not run with
+   * uncommitted changes in the buffer: undo would revert the step before them
+   * and leave them in place. A macro that runs `u` is the case. The group
+   * stays open; what it collects from here on is a later step, which starts
+   * from no recorded caret. Mirrors Rust's `History::commit_open`.
+   */
+  #commitOpen() {
+    if (this.open.length > 0) {
+      this.#push({ changes: this.open, before: this.openFrom, after: null });
+      this.open = [];
+      this.openFrom = null;
+    }
+  }
+
+  /**
    * Changes that undo the most recent step, or an empty step when exhausted.
    * @returns {Step}
    */
   undo() {
+    this.#commitOpen();
     if (this.at === 0) return EMPTY_STEP;
     this.at -= 1;
     const group = this.groups[this.at];
@@ -121,6 +138,7 @@ export class Document {
    * @returns {Step}
    */
   redo() {
+    this.#commitOpen();
     if (this.at >= this.groups.length) return EMPTY_STEP;
     const group = this.groups[this.at];
     this.at += 1;
