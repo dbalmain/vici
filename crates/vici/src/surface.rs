@@ -2,9 +2,13 @@
 //! transactions that change it.
 //!
 //! An input interpreter (vi today) decides what a key means; the surface owns
-//! what every interpreter shares. Here that is the document with its history,
-//! the undo groups bracketing each change, and the preparation of a host's
-//! batch of edits: validation, trimming and where `cursor_after` puts the caret.
+//! what every interpreter shares: the document with its history, the undo
+//! groups bracketing each change, the preparation of a host's batch of edits
+//! (validation, trimming and where `cursor_after` puts the caret), the caret
+//! with the column vertical movement aims for, the selection's anchor, the
+//! jump list, and the host's viewport and indent facts. Every edit made
+//! through the surface carries the positions it owns; an interpreter carries
+//! its own through the [`Edit`]s it is handed.
 
 use std::ops::Range;
 
@@ -13,6 +17,11 @@ use crate::diff::common_ends;
 use crate::document::Document;
 use crate::edit::{Edit, EditError, TextEdit};
 use crate::history::Step;
+use crate::host::{Indent, Viewport};
+use crate::motion::{self, Bound, STICKY_END};
+
+/// Oldest jump entries are discarded once the list reaches this size.
+pub(crate) const MAX_JUMPS: usize = 100;
 
 /// How [`crate::Editor::apply_edits`] treats the caret and an open insert
 /// session.
@@ -121,10 +130,25 @@ fn end_after_edits(edits: &[TextEdit], order: &[usize], index: usize) -> usize {
     end
 }
 
-/// The document an interpreter edits, and the transactions that change it.
+/// The document an interpreter edits, the transactions that change it, and
+/// the positions every interpreter shares.
 #[derive(Debug, Clone)]
 pub struct Surface {
     doc: Document,
+    pub(crate) indent: Indent,
+    pub(crate) viewport: Viewport,
+    /// The caret, as a byte offset.
+    pub(crate) cursor: usize,
+    /// The column vertical movement aims for, in graphemes. [`STICKY_END`]
+    /// means "row end".
+    pub(crate) sticky: usize,
+    /// The selection's other end, when there is one; the caret is the end
+    /// that moves.
+    pub(crate) anchor: Option<usize>,
+    /// Places left by far moves and host jumps, oldest first.
+    jumps: Vec<usize>,
+    /// An entry being visited, or `jumps.len()` when the caret is at the present.
+    jump_at: usize,
 }
 
 impl Surface {
@@ -132,7 +156,149 @@ impl Surface {
     pub fn from_text(text: &str) -> Self {
         Self {
             doc: Document::from_text(text),
+            indent: Indent::default(),
+            viewport: Viewport::default(),
+            cursor: 0,
+            sticky: 0,
+            anchor: None,
+            jumps: Vec::new(),
+            jump_at: 0,
         }
+    }
+
+    /// The host-supplied indentation policy.
+    #[must_use]
+    pub const fn indent(&self) -> Indent {
+        self.indent
+    }
+
+    /// Replace the host-supplied indentation policy.
+    pub fn set_indent(&mut self, indent: Indent) {
+        self.indent = indent;
+    }
+
+    /// The viewport facts most recently supplied by the host.
+    #[must_use]
+    pub const fn viewport(&self) -> Viewport {
+        self.viewport
+    }
+
+    /// Replace the viewport facts most recently supplied by the host.
+    pub fn set_viewport(&mut self, viewport: Viewport) {
+        self.viewport = viewport;
+    }
+
+    /// The caret, as a byte offset.
+    #[must_use]
+    pub const fn cursor(&self) -> usize {
+        self.cursor
+    }
+
+    /// The grapheme column vertical movement aims for; [`usize::MAX`] means
+    /// the end of whichever row it reaches.
+    #[must_use]
+    pub const fn preferred_column(&self) -> usize {
+        self.sticky
+    }
+
+    /// The selection's other end, if a selection is open.
+    #[must_use]
+    pub const fn anchor(&self) -> Option<usize> {
+        self.anchor
+    }
+
+    /// Remembered jump positions, oldest first.
+    #[must_use]
+    pub fn jumps(&self) -> &[usize] {
+        &self.jumps
+    }
+
+    // -- the caret -------------------------------------------------------
+
+    /// Put the caret at `byte`, clamped by `bound` to the buffer and a
+    /// grapheme boundary, and aim vertical movement at its new column.
+    pub fn place(&mut self, byte: usize, bound: Bound) {
+        self.cursor = motion::clamp(self.buffer(), byte, bound);
+        self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+    }
+
+    /// Put the caret where edits carried it. The column vertical movement
+    /// aims for is refreshed only if the caret's grapheme column (`before`
+    /// was it) changed, and "row end" survives while the caret is still at
+    /// its row's end: an edit elsewhere, including a line added or removed
+    /// above, must not change where the next vertical move goes.
+    pub fn carry(&mut self, byte: usize, before: usize, bound: Bound) {
+        let sticky = self.sticky;
+        self.place(byte, bound);
+        let row = self.buffer().byte_to_point(self.cursor).row;
+        let row_end = motion::clamp(
+            self.buffer(),
+            self.buffer().row_content_range(row).end,
+            bound,
+        );
+        let col = motion::grapheme_col(self.buffer(), self.cursor);
+        if col == before || (sticky == STICKY_END && self.cursor == row_end) {
+            self.sticky = sticky;
+        }
+    }
+
+    // -- the jump list ---------------------------------------------------
+
+    /// Remember the caret and discard destinations beyond it.
+    pub fn push_jump(&mut self) {
+        self.jumps.truncate(self.jump_at);
+        self.jumps.push(self.cursor);
+        if self.jumps.len() > MAX_JUMPS {
+            self.jumps.remove(0);
+        }
+        self.jump_at = self.jumps.len();
+    }
+
+    /// Step back through the jump list and return where to go, or `None` at
+    /// the oldest entry. Leaving the present remembers it first, so
+    /// [`Self::jump_forward`] can return to it.
+    pub fn jump_back(&mut self) -> Option<usize> {
+        if self.jumps.is_empty() {
+            return None;
+        }
+        if self.jump_at == self.jumps.len() {
+            // Add the present, then skip it to reach the position before the
+            // jump that started this traversal.
+            self.push_jump();
+            self.jump_at = self.jumps.len() - 2;
+        } else if self.jump_at == 0 {
+            return None;
+        } else {
+            self.jump_at -= 1;
+        }
+        Some(self.jumps[self.jump_at])
+    }
+
+    /// Step towards the present and return where to go, or `None` at the
+    /// newest entry.
+    ///
+    /// Indexing through `get` rather than `jumps[next]` keeps this sound
+    /// without depending on the invariant that `jump_at` is never one short of
+    /// the end — which holds today, but is not worth making load-bearing.
+    pub fn jump_forward(&mut self) -> Option<usize> {
+        let next = self.jump_at + 1;
+        let &offset = self.jumps.get(next)?;
+        // Landing on the last entry means we are back at the present.
+        self.jump_at = if next + 1 == self.jumps.len() {
+            self.jumps.len()
+        } else {
+            next
+        };
+        Some(offset)
+    }
+
+    /// Carry every position the surface owns, other than the caret, through
+    /// an applied edit. The anchor stays on its character; jumps shift.
+    fn shift_positions(&mut self, edit: &Edit) {
+        for jump in &mut self.jumps {
+            *jump = edit.shift(*jump);
+        }
+        self.anchor = self.anchor.map(|anchor| stay_on_char(edit, anchor));
     }
 
     #[must_use]
@@ -149,13 +315,25 @@ impl Surface {
 
     /// Replace `range` with `text`, recorded in the open undo group if there
     /// is one.
+    ///
+    /// The jump list and the anchor are carried through it; the caret is the
+    /// caller's to place.
     pub fn replace(&mut self, range: Range<usize>, text: &str) -> Edit {
-        self.doc.replace(range, text)
+        let edit = self.doc.replace(range, text);
+        self.shift_positions(&edit);
+        edit
     }
 
-    /// Replace the whole buffer, as an undo step of its own.
+    /// Replace the whole buffer, as an undo step of its own, and forget every
+    /// position: the caret goes to the start, with no selection or jumps.
     pub fn reset(&mut self, text: &str) -> Edit {
-        self.doc.replace(0..self.buffer().len_bytes(), text)
+        let edit = self.doc.replace(0..self.buffer().len_bytes(), text);
+        self.cursor = 0;
+        self.sticky = 0;
+        self.anchor = None;
+        self.jumps.clear();
+        self.jump_at = 0;
+        edit
     }
 
     /// Validate a host's batch and trim it to what it changes, without
@@ -203,7 +381,7 @@ impl Surface {
             .iter()
             .rev()
             .map(|(range, text)| {
-                let edit = self.doc.replace(range.clone(), text);
+                let edit = self.replace(range.clone(), text);
                 caret = stay_on_char(&edit, caret);
                 edit
             })
@@ -279,12 +457,25 @@ impl Surface {
     }
 
     /// Undo the most recent step, committing what an open group holds first.
+    /// The jump list and the anchor are carried through its changes; the caret
+    /// is the caller's to place.
     pub fn undo(&mut self) -> Step {
-        self.doc.undo()
+        let step = self.doc.undo();
+        self.carry_through(&step);
+        step
     }
 
-    /// Redo the most recently undone step.
+    /// Redo the most recently undone step, carrying positions as
+    /// [`Self::undo`] does.
     pub fn redo(&mut self) -> Step {
-        self.doc.redo()
+        let step = self.doc.redo();
+        self.carry_through(&step);
+        step
+    }
+
+    fn carry_through(&mut self, step: &Step) {
+        for change in &step.changes {
+            self.shift_positions(&change.edit);
+        }
     }
 }

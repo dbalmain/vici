@@ -2,14 +2,21 @@
 // that change it.
 //
 // An input interpreter (vi today) decides what a key means; the surface owns
-// what every interpreter shares. Here that is the document with its history,
-// the undo groups bracketing each change, and the preparation of a host's
-// batch of edits: validation, trimming and where `cursorAfter` puts the caret.
-// Mirrors Rust's `surface.rs`.
+// what every interpreter shares: the document with its history, the undo
+// groups bracketing each change, the preparation of a host's batch of edits
+// (validation, trimming and where `cursorAfter` puts the caret), the caret with
+// the column vertical movement aims for, the selection's anchor, the jump
+// list, and the host's viewport and indent facts. Every edit made through the
+// surface carries the positions it owns; an interpreter carries its own
+// through the edits it is handed. Mirrors Rust's `surface.rs`.
 
 import { Document } from './document.js';
 import { shift, encode } from './buffer.js';
 import { commonEnds, decodeMiddle, utf8Length } from './diff.js';
+import * as M from './motion.js';
+
+/** Oldest jump entries are discarded once the list reaches this size. */
+export const MAX_JUMPS = 100;
 
 /** @typedef {import('./buffer.js').Edit} Edit */
 /** @typedef {{ from: number, to: number }} Range */
@@ -94,11 +101,115 @@ function endAfterEdits(edits, order, index) {
   return end;
 }
 
-/** The document an interpreter edits, and the transactions that change it. */
+/**
+ * The document an interpreter edits, the transactions that change it, and the
+ * positions every interpreter shares.
+ */
 export class Surface {
   /** @param {string} [text] */
   constructor(text = '') {
     this.doc = new Document(text);
+    /** Host-supplied indentation policy. Shift width, tab width, and whether to render tabs. */
+    this.indent = { shiftWidth: 4, tabWidth: 8, useTabs: false };
+    /** Host-supplied viewport facts. Height zero means no host has reported one. */
+    this.viewport = { topRow: 0, height: 0 };
+    /** The caret, as a byte offset. */
+    this.cursor = 0;
+    /** The column vertical movement aims for, in graphemes. `STICKY_END` means "row end". */
+    this.sticky = 0;
+    /** @type {number | null} The selection's other end; the caret is the end that moves. */
+    this.anchor = null;
+    /** @type {number[]} Places left by far moves and host jumps, oldest first. */
+    this.jumps = [];
+    /** An entry being visited, or `jumps.length` when the caret is at the present. */
+    this.jumpAt = 0;
+  }
+
+  // -- the caret -------------------------------------------------------
+
+  /**
+   * Put the caret at `byte`, clamped by `bound` to the buffer and a grapheme
+   * boundary, and aim vertical movement at its new column.
+   * @param {number} byte
+   * @param {number} bound
+   */
+  place(byte, bound) {
+    this.cursor = M.clamp(this.buffer, byte, bound);
+    this.sticky = M.graphemeCol(this.buffer, this.cursor);
+  }
+
+  /**
+   * Put the caret where edits carried it. The column vertical movement aims
+   * for is refreshed only if the caret's grapheme column (`before` was it)
+   * changed, and "row end" survives while the caret is still at its row's end:
+   * an edit elsewhere, including a line added or removed above, must not
+   * change where the next vertical move goes.
+   * @param {number} byte
+   * @param {number} before
+   * @param {number} bound
+   */
+  carry(byte, before, bound) {
+    const sticky = this.sticky;
+    this.place(byte, bound);
+    const row = this.buffer.rowOf(this.cursor);
+    const rowEnd = M.clamp(this.buffer, this.buffer.rowContentEnd(row), bound);
+    if (M.graphemeCol(this.buffer, this.cursor) === before || (sticky === M.STICKY_END && this.cursor === rowEnd)) {
+      this.sticky = sticky;
+    }
+  }
+
+  // -- the jump list ---------------------------------------------------
+
+  /** Remember the caret and discard destinations beyond it. */
+  pushJump() {
+    this.jumps.length = this.jumpAt;
+    this.jumps.push(this.cursor);
+    if (this.jumps.length > MAX_JUMPS) this.jumps.shift();
+    this.jumpAt = this.jumps.length;
+  }
+
+  /**
+   * Step back through the jump list and return where to go, or null at the
+   * oldest entry. Leaving the present remembers it first, so `jumpForward` can
+   * return to it.
+   * @returns {number | null}
+   */
+  jumpBack() {
+    if (this.jumps.length === 0) return null;
+    if (this.jumpAt === this.jumps.length) {
+      // Add the present, then skip it to reach the position before the jump
+      // that started this traversal.
+      this.pushJump();
+      this.jumpAt = this.jumps.length - 2;
+    } else if (this.jumpAt === 0) {
+      return null;
+    } else {
+      this.jumpAt -= 1;
+    }
+    return this.jumps[this.jumpAt];
+  }
+
+  /**
+   * Step towards the present and return where to go, or null at the newest
+   * entry.
+   * @returns {number | null}
+   */
+  jumpForward() {
+    const next = this.jumpAt + 1;
+    if (next >= this.jumps.length) return null;
+    // Landing on the last entry means we are back at the present.
+    this.jumpAt = next + 1 === this.jumps.length ? this.jumps.length : next;
+    return this.jumps[next];
+  }
+
+  /**
+   * Carry every position the surface owns, other than the caret, through an
+   * applied edit. The anchor stays on its character; jumps shift.
+   * @param {Edit} edit
+   */
+  #shiftPositions(edit) {
+    for (let i = 0; i < this.jumps.length; i += 1) this.jumps[i] = shift(edit, this.jumps[i]);
+    if (this.anchor !== null) this.anchor = stayOnChar(edit, this.anchor);
   }
 
   /** @returns {import('./buffer.js').TextBuffer} */
@@ -110,23 +221,33 @@ export class Surface {
 
   /**
    * Replace `[start, end)` with `text`, recorded in the open undo group if
-   * there is one.
+   * there is one. The jump list and the anchor are carried through it; the
+   * caret is the caller's to place.
    * @param {number} start
    * @param {number} end
    * @param {string} text
    * @returns {Edit}
    */
   replace(start, end, text) {
-    return this.doc.replace(start, end, text);
+    const edit = this.doc.replace(start, end, text);
+    this.#shiftPositions(edit);
+    return edit;
   }
 
   /**
-   * Replace the whole buffer, as an undo step of its own.
+   * Replace the whole buffer, as an undo step of its own, and forget every
+   * position: the caret goes to the start, with no selection or jumps.
    * @param {string} text
    * @returns {Edit}
    */
   reset(text) {
-    return this.doc.replace(0, this.buffer.length, text);
+    const edit = this.doc.replace(0, this.buffer.length, text);
+    this.cursor = 0;
+    this.sticky = 0;
+    this.anchor = null;
+    this.jumps = [];
+    this.jumpAt = 0;
+    return edit;
   }
 
   /**
@@ -175,7 +296,7 @@ export class Surface {
     const edits = [];
     for (let i = batch.changes.length - 1; i >= 0; i -= 1) {
       const { from, to, text } = batch.changes[i];
-      const edit = this.doc.replace(from, to, text);
+      const edit = this.replace(from, to, text);
       caret = stayOnChar(edit, caret);
       edits.push(edit);
     }
@@ -271,18 +392,29 @@ export class Surface {
   }
 
   /**
-   * Undo the most recent step, committing what an open group holds first.
+   * Undo the most recent step, committing what an open group holds first. The
+   * jump list and the anchor are carried through its changes; the caret is the
+   * caller's to place.
    * @returns {import('./document.js').Step}
    */
   undo() {
-    return this.doc.undo();
+    return this.#carryThrough(this.doc.undo());
   }
 
   /**
-   * Redo the most recently undone step.
+   * Redo the most recently undone step, carrying positions as `undo` does.
    * @returns {import('./document.js').Step}
    */
   redo() {
-    return this.doc.redo();
+    return this.#carryThrough(this.doc.redo());
+  }
+
+  /**
+   * @param {import('./document.js').Step} step
+   * @returns {import('./document.js').Step}
+   */
+  #carryThrough(step) {
+    for (const change of step.changes) this.#shiftPositions(change.edit);
+    return step;
   }
 }

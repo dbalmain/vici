@@ -1,8 +1,8 @@
 //! The reducer: `(state, Key) -> (state, Vec<Effect>)`.
 //!
-//! This is the only stateful type in the crate. It owns the cursor, the mode, the
-//! pending parser, register and jump list, and it drives [`Document`] and
-//! [`motion`].
+//! It owns vi's state (the mode, the pending parser, the register, marks and
+//! macros) and drives a [`Surface`], which owns the document, the caret, the
+//! selection's anchor and the jump list, and [`motion`].
 //!
 //! # Why the reducer shape earns its keep
 //!
@@ -30,7 +30,7 @@ use crate::key::{Key, ParseError, keys};
 use crate::keymap::Keymap;
 use crate::motion::{self, Bound, Find, STICKY_END, Span};
 use crate::pending::{Pending, Resolution};
-use crate::surface::{ApplyOptions, Surface, stay_on_char};
+use crate::surface::{ApplyOptions, Surface};
 
 /// How deep `.` and `@` may nest before the editor refuses, so a macro that plays
 /// itself terminates instead of overflowing the stack.
@@ -46,8 +46,6 @@ const MAX_REPEATED: usize = 16 << 20;
 /// What replaying one key costs of [`MAX_REPEATED`]. An undo entry and an effect
 /// take far more room than the character they insert.
 const REPLAYED_KEY_COST: usize = 128;
-/// Oldest jump entries are discarded once the list reaches this size.
-const MAX_JUMPS: usize = 100;
 /// Automatic marks occupy the slots after the lowercase user marks.
 const AUTO_MARKS: [char; 5] = ['<', '>', '[', ']', '^'];
 const MARK_COUNT: usize = 26 + AUTO_MARKS.len();
@@ -103,20 +101,9 @@ struct InsertSession {
 pub struct Editor {
     surface: Surface,
     keymap: Keymap,
-    indent: Indent,
-    viewport: Viewport,
     pending: Pending,
     mode: Mode,
-    cursor: usize,
-    /// Remembered column for `j`/`k`. [`STICKY_END`] means "row end".
-    sticky: usize,
-    /// Visual-mode anchor; the other end of the selection.
-    anchor: Option<usize>,
     register: Register,
-    /// Places left by far motions and host-side jumps.
-    jumps: Vec<usize>,
-    /// An entry being visited, or `jumps.len()` when the caret is at the present.
-    jump_at: usize,
     /// Named and automatic positions, shifted with jumps through every edit.
     marks: [Option<usize>; MARK_COUNT],
     last_find: Option<Find>,
@@ -169,16 +156,9 @@ impl Editor {
         Self {
             surface: Surface::from_text(text),
             keymap,
-            indent: Indent::default(),
-            viewport: Viewport::default(),
             pending: Pending::new(),
             mode: Mode::Normal,
-            cursor: 0,
-            sticky: 0,
-            anchor: None,
             register: Register::default(),
-            jumps: Vec::new(),
-            jump_at: 0,
             marks: [None; MARK_COUNT],
             last_find: None,
             last_search: None,
@@ -202,37 +182,37 @@ impl Editor {
     /// Configure indentation before returning this editor.
     #[must_use]
     pub fn with_indent(mut self, indent: Indent) -> Self {
-        self.indent = indent;
+        self.surface.set_indent(indent);
         self
     }
 
     /// The host-supplied indentation policy used by shift operators.
     #[must_use]
     pub const fn indent(&self) -> Indent {
-        self.indent
+        self.surface.indent()
     }
 
     /// Replace the host-supplied indentation policy used by shift operators.
     pub fn set_indent(&mut self, indent: Indent) {
-        self.indent = indent;
+        self.surface.set_indent(indent);
     }
 
     /// Configure viewport facts before returning this editor.
     #[must_use]
     pub fn with_viewport(mut self, viewport: Viewport) -> Self {
-        self.viewport = viewport;
+        self.surface.set_viewport(viewport);
         self
     }
 
     /// The viewport facts most recently supplied by the host.
     #[must_use]
     pub const fn viewport(&self) -> Viewport {
-        self.viewport
+        self.surface.viewport()
     }
 
     /// Replace the viewport facts most recently supplied by the host.
     pub fn set_viewport(&mut self, viewport: Viewport) {
-        self.viewport = viewport;
+        self.surface.set_viewport(viewport);
     }
 
     #[must_use]
@@ -253,13 +233,13 @@ impl Editor {
     /// Cursor position as a byte offset.
     #[must_use]
     pub fn cursor(&self) -> usize {
-        self.cursor
+        self.surface.cursor
     }
 
     /// Remembered jump positions, oldest first.
     #[must_use]
     pub fn jumps(&self) -> &[usize] {
-        &self.jumps
+        self.surface.jumps()
     }
 
     /// The offset remembered under a named or automatic mark name.
@@ -273,26 +253,29 @@ impl Editor {
     /// The destination is clamped to the buffer and pulled back to a grapheme
     /// boundary, so byte-oriented hosts cannot leave the caret mid-character.
     pub fn jump_to(&mut self, offset: usize) {
-        self.push_jump();
-        let before = self.cursor;
+        self.surface.push_jump();
+        let before = self.surface.cursor;
         self.place_cursor(offset);
         self.note_session_move(before);
     }
 
     #[must_use]
     pub fn cursor_point(&self) -> Point {
-        self.buffer().byte_to_point(self.cursor)
+        self.buffer().byte_to_point(self.surface.cursor)
     }
 
     /// The visual selection as a byte range, inclusive of the character under the
     /// cursor — which is what makes `vd` delete what you can see.
     #[must_use]
     pub fn selection(&self) -> Option<Range<usize>> {
-        let anchor = self.anchor?;
+        let anchor = self.surface.anchor?;
         let buf = self.buffer();
         match self.mode {
             Mode::Visual(VisualKind::Char) => {
-                let (start, end) = (anchor.min(self.cursor), anchor.max(self.cursor));
+                let (start, end) = (
+                    anchor.min(self.surface.cursor),
+                    anchor.max(self.surface.cursor),
+                );
                 Some(
                     start
                         ..motion::resolve(
@@ -303,15 +286,15 @@ impl Editor {
                             0,
                             None,
                             None,
-                            self.viewport,
+                            self.surface.viewport,
                             Bound::PastEnd,
                         )
                         .unwrap_or(end),
                 )
             }
             Mode::Visual(VisualKind::Line) => {
-                let first = buf.byte_to_point(anchor.min(self.cursor)).row;
-                let last = buf.byte_to_point(anchor.max(self.cursor)).row;
+                let first = buf.byte_to_point(anchor.min(self.surface.cursor)).row;
+                let last = buf.byte_to_point(anchor.max(self.surface.cursor)).row;
                 Some(motion::row_span(buf, first, last))
             }
             _ => None,
@@ -435,13 +418,8 @@ impl Editor {
         self.close_insert_group();
         self.change_keys = None;
         let edit = self.surface.reset(text);
-        self.cursor = 0;
-        self.sticky = 0;
-        self.anchor = None;
         self.pending.reset();
         self.mode = Mode::Normal;
-        self.jumps.clear();
-        self.jump_at = 0;
         self.marks = [None; MARK_COUNT];
         self.session = None;
         edit
@@ -491,7 +469,7 @@ impl Editor {
         let mut effects = Vec::new();
         if !batch.changes_text() {
             if let Some(at) = batch.placed() {
-                self.place_session_cursor(at, self.cursor);
+                self.place_session_cursor(at, self.surface.cursor);
             }
             return Ok(effects);
         }
@@ -502,9 +480,9 @@ impl Editor {
             self.drop_copies();
             self.close_insert_group();
         }
-        let before = motion::grapheme_col(self.buffer(), self.cursor);
-        self.surface.begin_group(self.cursor);
-        let (applied, cursor) = self.surface.apply_batch(&batch, self.cursor);
+        let before = motion::grapheme_col(self.buffer(), self.surface.cursor);
+        self.surface.begin_group(self.surface.cursor);
+        let (applied, cursor) = self.surface.apply_batch(&batch, self.surface.cursor);
         for edit in applied {
             self.shift_positions(&edit);
             effects.push(Effect::Edit(edit));
@@ -513,33 +491,14 @@ impl Editor {
         if let Some(at) = batch.placed() {
             self.place_session_cursor(at, cursor);
         } else {
-            self.carry_cursor(cursor, before);
+            self.surface.carry(cursor, before, self.bound());
+            self.note_caret();
         }
-        self.surface.end_group(self.cursor);
+        self.surface.end_group(self.surface.cursor);
         if split {
             self.open_insert_group();
         }
         Ok(effects)
-    }
-
-    /// Put the caret where outside edits carried it. The remembered column for
-    /// `j`/`k` is refreshed only if the caret's grapheme column (`before` was
-    /// it) changed, and `$` survives while the caret is still at its row's end:
-    /// an edit elsewhere, including a line added or removed above, must not
-    /// change where the next `j` goes.
-    fn carry_cursor(&mut self, byte: usize, before: usize) {
-        let sticky = self.sticky;
-        self.place_cursor(byte);
-        let row = self.buffer().byte_to_point(self.cursor).row;
-        let row_end = motion::clamp(
-            self.buffer(),
-            self.buffer().row_content_range(row).end,
-            self.bound(),
-        );
-        let col = motion::grapheme_col(self.buffer(), self.cursor);
-        if col == before || (sticky == STICKY_END && self.cursor == row_end) {
-            self.sticky = sticky;
-        }
     }
 
     // -- execution -------------------------------------------------------
@@ -554,7 +513,7 @@ impl Editor {
     fn set_mode(&mut self, mode: Mode, effects: &mut Vec<Effect>) {
         if self.mode != mode {
             self.mode = mode;
-            self.cursor = motion::clamp(self.buffer(), self.cursor, self.bound());
+            self.surface.cursor = motion::clamp(self.buffer(), self.surface.cursor, self.bound());
             effects.push(Effect::ModeChanged(mode));
         }
     }
@@ -623,10 +582,10 @@ impl Editor {
     /// session opened, which is what makes undoing an `o` land where you pressed
     /// it. An empty group is never pushed, so non-editing commands cost nothing.
     fn run(&mut self, command: Command, count: Option<usize>) -> Vec<Effect> {
-        self.surface.begin_group(self.cursor);
+        self.surface.begin_group(self.surface.cursor);
         let effects = self.dispatch(command, count);
         self.remember_change(&effects);
-        self.surface.end_group(self.cursor);
+        self.surface.end_group(self.surface.cursor);
         effects
     }
 
@@ -652,19 +611,19 @@ impl Editor {
                 let bound = self.bound();
                 match motion::resolve(
                     self.buffer(),
-                    self.cursor,
+                    self.surface.cursor,
                     target.clone(),
                     count,
-                    column.unwrap_or(self.sticky),
+                    column.unwrap_or(self.surface.sticky),
                     self.last_find,
                     self.last_search
                         .as_ref()
                         .map(|(pattern, backward)| (pattern.as_str(), *backward)),
-                    self.viewport,
+                    self.surface.viewport,
                     bound,
                 ) {
                     Some(landed) => {
-                        let before = self.cursor;
+                        let before = self.surface.cursor;
                         let row = |byte| self.buffer().byte_to_point(byte).row;
                         // With no row to go to the caret stays, even if it is
                         // not at the column aimed for.
@@ -674,14 +633,15 @@ impl Editor {
                             landed
                         };
                         if landed != before && pushes_jump(&target) {
-                            self.push_jump();
+                            self.surface.push_jump();
                         }
-                        self.cursor = landed;
+                        self.surface.cursor = landed;
                         self.note_session_move(before);
                         self.remember_find(&target);
                         if column.is_some() {
                             // Where that column led is the one to keep.
-                            self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+                            self.surface.sticky =
+                                motion::grapheme_col(self.buffer(), self.surface.cursor);
                         } else {
                             self.update_sticky(&target);
                         }
@@ -707,7 +667,8 @@ impl Editor {
             }
 
             Command::SelectObject { scope, object } => {
-                match motion::object_span(self.buffer(), self.cursor, scope, object, repeat) {
+                match motion::object_span(self.buffer(), self.surface.cursor, scope, object, repeat)
+                {
                     Some(span) => {
                         let range = match span {
                             Span::Chars(range) => range,
@@ -716,7 +677,7 @@ impl Editor {
                                     ..self.buffer().row_range(*rows.end()).end
                             }
                         };
-                        self.anchor = Some(range.start);
+                        self.surface.anchor = Some(range.start);
                         let end = motion::clamp(
                             self.buffer(),
                             range.end.saturating_sub(1),
@@ -740,7 +701,7 @@ impl Editor {
                 if self.mode == Mode::Visual(kind) {
                     self.leave_visual(true, &mut effects);
                 } else {
-                    self.anchor = Some(self.cursor);
+                    self.surface.anchor = Some(self.surface.cursor);
                     self.set_mode(Mode::Visual(kind), &mut effects);
                 }
             }
@@ -753,11 +714,11 @@ impl Editor {
 
             Command::DeleteChar { before } => {
                 let range = if before {
-                    let start = self.step(self.cursor, Motion::Left, repeat, Bound::OnChar);
-                    start..self.cursor
+                    let start = self.step(self.surface.cursor, Motion::Left, repeat, Bound::OnChar);
+                    start..self.surface.cursor
                 } else {
-                    let end = self.step(self.cursor, Motion::Right, repeat, Bound::PastEnd);
-                    self.cursor..end
+                    let end = self.step(self.surface.cursor, Motion::Right, repeat, Bound::PastEnd);
+                    self.surface.cursor..end
                 };
                 if range.is_empty() {
                     effects.push(Effect::Bell);
@@ -770,14 +731,14 @@ impl Editor {
             }
 
             Command::ReplaceChar(ch) => {
-                let end = self.step(self.cursor, Motion::Right, repeat, Bound::PastEnd);
-                if end == self.cursor {
+                let end = self.step(self.surface.cursor, Motion::Right, repeat, Bound::PastEnd);
+                if end == self.surface.cursor {
                     effects.push(Effect::Bell);
                 } else if !self.may_repeat(ch.len_utf8(), repeat) {
                     self.refuse(&mut effects);
                 } else {
                     let replacement: String = core::iter::repeat_n(ch, repeat).collect();
-                    self.edit(self.cursor..end, &replacement, &mut effects);
+                    self.edit(self.surface.cursor..end, &replacement, &mut effects);
                 }
             }
 
@@ -794,17 +755,17 @@ impl Editor {
             }
 
             Command::SwapCase => {
-                let end = self.step(self.cursor, Motion::Right, repeat, Bound::PastEnd);
-                if end == self.cursor {
+                let end = self.step(self.surface.cursor, Motion::Right, repeat, Bound::PastEnd);
+                if end == self.surface.cursor {
                     effects.push(Effect::Bell);
                 } else {
                     let swapped: String = self
                         .buffer()
-                        .text_in(self.cursor..end)
+                        .text_in(self.surface.cursor..end)
                         .chars()
                         .map(swap_case)
                         .collect();
-                    self.edit(self.cursor..end, &swapped, &mut effects);
+                    self.edit(self.surface.cursor..end, &swapped, &mut effects);
                     self.place_cursor(end);
                 }
             }
@@ -864,7 +825,7 @@ impl Editor {
             },
 
             Command::SetMark(name) => match mark_index(name) {
-                Some(index) => self.marks[index] = Some(self.cursor),
+                Some(index) => self.marks[index] = Some(self.surface.cursor),
                 None => effects.push(Effect::Bell),
             },
 
@@ -873,17 +834,23 @@ impl Editor {
             Command::JumpForward => self.jump_forward(&mut effects),
 
             Command::Scroll(scroll) => {
-                if self.viewport.height != 0 {
+                if self.surface.viewport.height != 0 {
                     let (motion, rows) = match scroll {
-                        Scroll::HalfPageDown => (Motion::Down, (self.viewport.height / 2).max(1)),
-                        Scroll::HalfPageUp => (Motion::Up, (self.viewport.height / 2).max(1)),
+                        Scroll::HalfPageDown => {
+                            (Motion::Down, (self.surface.viewport.height / 2).max(1))
+                        }
+                        Scroll::HalfPageUp => {
+                            (Motion::Up, (self.surface.viewport.height / 2).max(1))
+                        }
                         // vi preserves two rows of overlap between full pages.
-                        Scroll::PageDown => {
-                            (Motion::Down, self.viewport.height.saturating_sub(2).max(1))
-                        }
-                        Scroll::PageUp => {
-                            (Motion::Up, self.viewport.height.saturating_sub(2).max(1))
-                        }
+                        Scroll::PageDown => (
+                            Motion::Down,
+                            self.surface.viewport.height.saturating_sub(2).max(1),
+                        ),
+                        Scroll::PageUp => (
+                            Motion::Up,
+                            self.surface.viewport.height.saturating_sub(2).max(1),
+                        ),
                         // These only ask the host to position its window; they do
                         // not move the caret.
                         Scroll::Center | Scroll::Top | Scroll::Bottom => {
@@ -891,10 +858,10 @@ impl Editor {
                             return effects;
                         }
                     };
-                    let landed = self.step(self.cursor, motion, rows, self.bound());
-                    if landed != self.cursor {
-                        self.push_jump();
-                        self.cursor = landed;
+                    let landed = self.step(self.surface.cursor, motion, rows, self.bound());
+                    if landed != self.surface.cursor {
+                        self.surface.push_jump();
+                        self.surface.cursor = landed;
                     }
                 }
                 effects.push(Effect::Scroll(scroll));
@@ -904,51 +871,55 @@ impl Editor {
             Command::InsertText(ch) => {
                 let text = ch.to_string();
                 if self.mode == Mode::Replace {
-                    let end = self.step(self.cursor, Motion::Right, 1, Bound::PastEnd);
-                    self.edit(self.cursor..end, &text, &mut effects);
+                    let end = self.step(self.surface.cursor, Motion::Right, 1, Bound::PastEnd);
+                    self.edit(self.surface.cursor..end, &text, &mut effects);
                 } else {
-                    self.edit(self.cursor..self.cursor, &text, &mut effects);
+                    self.edit(
+                        self.surface.cursor..self.surface.cursor,
+                        &text,
+                        &mut effects,
+                    );
                 }
-                self.cursor += text.len();
-                self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+                self.surface.cursor += text.len();
+                self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
             }
 
             Command::InsertNewline => {
-                self.edit(self.cursor..self.cursor, "\n", &mut effects);
-                self.cursor += 1;
-                self.sticky = 0;
+                self.edit(self.surface.cursor..self.surface.cursor, "\n", &mut effects);
+                self.surface.cursor += 1;
+                self.surface.sticky = 0;
             }
 
             Command::DeleteBack => {
                 let start = self.prev_position();
-                if start == self.cursor {
+                if start == self.surface.cursor {
                     effects.push(Effect::Bell);
                 } else {
-                    self.edit(start..self.cursor, "", &mut effects);
-                    self.cursor = start;
-                    self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+                    self.edit(start..self.surface.cursor, "", &mut effects);
+                    self.surface.cursor = start;
+                    self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
                 }
             }
 
             Command::DeleteWordBack => {
                 let start = motion::resolve(
                     self.buffer(),
-                    self.cursor,
+                    self.surface.cursor,
                     Motion::WordBackward { big: false },
                     None,
-                    self.sticky,
+                    self.surface.sticky,
                     None,
                     None,
-                    self.viewport,
+                    self.surface.viewport,
                     Bound::PastEnd,
                 )
-                .unwrap_or(self.cursor);
-                if start >= self.cursor {
+                .unwrap_or(self.surface.cursor);
+                if start >= self.surface.cursor {
                     effects.push(Effect::Bell);
                 } else {
-                    self.edit(start..self.cursor, "", &mut effects);
-                    self.cursor = start;
-                    self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+                    self.edit(start..self.surface.cursor, "", &mut effects);
+                    self.surface.cursor = start;
+                    self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
                 }
             }
 
@@ -960,7 +931,7 @@ impl Editor {
                     let row_start = self.buffer().row_range(point.row).start;
                     match self.session {
                         Some(InsertSession { start, .. })
-                            if start >= row_start && start < self.cursor =>
+                            if start >= row_start && start < self.surface.cursor =>
                         {
                             start
                         }
@@ -968,10 +939,10 @@ impl Editor {
                         _ => row_start,
                     }
                 };
-                if start == self.cursor {
+                if start == self.surface.cursor {
                     effects.push(Effect::Bell);
                 } else {
-                    self.edit(start..self.cursor, "", &mut effects);
+                    self.edit(start..self.surface.cursor, "", &mut effects);
                     self.place_cursor(start);
                 }
             }
@@ -989,12 +960,12 @@ impl Editor {
             at,
             motion,
             Some(times),
-            self.sticky,
+            self.surface.sticky,
             self.last_find,
             self.last_search
                 .as_ref()
                 .map(|(pattern, backward)| (pattern.as_str(), *backward)),
-            self.viewport,
+            self.surface.viewport,
             bound,
         )
         .unwrap_or(at)
@@ -1005,10 +976,10 @@ impl Editor {
     fn prev_position(&self) -> usize {
         let point = self.cursor_point();
         if point.col > 0 {
-            return self.step(self.cursor, Motion::Left, 1, Bound::PastEnd);
+            return self.step(self.surface.cursor, Motion::Left, 1, Bound::PastEnd);
         }
         if point.row == 0 {
-            return self.cursor;
+            return self.surface.cursor;
         }
         self.buffer().row_content_range(point.row - 1).end
     }
@@ -1099,7 +1070,7 @@ impl Editor {
                 // being left in turn, so repeating the key toggles between the
                 // two rather than walking further back as `<C-o>` does.
                 let offset = if matches!(name, '\'' | '`') {
-                    *self.jumps.last()?
+                    *self.surface.jumps().last()?
                 } else {
                     self.mark(name)?
                 };
@@ -1149,11 +1120,14 @@ impl Editor {
     /// just deleted the text it was aiming at need not work out where the end of the
     /// row went.
     fn place_cursor(&mut self, byte: usize) {
-        self.cursor = motion::clamp(self.buffer(), byte, self.bound());
-        self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+        self.surface.place(byte, self.bound());
+        self.note_caret();
+    }
+
+    /// The caret was placed: `start..cursor` must stay a range.
+    fn note_caret(&mut self) {
         if let Some(session) = &mut self.session {
-            // `start..cursor` is always a range.
-            session.start = session.start.min(self.cursor);
+            session.start = session.start.min(self.surface.cursor);
         }
     }
 
@@ -1162,71 +1136,34 @@ impl Editor {
             // Vertical movement consumes the sticky column without changing it.
             Motion::Up | Motion::Down => {}
             // `$` sticks to row ends, so subsequent `j` stays at the end.
-            Motion::LastColumn => self.sticky = STICKY_END,
-            _ => self.sticky = motion::grapheme_col(self.buffer(), self.cursor),
+            Motion::LastColumn => self.surface.sticky = STICKY_END,
+            _ => self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor),
         }
-    }
-
-    /// Remember the current position and discard destinations beyond it.
-    fn push_jump(&mut self) {
-        self.jumps.truncate(self.jump_at);
-        self.jumps.push(self.cursor);
-        if self.jumps.len() > MAX_JUMPS {
-            self.jumps.remove(0);
-        }
-        self.jump_at = self.jumps.len();
     }
 
     fn jump_back(&mut self, effects: &mut Vec<Effect>) {
-        if self.jumps.is_empty() {
-            effects.push(Effect::Bell);
-            return;
+        match self.surface.jump_back() {
+            Some(offset) => self.place_cursor(offset),
+            None => effects.push(Effect::Bell),
         }
-        if self.jump_at == self.jumps.len() {
-            // Add the present so `<C-i>` can return here, then skip it to reach
-            // the position before the jump that started this traversal.
-            self.push_jump();
-            self.jump_at = self.jumps.len() - 2;
-        } else if self.jump_at == 0 {
-            effects.push(Effect::Bell);
-            return;
-        } else {
-            self.jump_at -= 1;
-        }
-        self.place_cursor(self.jumps[self.jump_at]);
     }
 
     /// Return towards the present, ringing at the newest position as
     /// [`Self::jump_back`] does at the oldest.
-    ///
-    /// Indexing through `get` rather than `jumps[next]` keeps this sound
-    /// without depending on the invariant that `jump_at` is never one short of
-    /// the end — which holds today, but is not worth making load-bearing.
     fn jump_forward(&mut self, effects: &mut Vec<Effect>) {
-        let next = self.jump_at + 1;
-        let Some(&offset) = self.jumps.get(next) else {
-            effects.push(Effect::Bell);
-            return;
-        };
-        self.place_cursor(offset);
-        // Landing on the last entry means we are back at the present.
-        self.jump_at = if next + 1 == self.jumps.len() {
-            self.jumps.len()
-        } else {
-            next
-        };
+        match self.surface.jump_forward() {
+            Some(offset) => self.place_cursor(offset),
+            None => effects.push(Effect::Bell),
+        }
     }
 
-    /// Shift every editor-owned remembered position through an applied edit.
+    /// Shift the positions vi keeps through an applied edit. The surface has
+    /// already carried its own: the jump list, and the anchor, which some
+    /// commands (`X`, `p`, `r`) edit and stay in visual mode around.
     fn shift_positions(&mut self, edit: &Edit) {
-        for jump in &mut self.jumps {
-            *jump = edit.shift(*jump);
-        }
         for mark in self.marks.iter_mut().flatten() {
             *mark = edit.shift(*mark);
         }
-        // Some commands (`X`, `p`, `r`) edit and stay in visual mode.
-        self.anchor = self.anchor.map(|anchor| stay_on_char(edit, anchor));
         if let Some(session) = &mut self.session {
             // `<BS>`, say, went back past where the session started: what is
             // left is no longer only what was typed.
@@ -1295,23 +1232,26 @@ impl Editor {
                 };
                 let landed = motion::resolve(
                     buf,
-                    self.cursor,
+                    self.surface.cursor,
                     motion,
                     count,
-                    self.sticky,
+                    self.surface.sticky,
                     self.last_find,
                     self.last_search
                         .as_ref()
                         .map(|(pattern, backward)| (pattern.as_str(), *backward)),
-                    self.viewport,
+                    self.surface.viewport,
                     bound,
                 )?;
                 if linewise {
-                    let first = buf.byte_to_point(self.cursor.min(landed)).row;
-                    let last = buf.byte_to_point(self.cursor.max(landed)).row;
+                    let first = buf.byte_to_point(self.surface.cursor.min(landed)).row;
+                    let last = buf.byte_to_point(self.surface.cursor.max(landed)).row;
                     Span::Lines(first..=last)
                 } else {
-                    let (start, mut end) = (self.cursor.min(landed), self.cursor.max(landed));
+                    let (start, mut end) = (
+                        self.surface.cursor.min(landed),
+                        self.surface.cursor.max(landed),
+                    );
                     if inclusive {
                         end = motion::resolve(
                             buf,
@@ -1321,7 +1261,7 @@ impl Editor {
                             0,
                             None,
                             None,
-                            self.viewport,
+                            self.surface.viewport,
                             Bound::PastEnd,
                         )
                         .unwrap_or(end);
@@ -1337,14 +1277,14 @@ impl Editor {
                 Span::Lines(first..=last)
             }
             Target::Object { scope, object } => {
-                motion::object_span(buf, self.cursor, scope, object, count.unwrap_or(1))?
+                motion::object_span(buf, self.surface.cursor, scope, object, count.unwrap_or(1))?
             }
             Target::Selection => match self.mode {
                 Mode::Visual(VisualKind::Char) => Span::Chars(self.selection()?),
                 Mode::Visual(VisualKind::Line) => {
-                    let anchor = self.anchor?;
-                    let first = buf.byte_to_point(anchor.min(self.cursor)).row;
-                    let last = buf.byte_to_point(anchor.max(self.cursor)).row;
+                    let anchor = self.surface.anchor?;
+                    let first = buf.byte_to_point(anchor.min(self.surface.cursor)).row;
+                    let last = buf.byte_to_point(anchor.max(self.surface.cursor)).row;
                     Span::Lines(first..=last)
                 }
                 _ => return None,
@@ -1375,7 +1315,11 @@ impl Editor {
     ) {
         if let (Operator::ShiftRight, Span::Lines(rows)) = (operator, &span) {
             // What every row would get; a row that is empty gets nothing.
-            let width = self.indent.shift_width.saturating_mul(rows.clone().count());
+            let width = self
+                .surface
+                .indent
+                .shift_width
+                .saturating_mul(rows.clone().count());
             if !self.may_repeat(width, amount) {
                 self.refuse(effects);
                 return;
@@ -1410,8 +1354,9 @@ impl Editor {
                 let first = *rows.start();
                 let last = *rows.end();
                 self.shift_rows(first, last, operator, amount, effects);
-                self.cursor = self.buffer().row_content_range(first).start;
-                self.cursor = self.step(self.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
+                self.surface.cursor = self.buffer().row_content_range(first).start;
+                self.surface.cursor =
+                    self.step(self.surface.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
             }
             Operator::Lower | Operator::Upper | Operator::SwapCase => {
                 let range = span.content_range(self.buffer());
@@ -1420,23 +1365,25 @@ impl Editor {
                 let text = self.buffer().text_in(range.clone());
                 let recased = recase(&text, operator);
                 self.edit(range, &recased, effects);
-                self.cursor = motion::clamp(self.buffer(), start, self.bound());
+                self.surface.cursor = motion::clamp(self.buffer(), start, self.bound());
                 if linewise {
-                    self.cursor = self.step(self.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
+                    self.surface.cursor =
+                        self.step(self.surface.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
                 }
             }
             Operator::Yank => {
                 let home = span.home(self.buffer());
-                self.cursor = motion::clamp(self.buffer(), home, self.bound());
+                self.surface.cursor = motion::clamp(self.buffer(), home, self.bound());
             }
             Operator::Delete => {
                 let range = span.delete_range(self.buffer());
                 let start = span.home(self.buffer());
                 let linewise = span.is_linewise();
                 self.edit(range, "", effects);
-                self.cursor = motion::clamp(self.buffer(), start, self.bound());
+                self.surface.cursor = motion::clamp(self.buffer(), start, self.bound());
                 if linewise {
-                    self.cursor = self.step(self.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
+                    self.surface.cursor =
+                        self.step(self.surface.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
                 }
             }
             Operator::Change => {
@@ -1446,7 +1393,7 @@ impl Editor {
                 let range = span.content_range(self.buffer());
                 let start = range.start;
                 self.edit(range, "", effects);
-                self.cursor = start;
+                self.surface.cursor = start;
                 self.open_insert_group();
                 self.set_mode(Mode::Insert, effects);
                 self.open_session(1, false, None);
@@ -1456,7 +1403,7 @@ impl Editor {
         if was_visual && self.mode.is_visual() {
             self.leave_visual(false, effects);
         }
-        self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+        self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
     }
 
     /// Shift rows from bottom to top so replacing one indent cannot invalidate an
@@ -1470,8 +1417,8 @@ impl Editor {
         amount: usize,
         effects: &mut Vec<Effect>,
     ) {
-        let columns = self.indent.shift_width.saturating_mul(amount);
-        let tab_width = self.indent.tab_width.max(1);
+        let columns = self.surface.indent.shift_width.saturating_mul(amount);
+        let tab_width = self.surface.indent.tab_width.max(1);
         for row in (first..=last).rev() {
             let content = self.buffer().row_content_range(row);
             if content.is_empty() {
@@ -1495,7 +1442,7 @@ impl Editor {
                 Operator::ShiftLeft => old.saturating_sub(columns),
                 _ => unreachable!("shift_rows only receives shift operators"),
             };
-            let rendered = if self.indent.use_tabs {
+            let rendered = if self.surface.indent.use_tabs {
                 format!(
                     "{}{}",
                     "\t".repeat(new / tab_width),
@@ -1518,39 +1465,41 @@ impl Editor {
         if remember_selection {
             self.remember_visual_selection();
         }
-        self.anchor = None;
+        self.surface.anchor = None;
         self.set_mode(Mode::Normal, effects);
     }
 
     // -- insert ----------------------------------------------------------
 
     fn enter_insert(&mut self, at: InsertAt, repeat: usize, effects: &mut Vec<Effect>) {
-        let column = (repeat > 1).then_some(self.sticky);
+        let column = (repeat > 1).then_some(self.surface.sticky);
         self.open_insert_group();
         match at {
             InsertAt::Cursor => {}
             InsertAt::After => {
-                self.cursor = self.step(self.cursor, Motion::Right, 1, Bound::PastEnd);
+                self.surface.cursor =
+                    self.step(self.surface.cursor, Motion::Right, 1, Bound::PastEnd);
             }
             InsertAt::FirstNonBlank => {
-                self.cursor = self.step(self.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
+                self.surface.cursor =
+                    self.step(self.surface.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
             }
             InsertAt::EndOfRow => {
-                self.cursor = self.buffer().row_content_range(self.cursor_point().row).end;
+                self.surface.cursor = self.buffer().row_content_range(self.cursor_point().row).end;
             }
             InsertAt::RowBelow => {
                 let end = self.buffer().row_content_range(self.cursor_point().row).end;
                 self.edit(end..end, "\n", effects);
-                self.cursor = end + 1;
+                self.surface.cursor = end + 1;
             }
             InsertAt::RowAbove => {
                 let start = self.buffer().row_range(self.cursor_point().row).start;
                 self.edit(start..start, "\n", effects);
-                self.cursor = start;
+                self.surface.cursor = start;
             }
         }
         self.set_mode(Mode::Insert, effects);
-        self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+        self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
         self.open_session(
             repeat,
             matches!(at, InsertAt::RowBelow | InsertAt::RowAbove),
@@ -1566,7 +1515,7 @@ impl Editor {
             && copy
             && session.copies > 1
         {
-            let mut text = self.buffer().text_in(session.start..self.cursor);
+            let mut text = self.buffer().text_in(session.start..self.surface.cursor);
             if session.rows {
                 text.insert(0, '\n');
             }
@@ -1574,8 +1523,8 @@ impl Editor {
             if self.may_repeat(text.len(), copies) {
                 // One edit, inside the session's undo group.
                 let text = text.repeat(copies);
-                self.edit(self.cursor..self.cursor, &text, effects);
-                self.cursor += text.len();
+                self.edit(self.surface.cursor..self.surface.cursor, &text, effects);
+                self.surface.cursor += text.len();
             } else {
                 effects.push(Effect::Bell);
             }
@@ -1586,13 +1535,13 @@ impl Editor {
             // it on the character to the left. This has to happen before
             // the mode switch: `set_mode` clamps to `OnChar`, and doing
             // both would move the cursor twice.
-            self.cursor = self.step(self.cursor, Motion::Left, 1, Bound::PastEnd);
-            self.set_mark('^', self.cursor);
+            self.surface.cursor = self.step(self.surface.cursor, Motion::Left, 1, Bound::PastEnd);
+            self.set_mark('^', self.surface.cursor);
         }
         if self.mode.is_visual() {
             self.leave_visual(true, effects);
         } else {
-            self.anchor = None;
+            self.surface.anchor = None;
             self.set_mode(Mode::Normal, effects);
         }
         if leaving_insert {
@@ -1600,14 +1549,14 @@ impl Editor {
             // it. Insert advances the sticky column with every character
             // typed; leaving it stale here lands the next `j` one column to
             // the right of where the cursor visibly is.
-            self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+            self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
         }
     }
 
     /// Start a session at the caret, whose text ends up there `copies` times.
     fn open_session(&mut self, copies: usize, rows: bool, column: Option<usize>) {
         self.session = Some(InsertSession {
-            start: self.cursor,
+            start: self.surface.cursor,
             copies,
             rows,
             column,
@@ -1630,12 +1579,12 @@ impl Editor {
         let Some(InsertSession { start, .. }) = self.session else {
             return;
         };
-        if self.cursor == before {
+        if self.surface.cursor == before {
             return;
         }
         self.drop_copies();
         let row = |byte| self.buffer().byte_to_point(byte).row;
-        if start == before || row(self.cursor) != row(start) {
+        if start == before || row(self.surface.cursor) != row(start) {
             self.open_session(1, false, None);
         }
     }
@@ -1645,7 +1594,7 @@ impl Editor {
     /// typed, so a count must not copy it.
     fn place_session_cursor(&mut self, at: usize, carried: usize) {
         self.place_cursor(at);
-        if self.cursor != carried {
+        if self.surface.cursor != carried {
             self.drop_copies();
         }
     }
@@ -1659,14 +1608,14 @@ impl Editor {
         if !self.insert_group {
             // Nested inside the current command's group, so the caret passed here
             // is never the one recorded — see `run`.
-            self.surface.begin_group(self.cursor);
+            self.surface.begin_group(self.surface.cursor);
             self.insert_group = true;
         }
     }
 
     fn close_insert_group(&mut self) {
         if self.insert_group {
-            self.surface.end_group(self.cursor);
+            self.surface.end_group(self.surface.cursor);
             self.insert_group = false;
         }
     }
@@ -1734,10 +1683,10 @@ impl Editor {
         // linewise span carries the trailing newline. Padding is meaningless
         // once each delimiter owns a row, so `S(` and `S)` agree here.
         let home = if self.mode == Mode::Visual(VisualKind::Line) {
-            let anchor = self.anchor.unwrap_or(self.cursor);
+            let anchor = self.surface.anchor.unwrap_or(self.surface.cursor);
             let buf = self.buffer();
-            let first = buf.byte_to_point(anchor.min(self.cursor)).row;
-            let last = buf.byte_to_point(anchor.max(self.cursor)).row;
+            let first = buf.byte_to_point(anchor.min(self.surface.cursor)).row;
+            let last = buf.byte_to_point(anchor.max(self.surface.cursor)).row;
             let start = buf.row_range(first).start;
             let end = buf.row_content_range(last).end;
             self.edit(end..end, &format!("\n{close}"), effects);
@@ -1769,7 +1718,7 @@ impl Editor {
             crate::TextObject::Quoted(quote) => (quote.len_utf8(), quote.len_utf8()),
             crate::TextObject::Word { .. } | crate::TextObject::Paragraph => return None,
         };
-        let (open, close) = motion::delimiters(self.buffer(), self.cursor, object)?;
+        let (open, close) = motion::delimiters(self.buffer(), self.surface.cursor, object)?;
         Some((open, close, open_width, close_width))
     }
 
@@ -1801,9 +1750,9 @@ impl Editor {
                 " "
             };
             self.edit(end..next.start + leading, separator, effects);
-            self.cursor = end;
+            self.surface.cursor = end;
         }
-        self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+        self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
     }
 
     /// Visual `J`: every selected row is joined onto the first, and the
@@ -1813,17 +1762,17 @@ impl Editor {
     /// so `VJ` means what `J` means. The count is deliberately ignored: the
     /// selection already says how many rows this is about.
     fn join_selection(&mut self, effects: &mut Vec<Effect>) {
-        let Some(anchor) = self.anchor else {
+        let Some(anchor) = self.surface.anchor else {
             effects.push(Effect::Bell);
             return;
         };
         let buf = self.buffer();
-        let first = buf.byte_to_point(anchor.min(self.cursor)).row;
-        let last = buf.byte_to_point(anchor.max(self.cursor)).row;
+        let first = buf.byte_to_point(anchor.min(self.surface.cursor)).row;
+        let last = buf.byte_to_point(anchor.max(self.surface.cursor)).row;
         self.remember_visual_selection();
         // Join from the top of the selection downwards: `join_rows` works from
         // wherever the caret sits, and in visual mode that is either end.
-        self.cursor = self.buffer().row_range(first).start;
+        self.surface.cursor = self.buffer().row_range(first).start;
         self.join_rows((last - first + 1).max(2), effects);
         self.leave_visual(false, effects);
     }
@@ -1870,17 +1819,17 @@ impl Editor {
             self.edit(at..at, &text, effects);
             // The pasted rows start after the break this had to open.
             let home = if break_first { at + 1 } else { at };
-            self.cursor = self.step(home, Motion::FirstNonBlank, 1, Bound::OnChar);
+            self.surface.cursor = self.step(home, Motion::FirstNonBlank, 1, Bound::OnChar);
         } else {
             let at = if before {
-                self.cursor
+                self.surface.cursor
             } else {
-                self.step(self.cursor, Motion::Right, 1, Bound::PastEnd)
+                self.step(self.surface.cursor, Motion::Right, 1, Bound::PastEnd)
             };
             self.edit(at..at, &text, effects);
-            self.cursor = motion::clamp(self.buffer(), at + text.len() - 1, Bound::OnChar);
+            self.surface.cursor = motion::clamp(self.buffer(), at + text.len() - 1, Bound::OnChar);
         }
-        self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+        self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
     }
 
     // -- replay ----------------------------------------------------------
@@ -2252,11 +2201,11 @@ mod tests {
     #[test]
     fn host_jumps_clamp_and_the_list_is_capped() {
         let mut editor = Editor::from_text("a🇦🇺");
-        for _ in 0..=MAX_JUMPS {
+        for _ in 0..=crate::surface::MAX_JUMPS {
             editor.jump_to(usize::MAX);
         }
         assert_eq!(editor.cursor(), 1);
-        assert_eq!(editor.jumps().len(), MAX_JUMPS);
+        assert_eq!(editor.jumps().len(), crate::surface::MAX_JUMPS);
         assert!(editor.jumps().iter().all(|&jump| jump == 1));
         editor.set_text("new");
         assert_eq!(editor.jumps(), []);

@@ -1,8 +1,8 @@
 // The reducer: `(state, key) -> (state, effects)`.
 //
-// This is the only stateful type here. It owns the cursor, the mode, the
-// pending parser, the register and the jump list, and it drives the document
-// and the motion layer.
+// It owns vi's state (the mode, the pending parser, the register, marks and
+// macros) and drives a `Surface`, which owns the document, the caret, the
+// selection's anchor and the jump list, and the motion layer.
 //
 // # Why the reducer shape earns its keep
 //
@@ -21,7 +21,7 @@ import { keys as parseKeys } from './keys.js';
 import { vim } from './keymap.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
-import { Surface, stayOnChar } from './surface.js';
+import { Surface } from './surface.js';
 
 export { EditError } from './surface.js';
 
@@ -42,8 +42,6 @@ const MAX_REPEATED = 16 * 1024 * 1024;
  * take far more room than the character they insert.
  */
 const REPLAYED_KEY_COST = 128;
-/** Oldest jump entries are discarded once the list reaches this size. */
-const MAX_JUMPS = 100;
 /** Automatic marks occupy the slots after the lowercase user marks. */
 const AUTO_MARKS = '<>[]^';
 
@@ -166,23 +164,10 @@ export class Editor {
   constructor(text = '', keymap = vim()) {
     this.surface = new Surface(text);
     this.keymap = keymap;
-    /** Host-supplied indentation policy. Shift width, tab width, and whether to render tabs. */
-    this.indent = { shiftWidth: 4, tabWidth: 8, useTabs: false };
-    /** Host-supplied viewport facts. Height zero means no host has reported one. */
-    this.viewport = { topRow: 0, height: 0 };
     this.pending = new Pending();
     this.mode = C.NORMAL;
-    this.cursor = 0;
-    /** Remembered column for `j`/`k`. `STICKY_END` means "row end". */
-    this.sticky = 0;
-    /** @type {number | null} Visual-mode anchor; the other end of the selection. */
-    this.anchor = null;
     /** The unnamed register. */
     this.register = new Register(EMPTY_BYTES, false);
-    /** @type {number[]} Places left by far motions and host-side jumps. */
-    this.jumps = [];
-    /** An entry being visited, or `jumps.length` when the caret is at the present. */
-    this.jumpAt = 0;
     /** @type {(number | null)[]} Named and automatic positions, shifted through every edit. */
     this.marks = new Array(31).fill(null);
     /** @type {import('./motion.js').Find | null} */
@@ -230,7 +215,7 @@ export class Editor {
      * Reused motion context: `resolve` never retains it.
      * @type {import('./motion.js').Context}
      */
-    this.ctx = { sticky: 0, lastFind: null, lastSearch: null, viewport: this.viewport, bound: M.ON_CHAR };
+    this.ctx = { sticky: 0, lastFind: null, lastSearch: null, viewport: this.surface.viewport, bound: M.ON_CHAR };
   }
 
   // -- queries ---------------------------------------------------------
@@ -238,6 +223,26 @@ export class Editor {
   /** @returns {import('./buffer.js').TextBuffer} */
   get buffer() {
     return this.surface.buffer;
+  }
+
+  /** The caret, as a byte offset. @returns {number} */
+  get cursor() {
+    return this.surface.cursor;
+  }
+
+  /** Remembered jump positions, oldest first. @returns {number[]} */
+  get jumps() {
+    return this.surface.jumps;
+  }
+
+  /** Host-supplied viewport facts. */
+  get viewport() {
+    return this.surface.viewport;
+  }
+
+  /** Host-supplied indentation policy. */
+  get indent() {
+    return this.surface.indent;
   }
 
   /** The document and its history. @returns {import('./document.js').Document} */
@@ -252,7 +257,7 @@ export class Editor {
 
   /** Cursor position as a row and byte column. @returns {import('./buffer.js').Point} */
   cursorPoint() {
-    return this.buffer.pointAt(this.cursor);
+    return this.buffer.pointAt(this.surface.cursor);
   }
 
   /**
@@ -261,16 +266,16 @@ export class Editor {
    * @returns {[number, number] | null}
    */
   selection() {
-    if (this.anchor === null) return null;
+    if (this.surface.anchor === null) return null;
     const buf = this.buffer;
-    const anchor = this.anchor;
+    const anchor = this.surface.anchor;
     if (this.mode === C.VISUAL) {
-      const start = Math.min(anchor, this.cursor);
-      const end = Math.max(anchor, this.cursor);
+      const start = Math.min(anchor, this.surface.cursor);
+      const end = Math.max(anchor, this.surface.cursor);
       return [start, M.resolve(buf, end, RIGHT, null, this.#ctx(M.PAST_END)) ?? end];
     }
     if (this.mode === C.VISUAL_LINE) {
-      return M.rowSpan(buf, buf.rowOf(Math.min(anchor, this.cursor)), buf.rowOf(Math.max(anchor, this.cursor)));
+      return M.rowSpan(buf, buf.rowOf(Math.min(anchor, this.surface.cursor)), buf.rowOf(Math.max(anchor, this.surface.cursor)));
     }
     return null;
   }
@@ -296,8 +301,8 @@ export class Editor {
    */
   jumpTo(offset) {
     byteOffset(offset);
-    this.#pushJump();
-    const before = this.cursor;
+    this.surface.pushJump();
+    const before = this.surface.cursor;
     this.#place(offset);
     this.#noteSessionMove(before);
   }
@@ -314,13 +319,8 @@ export class Editor {
     this.#closeInsertGroup();
     this.changeKeys = null;
     const edit = this.surface.reset(text);
-    this.cursor = 0;
-    this.sticky = 0;
-    this.anchor = null;
     this.pending.reset();
     this.mode = C.NORMAL;
-    this.jumps = [];
-    this.jumpAt = 0;
     this.marks.fill(null);
     this.session = null;
     return edit;
@@ -366,7 +366,7 @@ export class Editor {
     /** @type {Effect[]} */
     const effects = [];
     if (batch.changes.length === 0) {
-      if (batch.placed !== null) this.#placeSessionCursor(batch.placed, this.cursor);
+      if (batch.placed !== null) this.#placeSessionCursor(batch.placed, this.surface.cursor);
       return effects;
     }
     const split = this.insertGroup && !batch.joinInsert;
@@ -376,49 +376,33 @@ export class Editor {
       this.#dropCopies();
       this.#closeInsertGroup();
     }
-    const before = M.graphemeCol(this.buffer, this.cursor);
-    this.surface.beginGroup(this.cursor);
-    const applied = this.surface.applyBatch(batch, this.cursor);
+    const before = M.graphemeCol(this.buffer, this.surface.cursor);
+    this.surface.beginGroup(this.surface.cursor);
+    const applied = this.surface.applyBatch(batch, this.surface.cursor);
     for (const edit of applied.edits) {
       this.#shiftPositions(edit);
       effects.push({ type: 'edit', edit });
     }
     this.#rememberChange(effects);
     if (batch.placed !== null) this.#placeSessionCursor(batch.placed, applied.caret);
-    else this.#carryCursor(applied.caret, before);
-    this.surface.endGroup(this.cursor);
+    else {
+      this.surface.carry(applied.caret, before, this.#bound());
+      this.#noteCaret();
+    }
+    this.surface.endGroup(this.surface.cursor);
     if (split) this.#openInsertGroup();
     return effects;
   }
 
-  /**
-   * Put the caret where outside edits carried it. The remembered column for
-   * `j`/`k` is refreshed only if the caret's grapheme column (`before` was it)
-   * changed, and `$` survives while the caret is still at its row's end: an
-   * edit elsewhere, including a line added or removed above, must not change
-   * where the next `j` goes.
-   * @param {number} byte
-   * @param {number} before
-   */
-  #carryCursor(byte, before) {
-    const sticky = this.sticky;
-    this.#place(byte);
-    const row = this.buffer.rowOf(this.cursor);
-    const rowEnd = M.clamp(this.buffer, this.buffer.rowContentEnd(row), this.#bound());
-    if (M.graphemeCol(this.buffer, this.cursor) === before || (sticky === M.STICKY_END && this.cursor === rowEnd)) {
-      this.sticky = sticky;
-    }
-  }
-
   /** @param {{ topRow: number, height: number }} viewport */
   setViewport(viewport) {
-    this.viewport = viewport;
+    this.surface.viewport = viewport;
     this.ctx.viewport = viewport;
   }
 
   /** @param {{ shiftWidth: number, tabWidth: number, useTabs: boolean }} indent */
   setIndent(indent) {
-    this.indent = indent;
+    this.surface.indent = indent;
   }
 
   // -- input -----------------------------------------------------------
@@ -512,7 +496,7 @@ export class Editor {
    */
   #ctx(bound) {
     const ctx = this.ctx;
-    ctx.sticky = this.sticky;
+    ctx.sticky = this.surface.sticky;
     ctx.lastFind = this.lastFind;
     ctx.lastSearch = this.lastSearch;
     ctx.bound = bound;
@@ -543,7 +527,7 @@ export class Editor {
   #setMode(mode, effects) {
     if (this.mode === mode) return;
     this.mode = mode;
-    this.cursor = M.clamp(this.buffer, this.cursor, this.#bound());
+    this.surface.cursor = M.clamp(this.buffer, this.surface.cursor, this.#bound());
     effects.push({ type: 'mode', mode });
   }
 
@@ -606,10 +590,10 @@ export class Editor {
    * @returns {Effect[]}
    */
   #run(command, count) {
-    this.surface.beginGroup(this.cursor);
+    this.surface.beginGroup(this.surface.cursor);
     const effects = this.#dispatch(command, count);
     this.#rememberChange(effects);
-    this.surface.endGroup(this.cursor);
+    this.surface.endGroup(this.surface.cursor);
     return effects;
   }
 
@@ -635,26 +619,26 @@ export class Editor {
         this.#rememberSearch(target);
         const vertical = target.k === M.UP || target.k === M.DOWN;
         const column = vertical ? (this.session?.column ?? null) : null;
-        if (column !== null) this.sticky = column;
-        let landed = M.resolve(this.buffer, this.cursor, target, count, this.#ctx(this.#bound()));
+        if (column !== null) this.surface.sticky = column;
+        let landed = M.resolve(this.buffer, this.surface.cursor, target, count, this.#ctx(this.#bound()));
         if (landed === null) {
           effects.push(BELL);
           break;
         }
-        const before = this.cursor;
+        const before = this.surface.cursor;
         // With no row to go to the caret stays, even if it is not at the column
         // aimed for.
         if (vertical && this.buffer.rowOf(landed) === this.buffer.rowOf(before)) landed = before;
-        if (landed !== before && pushesJump(target)) this.#pushJump();
-        this.cursor = landed;
+        if (landed !== before && pushesJump(target)) this.surface.pushJump();
+        this.surface.cursor = landed;
         this.#noteSessionMove(before);
         if (target.k === M.FIND) this.lastFind = /** @type {import('./motion.js').Find} */ (target);
         // Vertical movement consumes the sticky column without changing it;
         // `$` sticks to row ends, so a subsequent `j` stays at the end. After a
         // counted insert's own column, where it led is the one to keep.
-        if (target.k === M.LAST_COLUMN) this.sticky = M.STICKY_END;
+        if (target.k === M.LAST_COLUMN) this.surface.sticky = M.STICKY_END;
         else if (!vertical || column !== null) {
-          this.sticky = M.graphemeCol(this.buffer, this.cursor);
+          this.surface.sticky = M.graphemeCol(this.buffer, this.surface.cursor);
         }
         break;
       }
@@ -675,14 +659,14 @@ export class Editor {
       }
 
       case C.SELECT_OBJECT: {
-        const span = M.objectSpan(this.buffer, this.cursor, command.around, command.object, repeat);
+        const span = M.objectSpan(this.buffer, this.surface.cursor, command.around, command.object, repeat);
         if (span === null) {
           effects.push(BELL);
           break;
         }
         const start = span.lines ? this.buffer.rowStart(span.a) : span.a;
         const end = span.lines ? this.buffer.rowEnd(span.b) : span.b;
-        this.anchor = start;
+        this.surface.anchor = start;
         this.#place(M.clamp(this.buffer, Math.max(end - 1, 0), M.ON_CHAR));
         break;
       }
@@ -701,7 +685,7 @@ export class Editor {
         if (this.mode === command.kind) {
           this.#leaveVisual(true, effects);
         } else {
-          this.anchor = this.cursor;
+          this.surface.anchor = this.surface.cursor;
           this.#setMode(command.kind, effects);
         }
         break;
@@ -717,8 +701,8 @@ export class Editor {
         break;
 
       case C.DELETE_CHAR: {
-        const start = command.before ? this.#step(this.cursor, LEFT, repeat, M.ON_CHAR) : this.cursor;
-        const end = command.before ? this.cursor : this.#step(this.cursor, RIGHT, repeat, M.PAST_END);
+        const start = command.before ? this.#step(this.surface.cursor, LEFT, repeat, M.ON_CHAR) : this.surface.cursor;
+        const end = command.before ? this.surface.cursor : this.#step(this.surface.cursor, RIGHT, repeat, M.PAST_END);
         if (start === end) {
           effects.push(BELL);
           break;
@@ -730,10 +714,10 @@ export class Editor {
       }
 
       case C.REPLACE_CHAR: {
-        const end = this.#step(this.cursor, RIGHT, repeat, M.PAST_END);
-        if (end === this.cursor) effects.push(BELL);
+        const end = this.#step(this.surface.cursor, RIGHT, repeat, M.PAST_END);
+        if (end === this.surface.cursor) effects.push(BELL);
         else if (!this.#mayRepeat(utf8Length(command.text), repeat)) this.#refuse(effects);
-        else this.#edit(this.cursor, end, command.text.repeat(repeat), effects);
+        else this.#edit(this.surface.cursor, end, command.text.repeat(repeat), effects);
         break;
       }
 
@@ -750,12 +734,12 @@ export class Editor {
         break;
 
       case C.SWAP_CASE: {
-        const end = this.#step(this.cursor, RIGHT, repeat, M.PAST_END);
-        if (end === this.cursor) {
+        const end = this.#step(this.surface.cursor, RIGHT, repeat, M.PAST_END);
+        if (end === this.surface.cursor) {
           effects.push(BELL);
           break;
         }
-        this.#edit(this.cursor, end, recase(this.buffer.textIn(this.cursor, end), 0), effects);
+        this.#edit(this.surface.cursor, end, recase(this.buffer.textIn(this.surface.cursor, end), 0), effects);
         this.#place(end);
         break;
       }
@@ -817,7 +801,7 @@ export class Editor {
       case C.SET_MARK: {
         const index = markIndex(command.name);
         if (index < 0) effects.push(BELL);
-        else this.marks[index] = this.cursor;
+        else this.marks[index] = this.surface.cursor;
         break;
       }
 
@@ -831,16 +815,16 @@ export class Editor {
 
       case C.SCROLL: {
         const scroll = command.scroll;
-        if (this.viewport.height !== 0 && scroll <= C.PAGE_UP) {
-          const height = this.viewport.height;
+        if (this.surface.viewport.height !== 0 && scroll <= C.PAGE_UP) {
+          const height = this.surface.viewport.height;
           const down = scroll === C.HALF_PAGE_DOWN || scroll === C.PAGE_DOWN;
           // vi preserves two rows of overlap between full pages.
           const rows =
             scroll <= C.HALF_PAGE_UP ? Math.max(height >> 1, 1) : Math.max(height - 2, 1);
-          const landed = this.#step(this.cursor, down ? DOWN : UP, rows, this.#bound());
-          if (landed !== this.cursor) {
-            this.#pushJump();
-            this.cursor = landed;
+          const landed = this.#step(this.surface.cursor, down ? DOWN : UP, rows, this.#bound());
+          if (landed !== this.surface.cursor) {
+            this.surface.pushJump();
+            this.surface.cursor = landed;
           }
         }
         effects.push({ type: 'scroll', scroll });
@@ -854,40 +838,40 @@ export class Editor {
       case C.INSERT_TEXT: {
         const text = command.text;
         const end =
-          this.mode === C.REPLACE ? this.#step(this.cursor, RIGHT, 1, M.PAST_END) : this.cursor;
-        this.#edit(this.cursor, end, text, effects);
-        this.cursor += byteLength(text);
-        this.sticky = M.graphemeCol(this.buffer, this.cursor);
+          this.mode === C.REPLACE ? this.#step(this.surface.cursor, RIGHT, 1, M.PAST_END) : this.surface.cursor;
+        this.#edit(this.surface.cursor, end, text, effects);
+        this.surface.cursor += byteLength(text);
+        this.surface.sticky = M.graphemeCol(this.buffer, this.surface.cursor);
         break;
       }
 
       case C.INSERT_NEWLINE:
-        this.#edit(this.cursor, this.cursor, '\n', effects);
-        this.cursor += 1;
-        this.sticky = 0;
+        this.#edit(this.surface.cursor, this.surface.cursor, '\n', effects);
+        this.surface.cursor += 1;
+        this.surface.sticky = 0;
         break;
 
       case C.DELETE_BACK: {
         const start = this.#prevPosition();
-        if (start === this.cursor) {
+        if (start === this.surface.cursor) {
           effects.push(BELL);
           break;
         }
-        this.#edit(start, this.cursor, '', effects);
-        this.cursor = start;
-        this.sticky = M.graphemeCol(this.buffer, this.cursor);
+        this.#edit(start, this.surface.cursor, '', effects);
+        this.surface.cursor = start;
+        this.surface.sticky = M.graphemeCol(this.buffer, this.surface.cursor);
         break;
       }
 
       case C.DELETE_WORD_BACK: {
-        const start = M.resolve(this.buffer, this.cursor, WORD_BACK, null, this.#ctx(M.PAST_END)) ?? this.cursor;
-        if (start >= this.cursor) {
+        const start = M.resolve(this.buffer, this.surface.cursor, WORD_BACK, null, this.#ctx(M.PAST_END)) ?? this.surface.cursor;
+        if (start >= this.surface.cursor) {
           effects.push(BELL);
           break;
         }
-        this.#edit(start, this.cursor, '', effects);
-        this.cursor = start;
-        this.sticky = M.graphemeCol(this.buffer, this.cursor);
+        this.#edit(start, this.surface.cursor, '', effects);
+        this.surface.cursor = start;
+        this.surface.sticky = M.graphemeCol(this.buffer, this.surface.cursor);
         break;
       }
 
@@ -900,13 +884,13 @@ export class Editor {
           const rowStart = this.buffer.rowStart(point.row);
           const entered = this.session?.start ?? rowStart;
           // Nothing entered on this row, so all of it goes.
-          start = entered >= rowStart && entered < this.cursor ? entered : rowStart;
+          start = entered >= rowStart && entered < this.surface.cursor ? entered : rowStart;
         }
-        if (start === this.cursor) {
+        if (start === this.surface.cursor) {
           effects.push(BELL);
           break;
         }
-        this.#edit(start, this.cursor, '', effects);
+        this.#edit(start, this.surface.cursor, '', effects);
         this.#place(start);
         break;
       }
@@ -924,8 +908,8 @@ export class Editor {
    */
   #prevPosition() {
     const point = this.cursorPoint();
-    if (point.col > 0) return this.#step(this.cursor, LEFT, 1, M.PAST_END);
-    if (point.row === 0) return this.cursor;
+    if (point.col > 0) return this.#step(this.surface.cursor, LEFT, 1, M.PAST_END);
+    if (point.row === 0) return this.surface.cursor;
     return this.buffer.rowContentEnd(point.row - 1);
   }
 
@@ -1020,7 +1004,7 @@ export class Editor {
     // back as `<C-o>` does.
     const name = /** @type {string} */ (motion.name);
     const offset =
-      name === "'" || name === '`' ? (this.jumps.length > 0 ? this.jumps[this.jumps.length - 1] : null) : this.mark(name);
+      name === "'" || name === '`' ? (this.surface.jumps.length > 0 ? this.surface.jumps[this.surface.jumps.length - 1] : null) : this.mark(name);
     if (offset === null || offset === undefined) return null;
     return { k: M.TO_OFFSET, offset, linewise: !motion.exact };
   }
@@ -1041,39 +1025,22 @@ export class Editor {
    * @param {number} byte
    */
   #place(byte) {
-    this.cursor = M.clamp(this.buffer, byte, this.#bound());
-    this.sticky = M.graphemeCol(this.buffer, this.cursor);
-    if (this.session !== null && this.session.start > this.cursor) this.session.start = this.cursor;
+    this.surface.place(byte, this.#bound());
+    this.#noteCaret();
   }
 
-  /** Remember the current position and discard destinations beyond it. */
-  #pushJump() {
-    this.jumps.length = this.jumpAt;
-    this.jumps.push(this.cursor);
-    if (this.jumps.length > MAX_JUMPS) this.jumps.shift();
-    this.jumpAt = this.jumps.length;
+  /** The caret was placed: the session's text must still end at it. */
+  #noteCaret() {
+    if (this.session !== null && this.session.start > this.surface.cursor) this.session.start = this.surface.cursor;
   }
 
   /**
    * @param {Effect[]} effects
    */
   #jumpBack(effects) {
-    if (this.jumps.length === 0) {
-      effects.push(BELL);
-      return;
-    }
-    if (this.jumpAt === this.jumps.length) {
-      // Add the present so `<C-i>` can return here, then skip it to reach the
-      // position before the jump that started this traversal.
-      this.#pushJump();
-      this.jumpAt = this.jumps.length - 2;
-    } else if (this.jumpAt === 0) {
-      effects.push(BELL);
-      return;
-    } else {
-      this.jumpAt -= 1;
-    }
-    this.#place(this.jumps[this.jumpAt]);
+    const offset = this.surface.jumpBack();
+    if (offset === null) effects.push(BELL);
+    else this.#place(offset);
   }
 
   /**
@@ -1082,28 +1049,22 @@ export class Editor {
    * @param {Effect[]} effects
    */
   #jumpForward(effects) {
-    const next = this.jumpAt + 1;
-    if (next >= this.jumps.length) {
-      effects.push(BELL);
-      return;
-    }
-    this.#place(this.jumps[next]);
-    // Landing on the last entry means we are back at the present.
-    this.jumpAt = next + 1 === this.jumps.length ? this.jumps.length : next;
+    const offset = this.surface.jumpForward();
+    if (offset === null) effects.push(BELL);
+    else this.#place(offset);
   }
 
   /**
-   * Shift every editor-owned remembered position through an applied edit.
+   * Shift the positions vi keeps through an applied edit. The surface has
+   * already carried its own: the jump list, and the anchor, which some
+   * commands (`X`, `p`, `r`) edit and stay in visual mode around.
    * @param {Edit} edit
    */
   #shiftPositions(edit) {
-    for (let i = 0; i < this.jumps.length; i += 1) this.jumps[i] = shift(edit, this.jumps[i]);
     for (let i = 0; i < this.marks.length; i += 1) {
       const mark = this.marks[i];
       if (mark !== null) this.marks[i] = shift(edit, mark);
     }
-    // Some commands (`X`, `p`, `r`) edit and stay in visual mode.
-    if (this.anchor !== null) this.anchor = stayOnChar(edit, this.anchor);
     const session = this.session;
     if (session !== null) {
       // `<BS>`, say, went back past where the session started: what is left is
@@ -1182,34 +1143,34 @@ export class Editor {
       // somewhere the cursor has to be able to sit, so it may be one past the
       // last character — otherwise `dw` on the last word of the file leaves its
       // final character behind.
-      const landed = M.resolve(buf, this.cursor, motion, count, this.#ctx(inclusive ? M.ON_CHAR : M.PAST_END));
+      const landed = M.resolve(buf, this.surface.cursor, motion, count, this.#ctx(inclusive ? M.ON_CHAR : M.PAST_END));
       if (landed === null) return null;
       if (linewise) {
         span = {
           lines: true,
-          a: buf.rowOf(Math.min(this.cursor, landed)),
-          b: buf.rowOf(Math.max(this.cursor, landed)),
+          a: buf.rowOf(Math.min(this.surface.cursor, landed)),
+          b: buf.rowOf(Math.max(this.surface.cursor, landed)),
         };
       } else {
-        let end = Math.max(this.cursor, landed);
+        let end = Math.max(this.surface.cursor, landed);
         if (inclusive) end = M.resolve(buf, end, RIGHT, null, this.#ctx(M.PAST_END)) ?? end;
-        span = { lines: false, a: Math.min(this.cursor, landed), b: end };
+        span = { lines: false, a: Math.min(this.surface.cursor, landed), b: end };
       }
     } else if (target.t === C.T_CURRENT_ROW) {
       const first = this.cursorPoint().row;
       span = { lines: true, a: first, b: Math.min(first + (count ?? 1) - 1, buf.rowCount - 1) };
     } else if (target.t === C.T_OBJECT) {
-      span = M.objectSpan(buf, this.cursor, target.around, target.object, count ?? 1);
+      span = M.objectSpan(buf, this.surface.cursor, target.around, target.object, count ?? 1);
     } else if (this.mode === C.VISUAL) {
       const selection = this.selection();
       if (selection === null) return null;
       span = { lines: false, a: selection[0], b: selection[1] };
     } else if (this.mode === C.VISUAL_LINE) {
-      const anchor = /** @type {number} */ (this.anchor);
+      const anchor = /** @type {number} */ (this.surface.anchor);
       span = {
         lines: true,
-        a: buf.rowOf(Math.min(anchor, this.cursor)),
-        b: buf.rowOf(Math.max(anchor, this.cursor)),
+        a: buf.rowOf(Math.min(anchor, this.surface.cursor)),
+        b: buf.rowOf(Math.max(anchor, this.surface.cursor)),
       };
     }
 
@@ -1229,7 +1190,7 @@ export class Editor {
   #operate(operator, span, amount, effects) {
     if (operator === C.SHIFT_RIGHT) {
       // What every row would get; a row that is empty gets nothing.
-      const width = this.indent.shiftWidth * (span.b - span.a + 1);
+      const width = this.surface.indent.shiftWidth * (span.b - span.a + 1);
       if (!this.#mayRepeat(width, amount)) {
         this.#refuse(effects);
         return;
@@ -1252,7 +1213,7 @@ export class Editor {
       case C.SHIFT_RIGHT:
       case C.SHIFT_LEFT: {
         this.#shiftRows(span.a, span.b, operator === C.SHIFT_RIGHT, amount, effects);
-        this.cursor = this.#step(this.buffer.rowStart(span.a), FIRST_NON_BLANK, 1, M.ON_CHAR);
+        this.surface.cursor = this.#step(this.buffer.rowStart(span.a), FIRST_NON_BLANK, 1, M.ON_CHAR);
         break;
       }
       case C.LOWER:
@@ -1262,19 +1223,19 @@ export class Editor {
         const home = M.spanHome(this.buffer, span);
         const how = operator === C.LOWER ? -1 : operator === C.UPPER ? 1 : 0;
         this.#edit(start, end, recase(this.buffer.textIn(start, end), how), effects);
-        this.cursor = M.clamp(this.buffer, home, this.#bound());
-        if (span.lines) this.cursor = this.#step(this.cursor, FIRST_NON_BLANK, 1, M.ON_CHAR);
+        this.surface.cursor = M.clamp(this.buffer, home, this.#bound());
+        if (span.lines) this.surface.cursor = this.#step(this.surface.cursor, FIRST_NON_BLANK, 1, M.ON_CHAR);
         break;
       }
       case C.YANK:
-        this.cursor = M.clamp(this.buffer, M.spanHome(this.buffer, span), this.#bound());
+        this.surface.cursor = M.clamp(this.buffer, M.spanHome(this.buffer, span), this.#bound());
         break;
       case C.DELETE: {
         const [start, end] = M.deleteRange(this.buffer, span);
         const home = M.spanHome(this.buffer, span);
         this.#edit(start, end, '', effects);
-        this.cursor = M.clamp(this.buffer, home, this.#bound());
-        if (span.lines) this.cursor = this.#step(this.cursor, FIRST_NON_BLANK, 1, M.ON_CHAR);
+        this.surface.cursor = M.clamp(this.buffer, home, this.#bound());
+        if (span.lines) this.surface.cursor = this.#step(this.surface.cursor, FIRST_NON_BLANK, 1, M.ON_CHAR);
         break;
       }
       default: {
@@ -1283,7 +1244,7 @@ export class Editor {
         // content range: it stops short of the terminator.
         const [start, end] = M.contentRange(this.buffer, span);
         this.#edit(start, end, '', effects);
-        this.cursor = start;
+        this.surface.cursor = start;
         this.#openInsertGroup();
         this.#setMode(C.INSERT, effects);
         this.#openSession(1, false, null);
@@ -1292,7 +1253,7 @@ export class Editor {
     }
 
     if (wasVisual && C.isVisual(this.mode)) this.#leaveVisual(false, effects);
-    this.sticky = M.graphemeCol(this.buffer, this.cursor);
+    this.surface.sticky = M.graphemeCol(this.buffer, this.surface.cursor);
   }
 
   /**
@@ -1306,8 +1267,8 @@ export class Editor {
    * @param {Effect[]} effects
    */
   #shiftRows(first, last, right, amount, effects) {
-    const columns = this.indent.shiftWidth * amount;
-    const tabWidth = Math.max(this.indent.tabWidth, 1);
+    const columns = this.surface.indent.shiftWidth * amount;
+    const tabWidth = Math.max(this.surface.indent.tabWidth, 1);
     for (let row = last; row >= first; row -= 1) {
       const start = this.buffer.rowStart(row);
       const contentEnd = this.buffer.rowContentEnd(row);
@@ -1321,7 +1282,7 @@ export class Editor {
         else break;
       }
       const width = right ? old + columns : Math.max(old - columns, 0);
-      const rendered = this.indent.useTabs
+      const rendered = this.surface.indent.useTabs
         ? '\t'.repeat(Math.floor(width / tabWidth)) + ' '.repeat(width % tabWidth)
         : ' '.repeat(width);
       if (rendered !== this.buffer.textIn(start, indentEnd)) {
@@ -1336,7 +1297,7 @@ export class Editor {
    */
   #leaveVisual(remember, effects) {
     if (remember) this.#rememberVisualSelection();
-    this.anchor = null;
+    this.surface.anchor = null;
     this.#setMode(C.NORMAL, effects);
   }
 
@@ -1348,35 +1309,35 @@ export class Editor {
    * @param {Effect[]} effects
    */
   #enterInsert(at, repeat, effects) {
-    const column = repeat > 1 ? this.sticky : null;
+    const column = repeat > 1 ? this.surface.sticky : null;
     this.#openInsertGroup();
     switch (at) {
       case C.AT_AFTER:
-        this.cursor = this.#step(this.cursor, RIGHT, 1, M.PAST_END);
+        this.surface.cursor = this.#step(this.surface.cursor, RIGHT, 1, M.PAST_END);
         break;
       case C.AT_FIRST_NON_BLANK:
-        this.cursor = this.#step(this.cursor, FIRST_NON_BLANK, 1, M.ON_CHAR);
+        this.surface.cursor = this.#step(this.surface.cursor, FIRST_NON_BLANK, 1, M.ON_CHAR);
         break;
       case C.AT_END_OF_ROW:
-        this.cursor = this.buffer.rowContentEnd(this.cursorPoint().row);
+        this.surface.cursor = this.buffer.rowContentEnd(this.cursorPoint().row);
         break;
       case C.AT_ROW_BELOW: {
         const end = this.buffer.rowContentEnd(this.cursorPoint().row);
         this.#edit(end, end, '\n', effects);
-        this.cursor = end + 1;
+        this.surface.cursor = end + 1;
         break;
       }
       case C.AT_ROW_ABOVE: {
         const start = this.buffer.rowStart(this.cursorPoint().row);
         this.#edit(start, start, '\n', effects);
-        this.cursor = start;
+        this.surface.cursor = start;
         break;
       }
       default:
         break;
     }
     this.#setMode(C.INSERT, effects);
-    this.sticky = M.graphemeCol(this.buffer, this.cursor);
+    this.surface.sticky = M.graphemeCol(this.buffer, this.surface.cursor);
     this.#openSession(repeat, at === C.AT_ROW_BELOW || at === C.AT_ROW_ABOVE, column);
   }
 
@@ -1391,14 +1352,14 @@ export class Editor {
     const session = this.session;
     this.session = null;
     if (session !== null && copy && session.copies > 1) {
-      const typed = this.buffer.textIn(session.start, this.cursor);
+      const typed = this.buffer.textIn(session.start, this.surface.cursor);
       const text = session.rows ? `\n${typed}` : typed;
       const copies = session.copies - 1;
       const size = utf8Length(text);
       if (this.#mayRepeat(size, copies)) {
         // One edit, inside the session's undo group.
-        this.#edit(this.cursor, this.cursor, text.repeat(copies), effects);
-        this.cursor += size * copies;
+        this.#edit(this.surface.cursor, this.surface.cursor, text.repeat(copies), effects);
+        this.surface.cursor += size * copies;
       } else effects.push(BELL);
     }
     this.#closeInsertGroup();
@@ -1407,17 +1368,17 @@ export class Editor {
       // character to the left. This has to happen before the mode switch:
       // `#setMode` clamps to `ON_CHAR`, and doing both would move the cursor
       // twice.
-      this.cursor = this.#step(this.cursor, LEFT, 1, M.PAST_END);
-      this.#setMark('^', this.cursor);
+      this.surface.cursor = this.#step(this.surface.cursor, LEFT, 1, M.PAST_END);
+      this.#setMark('^', this.surface.cursor);
     }
     if (C.isVisual(this.mode)) {
       this.#leaveVisual(true, effects);
     } else {
-      this.anchor = null;
+      this.surface.anchor = null;
       this.#setMode(C.NORMAL, effects);
     }
     // The cursor moved, so the column `j`/`k` aim for has to follow it.
-    if (leavingInsert) this.sticky = M.graphemeCol(this.buffer, this.cursor);
+    if (leavingInsert) this.surface.sticky = M.graphemeCol(this.buffer, this.surface.cursor);
   }
 
   /**
@@ -1427,7 +1388,7 @@ export class Editor {
    * @param {number | null} column
    */
   #openSession(copies, rows, column) {
-    this.session = { start: this.cursor, copies, rows, column };
+    this.session = { start: this.surface.cursor, copies, rows, column };
   }
 
   /** The count no longer applies, nor does what it did to the column. */
@@ -1445,10 +1406,10 @@ export class Editor {
    * @param {number} before
    */
   #noteSessionMove(before) {
-    if (this.session === null || this.cursor === before) return;
+    if (this.session === null || this.surface.cursor === before) return;
     this.#dropCopies();
     const start = this.session.start;
-    if (start === before || this.buffer.rowOf(this.cursor) !== this.buffer.rowOf(start)) {
+    if (start === before || this.buffer.rowOf(this.surface.cursor) !== this.buffer.rowOf(start)) {
       this.#openSession(1, false, null);
     }
   }
@@ -1462,7 +1423,7 @@ export class Editor {
    */
   #placeSessionCursor(at, carried) {
     this.#place(at);
-    if (this.cursor !== carried) this.#dropCopies();
+    if (this.surface.cursor !== carried) this.#dropCopies();
   }
 
   /**
@@ -1472,13 +1433,13 @@ export class Editor {
    */
   #openInsertGroup() {
     if (this.insertGroup) return;
-    this.surface.beginGroup(this.cursor);
+    this.surface.beginGroup(this.surface.cursor);
     this.insertGroup = true;
   }
 
   #closeInsertGroup() {
     if (!this.insertGroup) return;
-    this.surface.endGroup(this.cursor);
+    this.surface.endGroup(this.surface.cursor);
     this.insertGroup = false;
   }
 
@@ -1502,7 +1463,7 @@ export class Editor {
     } else {
       return null;
     }
-    const pair = M.delimiters(this.buffer, this.cursor, object);
+    const pair = M.delimiters(this.buffer, this.surface.cursor, object);
     return pair === null ? null : [pair[0], pair[1], openWidth, closeWidth];
   }
 
@@ -1582,9 +1543,9 @@ export class Editor {
       // closing delimiter prefixed to the row *after* the selection. Padding is
       // meaningless once each delimiter owns a row, so `S(` and `S)` agree.
       const buf = this.buffer;
-      const anchor = this.anchor ?? this.cursor;
-      const start = buf.rowStart(buf.rowOf(Math.min(anchor, this.cursor)));
-      const end = buf.rowContentEnd(buf.rowOf(Math.max(anchor, this.cursor)));
+      const anchor = this.surface.anchor ?? this.surface.cursor;
+      const start = buf.rowStart(buf.rowOf(Math.min(anchor, this.surface.cursor)));
+      const end = buf.rowContentEnd(buf.rowOf(Math.max(anchor, this.surface.cursor)));
       this.#edit(end, end, `\n${close}`, effects);
       this.#edit(start, start, `${open}\n`, effects);
       home = start;
@@ -1616,9 +1577,9 @@ export class Editor {
       // A single space replaces the newline and the next row's indent.
       const separator = leading === nextEnd || end === this.buffer.rowStart(row) ? '' : ' ';
       this.#edit(end, leading, separator, effects);
-      this.cursor = end;
+      this.surface.cursor = end;
     }
-    this.sticky = M.graphemeCol(this.buffer, this.cursor);
+    this.surface.sticky = M.graphemeCol(this.buffer, this.surface.cursor);
   }
 
   /**
@@ -1629,17 +1590,17 @@ export class Editor {
    * @param {Effect[]} effects
    */
   #joinSelection(effects) {
-    if (this.anchor === null) {
+    if (this.surface.anchor === null) {
       effects.push(BELL);
       return;
     }
     const buf = this.buffer;
-    const first = buf.rowOf(Math.min(this.anchor, this.cursor));
-    const last = buf.rowOf(Math.max(this.anchor, this.cursor));
+    const first = buf.rowOf(Math.min(this.surface.anchor, this.surface.cursor));
+    const last = buf.rowOf(Math.max(this.surface.anchor, this.surface.cursor));
     this.#rememberVisualSelection();
     // Join from the top of the selection downwards: `joinRows` works from
     // wherever the caret sits, and in visual mode that is either end.
-    this.cursor = buf.rowStart(first);
+    this.surface.cursor = buf.rowStart(first);
     this.#joinRows(Math.max(last - first + 1, 2), effects);
     this.#leaveVisual(false, effects);
   }
@@ -1675,13 +1636,13 @@ export class Editor {
       if (breakFirst) text = `\n${text.slice(0, -1)}`;
       this.#edit(at, at, text, effects);
       // The pasted rows start after the break this had to open.
-      this.cursor = this.#step(breakFirst ? at + 1 : at, FIRST_NON_BLANK, 1, M.ON_CHAR);
+      this.surface.cursor = this.#step(breakFirst ? at + 1 : at, FIRST_NON_BLANK, 1, M.ON_CHAR);
     } else {
-      const at = before ? this.cursor : this.#step(this.cursor, RIGHT, 1, M.PAST_END);
+      const at = before ? this.surface.cursor : this.#step(this.surface.cursor, RIGHT, 1, M.PAST_END);
       this.#edit(at, at, text, effects);
-      this.cursor = M.clamp(this.buffer, at + byteLength(text) - 1, M.ON_CHAR);
+      this.surface.cursor = M.clamp(this.buffer, at + byteLength(text) - 1, M.ON_CHAR);
     }
-    this.sticky = M.graphemeCol(this.buffer, this.cursor);
+    this.surface.sticky = M.graphemeCol(this.buffer, this.surface.cursor);
   }
 
   // -- replay ----------------------------------------------------------
