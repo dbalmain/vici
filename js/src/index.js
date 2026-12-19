@@ -10,6 +10,8 @@ export { Editor, EditError } from './editor.js';
 export { TextBuffer, shift, invertEdit } from './buffer.js';
 export { Document } from './document.js';
 export { Surface } from './surface.js';
+export { Vi } from './vi.js';
+export { ON_CHAR, PAST_END } from './motion.js';
 export { editsBetween } from './diff.js';
 export { Keymap, vim, L_NORMAL, L_OPERATOR, L_VISUAL, L_INSERT } from './keymap.js';
 export { keys, key, render, keyText, KeyError } from './keys.js';

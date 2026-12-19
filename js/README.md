@@ -114,8 +114,8 @@ allowlist, so a divergence in any observable fails the suite.
 `editsBetween` has its own: `crates/vici/tests/diff_cases.rs` diffs 600 seeded
 random text pairs (line rewrites, CRLF, multi-byte characters), checks that each
 answer rebuilds the new text through `apply_edits`, and snapshots the edits;
-`test/diff.test.js` regenerates the same pairs and must match that snapshot
-line for line.
+`test/diff.test.js` regenerates the same pairs and must match that snapshot line
+for line.
 
 **The differential fuzzer.** `pnpm run fuzz` generates buffers and keystroke
 scripts, runs them through a WASM build of the Rust core (the sibling `beetle`
@@ -183,7 +183,15 @@ editsBetween(oldText, newText); // → [{ from, to, text }], minimal edits for a
 
 Fields such as `cursor`, `mode` and `buffer` are for reading. Assigning one, or
 editing `buffer` or the document directly, skips the bookkeeping that keeps
-marks, the jump list and undo in step; `jumpTo` and `applyEdits` are the ways in.
+marks, the jump list and undo in step; `jumpTo` and `applyEdits` are the ways
+in.
+
+`new Editor(text)` is vi. `Editor.withInput(text, input)` takes another
+interpreter: an object with `handleKey(surface, key)`, `status()` and `bound()`,
+and optional hooks the host operations call (`src/input.js` lists them). It gets
+the same `applyEdits`, `setText` and `jumpTo`; vi's own queries (`mode`,
+`selection()`, `register`, …) throw on it. Rust's `Input` trait is the same
+contract.
 
 ### Edits from outside
 
@@ -213,14 +221,14 @@ editor.typeKeys("u"); // then the typing: ''
   Identical or over-wide edits leave the caret, marks and jumps alone; a batch
   that changes nothing returns no effects and leaves no undo step.
 - **The caret stays on its character**, and so does a visual anchor. An
-  insertion exactly at it pushes it along; a replacement covering it pulls it
-  to the replacement's start.
+  insertion exactly at it pushes it along; a replacement covering it pulls it to
+  the replacement's start.
 - **The remembered column** for `j`/`k` is refreshed only when the caret's
-  column changed, and `$` survives while the caret is still at its row's end,
-  so an edit elsewhere, even one that adds or removes rows above the caret,
-  doesn't change where the next `j` lands.
-- **Marks and the jump list** are carried through as for any edit (`shift`).
-  `[` and `]` mark the extent of the edits.
+  column changed, and `$` survives while the caret is still at its row's end, so
+  an edit elsewhere, even one that adds or removes rows above the caret, doesn't
+  change where the next `j` lands.
+- **Marks and the jump list** are carried through as for any edit (`shift`). `[`
+  and `]` mark the extent of the edits.
 - **`.` and macros never see the edits.** `.` repeats the user's last change.
 - **Refusal is whole.** Anything wrong throws an `EditError` before anything
   changes. Its `name` is `'EditError'` and its `kind` names the rule, matching
@@ -235,11 +243,12 @@ editor.typeKeys("u"); // then the typing: ''
   | `Overlap`    | two edits cover the same text                                                    | `first`, `second`                |
   | `NoSuchEdit` | `cursorAfter` is not an index into `edits`                                       | `index`, `count`                 |
 
-  Edits may touch, and several may start at one offset if all but the last
-  are insertions (LSP's rule); those land in list order. A host applying a
-  range computed before the latest keystroke should catch `EditError`.
-- **Options.** `joinInsert: true` records the edits in the open insert
-  session's undo step instead — an accepted completion is part of the typing.
+  Edits may touch, and several may start at one offset if all but the last are
+  insertions (LSP's rule); those land in list order. A host applying a range
+  computed before the latest keystroke should catch `EditError`.
+
+- **Options.** `joinInsert: true` records the edits in the open insert session's
+  undo step instead — an accepted completion is part of the typing.
   `cursorAfter: i` puts the caret at the end of `edits[i]`'s text, wherever the
   other edits moved it — for a completion, the index of the completion's own
   edit, even with an auto-import inserted above it.
@@ -249,8 +258,8 @@ each is in the coordinates of the buffer it was applied to — feed them to
 tree-sitter in order.
 
 A formatter that answers with the whole new text needs edits first.
-`editsBetween(oldText, newText)` diffs lines (Myers), then trims each changed run
-to the bytes that differ, so a caret between two distant changes stays put:
+`editsBetween(oldText, newText)` diffs lines (Myers), then trims each changed
+run to the bytes that differ, so a caret between two distant changes stays put:
 
 ```js
 const editor = new Editor("x=1\nkeep\ny=2");
@@ -271,32 +280,31 @@ wrong one. Over 56,644 word-start caret positions in 39 files reformatted by
 Prettier and rustfmt, every caret stayed on its word.
 
 It costs `O((N + M) · D)` for `D` lines inserted plus deleted, once on the lines
-and once more on the tokens of the changed runs, with `D` at most 1000. (A
-pure insertion or deletion skips the search at any size; in a pass whose
-trimmed sides exceed 1,000 ids and share no id, that pass also yields one hunk
-without running Myers, though a line-pass hunk is still refined by tokens or
-paired by line afterward.) Past it, the lines found once on
-each side anchor the diff (as in patience diff), and the stretches between
-anchors are anchored again on what is unique within them. The charged spans
-across those anchoring passes are capped at four times the trimmed input (what
-lies between the common ends), plus an `O(K log K)` term for the
-longest-increasing-subsequence search over `K` unique-match candidates in a
-pass. An interval whose remaining budget cannot cover it skips the direct diff
-and anchor search for that interval (even if unique matches exist) and, like an
-interval with nothing unique, tries aligning lines on whitespace-blind keys
-within the 1000-step limit of the Myers search before falling back to
-proportional strips of under 1000 ids, each diffed on its own. A run whose
-tokens differ past the limit, or keep none across more than one line, is diffed
-line by line first, its tokens anchored the same way. A line changed by at most
-one token is emitted without a token diff, so one change in a megabyte of
-minified code costs what comparing the two lines does.
+and once more on the tokens of the changed runs, with `D` at most 1000. (A pure
+insertion or deletion skips the search at any size; in a pass whose trimmed
+sides exceed 1,000 ids and share no id, that pass also yields one hunk without
+running Myers, though a line-pass hunk is still refined by tokens or paired by
+line afterward.) Past it, the lines found once on each side anchor the diff (as
+in patience diff), and the stretches between anchors are anchored again on what
+is unique within them. The charged spans across those anchoring passes are
+capped at four times the trimmed input (what lies between the common ends), plus
+an `O(K log K)` term for the longest-increasing-subsequence search over `K`
+unique-match candidates in a pass. An interval whose remaining budget cannot
+cover it skips the direct diff and anchor search for that interval (even if
+unique matches exist) and, like an interval with nothing unique, tries aligning
+lines on whitespace-blind keys within the 1000-step limit of the Myers search
+before falling back to proportional strips of under 1000 ids, each diffed on its
+own. A run whose tokens differ past the limit, or keep none across more than one
+line, is diffed line by line first, its tokens anchored the same way. A line
+changed by at most one token is emitted without a token diff, so one change in a
+megabyte of minified code costs what comparing the two lines does.
 
 A caret goes to the start of an edit on a token that has no counterpart in the
 new text (including a moved line, which is a deletion plus insertion). Caret
 preservation is best effort in three cases. When byte trimming on the
 single-line fast path crosses a token boundary (`"foo foobar"` to `"foobar"`,
-say, which trims to deleting `" foo"` at `3..7` and moves a caret at byte 4 to
-3 rather than 0), 0.4.1 does the same. Where several distinct lines share a
+say, which trims to deleting `" foo"` at `3..7` and moves a caret at byte 4 to 3
+rather than 0), 0.4.1 does the same. Where several distinct lines share a
 whitespace-blind key (`log("ab")` and `log("a b")`, say), the alignment can pair
 the wrong occurrence; 0.4.1 does the same. And once proportional strips are used
 — whatever the trigger, absent anchors or too little budget — strips align
