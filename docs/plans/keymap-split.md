@@ -1,7 +1,7 @@
 # Plan: split the input interpreter out of the editor
 
-Status: reviewed (Sol, five rounds, closed 2026-12-20); waiting on the open questions below. Branch
-`keymap-split`, from `merge-edit-tools`.
+Status: reviewed (Sol, five rounds, closed 2026-12-20); waiting on the open
+questions below. Branch `keymap-split`, from `merge-edit-tools`.
 
 ## Why
 
