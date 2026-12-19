@@ -39,6 +39,26 @@ function byteOffset(value) {
   return /** @type {number} */ (value);
 }
 
+/**
+ * Every interpreter that drives an editor. An interpreter's state (vi's mode,
+ * its open undo group, its insert session) belongs to one document, so a
+ * second editor may not share it.
+ * @type {WeakSet<object>}
+ */
+const ATTACHED = new WeakSet();
+
+/**
+ * @param {Input} input
+ * @returns {Input}
+ */
+function attach(input) {
+  if (ATTACHED.has(input)) {
+    throw new TypeError('this interpreter already drives an editor; give each editor its own');
+  }
+  ATTACHED.add(input);
+  return input;
+}
+
 /** An editing surface driven by an input interpreter, vi by default. */
 export class Editor {
   /**
@@ -49,12 +69,14 @@ export class Editor {
   constructor(text = '', keymap = undefined) {
     this.surface = new Surface(text);
     /** @type {Input} */
-    this.input = new Vi(keymap);
+    this.input = attach(new Vi(keymap));
   }
 
   /**
    * An editor driven by `input` instead of vi. The vi queries — `mode`,
-   * `selection()` and the rest — are vi's alone and throw here.
+   * `selection()` and the rest — are vi's alone and throw here unless `input`
+   * is a `Vi`. Throws a `TypeError` if `input` already drives an editor: its
+   * state belongs to that editor's document.
    * @param {string} text
    * @param {Input} input
    * @returns {Editor}
@@ -62,7 +84,7 @@ export class Editor {
   static withInput(text, input) {
     const editor = /** @type {Editor} */ (Object.create(Editor.prototype));
     editor.surface = new Surface(text);
-    editor.input = input;
+    editor.input = attach(input);
     return editor;
   }
 

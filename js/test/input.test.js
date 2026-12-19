@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { Editor, PAST_END, inputKey, coreKey, key, viKey, vim, L_NORMAL } from '../src/index.js';
+import { Editor, PAST_END, Vi, inputKey, coreKey, key, viKey, vim, L_NORMAL } from '../src/index.js';
 import * as M from '../src/motion.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
@@ -245,4 +245,20 @@ test('a hook reads the surface and the batch but cannot change either', () => {
     'the effects are the edits the document took',
   );
   assert.equal(editor.cursor, 1);
+});
+
+test('an interpreter drives one editor, and two editors keep their insert groups apart', () => {
+  const vi = new Vi();
+  const a = Editor.withInput('one', vi);
+  assert.throws(() => Editor.withInput('two', vi), TypeError, 'a Vi already driving an editor');
+  assert.throws(() => Editor.withInput('two', new Editor('x').input), TypeError, "a vi editor's own Vi");
+  assert.throws(() => Editor.withInput('two', a.input), TypeError);
+
+  // Each with its own Vi, an Escape in one leaves the other's group open.
+  const b = Editor.withInput('two', new Vi());
+  a.typeKeys('ix');
+  b.typeKeys('iy<Esc>');
+  a.typeKeys('z<Esc>u');
+  b.typeKeys('u');
+  assert.deepEqual([a.text(), b.text()], ['one', 'two']);
 });
