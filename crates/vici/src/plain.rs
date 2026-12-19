@@ -303,11 +303,7 @@ impl Plain {
         let range = self
             .selection(surface)
             .unwrap_or(surface.cursor..surface.cursor);
-        self.ensure_group(surface);
-        let edit = surface.replace(range, text);
-        surface.anchor = None;
-        surface.place(edit.new_end_byte, Bound::PastEnd);
-        vec![Effect::Edit(edit)]
+        self.replace_and_collapse(surface, range, text)
     }
 
     /// Insert a newline copying the row's leading spaces/tabs up to the
@@ -322,11 +318,7 @@ impl Plain {
         let mut inserted = String::with_capacity(1 + indent.len());
         inserted.push('\n');
         inserted.push_str(&indent);
-        self.ensure_group(surface);
-        let edit = surface.replace(range, &inserted);
-        surface.anchor = None;
-        surface.place(edit.new_end_byte, Bound::PastEnd);
-        vec![Effect::Edit(edit)]
+        self.replace_and_collapse(surface, range, &inserted)
     }
 
     /// Delete the active selection, or one grapheme backward (crossing LF/CRLF
@@ -483,11 +475,30 @@ impl Plain {
     /// Redo one step and restore its post-edit caret or directed selection.
     /// Does not split an open group when there is nothing to redo.
     pub fn redo(&mut self, surface: &mut Surface) -> Vec<Effect> {
-        let step = surface.redo_step();
-        if !step.is_empty() {
-            self.group_open = false;
+        if surface.document().history().redo_depth() == 0 {
+            return Vec::new();
         }
+        self.break_group(surface);
+        let step = surface.redo_step();
         apply_step(surface, step)
+    }
+
+    fn replace_and_collapse(
+        &mut self,
+        surface: &mut Surface,
+        range: Range<usize>,
+        text: &str,
+    ) -> Vec<Effect> {
+        if range.len() == text.len() && surface.buffer().text_in(range.clone()) == text {
+            surface.anchor = None;
+            surface.place(range.end, Bound::PastEnd);
+            return Vec::new();
+        }
+        self.ensure_group(surface);
+        let edit = surface.replace(range, text);
+        surface.anchor = None;
+        surface.place(edit.new_end_byte, Bound::PastEnd);
+        vec![Effect::Edit(edit)]
     }
 
     fn ensure_group(&mut self, surface: &mut Surface) {

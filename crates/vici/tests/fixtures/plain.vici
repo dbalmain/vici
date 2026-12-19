@@ -512,3 +512,34 @@ case select-all-delete-lone-cr-at-eof
 text a\r
 do select-all
 do delete
+---
+case identical-replacement-before-redo-does-not-leak-open-group
+text abc
+do doc-end
+do insert X
+do undo
+do left
+do select-left
+do insert b
+do redo
+do doc-start
+do insert Y
+break
+do undo
+do redo
+---
+case identical-newline-replacement-does-not-open-empty-group
+text a\nb
+do doc-end
+do insert X
+do undo
+do doc-start
+do right
+do select-right
+do enter
+do redo
+do doc-start
+do insert Y
+break
+do undo
+do redo

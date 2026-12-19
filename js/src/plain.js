@@ -340,11 +340,7 @@ export class Plain {
     const sel = this.selection(surface);
     const start = sel === null ? surface.cursor : sel[0];
     const end = sel === null ? surface.cursor : sel[1];
-    this.#ensureGroup(surface);
-    const edit = surface.replace(start, end, text);
-    surface.anchor = null;
-    surface.place(edit.newEndByte, M.PAST_END);
-    return [{ type: 'edit', edit }];
+    return this.#replaceAndCollapse(surface, start, end, text);
   }
 
   /**
@@ -356,11 +352,7 @@ export class Plain {
     const start = sel === null ? surface.cursor : sel[0];
     const end = sel === null ? surface.cursor : sel[1];
     const indent = leadingWhitespace(surface.buffer, start);
-    this.#ensureGroup(surface);
-    const edit = surface.replace(start, end, `\n${indent}`);
-    surface.anchor = null;
-    surface.place(edit.newEndByte, M.PAST_END);
-    return [{ type: 'edit', edit }];
+    return this.#replaceAndCollapse(surface, start, end, `\n${indent}`);
   }
 
   /**
@@ -519,9 +511,29 @@ export class Plain {
    * @returns {Effect[]}
    */
   redo(surface) {
-    const step = surface.redo();
-    if (step.changes.length > 0) this.groupOpen = false;
-    return applyStep(surface, step);
+    if (surface.doc.redoDepth === 0) return [];
+    this.breakGroup(surface);
+    return applyStep(surface, surface.redo());
+  }
+
+  /**
+   * @param {Surface} surface
+   * @param {number} start
+   * @param {number} end
+   * @param {string} text
+   * @returns {Effect[]}
+   */
+  #replaceAndCollapse(surface, start, end, text) {
+    if (end > start && surface.buffer.textIn(start, end) === text) {
+      surface.anchor = null;
+      surface.place(end, M.PAST_END);
+      return [];
+    }
+    this.#ensureGroup(surface);
+    const edit = surface.replace(start, end, text);
+    surface.anchor = null;
+    surface.place(edit.newEndByte, M.PAST_END);
+    return [{ type: 'edit', edit }];
   }
 
   /** @param {Surface} surface */
