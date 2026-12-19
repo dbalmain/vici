@@ -14,6 +14,7 @@
 /** @typedef {import('./surface.js').EditBatch} EditBatch */
 /** @typedef {import('./buffer.js').Edit} Edit */
 /** @typedef {import('./editor.js').Effect} Effect */
+/** @typedef {import('./input-key.js').InputKey} InputKey */
 
 /**
  * What an interpreter reports about itself, for a host's indicator: `name` is
@@ -36,7 +37,7 @@
 /**
  * An input interpreter.
  *
- * - `handleKey(surface, key)`: feed one key.
+ * - `handleInput(surface, key)`: feed one key, as the host reported it.
  * - `status()`: what a host shows of its state.
  * - `bound()`: where the caret may sit when a host places it, `ON_CHAR` or
  *   `PAST_END` from `motion.js`.
@@ -52,7 +53,7 @@
  *   `before` in the jump list.
  *
  * @typedef {{
- *   handleKey(surface: Surface, key: string): Effect[],
+ *   handleInput(surface: Surface, key: InputKey): Effect[],
  *   status(): Status,
  *   bound(): number,
  *   beforeHostEdit?(surface: Surface, batch: EditBatch): void,

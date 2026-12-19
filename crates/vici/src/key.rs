@@ -51,6 +51,11 @@ impl Mods {
     pub const CTRL: Self = Self(1);
     pub const ALT: Self = Self(2);
     pub const SHIFT: Self = Self(4);
+    /// A host's Command, Super or Windows key. Only an [`InputKey`] carries
+    /// it: vi's notation has no spelling for it, so [`Key::new`] drops it.
+    ///
+    /// [`InputKey`]: crate::InputKey
+    pub const META: Self = Self(8);
 
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {
@@ -85,6 +90,7 @@ impl fmt::Debug for Mods {
             (Self::CTRL, "CTRL"),
             (Self::ALT, "ALT"),
             (Self::SHIFT, "SHIFT"),
+            (Self::META, "META"),
         ] {
             if self.contains(flag) {
                 if !first {
@@ -126,6 +132,7 @@ pub struct Key {
 impl Key {
     #[must_use]
     pub fn new(code: KeyCode, mods: Mods) -> Self {
+        let mods = mods.without(Mods::META);
         let (code, mods) = match code {
             KeyCode::Char(ch) if mods.contains(Mods::SHIFT) => (
                 KeyCode::Char(ch.to_ascii_uppercase()),

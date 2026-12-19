@@ -1,10 +1,12 @@
-// The host-side policy vici does not own, with no DOM and no imports.
+// The host-side policy vici does not own, with no DOM.
 //
 // vici stops where a host has to make a decision, and these are the
 // decisions that are pure functions rather than drawing: how a browser
-// `KeyboardEvent` is spelled as a vi key, what indentation a new line
-// inherits, and when a blur might be a keyboard extension's Escape. They
-// live apart from `editor.js` so they can be tested without a DOM or vici.
+// `KeyboardEvent` becomes a key, what indentation a new line inherits, and
+// when a blur might be a keyboard extension's Escape. They live apart from
+// `editor.js` so they can be tested without a DOM.
+
+import { viKey } from "@dbalmain/vici";
 
 const encoder = new TextEncoder();
 // `ignoreBOM` keeps a leading U+FEFF in `text` when `offset` lands past it --
@@ -12,49 +14,62 @@ const encoder = new TextEncoder();
 // byte offset into the re-encoded `text` should slice.
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
-/** Browser key names that have a vi spelling. */
+/** Browser key names and the `InputKey` name of each. */
 const NAMED = {
-  Escape: "<Esc>",
-  Enter: "<CR>",
-  Tab: "<Tab>",
-  Backspace: "<BS>",
-  Delete: "<Del>",
-  Insert: "<Insert>",
-  ArrowLeft: "<Left>",
-  ArrowRight: "<Right>",
-  ArrowUp: "<Up>",
-  ArrowDown: "<Down>",
-  Home: "<Home>",
-  End: "<End>",
-  PageUp: "<PageUp>",
-  PageDown: "<PageDown>",
+  Escape: "Esc",
+  Enter: "Enter",
+  Tab: "Tab",
+  Backspace: "Backspace",
+  Delete: "Delete",
+  Insert: "Insert",
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  Home: "Home",
+  End: "End",
+  PageUp: "PageUp",
+  PageDown: "PageDown",
 };
 
 /**
- * One `KeyboardEvent` as vici spells it, or null for a key vici has no name
- * for (a bare modifier, a media key).
- *
- * Ctrl is the only modifier translated. Alt is left alone because a browser
- * gives us the composed character for it and vici's `<M-x>` expects the base
- * one; getting that wrong silently would be worse than not binding it.
+ * One `KeyboardEvent` as vici's lossless `InputKey`, every modifier kept, or
+ * null for a key with no name (a bare modifier, a media key) and for one an
+ * IME is composing with.
  */
-export function keyOf(event) {
+export function inputKeyOf(event) {
   // A key the IME is composing with belongs to the composition, not to vici.
   // Chrome reports it as `Process` with keyCode 229; some platforms send the
   // real key with `isComposing` set. The composed text arrives at
   // `compositionend` instead. Before the view was editable no IME engaged on
   // it, so this never fired; see `EDITABLE`.
   if (event.isComposing || event.keyCode === 229) return null;
-  const named = NAMED[event.key];
-  // Shift is spelled out for `<Tab>` alone, because `<S-Tab>` is the only
-  // shifted named key anything binds. Spelling it for the rest would hand
-  // vici `<S-CR>` and `<S-Left>`, which it has no names for, in place of the
-  // unshifted keys it does -- a silent loss of every shifted arrow.
-  if (named === "<Tab>" && event.shiftKey && !event.ctrlKey) return "<S-Tab>";
-  if (named) return event.ctrlKey ? `<C-${named.slice(1, -1)}>` : named;
-  if ([...event.key].length !== 1) return null;
-  if (event.ctrlKey) return `<C-${event.key.toLowerCase()}>`;
-  return event.key === "<" ? "<lt>" : event.key;
+  const key = Object.hasOwn(NAMED, event.key)
+    ? NAMED[event.key]
+    : /^F([1-9]|1[0-9]|2[0-4])$/.test(event.key) || [...event.key].length === 1
+      ? event.key
+      : null;
+  if (key === null) return null;
+  return {
+    key,
+    ctrl: Boolean(event.ctrlKey),
+    alt: Boolean(event.altKey),
+    shift: Boolean(event.shiftKey),
+    meta: Boolean(event.metaKey),
+  };
+}
+
+/**
+ * One `KeyboardEvent` as vi spells it, or null for a key vi has no name for.
+ * This is vici's `viKey` over `inputKeyOf`, so its rules are vici's: Ctrl is
+ * the only modifier read, and Shift only as `<S-Tab>`. Alt is left alone
+ * because a browser gives us the composed character for it and vici's `<M-x>`
+ * expects the base one; getting that wrong silently would be worse than not
+ * binding it.
+ */
+export function keyOf(event) {
+  const input = inputKeyOf(event);
+  return input === null ? null : viKey(input);
 }
 
 /** Whether `key` is Escape, under either of its spellings: Ctrl-[ is the same key to vi. */

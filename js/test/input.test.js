@@ -6,7 +6,9 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
-import { Editor, PAST_END } from '../src/index.js';
+import { readFileSync } from 'node:fs';
+
+import { Editor, PAST_END, inputKey, key, viKey } from '../src/index.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
 
@@ -14,12 +16,12 @@ import { Editor, PAST_END } from '../src/index.js';
 const typist = {
   /**
    * @param {Surface} surface
-   * @param {string} key
+   * @param {import('../src/input-key.js').InputKey} input
    */
-  handleKey(surface, key) {
-    if (key === '<C-z>') return typist.step(surface, surface.undo());
-    if (key === '<C-y>') return typist.step(surface, surface.redo());
-    if ([...key].length !== 1) return [{ type: 'bell' }];
+  handleInput(surface, { key, ctrl, alt, meta }) {
+    if (ctrl && key === 'z') return typist.step(surface, surface.undo());
+    if (ctrl && key === 'y') return typist.step(surface, surface.redo());
+    if (ctrl || alt || meta || [...key].length !== 1) return [{ type: 'bell' }];
     const at = surface.cursor;
     surface.beginGroup(at);
     const edit = surface.replace(at, at, key);
@@ -57,11 +59,11 @@ test('a non-vi input types, undoes and redoes through the surface', () => {
   editor.applyEdits([{ from: 1, to: 1, text: 'b' }], { cursorAfter: 0 });
   assert.deepEqual([editor.text(), editor.cursor], ['ab', 2]);
 
-  const typed = edits(editor.handleKey('x'));
+  const typed = edits(editor.handleInput(inputKey('x')));
   assert.deepEqual([editor.text(), editor.cursor], ['abx', 3]);
   assert.deepEqual([editor.doc.undoDepth, editor.doc.redoDepth], [2, 0]);
 
-  const undone = edits(editor.handleKey('<C-z>'));
+  const undone = edits(editor.handleInput(inputKey('z', { ctrl: true })));
   assert.deepEqual([editor.text(), editor.cursor], ['ab', 2]);
   assert.equal(undone.length, 1);
   assert.deepEqual(
@@ -70,12 +72,46 @@ test('a non-vi input types, undoes and redoes through the surface', () => {
     'undo reports the inverse of the typed edit',
   );
 
-  const redone = edits(editor.handleKey('<C-y>'));
+  const redone = edits(editor.handleInput(inputKey('y', { ctrl: true })));
   assert.deepEqual([editor.text(), editor.cursor], ['abx', 3]);
   assert.deepEqual(redone, typed, 'redo reports the edit typing did');
 
-  editor.handleKey('<C-z>');
-  editor.handleKey('<C-z>');
+  editor.handleInput(inputKey('z', { ctrl: true }));
+  editor.handleInput(inputKey('z', { ctrl: true }));
   assert.equal(editor.text(), 'a', 'the host edit undoes as its own step');
   assert.deepEqual([editor.doc.undoDepth, editor.doc.redoDepth], [0, 2]);
+});
+
+/** The rows of the projection table both runtimes check. */
+function projections() {
+  const table = readFileSync(new URL('../../crates/vici/tests/fixtures/input-keys.txt', import.meta.url), 'utf8');
+  return table
+    .split('\n')
+    .filter((line) => line.trim() !== '' && !line.startsWith('#'))
+    .map((line) => {
+      const [name, mods, spelling, core] = line.trim().split(/\s+/);
+      const flags = { ctrl: mods.includes('C'), alt: mods.includes('A'), shift: mods.includes('S'), meta: mods.includes('M') };
+      return { line, input: inputKey(name, flags), spelling: spelling === '-' ? null : spelling, core: core === '-' ? null : core };
+    });
+}
+
+test("viKey spells each reported key as vi's hosts always have, and the core folds that spelling", () => {
+  const rows = projections();
+  assert.ok(rows.length >= 30, `the table has ${rows.length} rows`);
+  for (const { line, input, spelling, core } of rows) {
+    assert.equal(viKey(input), spelling, line);
+    if (spelling !== null) assert.equal(key(spelling), core, line);
+  }
+});
+
+test('vi reads a reported key through its projection, and ignores one it has no name for', () => {
+  const editor = new Editor('ab');
+  editor.handleInput(inputKey('End', { shift: true }));
+  assert.equal(editor.cursor, 1, 'Shift+End moves as End does');
+  editor.handleInput(inputKey('i', { ctrl: true, shift: true }));
+  assert.equal(editor.cursor, 1, 'Ctrl+Shift+I is Tab, which normal mode leaves alone');
+  editor.handleInput(inputKey('A', { shift: true }));
+  editor.handleInput(inputKey('i', { ctrl: true }));
+  assert.equal(editor.text(), 'ab\t', 'Ctrl+I types a tab in insert mode');
+  assert.deepEqual(editor.handleInput(inputKey('F5')), [], 'a function key does nothing');
 });

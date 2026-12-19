@@ -243,6 +243,93 @@ for (const [label, modifiers] of [["Alt", 1 | 8], ["Meta", 4 | 8]]) {
   });
 }
 
+// Modifier bits for Input.dispatchKeyEvent.
+const ALT = 1, CTRL = 2, SHIFT = 8;
+
+test("an interpreter receives every modifier, while vi's hooks see the keys spelled as before", async () => {
+  await page(`(() => {
+    const { host, vici } = window.modules;
+    // A second interpreter, fed what the browser reported, next to vi.
+    window.received = [];
+    const recorder = {
+      handleInput(surface, key) {
+        received.push(key);
+        return [];
+      },
+      status: () => ({ name: "recording" }),
+      bound: () => vici.PAST_END,
+    };
+    window.plain = vici.Editor.withInput("", recorder);
+    editor.view.addEventListener("keydown", (event) => {
+      const input = host.inputKeyOf(event);
+      if (input !== null) plain.handleInput(input);
+    }, { capture: true });
+    // vi's side: an extension hook sees each key before the core, and
+    // swallows it so nothing else changes.
+    window.hooked = [];
+    editor.addHook({ onKey(key) { hooked.push(key); return true; } });
+    editor.focus();
+  })()`);
+  await key("ArrowLeft", "ArrowLeft", 37);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await key("Z", "KeyZ", 90, undefined, CTRL | SHIFT);
+  await key("R", "KeyR", 82, undefined, CTRL | SHIFT);
+  await key("i", "KeyI", 73, undefined, CTRL);
+  await key("Tab", "Tab", 9);
+  await key("Tab", "Tab", 9, undefined, SHIFT);
+  await key("<", "Comma", 188, "<", SHIFT);
+  await key("F5", "F5", 116);
+
+  const up = { ctrl: false, alt: false, shift: false, meta: false };
+  assert.deepEqual(await page("received"), [
+    { key: "Left", ...up },
+    { key: "Left", ...up, shift: true },
+    { key: "z", ...up, ctrl: true },
+    { key: "Z", ...up, ctrl: true, shift: true },
+    { key: "R", ...up, ctrl: true, shift: true },
+    { key: "i", ...up, ctrl: true },
+    { key: "Tab", ...up },
+    { key: "Tab", ...up, shift: true },
+    { key: "<", ...up, shift: true },
+    { key: "F5", ...up },
+  ]);
+  assert.deepEqual(await page("hooked"), [
+    "<Left>", "<Left>", "<C-z>", "<C-z>", "<C-r>", "<C-i>", "<Tab>", "<S-Tab>", "<lt>",
+  ]);
+  await assertState("editor", "normal", initial);
+});
+
+test("Ctrl+I is not Tab to completion: it neither accepts an item nor opens the popup", async () => {
+  await page(`(() => {
+    const { attachCompletion } = window.modules.completion;
+    mount({ text: "" });
+    const items = [{ label: "status", kind: 5 }, { label: "count", kind: 14 }];
+    window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => items });
+    editor.focus();
+  })()`);
+  await key("i", "KeyI", 73, "i");
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<C-n>")');
+  assert.equal(await page("comp.selectedIndex"), 0);
+  // Tab would accept "status" here. vi reads Ctrl+I as Tab and types one.
+  await key("i", "KeyI", 73, undefined, CTRL);
+  await assertState("editor", "insert", "s\t");
+
+  await key("c", "KeyC", 67, "c");
+  await page('editor.handle("<C-e>")');
+  // The control: Tab after a word opens the popup.
+  await key("Tab", "Tab", 9);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<C-e>")');
+  assert.equal(await page("comp.isOpen"), false);
+  await key("i", "KeyI", 73, undefined, CTRL);
+  await delay(100);
+  assert.equal(await page("comp.isOpen"), false);
+  await assertState("editor", "insert", "s\tc\t");
+});
+
 test("Backspace on the command line deletes a whole character outside the BMP", async () => {
   await page("editor.focus()");
   await key(":", "Semicolon", 186, ":", 8);

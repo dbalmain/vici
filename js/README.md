@@ -187,11 +187,17 @@ marks, the jump list and undo in step; `jumpTo` and `applyEdits` are the ways
 in.
 
 `new Editor(text)` is vi. `Editor.withInput(text, input)` takes another
-interpreter: an object with `handleKey(surface, key)`, `status()` and `bound()`,
-and optional hooks the host operations call (`src/input.js` lists them). It gets
-the same `applyEdits`, `setText` and `jumpTo`; vi's own queries (`mode`,
-`selection()`, `register`, …) throw on it. Rust's `Input` trait is the same
-contract.
+interpreter: an object with `handleInput(surface, key)`, `status()` and
+`bound()`, and optional hooks the host operations call (`src/input.js` lists
+them). It gets the same `applyEdits`, `setText` and `jumpTo`; vi's own queries
+(`mode`, `selection()`, `register`, …) throw on it. Rust's `Input` trait is the
+same contract.
+
+`editor.handleInput(inputKey("Left", { shift: true }))` feeds a key as the host
+reported it, every modifier kept, to whichever interpreter drives the editor.
+vi reads it through `viKey`, which spells it as `handleKey` expects: Shift+Left
+is `<Left>`, Ctrl+Shift+Z is `<C-z>`, and `<C-i>` stays `<C-i>` until the core
+folds it into `<Tab>`.
 
 ### Edits from outside
 

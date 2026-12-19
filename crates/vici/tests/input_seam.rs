@@ -5,7 +5,8 @@
 //! a host would have to mirror.
 
 use vici::{ApplyOptions, Bound};
-use vici::{Edit, Editor, Effect, Input, Key, KeyCode, Mods, Status, Surface, TextEdit};
+use vici::{Edit, Editor, Effect, Input, InputKey, KeyCode, Mods, Status, Surface, TextEdit};
+use vici::{key, vi_key};
 
 /// Types characters, each as an undo step of its own.
 #[derive(Debug, Default)]
@@ -24,7 +25,7 @@ impl Typist {
 }
 
 impl Input for Typist {
-    fn handle_key(&mut self, surface: &mut Surface, key: Key) -> Vec<Effect> {
+    fn handle_input(&mut self, surface: &mut Surface, key: InputKey) -> Vec<Effect> {
         match (key.code, key.mods) {
             (KeyCode::Char('z'), Mods::CTRL) => {
                 let step = surface.undo();
@@ -85,7 +86,7 @@ fn a_non_vi_input_types_undoes_and_redoes_through_the_surface() {
         ("ab".into(), 2)
     );
 
-    let typed = edits(&editor.handle_key(Key::code(KeyCode::Char('x'))));
+    let typed = edits(&editor.handle_input(InputKey::new(KeyCode::Char('x'), Mods::NONE)));
     assert_eq!(
         (editor.buffer().to_string(), editor.cursor()),
         ("abx".into(), 3)
@@ -93,8 +94,8 @@ fn a_non_vi_input_types_undoes_and_redoes_through_the_surface() {
     let history = editor.surface().document().history();
     assert_eq!((history.undo_depth(), history.redo_depth()), (2, 0));
 
-    let ctrl = |ch| Key::new(KeyCode::Char(ch), Mods::CTRL);
-    let undone = edits(&editor.handle_key(ctrl('z')));
+    let ctrl = |ch| InputKey::new(KeyCode::Char(ch), Mods::CTRL);
+    let undone = edits(&editor.handle_input(ctrl('z')));
     assert_eq!(
         (editor.buffer().to_string(), editor.cursor()),
         ("ab".into(), 2)
@@ -110,15 +111,15 @@ fn a_non_vi_input_types_undoes_and_redoes_through_the_surface() {
         "undo reports the inverse of the typed edit"
     );
 
-    let redone = edits(&editor.handle_key(ctrl('y')));
+    let redone = edits(&editor.handle_input(ctrl('y')));
     assert_eq!(
         (editor.buffer().to_string(), editor.cursor()),
         ("abx".into(), 3)
     );
     assert_eq!(redone, typed, "redo reports the edit typing did");
 
-    editor.handle_key(ctrl('z'));
-    editor.handle_key(ctrl('z'));
+    editor.handle_input(ctrl('z'));
+    editor.handle_input(ctrl('z'));
     assert_eq!(
         editor.buffer().to_string(),
         "a",
@@ -126,4 +127,83 @@ fn a_non_vi_input_types_undoes_and_redoes_through_the_surface() {
     );
     let history = editor.surface().document().history();
     assert_eq!((history.undo_depth(), history.redo_depth()), (0, 2));
+}
+
+/// The table both runtimes hold `vi_key` and `viKey` to.
+const PROJECTIONS: &str = include_str!("fixtures/input-keys.txt");
+
+fn reported(name: &str, mods: &str) -> InputKey {
+    let code = match name {
+        "Esc" => KeyCode::Esc,
+        "Enter" => KeyCode::Enter,
+        "Tab" => KeyCode::Tab,
+        "Backspace" => KeyCode::Backspace,
+        "Delete" => KeyCode::Delete,
+        "Insert" => KeyCode::Insert,
+        "Left" => KeyCode::Left,
+        "Right" => KeyCode::Right,
+        "Up" => KeyCode::Up,
+        "Down" => KeyCode::Down,
+        "Home" => KeyCode::Home,
+        "End" => KeyCode::End,
+        "PageUp" => KeyCode::PageUp,
+        "PageDown" => KeyCode::PageDown,
+        f if f.len() > 1 && f.starts_with('F') => KeyCode::F(f[1..].parse().unwrap()),
+        ch => {
+            let mut chars = ch.chars();
+            let (Some(only), None) = (chars.next(), chars.next()) else {
+                panic!("not a key name or a character: {name}");
+            };
+            KeyCode::Char(only)
+        }
+    };
+    let flags = [
+        ('C', Mods::CTRL),
+        ('A', Mods::ALT),
+        ('S', Mods::SHIFT),
+        ('M', Mods::META),
+    ];
+    let mods = flags
+        .into_iter()
+        .filter(|(letter, _)| mods.contains(*letter))
+        .fold(Mods::NONE, |all, (_, flag)| all | flag);
+    InputKey::new(code, mods)
+}
+
+#[test]
+fn vi_reads_each_reported_key_as_the_table_says() {
+    let mut rows = 0;
+    for line in PROJECTIONS.lines() {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let [name, mods, spelling, core] = line.split_whitespace().collect::<Vec<_>>()[..] else {
+            panic!("a row has four columns: {line}");
+        };
+        let projected = vi_key(reported(name, mods));
+        let expected = (core != "-").then(|| key(core).unwrap());
+        assert_eq!(projected, expected, "{line}");
+        // The browser spelling parses to the same key: the fold at core entry.
+        if spelling != "-" {
+            assert_eq!(key(spelling).ok(), expected, "{line}");
+        }
+        rows += 1;
+    }
+    assert!(rows >= 30, "the table has {rows} rows");
+}
+
+#[test]
+fn vi_reads_a_reported_key_through_its_projection() {
+    let mut editor = Editor::from_text("ab");
+    editor.handle_input(InputKey::new(KeyCode::End, Mods::SHIFT));
+    assert_eq!(editor.cursor(), 1, "Shift+End moves as End does");
+    editor.handle_input(InputKey::new(KeyCode::Char('A'), Mods::SHIFT));
+    editor.handle_input(InputKey::new(KeyCode::Char('i'), Mods::CTRL));
+    assert_eq!(editor.buffer().to_string(), "ab\t", "Ctrl+I types a tab");
+    assert!(
+        editor
+            .handle_input(InputKey::new(KeyCode::F(5), Mods::NONE))
+            .is_empty(),
+        "a function key does nothing"
+    );
 }

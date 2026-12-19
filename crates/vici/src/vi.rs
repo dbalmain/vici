@@ -26,6 +26,7 @@ use crate::edit::{Edit, Point};
 use crate::editor::Effect;
 use crate::history::Step;
 use crate::input::{HostEdit, Input, Status};
+use crate::input_key::{InputKey, vi_key};
 use crate::key::Key;
 use crate::keymap::Keymap;
 use crate::motion::{self, Bound, Find, STICKY_END, Span};
@@ -150,6 +151,12 @@ impl Vi {
         }
     }
 
+    /// Feed one key in vi's spelling. Hosts that read keys losslessly go
+    /// through [`Input::handle_input`], which projects them with [`vi_key`].
+    pub fn handle_key(&mut self, surface: &mut Surface, key: Key) -> Vec<Effect> {
+        Cx { vi: self, surface }.handle_key(key)
+    }
+
     // -- queries ---------------------------------------------------------
 
     #[must_use]
@@ -242,8 +249,9 @@ impl Vi {
 }
 
 impl Input for Vi {
-    fn handle_key(&mut self, surface: &mut Surface, key: Key) -> Vec<Effect> {
-        Cx { vi: self, surface }.handle_key(key)
+    /// A key vi has no name for does nothing; see [`vi_key`].
+    fn handle_input(&mut self, surface: &mut Surface, key: InputKey) -> Vec<Effect> {
+        vi_key(key).map_or_else(Vec::new, |key| self.handle_key(surface, key))
     }
 
     fn status(&self) -> Status {

@@ -9,7 +9,7 @@
 
 use crate::edit::Edit;
 use crate::editor::Effect;
-use crate::key::Key;
+use crate::input_key::InputKey;
 use crate::motion::Bound;
 use crate::surface::{EditBatch, Surface};
 
@@ -47,11 +47,11 @@ pub struct HostEdit<'a> {
 /// An input interpreter: what keys mean, and what its state does when a host
 /// changes the surface underneath it.
 ///
-/// Every hook but [`Self::handle_key`], [`Self::status`] and [`Self::bound`]
+/// Every hook but [`Self::handle_input`], [`Self::status`] and [`Self::bound`]
 /// does nothing by default.
 pub trait Input {
-    /// Feed one key.
-    fn handle_key(&mut self, surface: &mut Surface, key: Key) -> Vec<Effect>;
+    /// Feed one key, as the host reported it.
+    fn handle_input(&mut self, surface: &mut Surface, key: InputKey) -> Vec<Effect>;
 
     /// What a host shows of the interpreter's state.
     fn status(&self) -> Status;

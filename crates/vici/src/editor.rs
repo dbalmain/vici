@@ -15,6 +15,7 @@ use crate::document::Document;
 use crate::edit::{Edit, EditError, Point, TextEdit};
 use crate::host::{Indent, Viewport};
 use crate::input::{HostEdit, Input, Status};
+use crate::input_key::InputKey;
 use crate::key::{Key, ParseError, keys};
 use crate::keymap::Keymap;
 use crate::motion;
@@ -117,6 +118,19 @@ impl Editor {
     #[must_use]
     pub fn last_change(&self) -> &[Key] {
         self.input.last_change()
+    }
+
+    /// Feed one key in vi's spelling.
+    pub fn handle_key(&mut self, key: Key) -> Vec<Effect> {
+        self.input.handle_key(&mut self.surface, key)
+    }
+
+    /// Feed several keys.
+    pub fn handle_keys(&mut self, sequence: &[Key]) -> Vec<Effect> {
+        sequence
+            .iter()
+            .flat_map(|key| self.handle_key(*key))
+            .collect()
     }
 
     /// Feed a key sequence written in vi notation.
@@ -228,17 +242,10 @@ impl<I: Input> Editor<I> {
 
     // -- input -----------------------------------------------------------
 
-    /// Feed one key.
-    pub fn handle_key(&mut self, key: Key) -> Vec<Effect> {
-        self.input.handle_key(&mut self.surface, key)
-    }
-
-    /// Feed several keys.
-    pub fn handle_keys(&mut self, sequence: &[Key]) -> Vec<Effect> {
-        sequence
-            .iter()
-            .flat_map(|key| self.handle_key(*key))
-            .collect()
+    /// Feed one key as the host reported it, Shift and all. vi reads it
+    /// through [`crate::vi_key`].
+    pub fn handle_input(&mut self, key: InputKey) -> Vec<Effect> {
+        self.input.handle_input(&mut self.surface, key)
     }
 
     // -- host operations -------------------------------------------------

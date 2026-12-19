@@ -273,12 +273,22 @@ export class Editor {
   // -- input -----------------------------------------------------------
 
   /**
-   * Feed one key.
+   * Feed one key as the host reported it, Shift and all. vi reads it through
+   * `viKey`.
+   * @param {import('./input-key.js').InputKey} input
+   * @returns {Effect[]}
+   */
+  handleInput(input) {
+    return this.input.handleInput(this.surface, input);
+  }
+
+  /**
+   * Feed one key in vi's spelling.
    * @param {Key} key
    * @returns {Effect[]}
    */
   handleKey(key) {
-    return this.input.handleKey(this.surface, key);
+    return this.vi.handleKey(this.surface, key);
   }
 
   /**

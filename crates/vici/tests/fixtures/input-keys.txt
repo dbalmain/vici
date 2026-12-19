@@ -1,0 +1,48 @@
+# How vi reads a key a host reported losslessly (`vi_key`, `viKey`), checked
+# by both runtimes.
+#
+# Columns: the reported key (a character, or one of Esc Enter Tab Backspace
+# Delete Insert Left Right Up Down Home End PageUp PageDown F1-F24); its
+# modifiers as C (Ctrl), A (Alt), S (Shift), M (Meta), or - for none; the
+# spelling vi's hosts see before the core, which browser filters, extension
+# hooks and completion are keyed on; and the key the core reads after folding
+# `<C-i>` into Tab and `<C-[>` into Esc. `-` in the last two is "no vi key".
+
+a         -    a          a
+A         S    A          A
+é         -    é          é
+<         S    <lt>       <lt>
+x         A    x          x
+x         M    x          x
+x         AS   x          x
+r         C    <C-r>      <C-r>
+R         CS   <C-r>      <C-r>
+z         C    <C-z>      <C-z>
+Z         CS   <C-z>      <C-z>
+i         C    <C-i>      <Tab>
+I         CS   <C-i>      <Tab>
+[         C    <C-[>      <Esc>
+Tab       -    <Tab>      <Tab>
+Tab       S    <S-Tab>    <S-Tab>
+Tab       C    <C-Tab>    <C-Tab>
+Tab       CS   <C-Tab>    <C-Tab>
+Esc       -    <Esc>      <Esc>
+Enter     -    <CR>       <CR>
+Enter     S    <CR>       <CR>
+Backspace -    <BS>       <BS>
+Backspace C    <C-BS>     <C-BS>
+Delete    -    <Del>      <Del>
+Insert    -    <Insert>   <Insert>
+Left      -    <Left>     <Left>
+Left      S    <Left>     <Left>
+Left      C    <C-Left>   <C-Left>
+Left      CS   <C-Left>   <C-Left>
+Right     S    <Right>    <Right>
+Up        -    <Up>       <Up>
+Down      S    <Down>     <Down>
+Home      S    <Home>     <Home>
+End       -    <End>      <End>
+PageUp    -    <PageUp>   <PageUp>
+PageDown  M    <PageDown> <PageDown>
+F1        -    -          -
+F13       C    -          -
