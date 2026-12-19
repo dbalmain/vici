@@ -1,0 +1,188 @@
+{
+ "language": "hcl",
+ "source_file": "corpus/src/hcl/heredocs.tf",
+ "source": "loc\n  plain = <<EOT\nline one\n  indented ${var.region}\nEOT\n\n  stripped = <<-POLICY\n    {\n      \"Version\": \"2012-10-17\",\n      \"Statement\": [{ \"Effect\": \"Allow\", \"Action\": \"s3:*\" }]\n    }\n  POLICY\n\n  directive = <<EOF2\n%{ if var.enable_logging }\nlogging = on\n%{ endif }\nEOF2\n\n  json = jsonencode({\n    name = \"acme\"\n    tags = [\"a\", \"b\"]\n  })\n}\n",
+ "base_source": "locals {\n  plain = <<EOT\nline one\n  indented ${var.region}\nEOT\n\n  stripped = <<-POLICY\n    {\n      \"Version\": \"2012-10-17\",\n      \"Statement\": [{ \"Effect\": \"Allow\", \"Action\": \"s3:*\" }]\n    }\n  POLICY\n\n  directive = <<EOF2\n%{ if var.enable_logging }\nlogging = on\n%{ endif }\nEOF2\n\n  json = jsonencode({\n    name = \"acme\"\n    tags = [\"a\", \"b\"]\n  })\n}\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 3, "old_end": 8, "new_end": 3, "removed": "als {", "inserted": ""},
+ "problems": {"error": 2, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "en_AU.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-hcl==1.2.0",
+ "seed": 0,
+ "root":
+ {"type": "config_file", "start": 0, "end": 343, "children": [
+  {"type": "body", "start": 0, "end": 340, "children": [
+   {"type": "attribute", "start": 0, "end": 57, "children": [
+    {"type": "identifier", "start": 0, "end": 3, "text": "loc"},
+    {"type": "ERROR", "start": 6, "end": 11, "children": [
+     {"type": "identifier", "start": 6, "end": 11, "text": "plain"}
+    ]},
+    {"type": "=", "start": 12, "end": 13, "text": "="},
+    {"type": "expression", "start": 14, "end": 57, "children": [
+     {"type": "template_expr", "start": 14, "end": 57, "children": [
+      {"type": "heredoc_template", "start": 14, "end": 57, "children": [
+       {"type": "heredoc_start", "start": 14, "end": 16, "children": [
+        {"type": "<<", "start": 14, "end": 16, "text": "<<"}
+       ]},
+       {"type": "heredoc_identifier", "start": 16, "end": 19, "text": "EOT"},
+       {"type": "template_literal", "start": 20, "end": 39, "text": "line one\n  indented"},
+       {"type": "template_interpolation", "start": 40, "end": 53, "children": [
+        {"type": "template_interpolation_start", "start": 40, "end": 42, "text": "${"},
+        {"type": "expression", "start": 42, "end": 52, "children": [
+         {"type": "variable_expr", "start": 42, "end": 45, "children": [
+          {"type": "identifier", "start": 42, "end": 45, "text": "var"}
+         ]},
+         {"type": "get_attr", "start": 45, "end": 52, "children": [
+          {"type": ".", "start": 45, "end": 46, "text": "."},
+          {"type": "identifier", "start": 46, "end": 52, "text": "region"}
+         ]}
+        ]},
+        {"type": "template_interpolation_end", "start": 52, "end": 53, "text": "}"}
+       ]},
+       {"type": "heredoc_identifier", "start": 54, "end": 57, "text": "EOT"}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "attribute", "start": 61, "end": 194, "children": [
+    {"type": "identifier", "start": 61, "end": 69, "text": "stripped"},
+    {"type": "=", "start": 70, "end": 71, "text": "="},
+    {"type": "expression", "start": 72, "end": 194, "children": [
+     {"type": "template_expr", "start": 72, "end": 194, "children": [
+      {"type": "heredoc_template", "start": 72, "end": 194, "children": [
+       {"type": "heredoc_start", "start": 72, "end": 75, "children": [
+        {"type": "<<-", "start": 72, "end": 75, "text": "<<-"}
+       ]},
+       {"type": "heredoc_identifier", "start": 75, "end": 81, "text": "POLICY"},
+       {"type": "template_literal", "start": 86, "end": 185, "text": "{\n      \"Version\": \"2012-10-17\",\n      \"Statement\": [{ \"Effect\": \"Allow\", \"Action\": \"s3:*\" }]\n    }"},
+       {"type": "heredoc_identifier", "start": 188, "end": 194, "text": "POLICY"}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "attribute", "start": 198, "end": 272, "children": [
+    {"type": "identifier", "start": 198, "end": 207, "text": "directive"},
+    {"type": "=", "start": 208, "end": 209, "text": "="},
+    {"type": "expression", "start": 210, "end": 272, "children": [
+     {"type": "template_expr", "start": 210, "end": 272, "children": [
+      {"type": "heredoc_template", "start": 210, "end": 272, "children": [
+       {"type": "heredoc_start", "start": 210, "end": 212, "children": [
+        {"type": "<<", "start": 210, "end": 212, "text": "<<"}
+       ]},
+       {"type": "heredoc_identifier", "start": 212, "end": 216, "text": "EOF2"},
+       {"type": "template_directive", "start": 217, "end": 267, "children": [
+        {"type": "template_if", "start": 217, "end": 267, "children": [
+         {"type": "template_if_intro", "start": 217, "end": 243, "children": [
+          {"type": "template_directive_start", "start": 217, "end": 219, "text": "%{"},
+          {"type": "if", "start": 220, "end": 222, "text": "if"},
+          {"type": "expression", "start": 223, "end": 241, "children": [
+           {"type": "variable_expr", "start": 223, "end": 226, "children": [
+            {"type": "identifier", "start": 223, "end": 226, "text": "var"}
+           ]},
+           {"type": "get_attr", "start": 226, "end": 241, "children": [
+            {"type": ".", "start": 226, "end": 227, "text": "."},
+            {"type": "identifier", "start": 227, "end": 241, "text": "enable_logging"}
+           ]}
+          ]},
+          {"type": "template_directive_end", "start": 242, "end": 243, "text": "}"}
+         ]},
+         {"type": "template_literal", "start": 244, "end": 256, "text": "logging = on"},
+         {"type": "template_if_end", "start": 257, "end": 267, "children": [
+          {"type": "template_directive_start", "start": 257, "end": 259, "text": "%{"},
+          {"type": "endif", "start": 260, "end": 265, "text": "endif"},
+          {"type": "template_directive_end", "start": 266, "end": 267, "text": "}"}
+         ]}
+        ]}
+       ]},
+       {"type": "heredoc_identifier", "start": 268, "end": 272, "text": "EOF2"}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "attribute", "start": 276, "end": 340, "children": [
+    {"type": "identifier", "start": 276, "end": 280, "text": "json"},
+    {"type": "=", "start": 281, "end": 282, "text": "="},
+    {"type": "expression", "start": 283, "end": 340, "children": [
+     {"type": "function_call", "start": 283, "end": 340, "children": [
+      {"type": "identifier", "start": 283, "end": 293, "text": "jsonencode"},
+      {"type": "(", "start": 293, "end": 294, "text": "("},
+      {"type": "function_arguments", "start": 294, "end": 339, "children": [
+       {"type": "expression", "start": 294, "end": 339, "children": [
+        {"type": "collection_value", "start": 294, "end": 339, "children": [
+         {"type": "object", "start": 294, "end": 339, "children": [
+          {"type": "object_start", "start": 294, "end": 295, "children": [
+           {"type": "{", "start": 294, "end": 295, "text": "{"}
+          ]},
+          {"type": "object_elem", "start": 300, "end": 313, "children": [
+           {"type": "expression", "start": 300, "end": 304, "field": "key", "children": [
+            {"type": "variable_expr", "start": 300, "end": 304, "children": [
+             {"type": "identifier", "start": 300, "end": 304, "text": "name"}
+            ]}
+           ]},
+           {"type": "=", "start": 305, "end": 306, "text": "="},
+           {"type": "expression", "start": 307, "end": 313, "field": "val", "children": [
+            {"type": "literal_value", "start": 307, "end": 313, "children": [
+             {"type": "string_lit", "start": 307, "end": 313, "children": [
+              {"type": "quoted_template_start", "start": 307, "end": 308, "text": "\""},
+              {"type": "template_literal", "start": 308, "end": 312, "text": "acme"},
+              {"type": "quoted_template_end", "start": 312, "end": 313, "text": "\""}
+             ]}
+            ]}
+           ]}
+          ]},
+          {"type": "object_elem", "start": 318, "end": 335, "children": [
+           {"type": "expression", "start": 318, "end": 322, "field": "key", "children": [
+            {"type": "variable_expr", "start": 318, "end": 322, "children": [
+             {"type": "identifier", "start": 318, "end": 322, "text": "tags"}
+            ]}
+           ]},
+           {"type": "=", "start": 323, "end": 324, "text": "="},
+           {"type": "expression", "start": 325, "end": 335, "field": "val", "children": [
+            {"type": "collection_value", "start": 325, "end": 335, "children": [
+             {"type": "tuple", "start": 325, "end": 335, "children": [
+              {"type": "tuple_start", "start": 325, "end": 326, "children": [
+               {"type": "[", "start": 325, "end": 326, "text": "["}
+              ]},
+              {"type": "expression", "start": 326, "end": 329, "children": [
+               {"type": "literal_value", "start": 326, "end": 329, "children": [
+                {"type": "string_lit", "start": 326, "end": 329, "children": [
+                 {"type": "quoted_template_start", "start": 326, "end": 327, "text": "\""},
+                 {"type": "template_literal", "start": 327, "end": 328, "text": "a"},
+                 {"type": "quoted_template_end", "start": 328, "end": 329, "text": "\""}
+                ]}
+               ]}
+              ]},
+              {"type": ",", "start": 329, "end": 330, "text": ","},
+              {"type": "expression", "start": 331, "end": 334, "children": [
+               {"type": "literal_value", "start": 331, "end": 334, "children": [
+                {"type": "string_lit", "start": 331, "end": 334, "children": [
+                 {"type": "quoted_template_start", "start": 331, "end": 332, "text": "\""},
+                 {"type": "template_literal", "start": 332, "end": 333, "text": "b"},
+                 {"type": "quoted_template_end", "start": 333, "end": 334, "text": "\""}
+                ]}
+               ]}
+              ]},
+              {"type": "tuple_end", "start": 334, "end": 335, "children": [
+               {"type": "]", "start": 334, "end": 335, "text": "]"}
+              ]}
+             ]}
+            ]}
+           ]}
+          ]},
+          {"type": "object_end", "start": 338, "end": 339, "children": [
+           {"type": "}", "start": 338, "end": 339, "text": "}"}
+          ]}
+         ]}
+        ]}
+       ]}
+      ]},
+      {"type": ")", "start": 339, "end": 340, "text": ")"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "ERROR", "start": 341, "end": 342, "children": [
+   {"type": "}", "start": 341, "end": 342, "text": "}"}
+  ]}
+ ]}
+}

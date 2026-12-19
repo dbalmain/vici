@@ -1,0 +1,22 @@
+# OCaml. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "ocaml"
+extensions = [".ml"]
+
+# Live PyPI on 2026-11-30: distribution tree-sitter-ocaml 0.26.0 is the latest
+# release (tree-sitter org). Wheels include cp310-abi3 manylinux x86_64, plus
+# an sdist. Imported as tree_sitter_ocaml, which exports three grammars:
+# language_ocaml (implementations, .ml), language_ocaml_interface (.mli) and
+# language_ocaml_type. This manifest is the first: ABI 15 with 555 node kinds.
+# Checked by installing 0.26.0 under tree-sitter 0.26.0. The sdist leaves out
+# the shared grammars/common/scanner.h, which the fetch grafts from the tag.
+grammar = "tree-sitter-ocaml==0.26.0"
+grammar_module = "tree_sitter_ocaml"
+grammar_symbol = "language_ocaml"
+
+# Linguist names the language OCaml, alias `ocaml`, extension .ml, and
+# highlight.js adds `ml`. No other manifest claims either.
+injection_aliases = ["ocaml", "ml"]
+
+highlight_only = true
+highlight_only_reason = "OCaml formatting is deferred until a style and a reference formatter (ocamlformat) are chosen; this manifest is the highlight corpus only"

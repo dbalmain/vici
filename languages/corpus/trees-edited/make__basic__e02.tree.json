@@ -1,0 +1,181 @@
+{
+ "language": "make",
+ "source_file": "corpus/src/make/basic.mk",
+ "source": "# A small C project.\nCC ?= cc\nCFLAGS := -O2 -Wall\nLDLIBS += -lm\n\nSRCS := $(wildcard src/*.c)\nOBJS := $(SRCS:.c=.o)\n\n.PHONY: all clean\n\nall: app\n\napp: $(OBJS)\n\t$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)\n\n%.o: %.c include/app.h\n\t$(CC) $(CFLAGS) -c -o $@ $<\n\nclean\n\trm -f app $(OBJS)\n",
+ "base_source": "# A small C project.\nCC ?= cc\nCFLAGS := -O2 -Wall\nLDLIBS += -lm\n\nSRCS := $(wildcard src/*.c)\nOBJS := $(SRCS:.c=.o)\n\n.PHONY: all clean\n\nall: app\n\napp: $(OBJS)\n\t$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)\n\n%.o: %.c include/app.h\n\t$(CC) $(CFLAGS) -c -o $@ $<\n\nclean:\n\trm -f app $(OBJS)\n",
+ "edit": {"kind": "delete", "label": "delete 1B", "start": 254, "old_end": 255, "new_end": 254, "removed": ":", "inserted": ""},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-make==1.1.1",
+ "seed": 0,
+ "root":
+ {"type": "makefile", "start": 0, "end": 274, "children": [
+  {"type": "comment", "start": 0, "end": 20, "text": "# A small C project."},
+  {"type": "variable_assignment", "start": 21, "end": 30, "children": [
+   {"type": "word", "start": 21, "end": 23, "field": "name", "text": "CC"},
+   {"type": "?=", "start": 24, "end": 26, "field": "operator", "text": "?="},
+   {"type": "text", "start": 27, "end": 29, "field": "value", "text": "cc"}
+  ]},
+  {"type": "variable_assignment", "start": 30, "end": 50, "children": [
+   {"type": "word", "start": 30, "end": 36, "field": "name", "text": "CFLAGS"},
+   {"type": ":=", "start": 37, "end": 39, "field": "operator", "text": ":="},
+   {"type": "text", "start": 40, "end": 49, "field": "value", "text": "-O2 -Wall"}
+  ]},
+  {"type": "variable_assignment", "start": 50, "end": 65, "children": [
+   {"type": "word", "start": 50, "end": 56, "field": "name", "text": "LDLIBS"},
+   {"type": "+=", "start": 57, "end": 59, "field": "operator", "text": "+="},
+   {"type": "text", "start": 60, "end": 63, "field": "value", "text": "-lm"}
+  ]},
+  {"type": "variable_assignment", "start": 65, "end": 93, "children": [
+   {"type": "word", "start": 65, "end": 69, "field": "name", "text": "SRCS"},
+   {"type": ":=", "start": 70, "end": 72, "field": "operator", "text": ":="},
+   {"type": "text", "start": 73, "end": 92, "field": "value", "children": [
+    {"type": "function_call", "start": 73, "end": 92, "children": [
+     {"type": "$", "start": 73, "end": 74, "text": "$"},
+     {"type": "(", "start": 74, "end": 75, "text": "("},
+     {"type": "wildcard", "start": 75, "end": 83, "field": "function", "text": "wildcard"},
+     {"type": "arguments", "start": 84, "end": 91, "children": [
+      {"type": "text", "start": 84, "end": 91, "field": "argument", "text": "src/*.c"}
+     ]},
+     {"type": ")", "start": 91, "end": 92, "text": ")"}
+    ]}
+   ]}
+  ]},
+  {"type": "variable_assignment", "start": 93, "end": 116, "children": [
+   {"type": "word", "start": 93, "end": 97, "field": "name", "text": "OBJS"},
+   {"type": ":=", "start": 98, "end": 100, "field": "operator", "text": ":="},
+   {"type": "text", "start": 101, "end": 114, "field": "value", "children": [
+    {"type": "substitution_reference", "start": 101, "end": 114, "children": [
+     {"type": "$", "start": 101, "end": 102, "text": "$"},
+     {"type": "(", "start": 102, "end": 103, "text": "("},
+     {"type": "word", "start": 103, "end": 107, "field": "text", "text": "SRCS"},
+     {"type": ":", "start": 107, "end": 108, "text": ":"},
+     {"type": "word", "start": 108, "end": 110, "field": "pattern", "text": ".c"},
+     {"type": "=", "start": 110, "end": 111, "text": "="},
+     {"type": "word", "start": 111, "end": 113, "field": "replacement", "text": ".o"},
+     {"type": ")", "start": 113, "end": 114, "text": ")"}
+    ]}
+   ]}
+  ]},
+  {"type": "rule", "start": 116, "end": 135, "children": [
+   {"type": "targets", "start": 116, "end": 122, "children": [
+    {"type": "word", "start": 116, "end": 122, "text": ".PHONY"}
+   ]},
+   {"type": ":", "start": 122, "end": 123, "text": ":"},
+   {"type": "prerequisites", "start": 124, "end": 133, "field": "normal", "children": [
+    {"type": "word", "start": 124, "end": 127, "text": "all"},
+    {"type": "word", "start": 128, "end": 133, "text": "clean"}
+   ]}
+  ]},
+  {"type": "rule", "start": 135, "end": 145, "children": [
+   {"type": "targets", "start": 135, "end": 138, "children": [
+    {"type": "word", "start": 135, "end": 138, "text": "all"}
+   ]},
+   {"type": ":", "start": 138, "end": 139, "text": ":"},
+   {"type": "prerequisites", "start": 140, "end": 143, "field": "normal", "children": [
+    {"type": "word", "start": 140, "end": 143, "text": "app"}
+   ]}
+  ]},
+  {"type": "rule", "start": 145, "end": 196, "children": [
+   {"type": "targets", "start": 145, "end": 148, "children": [
+    {"type": "word", "start": 145, "end": 148, "text": "app"}
+   ]},
+   {"type": ":", "start": 148, "end": 149, "text": ":"},
+   {"type": "prerequisites", "start": 150, "end": 157, "field": "normal", "children": [
+    {"type": "variable_reference", "start": 150, "end": 157, "children": [
+     {"type": "$", "start": 150, "end": 151, "text": "$"},
+     {"type": "(", "start": 151, "end": 152, "text": "("},
+     {"type": "word", "start": 152, "end": 156, "text": "OBJS"},
+     {"type": ")", "start": 156, "end": 157, "text": ")"}
+    ]}
+   ]},
+   {"type": "recipe", "start": 157, "end": 196, "children": [
+    {"type": "\t", "start": 158, "end": 159, "text": "\t"},
+    {"type": "recipe_line", "start": 159, "end": 194, "children": [
+     {"type": "shell_text", "start": 159, "end": 194, "children": [
+      {"type": "variable_reference", "start": 159, "end": 164, "children": [
+       {"type": "$", "start": 159, "end": 160, "text": "$"},
+       {"type": "(", "start": 160, "end": 161, "text": "("},
+       {"type": "word", "start": 161, "end": 163, "text": "CC"},
+       {"type": ")", "start": 163, "end": 164, "text": ")"}
+      ]},
+      {"type": "variable_reference", "start": 165, "end": 175, "children": [
+       {"type": "$", "start": 165, "end": 166, "text": "$"},
+       {"type": "(", "start": 166, "end": 167, "text": "("},
+       {"type": "word", "start": 167, "end": 174, "text": "LDFLAGS"},
+       {"type": ")", "start": 174, "end": 175, "text": ")"}
+      ]},
+      {"type": "automatic_variable", "start": 179, "end": 181, "children": [
+       {"type": "$", "start": 179, "end": 180, "text": "$"},
+       {"type": "@", "start": 180, "end": 181, "text": "@"}
+      ]},
+      {"type": "automatic_variable", "start": 182, "end": 184, "children": [
+       {"type": "$", "start": 182, "end": 183, "text": "$"},
+       {"type": "^", "start": 183, "end": 184, "text": "^"}
+      ]},
+      {"type": "variable_reference", "start": 185, "end": 194, "children": [
+       {"type": "$", "start": 185, "end": 186, "text": "$"},
+       {"type": "(", "start": 186, "end": 187, "text": "("},
+       {"type": "word", "start": 187, "end": 193, "text": "LDLIBS"},
+       {"type": ")", "start": 193, "end": 194, "text": ")"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "rule", "start": 196, "end": 249, "children": [
+   {"type": "targets", "start": 196, "end": 199, "children": [
+    {"type": "word", "start": 196, "end": 199, "text": "%.o"}
+   ]},
+   {"type": ":", "start": 199, "end": 200, "text": ":"},
+   {"type": "prerequisites", "start": 201, "end": 218, "field": "normal", "children": [
+    {"type": "word", "start": 201, "end": 204, "text": "%.c"},
+    {"type": "word", "start": 205, "end": 218, "text": "include/app.h"}
+   ]},
+   {"type": "recipe", "start": 218, "end": 249, "children": [
+    {"type": "\t", "start": 219, "end": 220, "text": "\t"},
+    {"type": "recipe_line", "start": 220, "end": 247, "children": [
+     {"type": "shell_text", "start": 220, "end": 247, "children": [
+      {"type": "variable_reference", "start": 220, "end": 225, "children": [
+       {"type": "$", "start": 220, "end": 221, "text": "$"},
+       {"type": "(", "start": 221, "end": 222, "text": "("},
+       {"type": "word", "start": 222, "end": 224, "text": "CC"},
+       {"type": ")", "start": 224, "end": 225, "text": ")"}
+      ]},
+      {"type": "variable_reference", "start": 226, "end": 235, "children": [
+       {"type": "$", "start": 226, "end": 227, "text": "$"},
+       {"type": "(", "start": 227, "end": 228, "text": "("},
+       {"type": "word", "start": 228, "end": 234, "text": "CFLAGS"},
+       {"type": ")", "start": 234, "end": 235, "text": ")"}
+      ]},
+      {"type": "automatic_variable", "start": 242, "end": 244, "children": [
+       {"type": "$", "start": 242, "end": 243, "text": "$"},
+       {"type": "@", "start": 243, "end": 244, "text": "@"}
+      ]},
+      {"type": "automatic_variable", "start": 245, "end": 247, "children": [
+       {"type": "$", "start": 245, "end": 246, "text": "$"},
+       {"type": "<", "start": 246, "end": 247, "text": "<"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "ERROR", "start": 249, "end": 273, "children": [
+   {"type": "list", "start": 249, "end": 273, "children": [
+    {"type": "concatenation", "start": 249, "end": 258, "children": [
+     {"type": "word", "start": 249, "end": 254, "text": "clean"},
+     {"type": "word", "start": 256, "end": 258, "text": "rm"}
+    ]},
+    {"type": "word", "start": 259, "end": 261, "text": "-f"},
+    {"type": "word", "start": 262, "end": 265, "text": "app"},
+    {"type": "variable_reference", "start": 266, "end": 273, "children": [
+     {"type": "$", "start": 266, "end": 267, "text": "$"},
+     {"type": "(", "start": 267, "end": 268, "text": "("},
+     {"type": "word", "start": 268, "end": 272, "text": "OBJS"},
+     {"type": ")", "start": 272, "end": 273, "text": ")"}
+    ]}
+   ]}
+  ]}
+ ]}
+}

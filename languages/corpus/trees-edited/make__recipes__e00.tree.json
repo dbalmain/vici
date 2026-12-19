@@ -1,0 +1,101 @@
+{
+ "language": "make",
+ "source_file": "corpus/src/make/recipes.mk",
+ "source": "t\t@for f in $(TESTS); do \\\n\t  ./$$f || exit 1; \\\n\tdone\n\t-rm -f *.tmp\n\t+$(MAKE) -C sub\n\techo \"quoted $$HOME\" 'single'\n\nlong: \\\n  dep1 \\\n  dep2\n\t@echo $^\n",
+ "base_source": "test:\n\t@for f in $(TESTS); do \\\n\t  ./$$f || exit 1; \\\n\tdone\n\t-rm -f *.tmp\n\t+$(MAKE) -C sub\n\techo \"quoted $$HOME\" 'single'\n\nlong: \\\n  dep1 \\\n  dep2\n\t@echo $^\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 1, "old_end": 6, "new_end": 1, "removed": "est:\n", "inserted": ""},
+ "problems": {"error": 3, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-make==1.1.1",
+ "seed": 0,
+ "root":
+ {"type": "makefile", "start": 0, "end": 152, "children": [
+  {"type": "rule", "start": 0, "end": 152, "children": [
+   {"type": "targets", "start": 0, "end": 122, "children": [
+    {"type": "word", "start": 0, "end": 1, "text": "t"},
+    {"type": "word", "start": 2, "end": 6, "text": "@for"},
+    {"type": "word", "start": 7, "end": 8, "text": "f"},
+    {"type": "word", "start": 9, "end": 11, "text": "in"},
+    {"type": "variable_reference", "start": 12, "end": 20, "children": [
+     {"type": "$", "start": 12, "end": 13, "text": "$"},
+     {"type": "(", "start": 13, "end": 14, "text": "("},
+     {"type": "word", "start": 14, "end": 19, "text": "TESTS"},
+     {"type": ")", "start": 19, "end": 20, "text": ")"}
+    ]},
+    {"type": "ERROR", "start": 20, "end": 21, "children": [
+     {"type": ";", "start": 20, "end": 21, "text": ";"}
+    ]},
+    {"type": "word", "start": 22, "end": 24, "text": "do"},
+    {"type": "concatenation", "start": 30, "end": 35, "children": [
+     {"type": "word", "start": 30, "end": 32, "text": "./"},
+     {"type": "variable_reference", "start": 32, "end": 35, "children": [
+      {"type": "$$", "start": 32, "end": 34, "text": "$$"},
+      {"type": "word", "start": 34, "end": 35, "text": "f"}
+     ]}
+    ]},
+    {"type": "ERROR", "start": 36, "end": 38, "children": [
+     {"type": "|", "start": 36, "end": 37, "text": "|"},
+     {"type": "|", "start": 37, "end": 38, "text": "|"}
+    ]},
+    {"type": "word", "start": 39, "end": 43, "text": "exit"},
+    {"type": "word", "start": 44, "end": 45, "text": "1"},
+    {"type": "ERROR", "start": 45, "end": 46, "children": [
+     {"type": ";", "start": 45, "end": 46, "text": ";"}
+    ]},
+    {"type": "concatenation", "start": 50, "end": 59, "children": [
+     {"type": "word", "start": 50, "end": 54, "text": "done"},
+     {"type": "word", "start": 56, "end": 59, "text": "-rm"}
+    ]},
+    {"type": "word", "start": 60, "end": 62, "text": "-f"},
+    {"type": "concatenation", "start": 63, "end": 78, "children": [
+     {"type": "word", "start": 63, "end": 68, "text": "*.tmp"},
+     {"type": "word", "start": 70, "end": 71, "text": "+"},
+     {"type": "variable_reference", "start": 71, "end": 78, "children": [
+      {"type": "$", "start": 71, "end": 72, "text": "$"},
+      {"type": "(", "start": 72, "end": 73, "text": "("},
+      {"type": "word", "start": 73, "end": 77, "text": "MAKE"},
+      {"type": ")", "start": 77, "end": 78, "text": ")"}
+     ]}
+    ]},
+    {"type": "word", "start": 79, "end": 81, "text": "-C"},
+    {"type": "concatenation", "start": 82, "end": 91, "children": [
+     {"type": "word", "start": 82, "end": 85, "text": "sub"},
+     {"type": "word", "start": 87, "end": 91, "text": "echo"}
+    ]},
+    {"type": "string", "start": 92, "end": 107, "children": [
+     {"type": "\"", "start": 92, "end": 93, "field": "string", "text": "\""},
+     {"type": "variable_reference", "start": 100, "end": 103, "field": "string", "children": [
+      {"type": "$$", "start": 100, "end": 102, "text": "$$"},
+      {"type": "word", "start": 102, "end": 103, "text": "H"}
+     ]},
+     {"type": "\"", "start": 106, "end": 107, "field": "string", "text": "\""}
+    ]},
+    {"type": "concatenation", "start": 108, "end": 122, "children": [
+     {"type": "string", "start": 108, "end": 116, "children": [
+      {"type": "'", "start": 108, "end": 109, "field": "string", "text": "'"},
+      {"type": "'", "start": 115, "end": 116, "field": "string", "text": "'"}
+     ]},
+     {"type": "word", "start": 118, "end": 122, "text": "long"}
+    ]}
+   ]},
+   {"type": ":", "start": 122, "end": 123, "text": ":"},
+   {"type": "prerequisites", "start": 128, "end": 141, "field": "normal", "children": [
+    {"type": "word", "start": 128, "end": 132, "text": "dep1"},
+    {"type": "word", "start": 137, "end": 141, "text": "dep2"}
+   ]},
+   {"type": "recipe", "start": 141, "end": 152, "children": [
+    {"type": "\t", "start": 142, "end": 143, "text": "\t"},
+    {"type": "recipe_line", "start": 143, "end": 151, "children": [
+     {"type": "@", "start": 143, "end": 144, "text": "@"},
+     {"type": "shell_text", "start": 144, "end": 151, "children": [
+      {"type": "automatic_variable", "start": 149, "end": 151, "children": [
+       {"type": "$", "start": 149, "end": 150, "text": "$"},
+       {"type": "^", "start": 150, "end": 151, "text": "^"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]}
+ ]}
+}

@@ -1,0 +1,21 @@
+# GraphQL. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "graphql"
+extensions = [".graphql", ".gql"]
+
+# Live PyPI on 2026-11-30: distribution tree-sitter-graphql 0.1.0. Imported as
+# tree_sitter_graphql, exporting language(). Checked by installing it under
+# tree-sitter 0.26.0: ABI 15, no external scanner. It has no rule for an
+# escape inside a string (`"a\nb"` is an error, recovered within the string)
+# and requires a body on `extend schema`; it is the only GraphQL grammar on
+# PyPI.
+grammar = "tree-sitter-graphql==0.1.0"
+grammar_module = "tree_sitter_graphql"
+grammar_symbol = "language"
+
+# Linguist names the language GraphQL, alias `graphql`; `gql` is the common
+# fence tag too. No other manifest claims either.
+injection_aliases = ["graphql", "gql"]
+
+highlight_only = true
+highlight_only_reason = "GraphQL formatting is deferred until a style and a reference formatter (prettier's graphql printer) are chosen; this manifest is the highlight corpus only"

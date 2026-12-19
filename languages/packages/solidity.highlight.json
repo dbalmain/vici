@@ -1,0 +1,361 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-solidity"
+  },
+  "scopes": [
+    "comment",
+    "string",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "punctuation",
+    "function",
+    "variable",
+    "parameter",
+    "property",
+    "type",
+    "namespace"
+  ],
+  "keyword": [
+    "pragma",
+    "solidity",
+    "import",
+    "from",
+    "as",
+    "using",
+    "for",
+    "global",
+    "contract",
+    "abstract",
+    "interface",
+    "library",
+    "is",
+    "struct",
+    "enum",
+    "event",
+    "error",
+    "modifier",
+    "function",
+    "constructor",
+    "fallback",
+    "receive",
+    "returns",
+    "return",
+    "if",
+    "else",
+    "while",
+    "do",
+    "break",
+    "continue",
+    "try",
+    "catch",
+    "emit",
+    "revert",
+    "new",
+    "delete",
+    "assembly",
+    "unchecked",
+    "let",
+    "mapping",
+    "type",
+    "public",
+    "private",
+    "internal",
+    "external",
+    "pure",
+    "view",
+    "payable",
+    "constant",
+    "immutable",
+    "virtual",
+    "override",
+    "indexed",
+    "anonymous",
+    "memory",
+    "storage",
+    "calldata"
+  ],
+  "operator": [
+    "=",
+    "+",
+    "-",
+    "*",
+    "/",
+    "%",
+    "**",
+    "++",
+    "--",
+    "+=",
+    "-=",
+    "*=",
+    "/=",
+    "%=",
+    "|=",
+    "&=",
+    "^=",
+    "<<=",
+    ">>=",
+    "==",
+    "!=",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "&&",
+    "||",
+    "!",
+    "&",
+    "|",
+    "^",
+    "~",
+    "<<",
+    ">>",
+    "?",
+    "=>",
+    ":="
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ";",
+    ",",
+    ".",
+    ":"
+  ],
+  "leaf": {
+    "comment": "comment",
+    "identifier": "variable",
+    "\"": "string",
+    "'": "string",
+    "true": "constant",
+    "false": "constant",
+    "solidity_version": "number",
+    "pragma_value": "string",
+    "yul_decimal_number": "number",
+    "yul_hex_number": "number",
+    "primitive_type": "type"
+  },
+  "background": {
+    "string": "string",
+    "unicode_string_literal": "string",
+    "hex_string_literal": "string",
+    "number_literal": "number"
+  },
+  "context": [
+    {
+      "parent": "primitive_type",
+      "type": "comment",
+      "scope": "comment"
+    },
+    {
+      "parent": "primitive_type",
+      "scope": "type"
+    },
+    {
+      "parent": "number_unit",
+      "scope": "keyword"
+    },
+    {
+      "parent": "payable_conversion_expression",
+      "type": "payable",
+      "scope": "type"
+    },
+    {
+      "parent": "expression",
+      "parent_field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "modifier_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "modifier_invocation",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "ancestor": "emit_statement",
+      "parent": "expression",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "expression",
+      "parent_field": "error",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "event_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "error_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "contract_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "interface_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "library_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "struct_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "user_defined_type_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "using_alias",
+      "parent": "user_defined_type",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "user_defined_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "type_alias",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_body",
+      "type": "enum_value",
+      "scope": "constant"
+    },
+    {
+      "parent": "constant_variable_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "event_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "error_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "member_expression",
+      "field": "property",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "struct_member",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "struct_field_assignment",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "call_struct_argument",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "state_variable_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "import_directive",
+      "field": "alias",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "unicode_string_literal",
+      "type": "unicode",
+      "scope": "keyword"
+    },
+    {
+      "parent": "hex_string_literal",
+      "type": "hex",
+      "scope": "keyword"
+    },
+    {
+      "parent": "yul_evm_builtin",
+      "scope": "function"
+    },
+    {
+      "parent": "catch_clause",
+      "type": "identifier",
+      "scope": "type"
+    }
+  ],
+  "notes": [
+    "Elementary types paint type (`uint256`, `address payable`, `fixed128x18`, legacy `var`), and so do the names of contracts, interfaces, libraries, structs, enums, events, errors and user-defined value types where they are declared, where they stand as a type (`Entry storage e`, `is IA`), and as a reverted error (`revert Unauthorized(…)`). Used as a callee they paint function instead: `emit Transfer(…)`, a struct literal `Entry({…})`, a cast `IERC20(token)` and a base constructor `Ownable(msg.sender)`; a member such as `State.Open` paints variable then property, and an imported name (`import {IERC20}`) paints variable. Only a file-level constant paints constant; a contract-level `constant` state variable paints property like any other. A conversion's `payable(…)` paints type like `address(…)`. Number units (`2 days`, `1 ether`, legacy `szabo`) and data locations (`memory`, `storage`, `calldata`) paint keyword. The number before a unit paints number together with whatever whitespace separates them, a line break included, because the grammar makes the unit a child of the literal and its digits are no node of their own.",
+    "A called name paints function (`require(…)`, `split(v)`, `emit Transfer(…)`), as do function and modifier names and a modifier's use. A member call (`history.push(x)`) paints its member property, like any member: the grammar wraps the callee in an expression node, so no row can tell a call's member from a plain one.",
+    "tree-sitter-solidity 1.2.13 parses `a.f(x) + b.g(y)` with member access binding looser than `+`; the colours are unaffected.",
+    "The grammar has no node for an escape in a string, so `\\n` and `\\t` paint string like the text around them. `unicode` and `hex` before a string paint keyword. A `using {add as +}` entry paints its function name function, and the Yul builtins in inline assembly (`add`, `sstore`) paint function.",
+    "No Solidity formatter is ported: this package highlights only."
+  ]
+}

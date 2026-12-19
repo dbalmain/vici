@@ -1,0 +1,19 @@
+# Nix. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "nix"
+extensions = [".nix"]
+
+# Live PyPI on 2026-11-30: distribution tree-sitter-nix 0.1.0 is the latest
+# release. Imported as tree_sitter_nix, exporting language(): ABI 14 with 108
+# node kinds. Checked by installing 0.1.0 under tree-sitter 0.26.0. The sdist
+# ships src/scanner.c.
+grammar = "tree-sitter-nix==0.1.0"
+grammar_module = "tree_sitter_nix"
+grammar_symbol = "language"
+
+# Linguist names the language Nix, alias `nix` (and `nixos`), extension .nix;
+# highlight.js has `nix` and `nixos`. No other manifest claims these.
+injection_aliases = ["nix", "nixos"]
+
+highlight_only = true
+highlight_only_reason = "Nix formatting is deferred until a style and a reference formatter (nixfmt) are chosen; this manifest is the highlight corpus only"

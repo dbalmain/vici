@@ -1,0 +1,280 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-javascript" },
+  "notes": [
+    "A variable declarator's array or object pattern has field name. An identifier there, or a shorthand property pattern there, is a local even when the declaration sits inside a parameter default and formal_parameters is still an ancestor. Parameter patterns use field left, or no field.",
+    "A rest name's parent is rest_pattern with no field, in function f(...rest), function f([...rest]), and const [...rest] = xs. The row cannot see the grandparent, so a rest inside a default stays parameter. for (const [local] of xs) uses field left, the same as a defaulted parameter pattern, and const [a = b] is an assignment_pattern whose left identifier matches function f(a = b). Those stay parameter too."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "regexp",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "namespace",
+    "error"
+  ],
+  "keyword": [
+    "as",
+    "async",
+    "await",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "debugger",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "export",
+    "extends",
+    "finally",
+    "for",
+    "from",
+    "function",
+    "get",
+    "if",
+    "import",
+    "in",
+    "instanceof",
+    "let",
+    "meta",
+    "new",
+    "of",
+    "return",
+    "set",
+    "static",
+    "switch",
+    "target",
+    "throw",
+    "try",
+    "typeof",
+    "using",
+    "var",
+    "void",
+    "while",
+    "with",
+    "yield"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "!==",
+    "%",
+    "%=",
+    "&",
+    "&&",
+    "&&=",
+    "*",
+    "**",
+    "**=",
+    "*=",
+    "+",
+    "++",
+    "+=",
+    "-",
+    "--",
+    "-=",
+    "...",
+    "/",
+    "/=",
+    "<",
+    "<<",
+    "<<=",
+    "<=",
+    "=",
+    "==",
+    "===",
+    "=>",
+    ">",
+    ">=",
+    ">>",
+    ">>=",
+    ">>>",
+    ">>>=",
+    "?",
+    "??",
+    "??=",
+    "@",
+    "^",
+    "^=",
+    "|",
+    "|=",
+    "||",
+    "||=",
+    "~"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ";",
+    ".",
+    ":",
+    "${",
+    "</",
+    "/>"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "property_identifier": "property",
+    "private_property_identifier": "property",
+    "shorthand_property_identifier": "property",
+    "shorthand_property_identifier_pattern": "variable",
+    "string_fragment": "string",
+    "escape_sequence": "string.escape",
+    "number": "number",
+    "true": "constant",
+    "false": "constant",
+    "null": "constant",
+    "undefined": "constant",
+    "this": "variable",
+    "super": "variable",
+    "comment": "comment",
+    "optional_chain": "punctuation",
+    "\"": "string",
+    "'": "string",
+    "`": "string"
+  },
+  "context": [
+    { "parent": "regex", "scope": "regexp" },
+    {
+      "parent": "call_expression",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "call_expression",
+      "field": "function",
+      "type": "super",
+      "scope": "function"
+    },
+    {
+      "parent": "member_expression",
+      "field": "property",
+      "parent_field": "function",
+      "type": "property_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "member_expression",
+      "field": "property",
+      "parent_field": "function",
+      "type": "private_property_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_expression",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "generator_function_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "method_definition",
+      "field": "name",
+      "type": "property_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "class_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    { "parent": "class_heritage", "type": "identifier", "scope": "type" },
+    {
+      "parent": "new_expression",
+      "field": "constructor",
+      "type": "identifier",
+      "scope": "type"
+    },
+    { "parent": "formal_parameters", "type": "identifier", "scope": "parameter" },
+    {
+      "parent": "arrow_function",
+      "field": "parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "rest_pattern",
+      "ancestor": "formal_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "array_pattern",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "parent": "object_pattern",
+      "parent_field": "name",
+      "type": "shorthand_property_identifier_pattern",
+      "scope": "variable"
+    },
+    {
+      "parent": "array_pattern",
+      "ancestor": "formal_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "assignment_pattern",
+      "ancestor": "formal_parameters",
+      "field": "left",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "assignment_pattern",
+      "ancestor": "formal_parameters",
+      "field": "left",
+      "type": "shorthand_property_identifier_pattern",
+      "scope": "parameter"
+    },
+    {
+      "parent": "object_pattern",
+      "ancestor": "formal_parameters",
+      "type": "shorthand_property_identifier_pattern",
+      "scope": "parameter"
+    },
+    {
+      "parent": "catch_clause",
+      "field": "parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    { "parent": "namespace_import", "type": "identifier", "scope": "namespace" },
+    { "parent": "namespace_import", "type": "*", "scope": "punctuation" }
+  ]
+}

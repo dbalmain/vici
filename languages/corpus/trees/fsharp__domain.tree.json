@@ -1,0 +1,2182 @@
+{
+ "language": "fsharp",
+ "source_file": "corpus/src/fsharp/domain.fs",
+ "source": "module Shop.Domain\n\nopen System\n\n/// A product's stock-keeping unit.\ntype Sku = Sku of string\n\ntype Money = { Amount: decimal; Currency: string }\n\ntype Line =\n    { Sku: Sku\n      Quantity: int\n      UnitPrice: Money }\n\ntype OrderStatus =\n    | Draft\n    | Placed of placedAt: DateTime\n    | Shipped of trackingId: string * carrier: string\n    | Cancelled of reason: string\n\ntype Order =\n    { Id: Guid\n      Lines: Line list\n      Status: OrderStatus }\n\nlet total (order: Order) =\n    order.Lines\n    |> List.sumBy (fun line -> decimal line.Quantity * line.UnitPrice.Amount)\n\nlet describe status =\n    match status with\n    | Draft -> \"draft\"\n    | Placed at -> sprintf \"placed %O\" at\n    | Shipped(id, carrier) -> $\"shipped via {carrier} ({id})\"\n    | Cancelled reason when String.IsNullOrWhiteSpace reason -> \"cancelled\"\n    | Cancelled reason -> \"cancelled: \" + reason\n",
+ "root": {
+  "type": "file",
+  "start": 0,
+  "end": 873,
+  "children": [
+   {
+    "type": "named_module",
+    "start": 0,
+    "end": 872,
+    "children": [
+     {
+      "type": "module",
+      "start": 0,
+      "end": 6,
+      "text": "module"
+     },
+     {
+      "type": "long_identifier",
+      "start": 7,
+      "end": 18,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 7,
+        "end": 11,
+        "text": "Shop"
+       },
+       {
+        "type": ".",
+        "start": 11,
+        "end": 12,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 12,
+        "end": 18,
+        "text": "Domain"
+       }
+      ]
+     },
+     {
+      "type": "import_decl",
+      "start": 20,
+      "end": 31,
+      "children": [
+       {
+        "type": "open",
+        "start": 20,
+        "end": 24,
+        "text": "open"
+       },
+       {
+        "type": "long_identifier",
+        "start": 25,
+        "end": 31,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 25,
+          "end": 31,
+          "text": "System"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "xml_doc",
+      "start": 33,
+      "end": 68,
+      "text": "/// A product's stock-keeping unit."
+     },
+     {
+      "type": "type_definition",
+      "start": 69,
+      "end": 93,
+      "children": [
+       {
+        "type": "type",
+        "start": 69,
+        "end": 73,
+        "text": "type"
+       },
+       {
+        "type": "union_type_defn",
+        "start": 74,
+        "end": 93,
+        "children": [
+         {
+          "type": "type_name",
+          "start": 74,
+          "end": 77,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 74,
+            "end": 77,
+            "field": "type_name",
+            "text": "Sku"
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 78,
+          "end": 79,
+          "text": "="
+         },
+         {
+          "type": "union_type_cases",
+          "start": 80,
+          "end": 93,
+          "field": "block",
+          "children": [
+           {
+            "type": "union_type_case",
+            "start": 80,
+            "end": 93,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 80,
+              "end": 83,
+              "text": "Sku"
+             },
+             {
+              "type": "of",
+              "start": 84,
+              "end": 86,
+              "text": "of"
+             },
+             {
+              "type": "union_type_fields",
+              "start": 87,
+              "end": 93,
+              "children": [
+               {
+                "type": "union_type_field",
+                "start": 87,
+                "end": 93,
+                "children": [
+                 {
+                  "type": "simple_type",
+                  "start": 87,
+                  "end": 93,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 87,
+                    "end": 93,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 87,
+                      "end": 93,
+                      "text": "string"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "type_definition",
+      "start": 95,
+      "end": 145,
+      "children": [
+       {
+        "type": "type",
+        "start": 95,
+        "end": 99,
+        "text": "type"
+       },
+       {
+        "type": "record_type_defn",
+        "start": 100,
+        "end": 145,
+        "children": [
+         {
+          "type": "type_name",
+          "start": 100,
+          "end": 105,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 100,
+            "end": 105,
+            "field": "type_name",
+            "text": "Money"
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 106,
+          "end": 107,
+          "text": "="
+         },
+         {
+          "type": "{",
+          "start": 108,
+          "end": 109,
+          "field": "block",
+          "text": "{"
+         },
+         {
+          "type": "record_fields",
+          "start": 110,
+          "end": 143,
+          "field": "block",
+          "children": [
+           {
+            "type": "record_field",
+            "start": 110,
+            "end": 125,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 110,
+              "end": 116,
+              "text": "Amount"
+             },
+             {
+              "type": ":",
+              "start": 116,
+              "end": 117,
+              "text": ":"
+             },
+             {
+              "type": "simple_type",
+              "start": 118,
+              "end": 125,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 118,
+                "end": 125,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 118,
+                  "end": 125,
+                  "text": "decimal"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "record_field",
+            "start": 127,
+            "end": 143,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 127,
+              "end": 135,
+              "text": "Currency"
+             },
+             {
+              "type": ":",
+              "start": 135,
+              "end": 136,
+              "text": ":"
+             },
+             {
+              "type": "simple_type",
+              "start": 137,
+              "end": 143,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 137,
+                "end": 143,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 137,
+                  "end": 143,
+                  "text": "string"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "}",
+          "start": 144,
+          "end": 145,
+          "field": "block",
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "type_definition",
+      "start": 147,
+      "end": 218,
+      "children": [
+       {
+        "type": "type",
+        "start": 147,
+        "end": 151,
+        "text": "type"
+       },
+       {
+        "type": "record_type_defn",
+        "start": 152,
+        "end": 218,
+        "children": [
+         {
+          "type": "type_name",
+          "start": 152,
+          "end": 156,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 152,
+            "end": 156,
+            "field": "type_name",
+            "text": "Line"
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 157,
+          "end": 158,
+          "text": "="
+         },
+         {
+          "type": "{",
+          "start": 163,
+          "end": 164,
+          "field": "block",
+          "text": "{"
+         },
+         {
+          "type": "record_fields",
+          "start": 165,
+          "end": 216,
+          "field": "block",
+          "children": [
+           {
+            "type": "record_field",
+            "start": 165,
+            "end": 173,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 165,
+              "end": 168,
+              "text": "Sku"
+             },
+             {
+              "type": ":",
+              "start": 168,
+              "end": 169,
+              "text": ":"
+             },
+             {
+              "type": "simple_type",
+              "start": 170,
+              "end": 173,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 170,
+                "end": 173,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 170,
+                  "end": 173,
+                  "text": "Sku"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "record_field",
+            "start": 180,
+            "end": 193,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 180,
+              "end": 188,
+              "text": "Quantity"
+             },
+             {
+              "type": ":",
+              "start": 188,
+              "end": 189,
+              "text": ":"
+             },
+             {
+              "type": "simple_type",
+              "start": 190,
+              "end": 193,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 190,
+                "end": 193,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 190,
+                  "end": 193,
+                  "text": "int"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "record_field",
+            "start": 200,
+            "end": 216,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 200,
+              "end": 209,
+              "text": "UnitPrice"
+             },
+             {
+              "type": ":",
+              "start": 209,
+              "end": 210,
+              "text": ":"
+             },
+             {
+              "type": "simple_type",
+              "start": 211,
+              "end": 216,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 211,
+                "end": 216,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 211,
+                  "end": 216,
+                  "text": "Money"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "}",
+          "start": 217,
+          "end": 218,
+          "field": "block",
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "type_definition",
+      "start": 220,
+      "end": 373,
+      "children": [
+       {
+        "type": "type",
+        "start": 220,
+        "end": 224,
+        "text": "type"
+       },
+       {
+        "type": "union_type_defn",
+        "start": 225,
+        "end": 373,
+        "children": [
+         {
+          "type": "type_name",
+          "start": 225,
+          "end": 236,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 225,
+            "end": 236,
+            "field": "type_name",
+            "text": "OrderStatus"
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 237,
+          "end": 238,
+          "text": "="
+         },
+         {
+          "type": "union_type_cases",
+          "start": 243,
+          "end": 373,
+          "field": "block",
+          "children": [
+           {
+            "type": "|",
+            "start": 243,
+            "end": 244,
+            "text": "|"
+           },
+           {
+            "type": "union_type_case",
+            "start": 245,
+            "end": 250,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 245,
+              "end": 250,
+              "text": "Draft"
+             }
+            ]
+           },
+           {
+            "type": "|",
+            "start": 255,
+            "end": 256,
+            "text": "|"
+           },
+           {
+            "type": "union_type_case",
+            "start": 257,
+            "end": 285,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 257,
+              "end": 263,
+              "text": "Placed"
+             },
+             {
+              "type": "of",
+              "start": 264,
+              "end": 266,
+              "text": "of"
+             },
+             {
+              "type": "union_type_fields",
+              "start": 267,
+              "end": 285,
+              "children": [
+               {
+                "type": "union_type_field",
+                "start": 267,
+                "end": 285,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 267,
+                  "end": 275,
+                  "text": "placedAt"
+                 },
+                 {
+                  "type": ":",
+                  "start": 275,
+                  "end": 276,
+                  "text": ":"
+                 },
+                 {
+                  "type": "simple_type",
+                  "start": 277,
+                  "end": 285,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 277,
+                    "end": 285,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 277,
+                      "end": 285,
+                      "text": "DateTime"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "|",
+            "start": 290,
+            "end": 291,
+            "text": "|"
+           },
+           {
+            "type": "union_type_case",
+            "start": 292,
+            "end": 339,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 292,
+              "end": 299,
+              "text": "Shipped"
+             },
+             {
+              "type": "of",
+              "start": 300,
+              "end": 302,
+              "text": "of"
+             },
+             {
+              "type": "union_type_fields",
+              "start": 303,
+              "end": 339,
+              "children": [
+               {
+                "type": "union_type_field",
+                "start": 303,
+                "end": 321,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 303,
+                  "end": 313,
+                  "text": "trackingId"
+                 },
+                 {
+                  "type": ":",
+                  "start": 313,
+                  "end": 314,
+                  "text": ":"
+                 },
+                 {
+                  "type": "simple_type",
+                  "start": 315,
+                  "end": 321,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 315,
+                    "end": 321,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 315,
+                      "end": 321,
+                      "text": "string"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "*",
+                "start": 322,
+                "end": 323,
+                "text": "*"
+               },
+               {
+                "type": "union_type_field",
+                "start": 324,
+                "end": 339,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 324,
+                  "end": 331,
+                  "text": "carrier"
+                 },
+                 {
+                  "type": ":",
+                  "start": 331,
+                  "end": 332,
+                  "text": ":"
+                 },
+                 {
+                  "type": "simple_type",
+                  "start": 333,
+                  "end": 339,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 333,
+                    "end": 339,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 333,
+                      "end": 339,
+                      "text": "string"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "|",
+            "start": 344,
+            "end": 345,
+            "text": "|"
+           },
+           {
+            "type": "union_type_case",
+            "start": 346,
+            "end": 373,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 346,
+              "end": 355,
+              "text": "Cancelled"
+             },
+             {
+              "type": "of",
+              "start": 356,
+              "end": 358,
+              "text": "of"
+             },
+             {
+              "type": "union_type_fields",
+              "start": 359,
+              "end": 373,
+              "children": [
+               {
+                "type": "union_type_field",
+                "start": 359,
+                "end": 373,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 359,
+                  "end": 365,
+                  "text": "reason"
+                 },
+                 {
+                  "type": ":",
+                  "start": 365,
+                  "end": 366,
+                  "text": ":"
+                 },
+                 {
+                  "type": "simple_type",
+                  "start": 367,
+                  "end": 373,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 367,
+                    "end": 373,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 367,
+                      "end": 373,
+                      "text": "string"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "type_definition",
+      "start": 375,
+      "end": 453,
+      "children": [
+       {
+        "type": "type",
+        "start": 375,
+        "end": 379,
+        "text": "type"
+       },
+       {
+        "type": "record_type_defn",
+        "start": 380,
+        "end": 453,
+        "children": [
+         {
+          "type": "type_name",
+          "start": 380,
+          "end": 385,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 380,
+            "end": 385,
+            "field": "type_name",
+            "text": "Order"
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 386,
+          "end": 387,
+          "text": "="
+         },
+         {
+          "type": "{",
+          "start": 392,
+          "end": 393,
+          "field": "block",
+          "text": "{"
+         },
+         {
+          "type": "record_fields",
+          "start": 394,
+          "end": 451,
+          "field": "block",
+          "children": [
+           {
+            "type": "record_field",
+            "start": 394,
+            "end": 402,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 394,
+              "end": 396,
+              "text": "Id"
+             },
+             {
+              "type": ":",
+              "start": 396,
+              "end": 397,
+              "text": ":"
+             },
+             {
+              "type": "simple_type",
+              "start": 398,
+              "end": 402,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 398,
+                "end": 402,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 398,
+                  "end": 402,
+                  "text": "Guid"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "record_field",
+            "start": 409,
+            "end": 425,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 409,
+              "end": 414,
+              "text": "Lines"
+             },
+             {
+              "type": ":",
+              "start": 414,
+              "end": 415,
+              "text": ":"
+             },
+             {
+              "type": "postfix_type",
+              "start": 416,
+              "end": 425,
+              "children": [
+               {
+                "type": "simple_type",
+                "start": 416,
+                "end": 420,
+                "children": [
+                 {
+                  "type": "long_identifier",
+                  "start": 416,
+                  "end": 420,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 416,
+                    "end": 420,
+                    "text": "Line"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "long_identifier",
+                "start": 421,
+                "end": 425,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 421,
+                  "end": 425,
+                  "text": "list"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "record_field",
+            "start": 432,
+            "end": 451,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 432,
+              "end": 438,
+              "text": "Status"
+             },
+             {
+              "type": ":",
+              "start": 438,
+              "end": 439,
+              "text": ":"
+             },
+             {
+              "type": "simple_type",
+              "start": 440,
+              "end": 451,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 440,
+                "end": 451,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 440,
+                  "end": 451,
+                  "text": "OrderStatus"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "}",
+          "start": 452,
+          "end": 453,
+          "field": "block",
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 455,
+      "end": 575,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 455,
+        "end": 575,
+        "children": [
+         {
+          "type": "let",
+          "start": 455,
+          "end": 458,
+          "text": "let"
+         },
+         {
+          "type": "function_declaration_left",
+          "start": 459,
+          "end": 479,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 459,
+            "end": 464,
+            "text": "total"
+           },
+           {
+            "type": "argument_patterns",
+            "start": 465,
+            "end": 479,
+            "children": [
+             {
+              "type": "(",
+              "start": 465,
+              "end": 466,
+              "text": "("
+             },
+             {
+              "type": "typed_pattern",
+              "start": 466,
+              "end": 478,
+              "children": [
+               {
+                "type": "identifier_pattern",
+                "start": 466,
+                "end": 471,
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 466,
+                  "end": 471,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 466,
+                    "end": 471,
+                    "text": "order"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ":",
+                "start": 471,
+                "end": 472,
+                "text": ":"
+               },
+               {
+                "type": "simple_type",
+                "start": 473,
+                "end": 478,
+                "children": [
+                 {
+                  "type": "long_identifier",
+                  "start": 473,
+                  "end": 478,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 473,
+                    "end": 478,
+                    "text": "Order"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 478,
+              "end": 479,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 480,
+          "end": 481,
+          "text": "="
+         },
+         {
+          "type": "application_expression",
+          "start": 486,
+          "end": 575,
+          "field": "body",
+          "children": [
+           {
+            "type": "infix_expression",
+            "start": 486,
+            "end": 515,
+            "children": [
+             {
+              "type": "long_identifier_or_op",
+              "start": 486,
+              "end": 497,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 486,
+                "end": 497,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 486,
+                  "end": 491,
+                  "text": "order"
+                 },
+                 {
+                  "type": ".",
+                  "start": 491,
+                  "end": 492,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 492,
+                  "end": 497,
+                  "text": "Lines"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "infix_op",
+              "start": 502,
+              "end": 504,
+              "text": "|>"
+             },
+             {
+              "type": "long_identifier_or_op",
+              "start": 505,
+              "end": 515,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 505,
+                "end": 515,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 505,
+                  "end": 509,
+                  "text": "List"
+                 },
+                 {
+                  "type": ".",
+                  "start": 509,
+                  "end": 510,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 510,
+                  "end": 515,
+                  "text": "sumBy"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "paren_expression",
+            "start": 516,
+            "end": 575,
+            "children": [
+             {
+              "type": "(",
+              "start": 516,
+              "end": 517,
+              "text": "("
+             },
+             {
+              "type": "fun_expression",
+              "start": 517,
+              "end": 574,
+              "children": [
+               {
+                "type": "fun",
+                "start": 517,
+                "end": 520,
+                "text": "fun"
+               },
+               {
+                "type": "argument_patterns",
+                "start": 521,
+                "end": 525,
+                "children": [
+                 {
+                  "type": "long_identifier",
+                  "start": 521,
+                  "end": 525,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 521,
+                    "end": 525,
+                    "text": "line"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "->",
+                "start": 526,
+                "end": 528,
+                "text": "->"
+               },
+               {
+                "type": "infix_expression",
+                "start": 529,
+                "end": 574,
+                "children": [
+                 {
+                  "type": "application_expression",
+                  "start": 529,
+                  "end": 550,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 529,
+                    "end": 536,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 529,
+                      "end": 536,
+                      "text": "decimal"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 537,
+                    "end": 550,
+                    "children": [
+                     {
+                      "type": "long_identifier",
+                      "start": 537,
+                      "end": 550,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 537,
+                        "end": 541,
+                        "text": "line"
+                       },
+                       {
+                        "type": ".",
+                        "start": 541,
+                        "end": 542,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 542,
+                        "end": 550,
+                        "text": "Quantity"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "infix_op",
+                  "start": 551,
+                  "end": 552,
+                  "text": "*"
+                 },
+                 {
+                  "type": "dot_expression",
+                  "start": 553,
+                  "end": 574,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 553,
+                    "end": 567,
+                    "field": "base",
+                    "children": [
+                     {
+                      "type": "long_identifier",
+                      "start": 553,
+                      "end": 557,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 553,
+                        "end": 557,
+                        "text": "line"
+                       }
+                      ]
+                     },
+                     {
+                      "type": ".",
+                      "start": 557,
+                      "end": 558,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 558,
+                      "end": 567,
+                      "text": "UnitPrice"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ".",
+                    "start": 567,
+                    "end": 568,
+                    "text": "."
+                   },
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 568,
+                    "end": 574,
+                    "field": "field",
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 568,
+                      "end": 574,
+                      "text": "Amount"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 574,
+              "end": 575,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 577,
+      "end": 872,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 577,
+        "end": 872,
+        "children": [
+         {
+          "type": "let",
+          "start": 577,
+          "end": 580,
+          "text": "let"
+         },
+         {
+          "type": "function_declaration_left",
+          "start": 581,
+          "end": 596,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 581,
+            "end": 589,
+            "text": "describe"
+           },
+           {
+            "type": "argument_patterns",
+            "start": 590,
+            "end": 596,
+            "children": [
+             {
+              "type": "long_identifier",
+              "start": 590,
+              "end": 596,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 590,
+                "end": 596,
+                "text": "status"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 597,
+          "end": 598,
+          "text": "="
+         },
+         {
+          "type": "match_expression",
+          "start": 603,
+          "end": 872,
+          "field": "body",
+          "children": [
+           {
+            "type": "match",
+            "start": 603,
+            "end": 608,
+            "text": "match"
+           },
+           {
+            "type": "long_identifier_or_op",
+            "start": 609,
+            "end": 615,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 609,
+              "end": 615,
+              "text": "status"
+             }
+            ]
+           },
+           {
+            "type": "with",
+            "start": 616,
+            "end": 620,
+            "text": "with"
+           },
+           {
+            "type": "rules",
+            "start": 625,
+            "end": 872,
+            "children": [
+             {
+              "type": "|",
+              "start": 625,
+              "end": 626,
+              "text": "|"
+             },
+             {
+              "type": "rule",
+              "start": 627,
+              "end": 643,
+              "children": [
+               {
+                "type": "identifier_pattern",
+                "start": 627,
+                "end": 632,
+                "field": "pattern",
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 627,
+                  "end": 632,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 627,
+                    "end": 632,
+                    "text": "Draft"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "->",
+                "start": 633,
+                "end": 635,
+                "text": "->"
+               },
+               {
+                "type": "const",
+                "start": 636,
+                "end": 643,
+                "field": "block",
+                "children": [
+                 {
+                  "type": "string",
+                  "start": 636,
+                  "end": 643,
+                  "children": [
+                   {
+                    "type": "\"",
+                    "start": 636,
+                    "end": 637,
+                    "text": "\""
+                   },
+                   {
+                    "type": "\"",
+                    "start": 642,
+                    "end": 643,
+                    "text": "\""
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "|",
+              "start": 648,
+              "end": 649,
+              "text": "|"
+             },
+             {
+              "type": "rule",
+              "start": 650,
+              "end": 685,
+              "children": [
+               {
+                "type": "identifier_pattern",
+                "start": 650,
+                "end": 659,
+                "field": "pattern",
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 650,
+                  "end": 656,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 650,
+                    "end": 656,
+                    "text": "Placed"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "identifier_pattern",
+                  "start": 657,
+                  "end": 659,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 657,
+                    "end": 659,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 657,
+                      "end": 659,
+                      "text": "at"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "->",
+                "start": 660,
+                "end": 662,
+                "text": "->"
+               },
+               {
+                "type": "application_expression",
+                "start": 663,
+                "end": 685,
+                "field": "block",
+                "children": [
+                 {
+                  "type": "application_expression",
+                  "start": 663,
+                  "end": 682,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 663,
+                    "end": 670,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 663,
+                      "end": 670,
+                      "text": "sprintf"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "const",
+                    "start": 671,
+                    "end": 682,
+                    "children": [
+                     {
+                      "type": "string",
+                      "start": 671,
+                      "end": 682,
+                      "children": [
+                       {
+                        "type": "\"",
+                        "start": 671,
+                        "end": 672,
+                        "text": "\""
+                       },
+                       {
+                        "type": "\"",
+                        "start": 681,
+                        "end": 682,
+                        "text": "\""
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 683,
+                  "end": 685,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 683,
+                    "end": 685,
+                    "text": "at"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "|",
+              "start": 690,
+              "end": 691,
+              "text": "|"
+             },
+             {
+              "type": "rule",
+              "start": 692,
+              "end": 747,
+              "children": [
+               {
+                "type": "identifier_pattern",
+                "start": 692,
+                "end": 712,
+                "field": "pattern",
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 692,
+                  "end": 699,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 692,
+                    "end": 699,
+                    "text": "Shipped"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "paren_pattern",
+                  "start": 699,
+                  "end": 712,
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 699,
+                    "end": 700,
+                    "text": "("
+                   },
+                   {
+                    "type": "repeat_pattern",
+                    "start": 700,
+                    "end": 711,
+                    "children": [
+                     {
+                      "type": "identifier_pattern",
+                      "start": 700,
+                      "end": 702,
+                      "children": [
+                       {
+                        "type": "long_identifier_or_op",
+                        "start": 700,
+                        "end": 702,
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 700,
+                          "end": 702,
+                          "text": "id"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": ",",
+                      "start": 702,
+                      "end": 703,
+                      "text": ","
+                     },
+                     {
+                      "type": "identifier_pattern",
+                      "start": 704,
+                      "end": 711,
+                      "children": [
+                       {
+                        "type": "long_identifier_or_op",
+                        "start": 704,
+                        "end": 711,
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 704,
+                          "end": 711,
+                          "text": "carrier"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ")",
+                    "start": 711,
+                    "end": 712,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "->",
+                "start": 713,
+                "end": 715,
+                "text": "->"
+               },
+               {
+                "type": "const",
+                "start": 716,
+                "end": 747,
+                "field": "block",
+                "children": [
+                 {
+                  "type": "string",
+                  "start": 716,
+                  "end": 747,
+                  "children": [
+                   {
+                    "type": "format_string",
+                    "start": 716,
+                    "end": 747,
+                    "children": [
+                     {
+                      "type": "$\"",
+                      "start": 716,
+                      "end": 718,
+                      "text": "$\""
+                     },
+                     {
+                      "type": "format_string_eval",
+                      "start": 730,
+                      "end": 739,
+                      "children": [
+                       {
+                        "type": "{",
+                        "start": 730,
+                        "end": 731,
+                        "text": "{"
+                       },
+                       {
+                        "type": "long_identifier_or_op",
+                        "start": 731,
+                        "end": 738,
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 731,
+                          "end": 738,
+                          "text": "carrier"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "}",
+                        "start": 738,
+                        "end": 739,
+                        "text": "}"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "format_string_eval",
+                      "start": 741,
+                      "end": 745,
+                      "children": [
+                       {
+                        "type": "{",
+                        "start": 741,
+                        "end": 742,
+                        "text": "{"
+                       },
+                       {
+                        "type": "long_identifier_or_op",
+                        "start": 742,
+                        "end": 744,
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 742,
+                          "end": 744,
+                          "text": "id"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "}",
+                        "start": 744,
+                        "end": 745,
+                        "text": "}"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "\"",
+                      "start": 746,
+                      "end": 747,
+                      "text": "\""
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "|",
+              "start": 752,
+              "end": 753,
+              "text": "|"
+             },
+             {
+              "type": "rule",
+              "start": 754,
+              "end": 823,
+              "children": [
+               {
+                "type": "identifier_pattern",
+                "start": 754,
+                "end": 770,
+                "field": "pattern",
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 754,
+                  "end": 763,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 754,
+                    "end": 763,
+                    "text": "Cancelled"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "identifier_pattern",
+                  "start": 764,
+                  "end": 770,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 764,
+                    "end": 770,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 764,
+                      "end": 770,
+                      "text": "reason"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "when",
+                "start": 771,
+                "end": 775,
+                "text": "when"
+               },
+               {
+                "type": "application_expression",
+                "start": 776,
+                "end": 808,
+                "field": "guard",
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 776,
+                  "end": 801,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 776,
+                    "end": 801,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 776,
+                      "end": 782,
+                      "text": "String"
+                     },
+                     {
+                      "type": ".",
+                      "start": 782,
+                      "end": 783,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 783,
+                      "end": 801,
+                      "text": "IsNullOrWhiteSpace"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 802,
+                  "end": 808,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 802,
+                    "end": 808,
+                    "text": "reason"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "->",
+                "start": 809,
+                "end": 811,
+                "text": "->"
+               },
+               {
+                "type": "const",
+                "start": 812,
+                "end": 823,
+                "field": "block",
+                "children": [
+                 {
+                  "type": "string",
+                  "start": 812,
+                  "end": 823,
+                  "children": [
+                   {
+                    "type": "\"",
+                    "start": 812,
+                    "end": 813,
+                    "text": "\""
+                   },
+                   {
+                    "type": "\"",
+                    "start": 822,
+                    "end": 823,
+                    "text": "\""
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "|",
+              "start": 828,
+              "end": 829,
+              "text": "|"
+             },
+             {
+              "type": "rule",
+              "start": 830,
+              "end": 872,
+              "children": [
+               {
+                "type": "identifier_pattern",
+                "start": 830,
+                "end": 846,
+                "field": "pattern",
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 830,
+                  "end": 839,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 830,
+                    "end": 839,
+                    "text": "Cancelled"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "identifier_pattern",
+                  "start": 840,
+                  "end": 846,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 840,
+                    "end": 846,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 840,
+                      "end": 846,
+                      "text": "reason"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "->",
+                "start": 847,
+                "end": 849,
+                "text": "->"
+               },
+               {
+                "type": "infix_expression",
+                "start": 850,
+                "end": 872,
+                "field": "block",
+                "children": [
+                 {
+                  "type": "const",
+                  "start": 850,
+                  "end": 863,
+                  "children": [
+                   {
+                    "type": "string",
+                    "start": 850,
+                    "end": 863,
+                    "children": [
+                     {
+                      "type": "\"",
+                      "start": 850,
+                      "end": 851,
+                      "text": "\""
+                     },
+                     {
+                      "type": "\"",
+                      "start": 862,
+                      "end": 863,
+                      "text": "\""
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "infix_op",
+                  "start": 864,
+                  "end": 865,
+                  "children": [
+                   {
+                    "type": "+",
+                    "start": 864,
+                    "end": 865,
+                    "text": "+"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 866,
+                  "end": 872,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 866,
+                    "end": 872,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 866,
+                      "end": 872,
+                      "text": "reason"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

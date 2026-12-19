@@ -1,0 +1,2217 @@
+{
+ "language": "fsharp",
+ "source_file": "corpus/src/fsharp/results.fs",
+ "source": "module Validation\n\ntype ValidationError =\n    | Missing of field: string\n    | TooLong of field: string * max: int\n\nlet required field (value: string option) =\n    match value with\n    | Some v when v.Trim() <> \"\" -> Ok v\n    | _ -> Error(Missing field)\n\nlet maxLength field max (value: string) =\n    if value.Length > max then Error(TooLong(field, max)) else Ok value\n\nlet validateName input =\n    input\n    |> required \"name\"\n    |> Result.bind (maxLength \"name\" 40)\n    |> Result.mapError (function\n        | Missing f -> $\"{f} is required\"\n        | TooLong(f, n) -> $\"{f} must be at most {n} characters\")\n\nlet parsed = System.Int32.TryParse \"42\"\nlet value = match parsed with | true, n -> Some n | false, _ -> None\n",
+ "root": {
+  "type": "file",
+  "start": 0,
+  "end": 720,
+  "children": [
+   {
+    "type": "named_module",
+    "start": 0,
+    "end": 719,
+    "children": [
+     {
+      "type": "module",
+      "start": 0,
+      "end": 6,
+      "text": "module"
+     },
+     {
+      "type": "long_identifier",
+      "start": 7,
+      "end": 17,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 7,
+        "end": 17,
+        "text": "Validation"
+       }
+      ]
+     },
+     {
+      "type": "type_definition",
+      "start": 19,
+      "end": 114,
+      "children": [
+       {
+        "type": "type",
+        "start": 19,
+        "end": 23,
+        "text": "type"
+       },
+       {
+        "type": "union_type_defn",
+        "start": 24,
+        "end": 114,
+        "children": [
+         {
+          "type": "type_name",
+          "start": 24,
+          "end": 39,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 24,
+            "end": 39,
+            "field": "type_name",
+            "text": "ValidationError"
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 40,
+          "end": 41,
+          "text": "="
+         },
+         {
+          "type": "union_type_cases",
+          "start": 46,
+          "end": 114,
+          "field": "block",
+          "children": [
+           {
+            "type": "|",
+            "start": 46,
+            "end": 47,
+            "text": "|"
+           },
+           {
+            "type": "union_type_case",
+            "start": 48,
+            "end": 72,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 48,
+              "end": 55,
+              "text": "Missing"
+             },
+             {
+              "type": "of",
+              "start": 56,
+              "end": 58,
+              "text": "of"
+             },
+             {
+              "type": "union_type_fields",
+              "start": 59,
+              "end": 72,
+              "children": [
+               {
+                "type": "union_type_field",
+                "start": 59,
+                "end": 72,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 59,
+                  "end": 64,
+                  "text": "field"
+                 },
+                 {
+                  "type": ":",
+                  "start": 64,
+                  "end": 65,
+                  "text": ":"
+                 },
+                 {
+                  "type": "simple_type",
+                  "start": 66,
+                  "end": 72,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 66,
+                    "end": 72,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 66,
+                      "end": 72,
+                      "text": "string"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "|",
+            "start": 77,
+            "end": 78,
+            "text": "|"
+           },
+           {
+            "type": "union_type_case",
+            "start": 79,
+            "end": 114,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 79,
+              "end": 86,
+              "text": "TooLong"
+             },
+             {
+              "type": "of",
+              "start": 87,
+              "end": 89,
+              "text": "of"
+             },
+             {
+              "type": "union_type_fields",
+              "start": 90,
+              "end": 114,
+              "children": [
+               {
+                "type": "union_type_field",
+                "start": 90,
+                "end": 103,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 90,
+                  "end": 95,
+                  "text": "field"
+                 },
+                 {
+                  "type": ":",
+                  "start": 95,
+                  "end": 96,
+                  "text": ":"
+                 },
+                 {
+                  "type": "simple_type",
+                  "start": 97,
+                  "end": 103,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 97,
+                    "end": 103,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 97,
+                      "end": 103,
+                      "text": "string"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "*",
+                "start": 104,
+                "end": 105,
+                "text": "*"
+               },
+               {
+                "type": "union_type_field",
+                "start": 106,
+                "end": 114,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 106,
+                  "end": 109,
+                  "text": "max"
+                 },
+                 {
+                  "type": ":",
+                  "start": 109,
+                  "end": 110,
+                  "text": ":"
+                 },
+                 {
+                  "type": "simple_type",
+                  "start": 111,
+                  "end": 114,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 111,
+                    "end": 114,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 111,
+                      "end": 114,
+                      "text": "int"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 116,
+      "end": 253,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 116,
+        "end": 253,
+        "children": [
+         {
+          "type": "let",
+          "start": 116,
+          "end": 119,
+          "text": "let"
+         },
+         {
+          "type": "function_declaration_left",
+          "start": 120,
+          "end": 157,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 120,
+            "end": 128,
+            "text": "required"
+           },
+           {
+            "type": "argument_patterns",
+            "start": 129,
+            "end": 157,
+            "children": [
+             {
+              "type": "long_identifier",
+              "start": 129,
+              "end": 134,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 129,
+                "end": 134,
+                "text": "field"
+               }
+              ]
+             },
+             {
+              "type": "(",
+              "start": 135,
+              "end": 136,
+              "text": "("
+             },
+             {
+              "type": "typed_pattern",
+              "start": 136,
+              "end": 156,
+              "children": [
+               {
+                "type": "identifier_pattern",
+                "start": 136,
+                "end": 141,
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 136,
+                  "end": 141,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 136,
+                    "end": 141,
+                    "text": "value"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ":",
+                "start": 141,
+                "end": 142,
+                "text": ":"
+               },
+               {
+                "type": "postfix_type",
+                "start": 143,
+                "end": 156,
+                "children": [
+                 {
+                  "type": "simple_type",
+                  "start": 143,
+                  "end": 149,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 143,
+                    "end": 149,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 143,
+                      "end": 149,
+                      "text": "string"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "long_identifier",
+                  "start": 150,
+                  "end": 156,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 150,
+                    "end": 156,
+                    "text": "option"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 156,
+              "end": 157,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 158,
+          "end": 159,
+          "text": "="
+         },
+         {
+          "type": "match_expression",
+          "start": 164,
+          "end": 253,
+          "field": "body",
+          "children": [
+           {
+            "type": "match",
+            "start": 164,
+            "end": 169,
+            "text": "match"
+           },
+           {
+            "type": "long_identifier_or_op",
+            "start": 170,
+            "end": 175,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 170,
+              "end": 175,
+              "text": "value"
+             }
+            ]
+           },
+           {
+            "type": "with",
+            "start": 176,
+            "end": 180,
+            "text": "with"
+           },
+           {
+            "type": "rules",
+            "start": 185,
+            "end": 253,
+            "children": [
+             {
+              "type": "|",
+              "start": 185,
+              "end": 186,
+              "text": "|"
+             },
+             {
+              "type": "rule",
+              "start": 187,
+              "end": 221,
+              "children": [
+               {
+                "type": "identifier_pattern",
+                "start": 187,
+                "end": 193,
+                "field": "pattern",
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 187,
+                  "end": 191,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 187,
+                    "end": 191,
+                    "text": "Some"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "identifier_pattern",
+                  "start": 192,
+                  "end": 193,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 192,
+                    "end": 193,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 192,
+                      "end": 193,
+                      "text": "v"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "when",
+                "start": 194,
+                "end": 198,
+                "text": "when"
+               },
+               {
+                "type": "infix_expression",
+                "start": 199,
+                "end": 213,
+                "field": "guard",
+                "children": [
+                 {
+                  "type": "application_expression",
+                  "start": 199,
+                  "end": 207,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 199,
+                    "end": 205,
+                    "children": [
+                     {
+                      "type": "long_identifier",
+                      "start": 199,
+                      "end": 205,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 199,
+                        "end": 200,
+                        "text": "v"
+                       },
+                       {
+                        "type": ".",
+                        "start": 200,
+                        "end": 201,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 201,
+                        "end": 205,
+                        "text": "Trim"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "unit",
+                    "start": 205,
+                    "end": 207,
+                    "text": "()"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "infix_op",
+                  "start": 208,
+                  "end": 210,
+                  "text": "<>"
+                 },
+                 {
+                  "type": "const",
+                  "start": 211,
+                  "end": 213,
+                  "children": [
+                   {
+                    "type": "string",
+                    "start": 211,
+                    "end": 213,
+                    "children": [
+                     {
+                      "type": "\"",
+                      "start": 211,
+                      "end": 212,
+                      "text": "\""
+                     },
+                     {
+                      "type": "\"",
+                      "start": 212,
+                      "end": 213,
+                      "text": "\""
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "->",
+                "start": 214,
+                "end": 216,
+                "text": "->"
+               },
+               {
+                "type": "application_expression",
+                "start": 217,
+                "end": 221,
+                "field": "block",
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 217,
+                  "end": 219,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 217,
+                    "end": 219,
+                    "text": "Ok"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 220,
+                  "end": 221,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 220,
+                    "end": 221,
+                    "text": "v"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "|",
+              "start": 226,
+              "end": 227,
+              "text": "|"
+             },
+             {
+              "type": "rule",
+              "start": 228,
+              "end": 253,
+              "children": [
+               {
+                "type": "wildcard_pattern",
+                "start": 228,
+                "end": 229,
+                "field": "pattern",
+                "text": "_"
+               },
+               {
+                "type": "->",
+                "start": 230,
+                "end": 232,
+                "text": "->"
+               },
+               {
+                "type": "application_expression",
+                "start": 233,
+                "end": 253,
+                "field": "block",
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 233,
+                  "end": 238,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 233,
+                    "end": 238,
+                    "text": "Error"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "(",
+                  "start": 238,
+                  "end": 239,
+                  "text": "("
+                 },
+                 {
+                  "type": "application_expression",
+                  "start": 239,
+                  "end": 252,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 239,
+                    "end": 246,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 239,
+                      "end": 246,
+                      "text": "Missing"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 247,
+                    "end": 252,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 247,
+                      "end": 252,
+                      "text": "field"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 252,
+                  "end": 253,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 255,
+      "end": 368,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 255,
+        "end": 368,
+        "children": [
+         {
+          "type": "let",
+          "start": 255,
+          "end": 258,
+          "text": "let"
+         },
+         {
+          "type": "function_declaration_left",
+          "start": 259,
+          "end": 294,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 259,
+            "end": 268,
+            "text": "maxLength"
+           },
+           {
+            "type": "argument_patterns",
+            "start": 269,
+            "end": 294,
+            "children": [
+             {
+              "type": "long_identifier",
+              "start": 269,
+              "end": 274,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 269,
+                "end": 274,
+                "text": "field"
+               }
+              ]
+             },
+             {
+              "type": "long_identifier",
+              "start": 275,
+              "end": 278,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 275,
+                "end": 278,
+                "text": "max"
+               }
+              ]
+             },
+             {
+              "type": "(",
+              "start": 279,
+              "end": 280,
+              "text": "("
+             },
+             {
+              "type": "typed_pattern",
+              "start": 280,
+              "end": 293,
+              "children": [
+               {
+                "type": "identifier_pattern",
+                "start": 280,
+                "end": 285,
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 280,
+                  "end": 285,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 280,
+                    "end": 285,
+                    "text": "value"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ":",
+                "start": 285,
+                "end": 286,
+                "text": ":"
+               },
+               {
+                "type": "simple_type",
+                "start": 287,
+                "end": 293,
+                "children": [
+                 {
+                  "type": "long_identifier",
+                  "start": 287,
+                  "end": 293,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 287,
+                    "end": 293,
+                    "text": "string"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 293,
+              "end": 294,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 295,
+          "end": 296,
+          "text": "="
+         },
+         {
+          "type": "if_expression",
+          "start": 301,
+          "end": 368,
+          "field": "body",
+          "children": [
+           {
+            "type": "if",
+            "start": 301,
+            "end": 303,
+            "text": "if"
+           },
+           {
+            "type": "infix_expression",
+            "start": 304,
+            "end": 322,
+            "field": "guard",
+            "children": [
+             {
+              "type": "long_identifier_or_op",
+              "start": 304,
+              "end": 316,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 304,
+                "end": 316,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 304,
+                  "end": 309,
+                  "text": "value"
+                 },
+                 {
+                  "type": ".",
+                  "start": 309,
+                  "end": 310,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 310,
+                  "end": 316,
+                  "text": "Length"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "infix_op",
+              "start": 317,
+              "end": 318,
+              "text": ">"
+             },
+             {
+              "type": "long_identifier_or_op",
+              "start": 319,
+              "end": 322,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 319,
+                "end": 322,
+                "text": "max"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "then",
+            "start": 323,
+            "end": 327,
+            "text": "then"
+           },
+           {
+            "type": "application_expression",
+            "start": 328,
+            "end": 354,
+            "field": "then",
+            "children": [
+             {
+              "type": "long_identifier_or_op",
+              "start": 328,
+              "end": 333,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 328,
+                "end": 333,
+                "text": "Error"
+               }
+              ]
+             },
+             {
+              "type": "(",
+              "start": 333,
+              "end": 334,
+              "text": "("
+             },
+             {
+              "type": "application_expression",
+              "start": 334,
+              "end": 353,
+              "children": [
+               {
+                "type": "long_identifier_or_op",
+                "start": 334,
+                "end": 341,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 334,
+                  "end": 341,
+                  "text": "TooLong"
+                 }
+                ]
+               },
+               {
+                "type": "(",
+                "start": 341,
+                "end": 342,
+                "text": "("
+               },
+               {
+                "type": "tuple_expression",
+                "start": 342,
+                "end": 352,
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 342,
+                  "end": 347,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 342,
+                    "end": 347,
+                    "text": "field"
+                   }
+                  ]
+                 },
+                 {
+                  "type": ",",
+                  "start": 347,
+                  "end": 348,
+                  "text": ","
+                 },
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 349,
+                  "end": 352,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 349,
+                    "end": 352,
+                    "text": "max"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 352,
+                "end": 353,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 353,
+              "end": 354,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": "else",
+            "start": 355,
+            "end": 359,
+            "text": "else"
+           },
+           {
+            "type": "application_expression",
+            "start": 360,
+            "end": 368,
+            "field": "else",
+            "children": [
+             {
+              "type": "long_identifier_or_op",
+              "start": 360,
+              "end": 362,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 360,
+                "end": 362,
+                "text": "Ok"
+               }
+              ]
+             },
+             {
+              "type": "long_identifier_or_op",
+              "start": 363,
+              "end": 368,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 363,
+                "end": 368,
+                "text": "value"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 370,
+      "end": 609,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 370,
+        "end": 609,
+        "children": [
+         {
+          "type": "let",
+          "start": 370,
+          "end": 373,
+          "text": "let"
+         },
+         {
+          "type": "function_declaration_left",
+          "start": 374,
+          "end": 392,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 374,
+            "end": 386,
+            "text": "validateName"
+           },
+           {
+            "type": "argument_patterns",
+            "start": 387,
+            "end": 392,
+            "children": [
+             {
+              "type": "long_identifier",
+              "start": 387,
+              "end": 392,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 387,
+                "end": 392,
+                "text": "input"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 393,
+          "end": 394,
+          "text": "="
+         },
+         {
+          "type": "application_expression",
+          "start": 399,
+          "end": 609,
+          "field": "body",
+          "children": [
+           {
+            "type": "infix_expression",
+            "start": 399,
+            "end": 491,
+            "children": [
+             {
+              "type": "application_expression",
+              "start": 399,
+              "end": 468,
+              "children": [
+               {
+                "type": "infix_expression",
+                "start": 399,
+                "end": 446,
+                "children": [
+                 {
+                  "type": "application_expression",
+                  "start": 399,
+                  "end": 427,
+                  "children": [
+                   {
+                    "type": "infix_expression",
+                    "start": 399,
+                    "end": 420,
+                    "children": [
+                     {
+                      "type": "long_identifier_or_op",
+                      "start": 399,
+                      "end": 404,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 399,
+                        "end": 404,
+                        "text": "input"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "infix_op",
+                      "start": 409,
+                      "end": 411,
+                      "text": "|>"
+                     },
+                     {
+                      "type": "long_identifier_or_op",
+                      "start": 412,
+                      "end": 420,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 412,
+                        "end": 420,
+                        "text": "required"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "const",
+                    "start": 421,
+                    "end": 427,
+                    "children": [
+                     {
+                      "type": "string",
+                      "start": 421,
+                      "end": 427,
+                      "children": [
+                       {
+                        "type": "\"",
+                        "start": 421,
+                        "end": 422,
+                        "text": "\""
+                       },
+                       {
+                        "type": "\"",
+                        "start": 426,
+                        "end": 427,
+                        "text": "\""
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "infix_op",
+                  "start": 432,
+                  "end": 434,
+                  "text": "|>"
+                 },
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 435,
+                  "end": 446,
+                  "children": [
+                   {
+                    "type": "long_identifier",
+                    "start": 435,
+                    "end": 446,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 435,
+                      "end": 441,
+                      "text": "Result"
+                     },
+                     {
+                      "type": ".",
+                      "start": 441,
+                      "end": 442,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 442,
+                      "end": 446,
+                      "text": "bind"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "paren_expression",
+                "start": 447,
+                "end": 468,
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 447,
+                  "end": 448,
+                  "text": "("
+                 },
+                 {
+                  "type": "application_expression",
+                  "start": 448,
+                  "end": 467,
+                  "children": [
+                   {
+                    "type": "application_expression",
+                    "start": 448,
+                    "end": 464,
+                    "children": [
+                     {
+                      "type": "long_identifier_or_op",
+                      "start": 448,
+                      "end": 457,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 448,
+                        "end": 457,
+                        "text": "maxLength"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "const",
+                      "start": 458,
+                      "end": 464,
+                      "children": [
+                       {
+                        "type": "string",
+                        "start": 458,
+                        "end": 464,
+                        "children": [
+                         {
+                          "type": "\"",
+                          "start": 458,
+                          "end": 459,
+                          "text": "\""
+                         },
+                         {
+                          "type": "\"",
+                          "start": 463,
+                          "end": 464,
+                          "text": "\""
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "const",
+                    "start": 465,
+                    "end": 467,
+                    "children": [
+                     {
+                      "type": "int",
+                      "start": 465,
+                      "end": 467,
+                      "text": "40"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 467,
+                  "end": 468,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "infix_op",
+              "start": 473,
+              "end": 475,
+              "text": "|>"
+             },
+             {
+              "type": "long_identifier_or_op",
+              "start": 476,
+              "end": 491,
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 476,
+                "end": 491,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 476,
+                  "end": 482,
+                  "text": "Result"
+                 },
+                 {
+                  "type": ".",
+                  "start": 482,
+                  "end": 483,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 483,
+                  "end": 491,
+                  "text": "mapError"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "paren_expression",
+            "start": 492,
+            "end": 609,
+            "children": [
+             {
+              "type": "(",
+              "start": 492,
+              "end": 493,
+              "text": "("
+             },
+             {
+              "type": "function_expression",
+              "start": 493,
+              "end": 608,
+              "children": [
+               {
+                "type": "function",
+                "start": 493,
+                "end": 501,
+                "text": "function"
+               },
+               {
+                "type": "rules",
+                "start": 510,
+                "end": 608,
+                "field": "block",
+                "children": [
+                 {
+                  "type": "|",
+                  "start": 510,
+                  "end": 511,
+                  "text": "|"
+                 },
+                 {
+                  "type": "rule",
+                  "start": 512,
+                  "end": 543,
+                  "children": [
+                   {
+                    "type": "identifier_pattern",
+                    "start": 512,
+                    "end": 521,
+                    "field": "pattern",
+                    "children": [
+                     {
+                      "type": "long_identifier_or_op",
+                      "start": 512,
+                      "end": 519,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 512,
+                        "end": 519,
+                        "text": "Missing"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "identifier_pattern",
+                      "start": 520,
+                      "end": 521,
+                      "children": [
+                       {
+                        "type": "long_identifier_or_op",
+                        "start": 520,
+                        "end": 521,
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 520,
+                          "end": 521,
+                          "text": "f"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "->",
+                    "start": 522,
+                    "end": 524,
+                    "text": "->"
+                   },
+                   {
+                    "type": "const",
+                    "start": 525,
+                    "end": 543,
+                    "field": "block",
+                    "children": [
+                     {
+                      "type": "string",
+                      "start": 525,
+                      "end": 543,
+                      "children": [
+                       {
+                        "type": "format_string",
+                        "start": 525,
+                        "end": 543,
+                        "children": [
+                         {
+                          "type": "$\"",
+                          "start": 525,
+                          "end": 527,
+                          "text": "$\""
+                         },
+                         {
+                          "type": "format_string_eval",
+                          "start": 527,
+                          "end": 530,
+                          "children": [
+                           {
+                            "type": "{",
+                            "start": 527,
+                            "end": 528,
+                            "text": "{"
+                           },
+                           {
+                            "type": "long_identifier_or_op",
+                            "start": 528,
+                            "end": 529,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 528,
+                              "end": 529,
+                              "text": "f"
+                             }
+                            ]
+                           },
+                           {
+                            "type": "}",
+                            "start": 529,
+                            "end": 530,
+                            "text": "}"
+                           }
+                          ]
+                         },
+                         {
+                          "type": "\"",
+                          "start": 542,
+                          "end": 543,
+                          "text": "\""
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "|",
+                  "start": 552,
+                  "end": 553,
+                  "text": "|"
+                 },
+                 {
+                  "type": "rule",
+                  "start": 554,
+                  "end": 608,
+                  "children": [
+                   {
+                    "type": "identifier_pattern",
+                    "start": 554,
+                    "end": 567,
+                    "field": "pattern",
+                    "children": [
+                     {
+                      "type": "long_identifier_or_op",
+                      "start": 554,
+                      "end": 561,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 554,
+                        "end": 561,
+                        "text": "TooLong"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "paren_pattern",
+                      "start": 561,
+                      "end": 567,
+                      "children": [
+                       {
+                        "type": "(",
+                        "start": 561,
+                        "end": 562,
+                        "text": "("
+                       },
+                       {
+                        "type": "repeat_pattern",
+                        "start": 562,
+                        "end": 566,
+                        "children": [
+                         {
+                          "type": "identifier_pattern",
+                          "start": 562,
+                          "end": 563,
+                          "children": [
+                           {
+                            "type": "long_identifier_or_op",
+                            "start": 562,
+                            "end": 563,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 562,
+                              "end": 563,
+                              "text": "f"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": ",",
+                          "start": 563,
+                          "end": 564,
+                          "text": ","
+                         },
+                         {
+                          "type": "identifier_pattern",
+                          "start": 565,
+                          "end": 566,
+                          "children": [
+                           {
+                            "type": "long_identifier_or_op",
+                            "start": 565,
+                            "end": 566,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 565,
+                              "end": 566,
+                              "text": "n"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "type": ")",
+                        "start": 566,
+                        "end": 567,
+                        "text": ")"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "->",
+                    "start": 568,
+                    "end": 570,
+                    "text": "->"
+                   },
+                   {
+                    "type": "const",
+                    "start": 571,
+                    "end": 608,
+                    "field": "block",
+                    "children": [
+                     {
+                      "type": "string",
+                      "start": 571,
+                      "end": 608,
+                      "children": [
+                       {
+                        "type": "format_string",
+                        "start": 571,
+                        "end": 608,
+                        "children": [
+                         {
+                          "type": "$\"",
+                          "start": 571,
+                          "end": 573,
+                          "text": "$\""
+                         },
+                         {
+                          "type": "format_string_eval",
+                          "start": 573,
+                          "end": 576,
+                          "children": [
+                           {
+                            "type": "{",
+                            "start": 573,
+                            "end": 574,
+                            "text": "{"
+                           },
+                           {
+                            "type": "long_identifier_or_op",
+                            "start": 574,
+                            "end": 575,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 574,
+                              "end": 575,
+                              "text": "f"
+                             }
+                            ]
+                           },
+                           {
+                            "type": "}",
+                            "start": 575,
+                            "end": 576,
+                            "text": "}"
+                           }
+                          ]
+                         },
+                         {
+                          "type": "format_string_eval",
+                          "start": 593,
+                          "end": 596,
+                          "children": [
+                           {
+                            "type": "{",
+                            "start": 593,
+                            "end": 594,
+                            "text": "{"
+                           },
+                           {
+                            "type": "long_identifier_or_op",
+                            "start": 594,
+                            "end": 595,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 594,
+                              "end": 595,
+                              "text": "n"
+                             }
+                            ]
+                           },
+                           {
+                            "type": "}",
+                            "start": 595,
+                            "end": 596,
+                            "text": "}"
+                           }
+                          ]
+                         },
+                         {
+                          "type": "\"",
+                          "start": 607,
+                          "end": 608,
+                          "text": "\""
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 608,
+              "end": 609,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 611,
+      "end": 650,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 611,
+        "end": 650,
+        "children": [
+         {
+          "type": "let",
+          "start": 611,
+          "end": 614,
+          "text": "let"
+         },
+         {
+          "type": "value_declaration_left",
+          "start": 615,
+          "end": 621,
+          "children": [
+           {
+            "type": "identifier_pattern",
+            "start": 615,
+            "end": 621,
+            "children": [
+             {
+              "type": "long_identifier_or_op",
+              "start": 615,
+              "end": 621,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 615,
+                "end": 621,
+                "text": "parsed"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 622,
+          "end": 623,
+          "text": "="
+         },
+         {
+          "type": "application_expression",
+          "start": 624,
+          "end": 650,
+          "field": "body",
+          "children": [
+           {
+            "type": "dot_expression",
+            "start": 624,
+            "end": 645,
+            "children": [
+             {
+              "type": "long_identifier_or_op",
+              "start": 624,
+              "end": 636,
+              "field": "base",
+              "children": [
+               {
+                "type": "long_identifier",
+                "start": 624,
+                "end": 630,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 624,
+                  "end": 630,
+                  "text": "System"
+                 }
+                ]
+               },
+               {
+                "type": ".",
+                "start": 630,
+                "end": 631,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 631,
+                "end": 636,
+                "text": "Int32"
+               }
+              ]
+             },
+             {
+              "type": ".",
+              "start": 636,
+              "end": 637,
+              "text": "."
+             },
+             {
+              "type": "long_identifier_or_op",
+              "start": 637,
+              "end": 645,
+              "field": "field",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 637,
+                "end": 645,
+                "text": "TryParse"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "const",
+            "start": 646,
+            "end": 650,
+            "children": [
+             {
+              "type": "string",
+              "start": 646,
+              "end": 650,
+              "children": [
+               {
+                "type": "\"",
+                "start": 646,
+                "end": 647,
+                "text": "\""
+               },
+               {
+                "type": "\"",
+                "start": 649,
+                "end": 650,
+                "text": "\""
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 651,
+      "end": 719,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 651,
+        "end": 719,
+        "children": [
+         {
+          "type": "let",
+          "start": 651,
+          "end": 654,
+          "text": "let"
+         },
+         {
+          "type": "value_declaration_left",
+          "start": 655,
+          "end": 660,
+          "children": [
+           {
+            "type": "identifier_pattern",
+            "start": 655,
+            "end": 660,
+            "children": [
+             {
+              "type": "long_identifier_or_op",
+              "start": 655,
+              "end": 660,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 655,
+                "end": 660,
+                "text": "value"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 661,
+          "end": 662,
+          "text": "="
+         },
+         {
+          "type": "match_expression",
+          "start": 663,
+          "end": 719,
+          "field": "body",
+          "children": [
+           {
+            "type": "match",
+            "start": 663,
+            "end": 668,
+            "text": "match"
+           },
+           {
+            "type": "long_identifier_or_op",
+            "start": 669,
+            "end": 675,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 669,
+              "end": 675,
+              "text": "parsed"
+             }
+            ]
+           },
+           {
+            "type": "with",
+            "start": 676,
+            "end": 680,
+            "text": "with"
+           },
+           {
+            "type": "rules",
+            "start": 681,
+            "end": 719,
+            "children": [
+             {
+              "type": "|",
+              "start": 681,
+              "end": 682,
+              "text": "|"
+             },
+             {
+              "type": "rule",
+              "start": 683,
+              "end": 719,
+              "children": [
+               {
+                "type": "repeat_pattern",
+                "start": 683,
+                "end": 690,
+                "field": "pattern",
+                "children": [
+                 {
+                  "type": "const",
+                  "start": 683,
+                  "end": 687,
+                  "children": [
+                   {
+                    "type": "bool",
+                    "start": 683,
+                    "end": 687,
+                    "text": "true"
+                   }
+                  ]
+                 },
+                 {
+                  "type": ",",
+                  "start": 687,
+                  "end": 688,
+                  "text": ","
+                 },
+                 {
+                  "type": "identifier_pattern",
+                  "start": 689,
+                  "end": 690,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 689,
+                    "end": 690,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 689,
+                      "end": 690,
+                      "text": "n"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "->",
+                "start": 691,
+                "end": 693,
+                "text": "->"
+               },
+               {
+                "type": "tuple_expression",
+                "start": 694,
+                "end": 719,
+                "field": "block",
+                "children": [
+                 {
+                  "type": "infix_expression",
+                  "start": 694,
+                  "end": 708,
+                  "children": [
+                   {
+                    "type": "application_expression",
+                    "start": 694,
+                    "end": 700,
+                    "children": [
+                     {
+                      "type": "long_identifier_or_op",
+                      "start": 694,
+                      "end": 698,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 694,
+                        "end": 698,
+                        "text": "Some"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "long_identifier_or_op",
+                      "start": 699,
+                      "end": 700,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 699,
+                        "end": 700,
+                        "text": "n"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "infix_op",
+                    "start": 701,
+                    "end": 702,
+                    "text": "|"
+                   },
+                   {
+                    "type": "const",
+                    "start": 703,
+                    "end": 708,
+                    "children": [
+                     {
+                      "type": "bool",
+                      "start": 703,
+                      "end": 708,
+                      "text": "false"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ",",
+                  "start": 708,
+                  "end": 709,
+                  "text": ","
+                 },
+                 {
+                  "type": "infix_expression",
+                  "start": 710,
+                  "end": 719,
+                  "children": [
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 710,
+                    "end": 711,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 710,
+                      "end": 711,
+                      "text": "_"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "infix_op",
+                    "start": 712,
+                    "end": 714,
+                    "text": "->"
+                   },
+                   {
+                    "type": "long_identifier_or_op",
+                    "start": 715,
+                    "end": 719,
+                    "children": [
+                     {
+                      "type": "long_identifier",
+                      "start": 715,
+                      "end": 719,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 715,
+                        "end": 719,
+                        "text": "None"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

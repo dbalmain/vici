@@ -1,0 +1,1591 @@
+{
+ "language": "lua",
+ "source_file": "corpus/src/lua/closures.lua",
+ "source": "local function counter(start, step)\n  local n = start or 0\n  step = step or 1\n  return function()\n    n = n + step\n    return n\n  end\nend\n\nlocal next_id = counter(100)\nprint(next_id(), next_id())\n\nlocal function memoize(fn)\n  local cache = {}\n  return function(arg)\n    local hit = cache[arg]\n    if hit == nil then\n      hit = fn(arg)\n      cache[arg] = hit\n    end\n    return hit\n  end\nend\n\nlocal fib\nfib = memoize(function(n)\n  if n < 2 then return n end\n  return fib(n - 1) + fib(n - 2)\nend)\n\nprint(fib(80))\n",
+ "root": {
+  "type": "chunk",
+  "start": 0,
+  "end": 512,
+  "children": [
+   {
+    "type": "function_declaration",
+    "start": 0,
+    "end": 137,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 0,
+      "end": 5,
+      "text": "local"
+     },
+     {
+      "type": "function",
+      "start": 6,
+      "end": 14,
+      "text": "function"
+     },
+     {
+      "type": "identifier",
+      "start": 15,
+      "end": 22,
+      "field": "name",
+      "text": "counter"
+     },
+     {
+      "type": "parameters",
+      "start": 22,
+      "end": 35,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 22,
+        "end": 23,
+        "text": "("
+       },
+       {
+        "type": "identifier",
+        "start": 23,
+        "end": 28,
+        "field": "name",
+        "text": "start"
+       },
+       {
+        "type": ",",
+        "start": 28,
+        "end": 29,
+        "text": ","
+       },
+       {
+        "type": "identifier",
+        "start": 30,
+        "end": 34,
+        "field": "name",
+        "text": "step"
+       },
+       {
+        "type": ")",
+        "start": 34,
+        "end": 35,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 38,
+      "end": 133,
+      "field": "body",
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 38,
+        "end": 58,
+        "field": "local_declaration",
+        "children": [
+         {
+          "type": "local",
+          "start": 38,
+          "end": 43,
+          "text": "local"
+         },
+         {
+          "type": "assignment_statement",
+          "start": 44,
+          "end": 58,
+          "children": [
+           {
+            "type": "variable_list",
+            "start": 44,
+            "end": 45,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 44,
+              "end": 45,
+              "field": "name",
+              "text": "n"
+             }
+            ]
+           },
+           {
+            "type": "=",
+            "start": 46,
+            "end": 47,
+            "field": "operator",
+            "text": "="
+           },
+           {
+            "type": "expression_list",
+            "start": 48,
+            "end": 58,
+            "children": [
+             {
+              "type": "binary_expression",
+              "start": 48,
+              "end": 58,
+              "field": "value",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 48,
+                "end": 53,
+                "field": "left",
+                "text": "start"
+               },
+               {
+                "type": "or",
+                "start": 54,
+                "end": 56,
+                "field": "operator",
+                "text": "or"
+               },
+               {
+                "type": "number",
+                "start": 57,
+                "end": 58,
+                "field": "right",
+                "text": "0"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "assignment_statement",
+        "start": 61,
+        "end": 77,
+        "children": [
+         {
+          "type": "variable_list",
+          "start": 61,
+          "end": 65,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 61,
+            "end": 65,
+            "field": "name",
+            "text": "step"
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 66,
+          "end": 67,
+          "field": "operator",
+          "text": "="
+         },
+         {
+          "type": "expression_list",
+          "start": 68,
+          "end": 77,
+          "children": [
+           {
+            "type": "binary_expression",
+            "start": 68,
+            "end": 77,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 68,
+              "end": 72,
+              "field": "left",
+              "text": "step"
+             },
+             {
+              "type": "or",
+              "start": 73,
+              "end": 75,
+              "field": "operator",
+              "text": "or"
+             },
+             {
+              "type": "number",
+              "start": 76,
+              "end": 77,
+              "field": "right",
+              "text": "1"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "return_statement",
+        "start": 80,
+        "end": 133,
+        "children": [
+         {
+          "type": "return",
+          "start": 80,
+          "end": 86,
+          "text": "return"
+         },
+         {
+          "type": "expression_list",
+          "start": 87,
+          "end": 133,
+          "children": [
+           {
+            "type": "function_definition",
+            "start": 87,
+            "end": 133,
+            "children": [
+             {
+              "type": "function",
+              "start": 87,
+              "end": 95,
+              "text": "function"
+             },
+             {
+              "type": "parameters",
+              "start": 95,
+              "end": 97,
+              "field": "parameters",
+              "children": [
+               {
+                "type": "(",
+                "start": 95,
+                "end": 96,
+                "text": "("
+               },
+               {
+                "type": ")",
+                "start": 96,
+                "end": 97,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": "block",
+              "start": 102,
+              "end": 127,
+              "field": "body",
+              "children": [
+               {
+                "type": "assignment_statement",
+                "start": 102,
+                "end": 114,
+                "children": [
+                 {
+                  "type": "variable_list",
+                  "start": 102,
+                  "end": 103,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 102,
+                    "end": 103,
+                    "field": "name",
+                    "text": "n"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "=",
+                  "start": 104,
+                  "end": 105,
+                  "field": "operator",
+                  "text": "="
+                 },
+                 {
+                  "type": "expression_list",
+                  "start": 106,
+                  "end": 114,
+                  "children": [
+                   {
+                    "type": "binary_expression",
+                    "start": 106,
+                    "end": 114,
+                    "field": "value",
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 106,
+                      "end": 107,
+                      "field": "left",
+                      "text": "n"
+                     },
+                     {
+                      "type": "+",
+                      "start": 108,
+                      "end": 109,
+                      "field": "operator",
+                      "text": "+"
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 110,
+                      "end": 114,
+                      "field": "right",
+                      "text": "step"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "return_statement",
+                "start": 119,
+                "end": 127,
+                "children": [
+                 {
+                  "type": "return",
+                  "start": 119,
+                  "end": 125,
+                  "text": "return"
+                 },
+                 {
+                  "type": "expression_list",
+                  "start": 126,
+                  "end": 127,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 126,
+                    "end": 127,
+                    "text": "n"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "end",
+              "start": 130,
+              "end": 133,
+              "text": "end"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 134,
+      "end": 137,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 139,
+    "end": 167,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 139,
+      "end": 144,
+      "text": "local"
+     },
+     {
+      "type": "assignment_statement",
+      "start": 145,
+      "end": 167,
+      "children": [
+       {
+        "type": "variable_list",
+        "start": 145,
+        "end": 152,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 145,
+          "end": 152,
+          "field": "name",
+          "text": "next_id"
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 153,
+        "end": 154,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "expression_list",
+        "start": 155,
+        "end": 167,
+        "children": [
+         {
+          "type": "function_call",
+          "start": 155,
+          "end": 167,
+          "field": "value",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 155,
+            "end": 162,
+            "field": "name",
+            "text": "counter"
+           },
+           {
+            "type": "arguments",
+            "start": 162,
+            "end": 167,
+            "field": "arguments",
+            "children": [
+             {
+              "type": "(",
+              "start": 162,
+              "end": 163,
+              "text": "("
+             },
+             {
+              "type": "number",
+              "start": 163,
+              "end": 166,
+              "text": "100"
+             },
+             {
+              "type": ")",
+              "start": 166,
+              "end": 167,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_call",
+    "start": 168,
+    "end": 195,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 168,
+      "end": 173,
+      "field": "name",
+      "text": "print"
+     },
+     {
+      "type": "arguments",
+      "start": 173,
+      "end": 195,
+      "field": "arguments",
+      "children": [
+       {
+        "type": "(",
+        "start": 173,
+        "end": 174,
+        "text": "("
+       },
+       {
+        "type": "function_call",
+        "start": 174,
+        "end": 183,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 174,
+          "end": 181,
+          "field": "name",
+          "text": "next_id"
+         },
+         {
+          "type": "arguments",
+          "start": 181,
+          "end": 183,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "(",
+            "start": 181,
+            "end": 182,
+            "text": "("
+           },
+           {
+            "type": ")",
+            "start": 182,
+            "end": 183,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 183,
+        "end": 184,
+        "text": ","
+       },
+       {
+        "type": "function_call",
+        "start": 185,
+        "end": 194,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 185,
+          "end": 192,
+          "field": "name",
+          "text": "next_id"
+         },
+         {
+          "type": "arguments",
+          "start": 192,
+          "end": 194,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "(",
+            "start": 192,
+            "end": 193,
+            "text": "("
+           },
+           {
+            "type": ")",
+            "start": 193,
+            "end": 194,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 194,
+        "end": 195,
+        "text": ")"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 197,
+    "end": 391,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 197,
+      "end": 202,
+      "text": "local"
+     },
+     {
+      "type": "function",
+      "start": 203,
+      "end": 211,
+      "text": "function"
+     },
+     {
+      "type": "identifier",
+      "start": 212,
+      "end": 219,
+      "field": "name",
+      "text": "memoize"
+     },
+     {
+      "type": "parameters",
+      "start": 219,
+      "end": 223,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 219,
+        "end": 220,
+        "text": "("
+       },
+       {
+        "type": "identifier",
+        "start": 220,
+        "end": 222,
+        "field": "name",
+        "text": "fn"
+       },
+       {
+        "type": ")",
+        "start": 222,
+        "end": 223,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 226,
+      "end": 387,
+      "field": "body",
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 226,
+        "end": 242,
+        "field": "local_declaration",
+        "children": [
+         {
+          "type": "local",
+          "start": 226,
+          "end": 231,
+          "text": "local"
+         },
+         {
+          "type": "assignment_statement",
+          "start": 232,
+          "end": 242,
+          "children": [
+           {
+            "type": "variable_list",
+            "start": 232,
+            "end": 237,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 232,
+              "end": 237,
+              "field": "name",
+              "text": "cache"
+             }
+            ]
+           },
+           {
+            "type": "=",
+            "start": 238,
+            "end": 239,
+            "field": "operator",
+            "text": "="
+           },
+           {
+            "type": "expression_list",
+            "start": 240,
+            "end": 242,
+            "children": [
+             {
+              "type": "table_constructor",
+              "start": 240,
+              "end": 242,
+              "field": "value",
+              "children": [
+               {
+                "type": "{",
+                "start": 240,
+                "end": 241,
+                "text": "{"
+               },
+               {
+                "type": "}",
+                "start": 241,
+                "end": 242,
+                "text": "}"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "return_statement",
+        "start": 245,
+        "end": 387,
+        "children": [
+         {
+          "type": "return",
+          "start": 245,
+          "end": 251,
+          "text": "return"
+         },
+         {
+          "type": "expression_list",
+          "start": 252,
+          "end": 387,
+          "children": [
+           {
+            "type": "function_definition",
+            "start": 252,
+            "end": 387,
+            "children": [
+             {
+              "type": "function",
+              "start": 252,
+              "end": 260,
+              "text": "function"
+             },
+             {
+              "type": "parameters",
+              "start": 260,
+              "end": 265,
+              "field": "parameters",
+              "children": [
+               {
+                "type": "(",
+                "start": 260,
+                "end": 261,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 261,
+                "end": 264,
+                "field": "name",
+                "text": "arg"
+               },
+               {
+                "type": ")",
+                "start": 264,
+                "end": 265,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": "block",
+              "start": 270,
+              "end": 381,
+              "field": "body",
+              "children": [
+               {
+                "type": "variable_declaration",
+                "start": 270,
+                "end": 292,
+                "field": "local_declaration",
+                "children": [
+                 {
+                  "type": "local",
+                  "start": 270,
+                  "end": 275,
+                  "text": "local"
+                 },
+                 {
+                  "type": "assignment_statement",
+                  "start": 276,
+                  "end": 292,
+                  "children": [
+                   {
+                    "type": "variable_list",
+                    "start": 276,
+                    "end": 279,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 276,
+                      "end": 279,
+                      "field": "name",
+                      "text": "hit"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "=",
+                    "start": 280,
+                    "end": 281,
+                    "field": "operator",
+                    "text": "="
+                   },
+                   {
+                    "type": "expression_list",
+                    "start": 282,
+                    "end": 292,
+                    "children": [
+                     {
+                      "type": "bracket_index_expression",
+                      "start": 282,
+                      "end": 292,
+                      "field": "value",
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 282,
+                        "end": 287,
+                        "field": "table",
+                        "text": "cache"
+                       },
+                       {
+                        "type": "[",
+                        "start": 287,
+                        "end": 288,
+                        "text": "["
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 288,
+                        "end": 291,
+                        "field": "field",
+                        "text": "arg"
+                       },
+                       {
+                        "type": "]",
+                        "start": 291,
+                        "end": 292,
+                        "text": "]"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "if_statement",
+                "start": 297,
+                "end": 366,
+                "children": [
+                 {
+                  "type": "if",
+                  "start": 297,
+                  "end": 299,
+                  "text": "if"
+                 },
+                 {
+                  "type": "binary_expression",
+                  "start": 300,
+                  "end": 310,
+                  "field": "condition",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 300,
+                    "end": 303,
+                    "field": "left",
+                    "text": "hit"
+                   },
+                   {
+                    "type": "==",
+                    "start": 304,
+                    "end": 306,
+                    "field": "operator",
+                    "text": "=="
+                   },
+                   {
+                    "type": "nil",
+                    "start": 307,
+                    "end": 310,
+                    "field": "right",
+                    "text": "nil"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "then",
+                  "start": 311,
+                  "end": 315,
+                  "text": "then"
+                 },
+                 {
+                  "type": "block",
+                  "start": 322,
+                  "end": 358,
+                  "field": "consequence",
+                  "children": [
+                   {
+                    "type": "assignment_statement",
+                    "start": 322,
+                    "end": 335,
+                    "children": [
+                     {
+                      "type": "variable_list",
+                      "start": 322,
+                      "end": 325,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 322,
+                        "end": 325,
+                        "field": "name",
+                        "text": "hit"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "=",
+                      "start": 326,
+                      "end": 327,
+                      "field": "operator",
+                      "text": "="
+                     },
+                     {
+                      "type": "expression_list",
+                      "start": 328,
+                      "end": 335,
+                      "children": [
+                       {
+                        "type": "function_call",
+                        "start": 328,
+                        "end": 335,
+                        "field": "value",
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 328,
+                          "end": 330,
+                          "field": "name",
+                          "text": "fn"
+                         },
+                         {
+                          "type": "arguments",
+                          "start": 330,
+                          "end": 335,
+                          "field": "arguments",
+                          "children": [
+                           {
+                            "type": "(",
+                            "start": 330,
+                            "end": 331,
+                            "text": "("
+                           },
+                           {
+                            "type": "identifier",
+                            "start": 331,
+                            "end": 334,
+                            "text": "arg"
+                           },
+                           {
+                            "type": ")",
+                            "start": 334,
+                            "end": 335,
+                            "text": ")"
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "assignment_statement",
+                    "start": 342,
+                    "end": 358,
+                    "children": [
+                     {
+                      "type": "variable_list",
+                      "start": 342,
+                      "end": 352,
+                      "children": [
+                       {
+                        "type": "bracket_index_expression",
+                        "start": 342,
+                        "end": 352,
+                        "field": "name",
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 342,
+                          "end": 347,
+                          "field": "table",
+                          "text": "cache"
+                         },
+                         {
+                          "type": "[",
+                          "start": 347,
+                          "end": 348,
+                          "text": "["
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 348,
+                          "end": 351,
+                          "field": "field",
+                          "text": "arg"
+                         },
+                         {
+                          "type": "]",
+                          "start": 351,
+                          "end": 352,
+                          "text": "]"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "=",
+                      "start": 353,
+                      "end": 354,
+                      "field": "operator",
+                      "text": "="
+                     },
+                     {
+                      "type": "expression_list",
+                      "start": 355,
+                      "end": 358,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 355,
+                        "end": 358,
+                        "field": "value",
+                        "text": "hit"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "end",
+                  "start": 363,
+                  "end": 366,
+                  "text": "end"
+                 }
+                ]
+               },
+               {
+                "type": "return_statement",
+                "start": 371,
+                "end": 381,
+                "children": [
+                 {
+                  "type": "return",
+                  "start": 371,
+                  "end": 377,
+                  "text": "return"
+                 },
+                 {
+                  "type": "expression_list",
+                  "start": 378,
+                  "end": 381,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 378,
+                    "end": 381,
+                    "text": "hit"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "end",
+              "start": 384,
+              "end": 387,
+              "text": "end"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 388,
+      "end": 391,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 393,
+    "end": 402,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 393,
+      "end": 398,
+      "text": "local"
+     },
+     {
+      "type": "variable_list",
+      "start": 399,
+      "end": 402,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 399,
+        "end": 402,
+        "field": "name",
+        "text": "fib"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "assignment_statement",
+    "start": 403,
+    "end": 495,
+    "children": [
+     {
+      "type": "variable_list",
+      "start": 403,
+      "end": 406,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 403,
+        "end": 406,
+        "field": "name",
+        "text": "fib"
+       }
+      ]
+     },
+     {
+      "type": "=",
+      "start": 407,
+      "end": 408,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "expression_list",
+      "start": 409,
+      "end": 495,
+      "children": [
+       {
+        "type": "function_call",
+        "start": 409,
+        "end": 495,
+        "field": "value",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 409,
+          "end": 416,
+          "field": "name",
+          "text": "memoize"
+         },
+         {
+          "type": "arguments",
+          "start": 416,
+          "end": 495,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "(",
+            "start": 416,
+            "end": 417,
+            "text": "("
+           },
+           {
+            "type": "function_definition",
+            "start": 417,
+            "end": 494,
+            "children": [
+             {
+              "type": "function",
+              "start": 417,
+              "end": 425,
+              "text": "function"
+             },
+             {
+              "type": "parameters",
+              "start": 425,
+              "end": 428,
+              "field": "parameters",
+              "children": [
+               {
+                "type": "(",
+                "start": 425,
+                "end": 426,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 426,
+                "end": 427,
+                "field": "name",
+                "text": "n"
+               },
+               {
+                "type": ")",
+                "start": 427,
+                "end": 428,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": "block",
+              "start": 431,
+              "end": 490,
+              "field": "body",
+              "children": [
+               {
+                "type": "if_statement",
+                "start": 431,
+                "end": 457,
+                "children": [
+                 {
+                  "type": "if",
+                  "start": 431,
+                  "end": 433,
+                  "text": "if"
+                 },
+                 {
+                  "type": "binary_expression",
+                  "start": 434,
+                  "end": 439,
+                  "field": "condition",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 434,
+                    "end": 435,
+                    "field": "left",
+                    "text": "n"
+                   },
+                   {
+                    "type": "<",
+                    "start": 436,
+                    "end": 437,
+                    "field": "operator",
+                    "text": "<"
+                   },
+                   {
+                    "type": "number",
+                    "start": 438,
+                    "end": 439,
+                    "field": "right",
+                    "text": "2"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "then",
+                  "start": 440,
+                  "end": 444,
+                  "text": "then"
+                 },
+                 {
+                  "type": "block",
+                  "start": 445,
+                  "end": 453,
+                  "field": "consequence",
+                  "children": [
+                   {
+                    "type": "return_statement",
+                    "start": 445,
+                    "end": 453,
+                    "children": [
+                     {
+                      "type": "return",
+                      "start": 445,
+                      "end": 451,
+                      "text": "return"
+                     },
+                     {
+                      "type": "expression_list",
+                      "start": 452,
+                      "end": 453,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 452,
+                        "end": 453,
+                        "text": "n"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "end",
+                  "start": 454,
+                  "end": 457,
+                  "text": "end"
+                 }
+                ]
+               },
+               {
+                "type": "return_statement",
+                "start": 460,
+                "end": 490,
+                "children": [
+                 {
+                  "type": "return",
+                  "start": 460,
+                  "end": 466,
+                  "text": "return"
+                 },
+                 {
+                  "type": "expression_list",
+                  "start": 467,
+                  "end": 490,
+                  "children": [
+                   {
+                    "type": "binary_expression",
+                    "start": 467,
+                    "end": 490,
+                    "children": [
+                     {
+                      "type": "function_call",
+                      "start": 467,
+                      "end": 477,
+                      "field": "left",
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 467,
+                        "end": 470,
+                        "field": "name",
+                        "text": "fib"
+                       },
+                       {
+                        "type": "arguments",
+                        "start": 470,
+                        "end": 477,
+                        "field": "arguments",
+                        "children": [
+                         {
+                          "type": "(",
+                          "start": 470,
+                          "end": 471,
+                          "text": "("
+                         },
+                         {
+                          "type": "binary_expression",
+                          "start": 471,
+                          "end": 476,
+                          "children": [
+                           {
+                            "type": "identifier",
+                            "start": 471,
+                            "end": 472,
+                            "field": "left",
+                            "text": "n"
+                           },
+                           {
+                            "type": "-",
+                            "start": 473,
+                            "end": 474,
+                            "field": "operator",
+                            "text": "-"
+                           },
+                           {
+                            "type": "number",
+                            "start": 475,
+                            "end": 476,
+                            "field": "right",
+                            "text": "1"
+                           }
+                          ]
+                         },
+                         {
+                          "type": ")",
+                          "start": 476,
+                          "end": 477,
+                          "text": ")"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "+",
+                      "start": 478,
+                      "end": 479,
+                      "field": "operator",
+                      "text": "+"
+                     },
+                     {
+                      "type": "function_call",
+                      "start": 480,
+                      "end": 490,
+                      "field": "right",
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 480,
+                        "end": 483,
+                        "field": "name",
+                        "text": "fib"
+                       },
+                       {
+                        "type": "arguments",
+                        "start": 483,
+                        "end": 490,
+                        "field": "arguments",
+                        "children": [
+                         {
+                          "type": "(",
+                          "start": 483,
+                          "end": 484,
+                          "text": "("
+                         },
+                         {
+                          "type": "binary_expression",
+                          "start": 484,
+                          "end": 489,
+                          "children": [
+                           {
+                            "type": "identifier",
+                            "start": 484,
+                            "end": 485,
+                            "field": "left",
+                            "text": "n"
+                           },
+                           {
+                            "type": "-",
+                            "start": 486,
+                            "end": 487,
+                            "field": "operator",
+                            "text": "-"
+                           },
+                           {
+                            "type": "number",
+                            "start": 488,
+                            "end": 489,
+                            "field": "right",
+                            "text": "2"
+                           }
+                          ]
+                         },
+                         {
+                          "type": ")",
+                          "start": 489,
+                          "end": 490,
+                          "text": ")"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "end",
+              "start": 491,
+              "end": 494,
+              "text": "end"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 494,
+            "end": 495,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_call",
+    "start": 497,
+    "end": 511,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 497,
+      "end": 502,
+      "field": "name",
+      "text": "print"
+     },
+     {
+      "type": "arguments",
+      "start": 502,
+      "end": 511,
+      "field": "arguments",
+      "children": [
+       {
+        "type": "(",
+        "start": 502,
+        "end": 503,
+        "text": "("
+       },
+       {
+        "type": "function_call",
+        "start": 503,
+        "end": 510,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 503,
+          "end": 506,
+          "field": "name",
+          "text": "fib"
+         },
+         {
+          "type": "arguments",
+          "start": 506,
+          "end": 510,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "(",
+            "start": 506,
+            "end": 507,
+            "text": "("
+           },
+           {
+            "type": "number",
+            "start": 507,
+            "end": 509,
+            "text": "80"
+           },
+           {
+            "type": ")",
+            "start": 509,
+            "end": 510,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 510,
+        "end": 511,
+        "text": ")"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

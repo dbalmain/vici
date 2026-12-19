@@ -1,0 +1,38 @@
+# C++. Highlight only: a formatter is a later slice, and this manifest does
+# not pick one. Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus
+# `highlight_only`.
+name = "cpp"
+extensions = [".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx"]
+
+# Live PyPI on 2026-11-28: distribution tree-sitter-cpp 0.23.4 is the only
+# current release and the latest (uploaded 2024-11-11, maintainer amaanq).
+# requires-python >=3.9. Imported as tree_sitter_cpp. The module exports
+# language(), HIGHLIGHTS_QUERY, INJECTIONS_QUERY, and TAGS_QUERY. language()
+# returns a tree_sitter.Language capsule; Language(language()) parses.
+# Wheels include cp39-abi3 manylinux_2_17_x86_64 (this machine is x86_64,
+# CPython 3.13, and that wheel imports). src/scanner.c is 148 lines and two
+# external tokens (RAW_STRING_DELIMITER, RAW_STRING_CONTENT). The port is
+# harness/scanners/cpp.svm.
+grammar = "tree-sitter-cpp==0.23.4"
+grammar_module = "tree_sitter_cpp"
+grammar_symbol = "language"
+
+# Markdown info strings. highlight.js lists cpp, hpp, cc, hh, c++, h++, cxx,
+# hxx. Linguist (github/linguist languages.yml, C++ entry) aliases only cpp;
+# the language name downcases to c++. None of the claimed aliases collide
+# with a manifest in this tree. h is C, not C++, and is not listed.
+#
+# c++ is the info string both lists use. corpus/src/markdown/fences.md has a
+# titled c++ fence (`int main() { return 0; }`). The injection word split
+# keeps c++ as one word, so the fence is language cpp. The scanner port is
+# what makes the blob exist; without it the parity probe would require a
+# table gen.py would not write. The guest is highlight-only, so the formatter
+# keeps the host bytes.
+injection_aliases = ["cpp", "cc", "hpp", "cxx", "hh", "hxx", "h++", "c++"]
+
+# `//` and `/* */` comments, including `///` and `/** */`, are one `comment`
+# extra. comment_kinds (non-extra comment nodes) stays empty. The highlight
+# package paints that one node.
+
+highlight_only = true
+highlight_only_reason = "C++ formatting is deferred until a later slice; this manifest does not pick a reference formatter"

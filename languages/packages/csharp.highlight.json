@@ -1,0 +1,656 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-c-sharp" },
+  "notes": [
+    "var, from, where, select, yield and the other keyword tokens the lexer still emits in name position are children of identifier, not identifier leaves. A row on parent identifier paints that child variable, so var var and int from stay variables while var x and from x in xs stay keywords. record, value, get and async are identifier leaves, so a local named record is a variable and a record named record is a type. A class or method whose name is one of the wrapped tokens stays variable: the leaf's parent is identifier, and the row cannot see the grandparent. names.cs freezes both shapes.",
+    "n?.ToString() paints ToString property. The name's parent is member_binding_expression, and the invocation's function child is the conditional_access_expression above it. A row cannot see that grandparent field. xs.Where() paints Where function, because that member_access is itself the function child.",
+    "A qualified_name paints every qualifier segment namespace and its last segment type, so System.Collections.Generic.List<int> is three namespaces then a type, and an attribute's last segment stays type. The last segment of a namespace declaration's name paints namespace. In expression position a dotted name is a member_access_expression, which cannot tell a namespace from a variable, so System.Linq.Enumerable.Count() paints variable, then properties, then function. global::System is the exception: the wrapped global token's parent field is alias, so it stays keyword.",
+    "///, // and /* */ are one extra comment node. The tree does not separate a doc comment, so the package cannot. A format clause in $\"{n:0.##}\" stores only the colon; the specifier is the gap, painted string by the interpolation_format_clause background. nameof is an invocation, so it would paint function. const fields share field_declaration with mutable fields, so the name stays property; enum members are the nodes that paint constant.",
+    "#if and #elif paint a bare symbol in their condition constant, and a negated one (`!TRACE`): a directive's negation is a unary_expression, where code's is a prefix_unary_expression. A symbol under && or || (DEBUG in `#if DEBUG && !TRACE`) has the same row-visible shape as one in code inside the directive's body, so it stays variable."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "namespace",
+    "error"
+  ],
+  "keyword": [
+    "#:",
+    "#define",
+    "#elif",
+    "#else",
+    "#endif",
+    "#endregion",
+    "#error",
+    "#if",
+    "#line",
+    "#nullable",
+    "#pragma",
+    "#region",
+    "#undef",
+    "#warning",
+    "Cdecl",
+    "Fastcall",
+    "Stdcall",
+    "Thiscall",
+    "__makeref",
+    "__reftype",
+    "__refvalue",
+    "abstract",
+    "add",
+    "alias",
+    "annotations",
+    "as",
+    "ascending",
+    "assembly",
+    "async",
+    "await",
+    "base",
+    "break",
+    "by",
+    "case",
+    "catch",
+    "checked",
+    "checksum",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "delegate",
+    "descending",
+    "disable",
+    "do",
+    "else",
+    "enable",
+    "enum",
+    "equals",
+    "event",
+    "explicit",
+    "extension",
+    "extern",
+    "field",
+    "file",
+    "finally",
+    "fixed",
+    "for",
+    "foreach",
+    "from",
+    "get",
+    "global",
+    "goto",
+    "group",
+    "hidden",
+    "if",
+    "implicit",
+    "in",
+    "init",
+    "interface",
+    "internal",
+    "into",
+    "is",
+    "join",
+    "let",
+    "lock",
+    "managed",
+    "method",
+    "module",
+    "namespace",
+    "new",
+    "notnull",
+    "on",
+    "operator",
+    "orderby",
+    "out",
+    "override",
+    "param",
+    "params",
+    "partial",
+    "private",
+    "property",
+    "protected",
+    "public",
+    "readonly",
+    "record",
+    "ref",
+    "remove",
+    "required",
+    "restore",
+    "return",
+    "scoped",
+    "sealed",
+    "select",
+    "set",
+    "sizeof",
+    "stackalloc",
+    "static",
+    "struct",
+    "switch",
+    "this",
+    "throw",
+    "try",
+    "type",
+    "typeof",
+    "typevar",
+    "unchecked",
+    "unmanaged",
+    "unsafe",
+    "using",
+    "var",
+    "virtual",
+    "volatile",
+    "warning",
+    "warnings",
+    "when",
+    "where",
+    "while",
+    "with",
+    "yield"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "%",
+    "%=",
+    "&",
+    "&&",
+    "&=",
+    "*",
+    "*=",
+    "+",
+    "++",
+    "+=",
+    "-",
+    "--",
+    "-=",
+    "->",
+    "..",
+    "/",
+    "/=",
+    "<",
+    "<<",
+    "<<=",
+    "<=",
+    "=",
+    "==",
+    "=>",
+    ">",
+    ">=",
+    ">>",
+    ">>=",
+    ">>>",
+    ">>>=",
+    "?",
+    "??",
+    "??=",
+    "^",
+    "^=",
+    "|",
+    "|=",
+    "||",
+    "~",
+    "and",
+    "not",
+    "or"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ";",
+    ".",
+    ":",
+    "::"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "implicit_parameter": "parameter",
+    "predefined_type": "type",
+    "comment": "comment",
+    "integer_literal": "number",
+    "real_literal": "number",
+    "null_literal": "constant",
+    "true": "constant",
+    "false": "constant",
+    "discard": "variable",
+    "modifier": "keyword",
+    "string_literal_content": "string",
+    "string_content": "string",
+    "character_literal_content": "string",
+    "raw_string_content": "string",
+    "verbatim_string_literal": "string",
+    "escape_sequence": "string.escape",
+    "interpolation_start": "string",
+    "interpolation_quote": "string",
+    "interpolation_brace": "punctuation",
+    "raw_string_start": "string",
+    "raw_string_end": "string",
+    "\"": "string",
+    "'": "string",
+    "string_literal_encoding": "string",
+    "shebang_directive": "comment",
+    "directive_kind": "keyword",
+    "directive_name": "string",
+    "directive_separator": "punctuation",
+    "directive_value": "string"
+  },
+  "background": {
+    "interpolation_format_clause": "string"
+  },
+  "context": [
+    {
+      "parent": "identifier",
+      "parent_field": "alias",
+      "type": "global",
+      "scope": "keyword"
+    },
+    {
+      "parent": "identifier",
+      "scope": "variable"
+    },
+    {
+      "parent": "invocation_expression",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "member_access_expression",
+      "field": "name",
+      "parent_field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "method_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "local_function_statement",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "constructor_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "destructor_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "class_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "struct_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "interface_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "record_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "delegate_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "type_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "field": "type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "field": "returns",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "generic_name",
+      "parent_field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "ancestor": "qualified_name",
+      "parent": "generic_name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "member_access_expression",
+      "parent": "generic_name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "generic_name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "base_list",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "type_parameter_constraints_clause",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "as_expression",
+      "field": "right",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "is_expression",
+      "field": "right",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "attribute",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "attribute",
+      "parent": "qualified_name",
+      "parent_field": "name",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "qualified_name",
+      "parent_field": "qualifier",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "ancestor": "file_scoped_namespace_declaration",
+      "parent": "qualified_name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "ancestor": "namespace_declaration",
+      "parent": "qualified_name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "qualified_name",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "qualified_name",
+      "field": "qualifier",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "namespace_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "file_scoped_namespace_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "using_directive",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "using_directive",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "alias_qualified_name",
+      "field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "type_argument_list",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "type_argument_list",
+      "type": "<",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "type_argument_list",
+      "type": ">",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "type_parameter_list",
+      "type": "<",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "type_parameter_list",
+      "type": ">",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "receiver_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "property_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "event_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "enum_member_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "subpattern",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "with_initializer",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "member_access_expression",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "member_binding_expression",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "ancestor": "local_declaration_statement",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "for_statement",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "using_statement",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "fixed_statement",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "field_declaration",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "ancestor": "event_field_declaration",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "tuple_element",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "argument",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "assignment_expression",
+      "parent_field": "body",
+      "field": "left",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "initializer_expression",
+      "parent": "assignment_expression",
+      "field": "left",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "catch_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "preproc_if",
+      "field": "condition",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "unary_expression",
+      "field": "argument",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_define",
+      "type": "preproc_arg",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_undef",
+      "type": "preproc_arg",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_elif",
+      "field": "condition",
+      "type": "identifier",
+      "scope": "constant"
+    }
+  ]
+}

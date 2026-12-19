@@ -1,0 +1,114 @@
+{
+  "format": "et-highlight/1",
+  "grammar": {
+    "name": "tree-sitter-hcl"
+  },
+  "notes": [
+    "A block's type identifier (resource, variable, provider, job) paints type, and a quoted label paints string. An unquoted label (`resource example test {}`) is an identifier with the same parent and no field, exactly like the block type, so it paints type too; telling them apart needs a grammar field. An attribute's name paints property.",
+    "An object key is an expression: the identifier's parent is variable_expr, and the key field sits on the expression above it, which a row cannot see. So `Name = \"x\"` inside tags = { ... } paints Name variable, the same as a reference.",
+    "var, local, each, count, data, module and terraform are ordinary variable_expr identifiers; the grammar has no builtin node, so they paint variable."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "for",
+    "in",
+    "if",
+    "else",
+    "endif",
+    "endfor"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "%",
+    "&&",
+    "||",
+    "*",
+    "+",
+    "-",
+    "/",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "==",
+    "=",
+    "=>",
+    "?",
+    ":",
+    "[*]",
+    ".*",
+    "ellipsis"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    "template_interpolation_start",
+    "template_interpolation_end",
+    "template_directive_start",
+    "template_directive_end",
+    "strip_marker"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "comment": "comment",
+    "numeric_lit": "number",
+    "true": "constant",
+    "false": "constant",
+    "null_lit": "constant",
+    "quoted_template_start": "string",
+    "quoted_template_end": "string",
+    "template_literal": "string",
+    "heredoc_identifier": "string",
+    "<<": "string",
+    "<<-": "string"
+  },
+  "background": {
+    "string_lit": "string",
+    "quoted_template": "string",
+    "heredoc_template": "string"
+  },
+  "context": [
+    {
+      "parent": "block",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "attribute",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "function_call",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "get_attr",
+      "type": "identifier",
+      "scope": "property"
+    }
+  ]
+}

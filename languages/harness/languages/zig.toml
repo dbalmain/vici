@@ -1,0 +1,29 @@
+# Zig. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "zig"
+extensions = [".zig", ".zon"]
+
+# Live PyPI on 2026-11-29: distribution tree-sitter-zig 1.1.2 is the latest
+# release (tree-sitter-grammars). Wheels include cp39-abi3 manylinux x86_64.
+# Imported as tree_sitter_zig; the module exports language(),
+# HIGHLIGHTS_QUERY and INJECTIONS_QUERY. language() returns an ABI 14
+# capsule. The sdist's src/ holds parser.c only: no external scanner, so no
+# scanner port. Checked by installing 1.1.2 and calling language() under
+# tree-sitter 0.26.0.
+grammar = "tree-sitter-zig==1.1.2"
+grammar_module = "tree_sitter_zig"
+grammar_symbol = "language"
+
+# Linguist names the language Zig, alias `zig`, extensions .zig and .zon.
+# No other manifest claims it, and no markdown corpus fence uses it.
+injection_aliases = ["zig"]
+
+# `//`, `///` and `//!` comments are all one `comment` extra. Extras, so
+# comment_kinds stays empty.
+
+# Grammar limit: an empty container body (`struct {}`, `opaque {}`) parses
+# with an invisible MISSING in 1.1.2, so the corpus gives every container a
+# member. `error{}` parses clean.
+
+highlight_only = true
+highlight_only_reason = "Zig formatting is deferred until a style and a reference formatter (zig fmt) are chosen; this manifest is the highlight corpus only"

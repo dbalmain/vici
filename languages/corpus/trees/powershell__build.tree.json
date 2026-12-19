@@ -1,0 +1,2381 @@
+{
+ "language": "powershell",
+ "source_file": "corpus/src/powershell/build.ps1",
+ "source": "#Requires -Version 5.1\n\nfunction Build-Widget {\n    <#\n    .SYNOPSIS\n        Copy one widget tree into the output directory.\n    .PARAMETER Name\n        Widget directory name.\n    .PARAMETER Count\n        How many copies to stage.\n    #>\n    [CmdletBinding()]\n    param(\n        [Parameter(Mandatory = $true)]\n        [string]$Name,\n\n        [int]$Count = 1\n    )\n\n    $source = Join-Path $PSScriptRoot $Name\n    $dest = Join-Path $PSScriptRoot 'out'\n    $params = @{\n        Path = $source\n        Destination = $dest\n        Force = $true\n    }\n    Copy-Item @params\n    Write-Verbose \"staged $Name ($Count)\"\n\n    $pack = Join-Path $PSScriptRoot 'pack.ps1'\n    & $pack -Name $Name\n    . ./helpers.ps1\n    Get-Item $dest\n}\n\nBuild-Widget -Name 'clock' -Count 2\nSelect-String 'error' $log\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 788,
+  "children": [
+   {
+    "type": "comment",
+    "start": 0,
+    "end": 22,
+    "text": "#Requires -Version 5.1"
+   },
+   {
+    "type": "statement_list",
+    "start": 24,
+    "end": 787,
+    "children": [
+     {
+      "type": "function_statement",
+      "start": 24,
+      "end": 723,
+      "children": [
+       {
+        "type": "function",
+        "start": 24,
+        "end": 32,
+        "text": "function"
+       },
+       {
+        "type": "function_name",
+        "start": 33,
+        "end": 45,
+        "text": "Build-Widget"
+       },
+       {
+        "type": "{",
+        "start": 46,
+        "end": 47,
+        "text": "{"
+       },
+       {
+        "type": "comment",
+        "start": 52,
+        "end": 237,
+        "text": "<#\n    .SYNOPSIS\n        Copy one widget tree into the output directory.\n    .PARAMETER Name\n        Widget directory name.\n    .PARAMETER Count\n        How many copies to stage.\n    #>"
+       },
+       {
+        "type": "script_block",
+        "start": 242,
+        "end": 721,
+        "children": [
+         {
+          "type": "param_block",
+          "start": 242,
+          "end": 363,
+          "children": [
+           {
+            "type": "attribute_list",
+            "start": 242,
+            "end": 259,
+            "children": [
+             {
+              "type": "attribute",
+              "start": 242,
+              "end": 259,
+              "children": [
+               {
+                "type": "[",
+                "start": 242,
+                "end": 243,
+                "text": "["
+               },
+               {
+                "type": "attribute_name",
+                "start": 243,
+                "end": 256,
+                "children": [
+                 {
+                  "type": "type_spec",
+                  "start": 243,
+                  "end": 256,
+                  "children": [
+                   {
+                    "type": "type_name",
+                    "start": 243,
+                    "end": 256,
+                    "children": [
+                     {
+                      "type": "type_identifier",
+                      "start": 243,
+                      "end": 256,
+                      "text": "CmdletBinding"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "(",
+                "start": 256,
+                "end": 257,
+                "text": "("
+               },
+               {
+                "type": ")",
+                "start": 257,
+                "end": 258,
+                "text": ")"
+               },
+               {
+                "type": "]",
+                "start": 258,
+                "end": 259,
+                "text": "]"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "param",
+            "start": 264,
+            "end": 269,
+            "text": "param"
+           },
+           {
+            "type": "(",
+            "start": 269,
+            "end": 270,
+            "text": "("
+           },
+           {
+            "type": "parameter_list",
+            "start": 279,
+            "end": 357,
+            "children": [
+             {
+              "type": "script_parameter",
+              "start": 279,
+              "end": 331,
+              "children": [
+               {
+                "type": "attribute_list",
+                "start": 279,
+                "end": 326,
+                "children": [
+                 {
+                  "type": "attribute",
+                  "start": 279,
+                  "end": 309,
+                  "children": [
+                   {
+                    "type": "[",
+                    "start": 279,
+                    "end": 280,
+                    "text": "["
+                   },
+                   {
+                    "type": "attribute_name",
+                    "start": 280,
+                    "end": 289,
+                    "children": [
+                     {
+                      "type": "type_spec",
+                      "start": 280,
+                      "end": 289,
+                      "children": [
+                       {
+                        "type": "type_name",
+                        "start": 280,
+                        "end": 289,
+                        "children": [
+                         {
+                          "type": "type_identifier",
+                          "start": 280,
+                          "end": 289,
+                          "text": "Parameter"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "(",
+                    "start": 289,
+                    "end": 290,
+                    "text": "("
+                   },
+                   {
+                    "type": "attribute_arguments",
+                    "start": 290,
+                    "end": 307,
+                    "children": [
+                     {
+                      "type": "attribute_argument",
+                      "start": 290,
+                      "end": 307,
+                      "children": [
+                       {
+                        "type": "simple_name",
+                        "start": 290,
+                        "end": 299,
+                        "text": "Mandatory"
+                       },
+                       {
+                        "type": "=",
+                        "start": 300,
+                        "end": 301,
+                        "text": "="
+                       },
+                       {
+                        "type": "logical_expression",
+                        "start": 302,
+                        "end": 307,
+                        "children": [
+                         {
+                          "type": "bitwise_expression",
+                          "start": 302,
+                          "end": 307,
+                          "children": [
+                           {
+                            "type": "comparison_expression",
+                            "start": 302,
+                            "end": 307,
+                            "children": [
+                             {
+                              "type": "additive_expression",
+                              "start": 302,
+                              "end": 307,
+                              "children": [
+                               {
+                                "type": "multiplicative_expression",
+                                "start": 302,
+                                "end": 307,
+                                "children": [
+                                 {
+                                  "type": "format_expression",
+                                  "start": 302,
+                                  "end": 307,
+                                  "children": [
+                                   {
+                                    "type": "range_expression",
+                                    "start": 302,
+                                    "end": 307,
+                                    "children": [
+                                     {
+                                      "type": "array_literal_expression",
+                                      "start": 302,
+                                      "end": 307,
+                                      "children": [
+                                       {
+                                        "type": "unary_expression",
+                                        "start": 302,
+                                        "end": 307,
+                                        "children": [
+                                         {
+                                          "type": "variable",
+                                          "start": 302,
+                                          "end": 307,
+                                          "text": "$true"
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ")",
+                    "start": 307,
+                    "end": 308,
+                    "text": ")"
+                   },
+                   {
+                    "type": "]",
+                    "start": 308,
+                    "end": 309,
+                    "text": "]"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "attribute",
+                  "start": 318,
+                  "end": 326,
+                  "children": [
+                   {
+                    "type": "type_literal",
+                    "start": 318,
+                    "end": 326,
+                    "children": [
+                     {
+                      "type": "[",
+                      "start": 318,
+                      "end": 319,
+                      "text": "["
+                     },
+                     {
+                      "type": "type_spec",
+                      "start": 319,
+                      "end": 325,
+                      "children": [
+                       {
+                        "type": "type_name",
+                        "start": 319,
+                        "end": 325,
+                        "children": [
+                         {
+                          "type": "type_identifier",
+                          "start": 319,
+                          "end": 325,
+                          "text": "string"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "]",
+                      "start": 325,
+                      "end": 326,
+                      "text": "]"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "variable",
+                "start": 326,
+                "end": 331,
+                "text": "$Name"
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 331,
+              "end": 332,
+              "text": ","
+             },
+             {
+              "type": "script_parameter",
+              "start": 342,
+              "end": 357,
+              "children": [
+               {
+                "type": "attribute_list",
+                "start": 342,
+                "end": 347,
+                "children": [
+                 {
+                  "type": "attribute",
+                  "start": 342,
+                  "end": 347,
+                  "children": [
+                   {
+                    "type": "type_literal",
+                    "start": 342,
+                    "end": 347,
+                    "children": [
+                     {
+                      "type": "[",
+                      "start": 342,
+                      "end": 343,
+                      "text": "["
+                     },
+                     {
+                      "type": "type_spec",
+                      "start": 343,
+                      "end": 346,
+                      "children": [
+                       {
+                        "type": "type_name",
+                        "start": 343,
+                        "end": 346,
+                        "children": [
+                         {
+                          "type": "type_identifier",
+                          "start": 343,
+                          "end": 346,
+                          "text": "int"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "]",
+                      "start": 346,
+                      "end": 347,
+                      "text": "]"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "variable",
+                "start": 347,
+                "end": 353,
+                "text": "$Count"
+               },
+               {
+                "type": "script_parameter_default",
+                "start": 354,
+                "end": 357,
+                "children": [
+                 {
+                  "type": "=",
+                  "start": 354,
+                  "end": 355,
+                  "text": "="
+                 },
+                 {
+                  "type": "logical_expression",
+                  "start": 356,
+                  "end": 357,
+                  "children": [
+                   {
+                    "type": "bitwise_expression",
+                    "start": 356,
+                    "end": 357,
+                    "children": [
+                     {
+                      "type": "comparison_expression",
+                      "start": 356,
+                      "end": 357,
+                      "children": [
+                       {
+                        "type": "additive_expression",
+                        "start": 356,
+                        "end": 357,
+                        "children": [
+                         {
+                          "type": "multiplicative_expression",
+                          "start": 356,
+                          "end": 357,
+                          "children": [
+                           {
+                            "type": "format_expression",
+                            "start": 356,
+                            "end": 357,
+                            "children": [
+                             {
+                              "type": "range_expression",
+                              "start": 356,
+                              "end": 357,
+                              "children": [
+                               {
+                                "type": "array_literal_expression",
+                                "start": 356,
+                                "end": 357,
+                                "children": [
+                                 {
+                                  "type": "unary_expression",
+                                  "start": 356,
+                                  "end": 357,
+                                  "children": [
+                                   {
+                                    "type": "integer_literal",
+                                    "start": 356,
+                                    "end": 357,
+                                    "children": [
+                                     {
+                                      "type": "decimal_integer_literal",
+                                      "start": 356,
+                                      "end": 357,
+                                      "text": "1"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 362,
+            "end": 363,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "script_block_body",
+          "start": 369,
+          "end": 721,
+          "field": "script_block_body",
+          "children": [
+           {
+            "type": "statement_list",
+            "start": 369,
+            "end": 721,
+            "field": "statement_list",
+            "children": [
+             {
+              "type": "pipeline",
+              "start": 369,
+              "end": 408,
+              "children": [
+               {
+                "type": "assignment_expression",
+                "start": 369,
+                "end": 408,
+                "children": [
+                 {
+                  "type": "left_assignment_expression",
+                  "start": 369,
+                  "end": 376,
+                  "children": [
+                   {
+                    "type": "logical_expression",
+                    "start": 369,
+                    "end": 376,
+                    "children": [
+                     {
+                      "type": "bitwise_expression",
+                      "start": 369,
+                      "end": 376,
+                      "children": [
+                       {
+                        "type": "comparison_expression",
+                        "start": 369,
+                        "end": 376,
+                        "children": [
+                         {
+                          "type": "additive_expression",
+                          "start": 369,
+                          "end": 376,
+                          "children": [
+                           {
+                            "type": "multiplicative_expression",
+                            "start": 369,
+                            "end": 376,
+                            "children": [
+                             {
+                              "type": "format_expression",
+                              "start": 369,
+                              "end": 376,
+                              "children": [
+                               {
+                                "type": "range_expression",
+                                "start": 369,
+                                "end": 376,
+                                "children": [
+                                 {
+                                  "type": "array_literal_expression",
+                                  "start": 369,
+                                  "end": 376,
+                                  "children": [
+                                   {
+                                    "type": "unary_expression",
+                                    "start": 369,
+                                    "end": 376,
+                                    "children": [
+                                     {
+                                      "type": "variable",
+                                      "start": 369,
+                                      "end": 376,
+                                      "text": "$source"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "assignement_operator",
+                  "start": 377,
+                  "end": 378,
+                  "children": [
+                   {
+                    "type": "=",
+                    "start": 377,
+                    "end": 378,
+                    "text": "="
+                   }
+                  ]
+                 },
+                 {
+                  "type": "pipeline",
+                  "start": 379,
+                  "end": 408,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "pipeline_chain",
+                    "start": 379,
+                    "end": 408,
+                    "children": [
+                     {
+                      "type": "command",
+                      "start": 379,
+                      "end": 408,
+                      "children": [
+                       {
+                        "type": "command_name",
+                        "start": 379,
+                        "end": 388,
+                        "field": "command_name",
+                        "text": "Join-Path"
+                       },
+                       {
+                        "type": "command_elements",
+                        "start": 388,
+                        "end": 408,
+                        "field": "command_elements",
+                        "children": [
+                         {
+                          "type": "command_argument_sep",
+                          "start": 388,
+                          "end": 389,
+                          "children": [
+                           {
+                            "type": " ",
+                            "start": 388,
+                            "end": 389,
+                            "text": " "
+                           }
+                          ]
+                         },
+                         {
+                          "type": "array_literal_expression",
+                          "start": 389,
+                          "end": 402,
+                          "children": [
+                           {
+                            "type": "unary_expression",
+                            "start": 389,
+                            "end": 402,
+                            "children": [
+                             {
+                              "type": "variable",
+                              "start": 389,
+                              "end": 402,
+                              "text": "$PSScriptRoot"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": "command_argument_sep",
+                          "start": 402,
+                          "end": 403,
+                          "children": [
+                           {
+                            "type": " ",
+                            "start": 402,
+                            "end": 403,
+                            "text": " "
+                           }
+                          ]
+                         },
+                         {
+                          "type": "array_literal_expression",
+                          "start": 403,
+                          "end": 408,
+                          "children": [
+                           {
+                            "type": "unary_expression",
+                            "start": 403,
+                            "end": 408,
+                            "children": [
+                             {
+                              "type": "variable",
+                              "start": 403,
+                              "end": 408,
+                              "text": "$Name"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "pipeline",
+              "start": 413,
+              "end": 450,
+              "children": [
+               {
+                "type": "assignment_expression",
+                "start": 413,
+                "end": 450,
+                "children": [
+                 {
+                  "type": "left_assignment_expression",
+                  "start": 413,
+                  "end": 418,
+                  "children": [
+                   {
+                    "type": "logical_expression",
+                    "start": 413,
+                    "end": 418,
+                    "children": [
+                     {
+                      "type": "bitwise_expression",
+                      "start": 413,
+                      "end": 418,
+                      "children": [
+                       {
+                        "type": "comparison_expression",
+                        "start": 413,
+                        "end": 418,
+                        "children": [
+                         {
+                          "type": "additive_expression",
+                          "start": 413,
+                          "end": 418,
+                          "children": [
+                           {
+                            "type": "multiplicative_expression",
+                            "start": 413,
+                            "end": 418,
+                            "children": [
+                             {
+                              "type": "format_expression",
+                              "start": 413,
+                              "end": 418,
+                              "children": [
+                               {
+                                "type": "range_expression",
+                                "start": 413,
+                                "end": 418,
+                                "children": [
+                                 {
+                                  "type": "array_literal_expression",
+                                  "start": 413,
+                                  "end": 418,
+                                  "children": [
+                                   {
+                                    "type": "unary_expression",
+                                    "start": 413,
+                                    "end": 418,
+                                    "children": [
+                                     {
+                                      "type": "variable",
+                                      "start": 413,
+                                      "end": 418,
+                                      "text": "$dest"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "assignement_operator",
+                  "start": 419,
+                  "end": 420,
+                  "children": [
+                   {
+                    "type": "=",
+                    "start": 419,
+                    "end": 420,
+                    "text": "="
+                   }
+                  ]
+                 },
+                 {
+                  "type": "pipeline",
+                  "start": 421,
+                  "end": 450,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "pipeline_chain",
+                    "start": 421,
+                    "end": 450,
+                    "children": [
+                     {
+                      "type": "command",
+                      "start": 421,
+                      "end": 450,
+                      "children": [
+                       {
+                        "type": "command_name",
+                        "start": 421,
+                        "end": 430,
+                        "field": "command_name",
+                        "text": "Join-Path"
+                       },
+                       {
+                        "type": "command_elements",
+                        "start": 430,
+                        "end": 450,
+                        "field": "command_elements",
+                        "children": [
+                         {
+                          "type": "command_argument_sep",
+                          "start": 430,
+                          "end": 431,
+                          "children": [
+                           {
+                            "type": " ",
+                            "start": 430,
+                            "end": 431,
+                            "text": " "
+                           }
+                          ]
+                         },
+                         {
+                          "type": "array_literal_expression",
+                          "start": 431,
+                          "end": 444,
+                          "children": [
+                           {
+                            "type": "unary_expression",
+                            "start": 431,
+                            "end": 444,
+                            "children": [
+                             {
+                              "type": "variable",
+                              "start": 431,
+                              "end": 444,
+                              "text": "$PSScriptRoot"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": "command_argument_sep",
+                          "start": 444,
+                          "end": 445,
+                          "children": [
+                           {
+                            "type": " ",
+                            "start": 444,
+                            "end": 445,
+                            "text": " "
+                           }
+                          ]
+                         },
+                         {
+                          "type": "array_literal_expression",
+                          "start": 445,
+                          "end": 450,
+                          "children": [
+                           {
+                            "type": "unary_expression",
+                            "start": 445,
+                            "end": 450,
+                            "children": [
+                             {
+                              "type": "string_literal",
+                              "start": 445,
+                              "end": 450,
+                              "children": [
+                               {
+                                "type": "verbatim_string_characters",
+                                "start": 445,
+                                "end": 450,
+                                "text": "'out'"
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "pipeline",
+              "start": 455,
+              "end": 546,
+              "children": [
+               {
+                "type": "assignment_expression",
+                "start": 455,
+                "end": 546,
+                "children": [
+                 {
+                  "type": "left_assignment_expression",
+                  "start": 455,
+                  "end": 462,
+                  "children": [
+                   {
+                    "type": "logical_expression",
+                    "start": 455,
+                    "end": 462,
+                    "children": [
+                     {
+                      "type": "bitwise_expression",
+                      "start": 455,
+                      "end": 462,
+                      "children": [
+                       {
+                        "type": "comparison_expression",
+                        "start": 455,
+                        "end": 462,
+                        "children": [
+                         {
+                          "type": "additive_expression",
+                          "start": 455,
+                          "end": 462,
+                          "children": [
+                           {
+                            "type": "multiplicative_expression",
+                            "start": 455,
+                            "end": 462,
+                            "children": [
+                             {
+                              "type": "format_expression",
+                              "start": 455,
+                              "end": 462,
+                              "children": [
+                               {
+                                "type": "range_expression",
+                                "start": 455,
+                                "end": 462,
+                                "children": [
+                                 {
+                                  "type": "array_literal_expression",
+                                  "start": 455,
+                                  "end": 462,
+                                  "children": [
+                                   {
+                                    "type": "unary_expression",
+                                    "start": 455,
+                                    "end": 462,
+                                    "children": [
+                                     {
+                                      "type": "variable",
+                                      "start": 455,
+                                      "end": 462,
+                                      "text": "$params"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "assignement_operator",
+                  "start": 463,
+                  "end": 464,
+                  "children": [
+                   {
+                    "type": "=",
+                    "start": 463,
+                    "end": 464,
+                    "text": "="
+                   }
+                  ]
+                 },
+                 {
+                  "type": "pipeline",
+                  "start": 465,
+                  "end": 546,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "pipeline_chain",
+                    "start": 465,
+                    "end": 546,
+                    "children": [
+                     {
+                      "type": "logical_expression",
+                      "start": 465,
+                      "end": 546,
+                      "children": [
+                       {
+                        "type": "bitwise_expression",
+                        "start": 465,
+                        "end": 546,
+                        "children": [
+                         {
+                          "type": "comparison_expression",
+                          "start": 465,
+                          "end": 546,
+                          "children": [
+                           {
+                            "type": "additive_expression",
+                            "start": 465,
+                            "end": 546,
+                            "children": [
+                             {
+                              "type": "multiplicative_expression",
+                              "start": 465,
+                              "end": 546,
+                              "children": [
+                               {
+                                "type": "format_expression",
+                                "start": 465,
+                                "end": 546,
+                                "children": [
+                                 {
+                                  "type": "range_expression",
+                                  "start": 465,
+                                  "end": 546,
+                                  "children": [
+                                   {
+                                    "type": "array_literal_expression",
+                                    "start": 465,
+                                    "end": 546,
+                                    "children": [
+                                     {
+                                      "type": "unary_expression",
+                                      "start": 465,
+                                      "end": 546,
+                                      "children": [
+                                       {
+                                        "type": "hash_literal_expression",
+                                        "start": 465,
+                                        "end": 546,
+                                        "children": [
+                                         {
+                                          "type": "@{",
+                                          "start": 465,
+                                          "end": 467,
+                                          "text": "@{"
+                                         },
+                                         {
+                                          "type": "hash_literal_body",
+                                          "start": 476,
+                                          "end": 540,
+                                          "children": [
+                                           {
+                                            "type": "hash_entry",
+                                            "start": 476,
+                                            "end": 490,
+                                            "children": [
+                                             {
+                                              "type": "key_expression",
+                                              "start": 476,
+                                              "end": 480,
+                                              "children": [
+                                               {
+                                                "type": "simple_name",
+                                                "start": 476,
+                                                "end": 480,
+                                                "text": "Path"
+                                               }
+                                              ]
+                                             },
+                                             {
+                                              "type": "=",
+                                              "start": 481,
+                                              "end": 482,
+                                              "text": "="
+                                             },
+                                             {
+                                              "type": "pipeline",
+                                              "start": 483,
+                                              "end": 490,
+                                              "children": [
+                                               {
+                                                "type": "pipeline_chain",
+                                                "start": 483,
+                                                "end": 490,
+                                                "children": [
+                                                 {
+                                                  "type": "logical_expression",
+                                                  "start": 483,
+                                                  "end": 490,
+                                                  "children": [
+                                                   {
+                                                    "type": "bitwise_expression",
+                                                    "start": 483,
+                                                    "end": 490,
+                                                    "children": [
+                                                     {
+                                                      "type": "comparison_expression",
+                                                      "start": 483,
+                                                      "end": 490,
+                                                      "children": [
+                                                       {
+                                                        "type": "additive_expression",
+                                                        "start": 483,
+                                                        "end": 490,
+                                                        "children": [
+                                                         {
+                                                          "type": "multiplicative_expression",
+                                                          "start": 483,
+                                                          "end": 490,
+                                                          "children": [
+                                                           {
+                                                            "type": "format_expression",
+                                                            "start": 483,
+                                                            "end": 490,
+                                                            "children": [
+                                                             {
+                                                              "type": "range_expression",
+                                                              "start": 483,
+                                                              "end": 490,
+                                                              "children": [
+                                                               {
+                                                                "type": "array_literal_expression",
+                                                                "start": 483,
+                                                                "end": 490,
+                                                                "children": [
+                                                                 {
+                                                                  "type": "unary_expression",
+                                                                  "start": 483,
+                                                                  "end": 490,
+                                                                  "children": [
+                                                                   {
+                                                                    "type": "variable",
+                                                                    "start": 483,
+                                                                    "end": 490,
+                                                                    "text": "$source"
+                                                                   }
+                                                                  ]
+                                                                 }
+                                                                ]
+                                                               }
+                                                              ]
+                                                             }
+                                                            ]
+                                                           }
+                                                          ]
+                                                         }
+                                                        ]
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   }
+                                                  ]
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           },
+                                           {
+                                            "type": "hash_entry",
+                                            "start": 499,
+                                            "end": 518,
+                                            "children": [
+                                             {
+                                              "type": "key_expression",
+                                              "start": 499,
+                                              "end": 510,
+                                              "children": [
+                                               {
+                                                "type": "simple_name",
+                                                "start": 499,
+                                                "end": 510,
+                                                "text": "Destination"
+                                               }
+                                              ]
+                                             },
+                                             {
+                                              "type": "=",
+                                              "start": 511,
+                                              "end": 512,
+                                              "text": "="
+                                             },
+                                             {
+                                              "type": "pipeline",
+                                              "start": 513,
+                                              "end": 518,
+                                              "children": [
+                                               {
+                                                "type": "pipeline_chain",
+                                                "start": 513,
+                                                "end": 518,
+                                                "children": [
+                                                 {
+                                                  "type": "logical_expression",
+                                                  "start": 513,
+                                                  "end": 518,
+                                                  "children": [
+                                                   {
+                                                    "type": "bitwise_expression",
+                                                    "start": 513,
+                                                    "end": 518,
+                                                    "children": [
+                                                     {
+                                                      "type": "comparison_expression",
+                                                      "start": 513,
+                                                      "end": 518,
+                                                      "children": [
+                                                       {
+                                                        "type": "additive_expression",
+                                                        "start": 513,
+                                                        "end": 518,
+                                                        "children": [
+                                                         {
+                                                          "type": "multiplicative_expression",
+                                                          "start": 513,
+                                                          "end": 518,
+                                                          "children": [
+                                                           {
+                                                            "type": "format_expression",
+                                                            "start": 513,
+                                                            "end": 518,
+                                                            "children": [
+                                                             {
+                                                              "type": "range_expression",
+                                                              "start": 513,
+                                                              "end": 518,
+                                                              "children": [
+                                                               {
+                                                                "type": "array_literal_expression",
+                                                                "start": 513,
+                                                                "end": 518,
+                                                                "children": [
+                                                                 {
+                                                                  "type": "unary_expression",
+                                                                  "start": 513,
+                                                                  "end": 518,
+                                                                  "children": [
+                                                                   {
+                                                                    "type": "variable",
+                                                                    "start": 513,
+                                                                    "end": 518,
+                                                                    "text": "$dest"
+                                                                   }
+                                                                  ]
+                                                                 }
+                                                                ]
+                                                               }
+                                                              ]
+                                                             }
+                                                            ]
+                                                           }
+                                                          ]
+                                                         }
+                                                        ]
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   }
+                                                  ]
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           },
+                                           {
+                                            "type": "hash_entry",
+                                            "start": 527,
+                                            "end": 540,
+                                            "children": [
+                                             {
+                                              "type": "key_expression",
+                                              "start": 527,
+                                              "end": 532,
+                                              "children": [
+                                               {
+                                                "type": "simple_name",
+                                                "start": 527,
+                                                "end": 532,
+                                                "text": "Force"
+                                               }
+                                              ]
+                                             },
+                                             {
+                                              "type": "=",
+                                              "start": 533,
+                                              "end": 534,
+                                              "text": "="
+                                             },
+                                             {
+                                              "type": "pipeline",
+                                              "start": 535,
+                                              "end": 540,
+                                              "children": [
+                                               {
+                                                "type": "pipeline_chain",
+                                                "start": 535,
+                                                "end": 540,
+                                                "children": [
+                                                 {
+                                                  "type": "logical_expression",
+                                                  "start": 535,
+                                                  "end": 540,
+                                                  "children": [
+                                                   {
+                                                    "type": "bitwise_expression",
+                                                    "start": 535,
+                                                    "end": 540,
+                                                    "children": [
+                                                     {
+                                                      "type": "comparison_expression",
+                                                      "start": 535,
+                                                      "end": 540,
+                                                      "children": [
+                                                       {
+                                                        "type": "additive_expression",
+                                                        "start": 535,
+                                                        "end": 540,
+                                                        "children": [
+                                                         {
+                                                          "type": "multiplicative_expression",
+                                                          "start": 535,
+                                                          "end": 540,
+                                                          "children": [
+                                                           {
+                                                            "type": "format_expression",
+                                                            "start": 535,
+                                                            "end": 540,
+                                                            "children": [
+                                                             {
+                                                              "type": "range_expression",
+                                                              "start": 535,
+                                                              "end": 540,
+                                                              "children": [
+                                                               {
+                                                                "type": "array_literal_expression",
+                                                                "start": 535,
+                                                                "end": 540,
+                                                                "children": [
+                                                                 {
+                                                                  "type": "unary_expression",
+                                                                  "start": 535,
+                                                                  "end": 540,
+                                                                  "children": [
+                                                                   {
+                                                                    "type": "variable",
+                                                                    "start": 535,
+                                                                    "end": 540,
+                                                                    "text": "$true"
+                                                                   }
+                                                                  ]
+                                                                 }
+                                                                ]
+                                                               }
+                                                              ]
+                                                             }
+                                                            ]
+                                                           }
+                                                          ]
+                                                         }
+                                                        ]
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   }
+                                                  ]
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         },
+                                         {
+                                          "type": "}",
+                                          "start": 545,
+                                          "end": 546,
+                                          "text": "}"
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "pipeline",
+              "start": 551,
+              "end": 568,
+              "children": [
+               {
+                "type": "pipeline_chain",
+                "start": 551,
+                "end": 568,
+                "children": [
+                 {
+                  "type": "command",
+                  "start": 551,
+                  "end": 568,
+                  "children": [
+                   {
+                    "type": "command_name",
+                    "start": 551,
+                    "end": 560,
+                    "field": "command_name",
+                    "text": "Copy-Item"
+                   },
+                   {
+                    "type": "command_elements",
+                    "start": 560,
+                    "end": 568,
+                    "field": "command_elements",
+                    "children": [
+                     {
+                      "type": "command_argument_sep",
+                      "start": 560,
+                      "end": 561,
+                      "children": [
+                       {
+                        "type": " ",
+                        "start": 560,
+                        "end": 561,
+                        "text": " "
+                       }
+                      ]
+                     },
+                     {
+                      "type": "array_literal_expression",
+                      "start": 561,
+                      "end": 568,
+                      "children": [
+                       {
+                        "type": "unary_expression",
+                        "start": 561,
+                        "end": 568,
+                        "children": [
+                         {
+                          "type": "variable",
+                          "start": 561,
+                          "end": 568,
+                          "text": "@params"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "pipeline",
+              "start": 573,
+              "end": 610,
+              "children": [
+               {
+                "type": "pipeline_chain",
+                "start": 573,
+                "end": 610,
+                "children": [
+                 {
+                  "type": "command",
+                  "start": 573,
+                  "end": 610,
+                  "children": [
+                   {
+                    "type": "command_name",
+                    "start": 573,
+                    "end": 586,
+                    "field": "command_name",
+                    "text": "Write-Verbose"
+                   },
+                   {
+                    "type": "command_elements",
+                    "start": 586,
+                    "end": 610,
+                    "field": "command_elements",
+                    "children": [
+                     {
+                      "type": "command_argument_sep",
+                      "start": 586,
+                      "end": 587,
+                      "children": [
+                       {
+                        "type": " ",
+                        "start": 586,
+                        "end": 587,
+                        "text": " "
+                       }
+                      ]
+                     },
+                     {
+                      "type": "array_literal_expression",
+                      "start": 587,
+                      "end": 610,
+                      "children": [
+                       {
+                        "type": "unary_expression",
+                        "start": 587,
+                        "end": 610,
+                        "children": [
+                         {
+                          "type": "string_literal",
+                          "start": 587,
+                          "end": 610,
+                          "children": [
+                           {
+                            "type": "expandable_string_literal",
+                            "start": 587,
+                            "end": 610,
+                            "children": [
+                             {
+                              "type": "variable",
+                              "start": 595,
+                              "end": 600,
+                              "text": "$Name"
+                             },
+                             {
+                              "type": "variable",
+                              "start": 602,
+                              "end": 608,
+                              "text": "$Count"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "pipeline",
+              "start": 616,
+              "end": 658,
+              "children": [
+               {
+                "type": "assignment_expression",
+                "start": 616,
+                "end": 658,
+                "children": [
+                 {
+                  "type": "left_assignment_expression",
+                  "start": 616,
+                  "end": 621,
+                  "children": [
+                   {
+                    "type": "logical_expression",
+                    "start": 616,
+                    "end": 621,
+                    "children": [
+                     {
+                      "type": "bitwise_expression",
+                      "start": 616,
+                      "end": 621,
+                      "children": [
+                       {
+                        "type": "comparison_expression",
+                        "start": 616,
+                        "end": 621,
+                        "children": [
+                         {
+                          "type": "additive_expression",
+                          "start": 616,
+                          "end": 621,
+                          "children": [
+                           {
+                            "type": "multiplicative_expression",
+                            "start": 616,
+                            "end": 621,
+                            "children": [
+                             {
+                              "type": "format_expression",
+                              "start": 616,
+                              "end": 621,
+                              "children": [
+                               {
+                                "type": "range_expression",
+                                "start": 616,
+                                "end": 621,
+                                "children": [
+                                 {
+                                  "type": "array_literal_expression",
+                                  "start": 616,
+                                  "end": 621,
+                                  "children": [
+                                   {
+                                    "type": "unary_expression",
+                                    "start": 616,
+                                    "end": 621,
+                                    "children": [
+                                     {
+                                      "type": "variable",
+                                      "start": 616,
+                                      "end": 621,
+                                      "text": "$pack"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "assignement_operator",
+                  "start": 622,
+                  "end": 623,
+                  "children": [
+                   {
+                    "type": "=",
+                    "start": 622,
+                    "end": 623,
+                    "text": "="
+                   }
+                  ]
+                 },
+                 {
+                  "type": "pipeline",
+                  "start": 624,
+                  "end": 658,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "pipeline_chain",
+                    "start": 624,
+                    "end": 658,
+                    "children": [
+                     {
+                      "type": "command",
+                      "start": 624,
+                      "end": 658,
+                      "children": [
+                       {
+                        "type": "command_name",
+                        "start": 624,
+                        "end": 633,
+                        "field": "command_name",
+                        "text": "Join-Path"
+                       },
+                       {
+                        "type": "command_elements",
+                        "start": 633,
+                        "end": 658,
+                        "field": "command_elements",
+                        "children": [
+                         {
+                          "type": "command_argument_sep",
+                          "start": 633,
+                          "end": 634,
+                          "children": [
+                           {
+                            "type": " ",
+                            "start": 633,
+                            "end": 634,
+                            "text": " "
+                           }
+                          ]
+                         },
+                         {
+                          "type": "array_literal_expression",
+                          "start": 634,
+                          "end": 647,
+                          "children": [
+                           {
+                            "type": "unary_expression",
+                            "start": 634,
+                            "end": 647,
+                            "children": [
+                             {
+                              "type": "variable",
+                              "start": 634,
+                              "end": 647,
+                              "text": "$PSScriptRoot"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": "command_argument_sep",
+                          "start": 647,
+                          "end": 648,
+                          "children": [
+                           {
+                            "type": " ",
+                            "start": 647,
+                            "end": 648,
+                            "text": " "
+                           }
+                          ]
+                         },
+                         {
+                          "type": "array_literal_expression",
+                          "start": 648,
+                          "end": 658,
+                          "children": [
+                           {
+                            "type": "unary_expression",
+                            "start": 648,
+                            "end": 658,
+                            "children": [
+                             {
+                              "type": "string_literal",
+                              "start": 648,
+                              "end": 658,
+                              "children": [
+                               {
+                                "type": "verbatim_string_characters",
+                                "start": 648,
+                                "end": 658,
+                                "text": "'pack.ps1'"
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "pipeline",
+              "start": 663,
+              "end": 682,
+              "children": [
+               {
+                "type": "pipeline_chain",
+                "start": 663,
+                "end": 682,
+                "children": [
+                 {
+                  "type": "command",
+                  "start": 663,
+                  "end": 682,
+                  "children": [
+                   {
+                    "type": "command_invokation_operator",
+                    "start": 663,
+                    "end": 664,
+                    "children": [
+                     {
+                      "type": "&",
+                      "start": 663,
+                      "end": 664,
+                      "text": "&"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "command_name_expr",
+                    "start": 665,
+                    "end": 670,
+                    "field": "command_name",
+                    "children": [
+                     {
+                      "type": "path_command_name",
+                      "start": 665,
+                      "end": 670,
+                      "children": [
+                       {
+                        "type": "variable",
+                        "start": 665,
+                        "end": 670,
+                        "text": "$pack"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "command_elements",
+                    "start": 670,
+                    "end": 682,
+                    "field": "command_elements",
+                    "children": [
+                     {
+                      "type": "command_argument_sep",
+                      "start": 670,
+                      "end": 671,
+                      "children": [
+                       {
+                        "type": " ",
+                        "start": 670,
+                        "end": 671,
+                        "text": " "
+                       }
+                      ]
+                     },
+                     {
+                      "type": "command_parameter",
+                      "start": 671,
+                      "end": 676,
+                      "text": "-Name"
+                     },
+                     {
+                      "type": "command_argument_sep",
+                      "start": 676,
+                      "end": 677,
+                      "children": [
+                       {
+                        "type": " ",
+                        "start": 676,
+                        "end": 677,
+                        "text": " "
+                       }
+                      ]
+                     },
+                     {
+                      "type": "array_literal_expression",
+                      "start": 677,
+                      "end": 682,
+                      "children": [
+                       {
+                        "type": "unary_expression",
+                        "start": 677,
+                        "end": 682,
+                        "children": [
+                         {
+                          "type": "variable",
+                          "start": 677,
+                          "end": 682,
+                          "text": "$Name"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "pipeline",
+              "start": 687,
+              "end": 702,
+              "children": [
+               {
+                "type": "pipeline_chain",
+                "start": 687,
+                "end": 702,
+                "children": [
+                 {
+                  "type": "command",
+                  "start": 687,
+                  "end": 702,
+                  "children": [
+                   {
+                    "type": "command_invokation_operator",
+                    "start": 687,
+                    "end": 688,
+                    "children": [
+                     {
+                      "type": ".",
+                      "start": 687,
+                      "end": 688,
+                      "text": "."
+                     }
+                    ]
+                   },
+                   {
+                    "type": "command_name_expr",
+                    "start": 689,
+                    "end": 702,
+                    "field": "command_name",
+                    "children": [
+                     {
+                      "type": "command_name",
+                      "start": 689,
+                      "end": 702,
+                      "text": "./helpers.ps1"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "pipeline",
+              "start": 707,
+              "end": 721,
+              "children": [
+               {
+                "type": "pipeline_chain",
+                "start": 707,
+                "end": 721,
+                "children": [
+                 {
+                  "type": "command",
+                  "start": 707,
+                  "end": 721,
+                  "children": [
+                   {
+                    "type": "command_name",
+                    "start": 707,
+                    "end": 715,
+                    "field": "command_name",
+                    "text": "Get-Item"
+                   },
+                   {
+                    "type": "command_elements",
+                    "start": 715,
+                    "end": 721,
+                    "field": "command_elements",
+                    "children": [
+                     {
+                      "type": "command_argument_sep",
+                      "start": 715,
+                      "end": 716,
+                      "children": [
+                       {
+                        "type": " ",
+                        "start": 715,
+                        "end": 716,
+                        "text": " "
+                       }
+                      ]
+                     },
+                     {
+                      "type": "array_literal_expression",
+                      "start": 716,
+                      "end": 721,
+                      "children": [
+                       {
+                        "type": "unary_expression",
+                        "start": 716,
+                        "end": 721,
+                        "children": [
+                         {
+                          "type": "variable",
+                          "start": 716,
+                          "end": 721,
+                          "text": "$dest"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 722,
+        "end": 723,
+        "text": "}"
+       }
+      ]
+     },
+     {
+      "type": "pipeline",
+      "start": 725,
+      "end": 760,
+      "children": [
+       {
+        "type": "pipeline_chain",
+        "start": 725,
+        "end": 760,
+        "children": [
+         {
+          "type": "command",
+          "start": 725,
+          "end": 760,
+          "children": [
+           {
+            "type": "command_name",
+            "start": 725,
+            "end": 737,
+            "field": "command_name",
+            "text": "Build-Widget"
+           },
+           {
+            "type": "command_elements",
+            "start": 737,
+            "end": 760,
+            "field": "command_elements",
+            "children": [
+             {
+              "type": "command_argument_sep",
+              "start": 737,
+              "end": 738,
+              "children": [
+               {
+                "type": " ",
+                "start": 737,
+                "end": 738,
+                "text": " "
+               }
+              ]
+             },
+             {
+              "type": "command_parameter",
+              "start": 738,
+              "end": 743,
+              "text": "-Name"
+             },
+             {
+              "type": "command_argument_sep",
+              "start": 743,
+              "end": 744,
+              "children": [
+               {
+                "type": " ",
+                "start": 743,
+                "end": 744,
+                "text": " "
+               }
+              ]
+             },
+             {
+              "type": "array_literal_expression",
+              "start": 744,
+              "end": 751,
+              "children": [
+               {
+                "type": "unary_expression",
+                "start": 744,
+                "end": 751,
+                "children": [
+                 {
+                  "type": "string_literal",
+                  "start": 744,
+                  "end": 751,
+                  "children": [
+                   {
+                    "type": "verbatim_string_characters",
+                    "start": 744,
+                    "end": 751,
+                    "text": "'clock'"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "command_argument_sep",
+              "start": 751,
+              "end": 752,
+              "children": [
+               {
+                "type": " ",
+                "start": 751,
+                "end": 752,
+                "text": " "
+               }
+              ]
+             },
+             {
+              "type": "command_parameter",
+              "start": 752,
+              "end": 758,
+              "text": "-Count"
+             },
+             {
+              "type": "command_argument_sep",
+              "start": 758,
+              "end": 759,
+              "children": [
+               {
+                "type": " ",
+                "start": 758,
+                "end": 759,
+                "text": " "
+               }
+              ]
+             },
+             {
+              "type": "array_literal_expression",
+              "start": 759,
+              "end": 760,
+              "children": [
+               {
+                "type": "unary_expression",
+                "start": 759,
+                "end": 760,
+                "children": [
+                 {
+                  "type": "integer_literal",
+                  "start": 759,
+                  "end": 760,
+                  "children": [
+                   {
+                    "type": "decimal_integer_literal",
+                    "start": 759,
+                    "end": 760,
+                    "text": "2"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "pipeline",
+      "start": 761,
+      "end": 787,
+      "children": [
+       {
+        "type": "pipeline_chain",
+        "start": 761,
+        "end": 787,
+        "children": [
+         {
+          "type": "command",
+          "start": 761,
+          "end": 787,
+          "children": [
+           {
+            "type": "command_name",
+            "start": 761,
+            "end": 774,
+            "field": "command_name",
+            "text": "Select-String"
+           },
+           {
+            "type": "command_elements",
+            "start": 774,
+            "end": 787,
+            "field": "command_elements",
+            "children": [
+             {
+              "type": "command_argument_sep",
+              "start": 774,
+              "end": 775,
+              "children": [
+               {
+                "type": " ",
+                "start": 774,
+                "end": 775,
+                "text": " "
+               }
+              ]
+             },
+             {
+              "type": "array_literal_expression",
+              "start": 775,
+              "end": 782,
+              "children": [
+               {
+                "type": "unary_expression",
+                "start": 775,
+                "end": 782,
+                "children": [
+                 {
+                  "type": "string_literal",
+                  "start": 775,
+                  "end": 782,
+                  "children": [
+                   {
+                    "type": "verbatim_string_characters",
+                    "start": 775,
+                    "end": 782,
+                    "text": "'error'"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "command_argument_sep",
+              "start": 782,
+              "end": 783,
+              "children": [
+               {
+                "type": " ",
+                "start": 782,
+                "end": 783,
+                "text": " "
+               }
+              ]
+             },
+             {
+              "type": "array_literal_expression",
+              "start": 783,
+              "end": 787,
+              "children": [
+               {
+                "type": "unary_expression",
+                "start": 783,
+                "end": 787,
+                "children": [
+                 {
+                  "type": "variable",
+                  "start": 783,
+                  "end": 787,
+                  "text": "$log"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

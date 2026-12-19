@@ -1,0 +1,206 @@
+{
+ "language": "bash",
+ "source_file": "corpus/src/bash/variables.sh",
+ "source": "declare -i count=0\ndeclare -r CONST=\"fixed\"\ndeclare -x EXPORTED=1\nlocal_var=value\ntypeset -l lower=\"MiXeD\"\nreadonly PI=3.14159\nexport PATH=\"$HOME/bin:=: read -ra parts <<< \"$PATH\"\nmapfile -t lines < /etc/hosts\nprintf -v padded '%05d' 42\nunset 'arr[1]'\necho \"${parts[@]}\" \"${lines[0]}\" \"$padTH\"\nFOO=bar BAZ=qux env | grep -E '^(FOO|BAZ)='\narr+=(four)\ncount+=1\nIFS=: read -ra parts <<< \"$PATH\"\nmapfile -t lines < /etc/hosts\nprintf -v padded '%05d' 42\nunset 'arr[1]'\necho \"${parts[@]}\" \"${lines[0]}\" \"$padded\" \"$count\" \"$lower\"\n",
+ "base_source": "declare -i count=0\ndeclare -r CONST=\"fixed\"\ndeclare -x EXPORTED=1\nlocal_var=value\ntypeset -l lower=\"MiXeD\"\nreadonly PI=3.14159\nexport PATH=\"$HOME/bin:$PATH\"\nFOO=bar BAZ=qux env | grep -E '^(FOO|BAZ)='\narr+=(four)\ncount+=1\nIFS=: read -ra parts <<< \"$PATH\"\nmapfile -t lines < /etc/hosts\nprintf -v padded '%05d' 42\nunset 'arr[1]'\necho \"${parts[@]}\" \"${lines[0]}\" \"$padded\" \"$count\" \"$lower\"\n",
+ "edit": {"kind": "replace", "label": "splice 225..365", "start": 150, "old_end": 153, "new_end": 290, "removed": "$PA", "inserted": "=: read -ra parts <<< \"$PATH\"\nmapfile -t lines < /etc/hosts\nprintf -v padded '%05d' 42\nunset 'arr[1]'\necho \"${parts[@]}\" \"${lines[0]}\" \"$pad"},
+ "problems": {"error": 0, "missing": 1},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-bash==0.25.1",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 525, "children": [
+  {"type": "declaration_command", "start": 0, "end": 18, "children": [
+   {"type": "declare", "start": 0, "end": 7, "text": "declare"},
+   {"type": "word", "start": 8, "end": 10, "text": "-i"},
+   {"type": "variable_assignment", "start": 11, "end": 18, "children": [
+    {"type": "variable_name", "start": 11, "end": 16, "field": "name", "text": "count"},
+    {"type": "=", "start": 16, "end": 17, "text": "="},
+    {"type": "number", "start": 17, "end": 18, "field": "value", "text": "0"}
+   ]}
+  ]},
+  {"type": "declaration_command", "start": 19, "end": 43, "children": [
+   {"type": "declare", "start": 19, "end": 26, "text": "declare"},
+   {"type": "word", "start": 27, "end": 29, "text": "-r"},
+   {"type": "variable_assignment", "start": 30, "end": 43, "children": [
+    {"type": "variable_name", "start": 30, "end": 35, "field": "name", "text": "CONST"},
+    {"type": "=", "start": 35, "end": 36, "text": "="},
+    {"type": "string", "start": 36, "end": 43, "field": "value", "children": [
+     {"type": "\"", "start": 36, "end": 37, "text": "\""},
+     {"type": "string_content", "start": 37, "end": 42, "text": "fixed"},
+     {"type": "\"", "start": 42, "end": 43, "text": "\""}
+    ]}
+   ]}
+  ]},
+  {"type": "declaration_command", "start": 44, "end": 65, "children": [
+   {"type": "declare", "start": 44, "end": 51, "text": "declare"},
+   {"type": "word", "start": 52, "end": 54, "text": "-x"},
+   {"type": "variable_assignment", "start": 55, "end": 65, "children": [
+    {"type": "variable_name", "start": 55, "end": 63, "field": "name", "text": "EXPORTED"},
+    {"type": "=", "start": 63, "end": 64, "text": "="},
+    {"type": "number", "start": 64, "end": 65, "field": "value", "text": "1"}
+   ]}
+  ]},
+  {"type": "variable_assignment", "start": 66, "end": 81, "children": [
+   {"type": "variable_name", "start": 66, "end": 75, "field": "name", "text": "local_var"},
+   {"type": "=", "start": 75, "end": 76, "text": "="},
+   {"type": "word", "start": 76, "end": 81, "field": "value", "text": "value"}
+  ]},
+  {"type": "declaration_command", "start": 82, "end": 106, "children": [
+   {"type": "typeset", "start": 82, "end": 89, "text": "typeset"},
+   {"type": "word", "start": 90, "end": 92, "text": "-l"},
+   {"type": "variable_assignment", "start": 93, "end": 106, "children": [
+    {"type": "variable_name", "start": 93, "end": 98, "field": "name", "text": "lower"},
+    {"type": "=", "start": 98, "end": 99, "text": "="},
+    {"type": "string", "start": 99, "end": 106, "field": "value", "children": [
+     {"type": "\"", "start": 99, "end": 100, "text": "\""},
+     {"type": "string_content", "start": 100, "end": 105, "text": "MiXeD"},
+     {"type": "\"", "start": 105, "end": 106, "text": "\""}
+    ]}
+   ]}
+  ]},
+  {"type": "declaration_command", "start": 107, "end": 126, "children": [
+   {"type": "readonly", "start": 107, "end": 115, "text": "readonly"},
+   {"type": "variable_assignment", "start": 116, "end": 126, "children": [
+    {"type": "variable_name", "start": 116, "end": 118, "field": "name", "text": "PI"},
+    {"type": "=", "start": 118, "end": 119, "text": "="},
+    {"type": "word", "start": 119, "end": 126, "field": "value", "text": "3.14159"}
+   ]}
+  ]},
+  {"type": "declaration_command", "start": 127, "end": 524, "children": [
+   {"type": "export", "start": 127, "end": 133, "text": "export"},
+   {"type": "variable_assignment", "start": 134, "end": 524, "children": [
+    {"type": "variable_name", "start": 134, "end": 138, "field": "name", "text": "PATH"},
+    {"type": "=", "start": 138, "end": 139, "text": "="},
+    {"type": "concatenation", "start": 139, "end": 524, "field": "value", "children": [
+     {"type": "string", "start": 139, "end": 173, "children": [
+      {"type": "\"", "start": 139, "end": 140, "text": "\""},
+      {"type": "simple_expansion", "start": 140, "end": 145, "children": [
+       {"type": "$", "start": 140, "end": 141, "text": "$"},
+       {"type": "variable_name", "start": 141, "end": 145, "text": "HOME"}
+      ]},
+      {"type": "string_content", "start": 145, "end": 172, "text": "/bin:=: read -ra parts <<< "},
+      {"type": "\"", "start": 172, "end": 173, "text": "\""}
+     ]},
+     {"type": "simple_expansion", "start": 173, "end": 178, "children": [
+      {"type": "$", "start": 173, "end": 174, "text": "$"},
+      {"type": "variable_name", "start": 174, "end": 178, "text": "PATH"}
+     ]},
+     {"type": "string", "start": 178, "end": 258, "children": [
+      {"type": "\"", "start": 178, "end": 179, "text": "\""},
+      {"type": "string_content", "start": 180, "end": 209, "text": "mapfile -t lines < /etc/hosts"},
+      {"type": "string_content", "start": 210, "end": 236, "text": "printf -v padded '%05d' 42"},
+      {"type": "string_content", "start": 237, "end": 251, "text": "unset 'arr[1]'"},
+      {"type": "string_content", "start": 252, "end": 257, "text": "echo "},
+      {"type": "\"", "start": 257, "end": 258, "text": "\""}
+     ]},
+     {"type": "expansion", "start": 258, "end": 269, "children": [
+      {"type": "${", "start": 258, "end": 260, "text": "${"},
+      {"type": "subscript", "start": 260, "end": 268, "children": [
+       {"type": "variable_name", "start": 260, "end": 265, "field": "name", "text": "parts"},
+       {"type": "[", "start": 265, "end": 266, "text": "["},
+       {"type": "word", "start": 266, "end": 267, "field": "index", "text": "@"},
+       {"type": "]", "start": 267, "end": 268, "text": "]"}
+      ]},
+      {"type": "}", "start": 268, "end": 269, "text": "}"}
+     ]},
+     {"type": "string", "start": 269, "end": 272, "children": [
+      {"type": "\"", "start": 269, "end": 270, "text": "\""},
+      {"type": "\"", "start": 270, "end": 272, "text": " \""}
+     ]},
+     {"type": "expansion", "start": 272, "end": 283, "children": [
+      {"type": "${", "start": 272, "end": 274, "text": "${"},
+      {"type": "subscript", "start": 274, "end": 282, "children": [
+       {"type": "variable_name", "start": 274, "end": 279, "field": "name", "text": "lines"},
+       {"type": "[", "start": 279, "end": 280, "text": "["},
+       {"type": "number", "start": 280, "end": 281, "field": "index", "text": "0"},
+       {"type": "]", "start": 281, "end": 282, "text": "]"}
+      ]},
+      {"type": "}", "start": 282, "end": 283, "text": "}"}
+     ]},
+     {"type": "string", "start": 283, "end": 286, "children": [
+      {"type": "\"", "start": 283, "end": 284, "text": "\""},
+      {"type": "\"", "start": 284, "end": 286, "text": " \""}
+     ]},
+     {"type": "simple_expansion", "start": 286, "end": 292, "children": [
+      {"type": "$", "start": 286, "end": 287, "text": "$"},
+      {"type": "variable_name", "start": 287, "end": 292, "text": "padTH"}
+     ]},
+     {"type": "string", "start": 292, "end": 385, "children": [
+      {"type": "\"", "start": 292, "end": 293, "text": "\""},
+      {"type": "string_content", "start": 294, "end": 337, "text": "FOO=bar BAZ=qux env | grep -E '^(FOO|BAZ)='"},
+      {"type": "string_content", "start": 338, "end": 349, "text": "arr+=(four)"},
+      {"type": "string_content", "start": 350, "end": 358, "text": "count+=1"},
+      {"type": "string_content", "start": 359, "end": 384, "text": "IFS=: read -ra parts <<< "},
+      {"type": "\"", "start": 384, "end": 385, "text": "\""}
+     ]},
+     {"type": "simple_expansion", "start": 385, "end": 390, "children": [
+      {"type": "$", "start": 385, "end": 386, "text": "$"},
+      {"type": "variable_name", "start": 386, "end": 390, "text": "PATH"}
+     ]},
+     {"type": "string", "start": 390, "end": 470, "children": [
+      {"type": "\"", "start": 390, "end": 391, "text": "\""},
+      {"type": "string_content", "start": 392, "end": 421, "text": "mapfile -t lines < /etc/hosts"},
+      {"type": "string_content", "start": 422, "end": 448, "text": "printf -v padded '%05d' 42"},
+      {"type": "string_content", "start": 449, "end": 463, "text": "unset 'arr[1]'"},
+      {"type": "string_content", "start": 464, "end": 469, "text": "echo "},
+      {"type": "\"", "start": 469, "end": 470, "text": "\""}
+     ]},
+     {"type": "expansion", "start": 470, "end": 481, "children": [
+      {"type": "${", "start": 470, "end": 472, "text": "${"},
+      {"type": "subscript", "start": 472, "end": 480, "children": [
+       {"type": "variable_name", "start": 472, "end": 477, "field": "name", "text": "parts"},
+       {"type": "[", "start": 477, "end": 478, "text": "["},
+       {"type": "word", "start": 478, "end": 479, "field": "index", "text": "@"},
+       {"type": "]", "start": 479, "end": 480, "text": "]"}
+      ]},
+      {"type": "}", "start": 480, "end": 481, "text": "}"}
+     ]},
+     {"type": "string", "start": 481, "end": 484, "children": [
+      {"type": "\"", "start": 481, "end": 482, "text": "\""},
+      {"type": "\"", "start": 482, "end": 484, "text": " \""}
+     ]},
+     {"type": "expansion", "start": 484, "end": 495, "children": [
+      {"type": "${", "start": 484, "end": 486, "text": "${"},
+      {"type": "subscript", "start": 486, "end": 494, "children": [
+       {"type": "variable_name", "start": 486, "end": 491, "field": "name", "text": "lines"},
+       {"type": "[", "start": 491, "end": 492, "text": "["},
+       {"type": "number", "start": 492, "end": 493, "field": "index", "text": "0"},
+       {"type": "]", "start": 493, "end": 494, "text": "]"}
+      ]},
+      {"type": "}", "start": 494, "end": 495, "text": "}"}
+     ]},
+     {"type": "string", "start": 495, "end": 498, "children": [
+      {"type": "\"", "start": 495, "end": 496, "text": "\""},
+      {"type": "\"", "start": 496, "end": 498, "text": " \""}
+     ]},
+     {"type": "simple_expansion", "start": 498, "end": 505, "children": [
+      {"type": "$", "start": 498, "end": 499, "text": "$"},
+      {"type": "variable_name", "start": 499, "end": 505, "text": "padded"}
+     ]},
+     {"type": "string", "start": 505, "end": 508, "children": [
+      {"type": "\"", "start": 505, "end": 506, "text": "\""},
+      {"type": "\"", "start": 506, "end": 508, "text": " \""}
+     ]},
+     {"type": "simple_expansion", "start": 508, "end": 514, "children": [
+      {"type": "$", "start": 508, "end": 509, "text": "$"},
+      {"type": "variable_name", "start": 509, "end": 514, "text": "count"}
+     ]},
+     {"type": "string", "start": 514, "end": 517, "children": [
+      {"type": "\"", "start": 514, "end": 515, "text": "\""},
+      {"type": "\"", "start": 515, "end": 517, "text": " \""}
+     ]},
+     {"type": "simple_expansion", "start": 517, "end": 523, "children": [
+      {"type": "$", "start": 517, "end": 518, "text": "$"},
+      {"type": "variable_name", "start": 518, "end": 523, "text": "lower"}
+     ]},
+     {"type": "string", "start": 523, "end": 524, "children": [
+      {"type": "\"", "start": 523, "end": 524, "text": "\""},
+      {"type": "\"", "start": 524, "end": 524, "text": "", "missing": true}
+     ]}
+    ]}
+   ]}
+  ]}
+ ]}
+}

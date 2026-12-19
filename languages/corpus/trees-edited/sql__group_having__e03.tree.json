@@ -1,0 +1,123 @@
+{
+ "language": "sql",
+ "source_file": "corpus/src/sql/group_having.sql",
+ "source": "select\n  customer_id,\n  count(id) as ord,\n  sum(total_cents) as spend\nfrom orders\nwhere status = 'paid'\ngroup by customer_id\nhaving count(id) > 2\n  and sum(total_cents) >= 10000;\n",
+ "base_source": "select\n  customer_id,\n  count(id) as orders,\n  sum(total_cents) as spend\nfrom orders\nwhere status = 'paid'\ngroup by customer_id\nhaving count(id) > 2\n  and sum(total_cents) >= 10000;\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 40, "old_end": 43, "new_end": 40, "removed": "ers", "inserted": ""},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-sql==0.3.11",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 179, "children": [
+  {"type": "statement", "start": 0, "end": 177, "children": [
+   {"type": "select", "start": 0, "end": 69, "children": [
+    {"type": "keyword_select", "start": 0, "end": 6, "text": "select"},
+    {"type": "select_expression", "start": 9, "end": 69, "children": [
+     {"type": "term", "start": 9, "end": 20, "children": [
+      {"type": "field", "start": 9, "end": 20, "field": "value", "children": [
+       {"type": "identifier", "start": 9, "end": 20, "field": "name", "text": "customer_id"}
+      ]}
+     ]},
+     {"type": ",", "start": 20, "end": 21, "text": ","},
+     {"type": "term", "start": 24, "end": 40, "children": [
+      {"type": "invocation", "start": 24, "end": 33, "field": "value", "children": [
+       {"type": "object_reference", "start": 24, "end": 29, "children": [
+        {"type": "identifier", "start": 24, "end": 29, "field": "name", "text": "count"}
+       ]},
+       {"type": "(", "start": 29, "end": 30, "text": "("},
+       {"type": "term", "start": 30, "end": 32, "field": "parameter", "children": [
+        {"type": "field", "start": 30, "end": 32, "field": "value", "children": [
+         {"type": "identifier", "start": 30, "end": 32, "field": "name", "text": "id"}
+        ]}
+       ]},
+       {"type": ")", "start": 32, "end": 33, "text": ")"}
+      ]},
+      {"type": "keyword_as", "start": 34, "end": 36, "text": "as"},
+      {"type": "identifier", "start": 37, "end": 40, "field": "alias", "text": "ord"}
+     ]},
+     {"type": ",", "start": 40, "end": 41, "text": ","},
+     {"type": "term", "start": 44, "end": 69, "children": [
+      {"type": "invocation", "start": 44, "end": 60, "field": "value", "children": [
+       {"type": "object_reference", "start": 44, "end": 47, "children": [
+        {"type": "identifier", "start": 44, "end": 47, "field": "name", "text": "sum"}
+       ]},
+       {"type": "(", "start": 47, "end": 48, "text": "("},
+       {"type": "term", "start": 48, "end": 59, "field": "parameter", "children": [
+        {"type": "field", "start": 48, "end": 59, "field": "value", "children": [
+         {"type": "identifier", "start": 48, "end": 59, "field": "name", "text": "total_cents"}
+        ]}
+       ]},
+       {"type": ")", "start": 59, "end": 60, "text": ")"}
+      ]},
+      {"type": "keyword_as", "start": 61, "end": 63, "text": "as"},
+      {"type": "identifier", "start": 64, "end": 69, "field": "alias", "text": "spend"}
+     ]}
+    ]}
+   ]},
+   {"type": "from", "start": 70, "end": 177, "children": [
+    {"type": "keyword_from", "start": 70, "end": 74, "text": "from"},
+    {"type": "relation", "start": 75, "end": 81, "children": [
+     {"type": "object_reference", "start": 75, "end": 81, "children": [
+      {"type": "identifier", "start": 75, "end": 81, "field": "name", "text": "orders"}
+     ]}
+    ]},
+    {"type": "where", "start": 82, "end": 103, "children": [
+     {"type": "keyword_where", "start": 82, "end": 87, "text": "where"},
+     {"type": "binary_expression", "start": 88, "end": 103, "field": "predicate", "children": [
+      {"type": "field", "start": 88, "end": 94, "field": "left", "children": [
+       {"type": "identifier", "start": 88, "end": 94, "field": "name", "text": "status"}
+      ]},
+      {"type": "=", "start": 95, "end": 96, "field": "operator", "text": "="},
+      {"type": "literal", "start": 97, "end": 103, "field": "right", "text": "'paid'"}
+     ]}
+    ]},
+    {"type": "group_by", "start": 104, "end": 177, "children": [
+     {"type": "keyword_group", "start": 104, "end": 109, "text": "group"},
+     {"type": "keyword_by", "start": 110, "end": 112, "text": "by"},
+     {"type": "field", "start": 113, "end": 124, "children": [
+      {"type": "identifier", "start": 113, "end": 124, "field": "name", "text": "customer_id"}
+     ]},
+     {"type": "keyword_having", "start": 125, "end": 131, "text": "having"},
+     {"type": "binary_expression", "start": 132, "end": 177, "children": [
+      {"type": "binary_expression", "start": 132, "end": 145, "field": "left", "children": [
+       {"type": "invocation", "start": 132, "end": 141, "field": "left", "children": [
+        {"type": "object_reference", "start": 132, "end": 137, "children": [
+         {"type": "identifier", "start": 132, "end": 137, "field": "name", "text": "count"}
+        ]},
+        {"type": "(", "start": 137, "end": 138, "text": "("},
+        {"type": "term", "start": 138, "end": 140, "field": "parameter", "children": [
+         {"type": "field", "start": 138, "end": 140, "field": "value", "children": [
+          {"type": "identifier", "start": 138, "end": 140, "field": "name", "text": "id"}
+         ]}
+        ]},
+        {"type": ")", "start": 140, "end": 141, "text": ")"}
+       ]},
+       {"type": ">", "start": 142, "end": 143, "field": "operator", "text": ">"},
+       {"type": "literal", "start": 144, "end": 145, "field": "right", "text": "2"}
+      ]},
+      {"type": "keyword_and", "start": 148, "end": 151, "field": "operator", "text": "and"},
+      {"type": "binary_expression", "start": 152, "end": 177, "field": "right", "children": [
+       {"type": "invocation", "start": 152, "end": 168, "field": "left", "children": [
+        {"type": "object_reference", "start": 152, "end": 155, "children": [
+         {"type": "identifier", "start": 152, "end": 155, "field": "name", "text": "sum"}
+        ]},
+        {"type": "(", "start": 155, "end": 156, "text": "("},
+        {"type": "term", "start": 156, "end": 167, "field": "parameter", "children": [
+         {"type": "field", "start": 156, "end": 167, "field": "value", "children": [
+          {"type": "identifier", "start": 156, "end": 167, "field": "name", "text": "total_cents"}
+         ]}
+        ]},
+        {"type": ")", "start": 167, "end": 168, "text": ")"}
+       ]},
+       {"type": ">=", "start": 169, "end": 171, "field": "operator", "text": ">="},
+       {"type": "literal", "start": 172, "end": 177, "field": "right", "text": "10000"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": ";", "start": 177, "end": 178, "text": ";"}
+ ]}
+}

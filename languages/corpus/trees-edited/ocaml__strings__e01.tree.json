@@ -1,0 +1,139 @@
+{
+ "language": "ocaml",
+ "source_file": "corpus/src/ocaml/strings.ml",
+ "source": "let plain = \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\n                 continuedet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\nlet percent = \"100% done\"\n",
+ "base_source": "let plain = \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\n                 continued\"\nlet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\nlet percent = \"100% done\"\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 162, "old_end": 165, "new_end": 162, "removed": "\"\nl", "inserted": ""},
+ "problems": {"error": 3, "missing": 1},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-ocaml==0.26.0",
+ "seed": 0,
+ "root":
+ {"type": "compilation_unit", "start": 0, "end": 620, "children": [
+  {"type": "value_definition", "start": 0, "end": 61, "children": [
+   {"type": "let", "start": 0, "end": 3, "text": "let"},
+   {"type": "let_binding", "start": 4, "end": 61, "children": [
+    {"type": "value_name", "start": 4, "end": 9, "field": "pattern", "text": "plain"},
+    {"type": "=", "start": 10, "end": 11, "text": "="},
+    {"type": "string", "start": 12, "end": 61, "field": "body", "children": [
+     {"type": "\"", "start": 12, "end": 13, "text": "\""},
+     {"type": "string_content", "start": 13, "end": 60, "children": [
+      {"type": "escape_sequence", "start": 16, "end": 18, "text": "\\t"},
+      {"type": "escape_sequence", "start": 31, "end": 33, "text": "\\n"},
+      {"type": "escape_sequence", "start": 41, "end": 43, "text": "\\\""},
+      {"type": "escape_sequence", "start": 58, "end": 60, "text": "\\\\"}
+     ]},
+     {"type": "\"", "start": 60, "end": 61, "text": "\""}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 62, "end": 105, "children": [
+   {"type": "let", "start": 62, "end": 65, "text": "let"},
+   {"type": "let_binding", "start": 66, "end": 105, "children": [
+    {"type": "value_name", "start": 66, "end": 73, "field": "pattern", "text": "numeric"},
+    {"type": "=", "start": 74, "end": 75, "text": "="},
+    {"type": "string", "start": 76, "end": 105, "field": "body", "children": [
+     {"type": "\"", "start": 76, "end": 77, "text": "\""},
+     {"type": "string_content", "start": 77, "end": 104, "children": [
+      {"type": "escape_sequence", "start": 77, "end": 81, "text": "\\065"},
+      {"type": "escape_sequence", "start": 81, "end": 85, "text": "\\x42"},
+      {"type": "escape_sequence", "start": 85, "end": 90, "text": "\\o103"},
+      {"type": "escape_sequence", "start": 95, "end": 104, "text": "\\u{1F600}"}
+     ]},
+     {"type": "\"", "start": 104, "end": 105, "text": "\""}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 106, "end": 620, "children": [
+   {"type": "let", "start": 106, "end": 109, "text": "let"},
+   {"type": "let_binding", "start": 110, "end": 620, "children": [
+    {"type": "value_name", "start": 110, "end": 119, "field": "pattern", "text": "continued"},
+    {"type": "=", "start": 120, "end": 121, "text": "="},
+    {"type": "infix_expression", "start": 122, "end": 620, "field": "body", "children": [
+     {"type": "infix_expression", "start": 122, "end": 583, "field": "left", "children": [
+      {"type": "application_expression", "start": 122, "end": 581, "field": "left", "children": [
+       {"type": "string", "start": 122, "end": 249, "field": "function", "children": [
+        {"type": "\"", "start": 122, "end": 123, "text": "\""},
+        {"type": "string_content", "start": 123, "end": 248, "children": [
+         {"type": "escape_sequence", "start": 134, "end": 153, "text": "\\\n                 "},
+         {"type": "escape_sequence", "start": 181, "end": 183, "text": "\\n"},
+         {"type": "escape_sequence", "start": 187, "end": 189, "text": "\\'"},
+         {"type": "escape_sequence", "start": 193, "end": 195, "text": "\\\\"},
+         {"type": "escape_sequence", "start": 199, "end": 203, "text": "\\065"},
+         {"type": "escape_sequence", "start": 207, "end": 211, "text": "\\x41"},
+         {"type": "escape_sequence", "start": 215, "end": 220, "text": "\\o101"}
+        ]},
+        {"type": "\"", "start": 248, "end": 249, "text": "\""}
+       ]},
+       {"type": "value_path", "start": 249, "end": 253, "field": "argument", "children": [
+        {"type": "value_name", "start": 249, "end": 253, "text": "text"}
+       ]},
+       {"type": "string", "start": 253, "end": 490, "field": "argument", "children": [
+        {"type": "\"", "start": 253, "end": 254, "text": "\""},
+        {"type": "string_content", "start": 254, "end": 489, "children": [
+         {"type": "escape_sequence", "start": 260, "end": 262, "text": "\\n"},
+         {"type": "conversion_specification", "start": 419, "end": 421, "text": "%s"},
+         {"type": "conversion_specification", "start": 455, "end": 457, "text": "%h"}
+        ]},
+        {"type": "\"", "start": 489, "end": 490, "text": "\""}
+       ]},
+       {"type": "value_path", "start": 490, "end": 496, "field": "argument", "children": [
+        {"type": "value_name", "start": 490, "end": 496, "text": "naïve"}
+       ]},
+       {"type": "value_path", "start": 497, "end": 502, "field": "argument", "children": [
+        {"type": "value_name", "start": 497, "end": 502, "text": "café"}
+       ]},
+       {"type": "ERROR", "start": 503, "end": 506, "children": [
+        {"type": "ERROR", "start": 503, "end": 506, "text": "—"}
+       ]},
+       {"type": "value_path", "start": 507, "end": 518, "field": "argument", "children": [
+        {"type": "value_name", "start": 507, "end": 518, "text": "ünïcödé"}
+       ]},
+       {"type": "string", "start": 518, "end": 581, "field": "argument", "children": [
+        {"type": "\"", "start": 518, "end": 519, "text": "\""},
+        {"type": "string_content", "start": 519, "end": 580, "text": "\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf "},
+        {"type": "\"", "start": 580, "end": 581, "text": "\""}
+       ]}
+      ]},
+      {"type": "mult_operator", "start": 581, "end": 582, "field": "operator", "text": "%"},
+      {"type": "value_path", "start": 582, "end": 583, "field": "right", "children": [
+       {"type": "value_name", "start": 582, "end": 583, "text": "s"}
+      ]}
+     ]},
+     {"type": "rel_operator", "start": 583, "end": 585, "field": "operator", "text": "=%"},
+     {"type": "infix_expression", "start": 585, "end": 620, "field": "right", "children": [
+      {"type": "application_expression", "start": 585, "end": 612, "field": "left", "children": [
+       {"type": "value_path", "start": 585, "end": 586, "field": "function", "children": [
+        {"type": "value_name", "start": 585, "end": 586, "text": "d"}
+       ]},
+       {"type": "string", "start": 586, "end": 589, "field": "argument", "children": [
+        {"type": "\"", "start": 586, "end": 587, "text": "\""},
+        {"type": "string_content", "start": 587, "end": 588, "text": " "},
+        {"type": "\"", "start": 588, "end": 589, "text": "\""}
+       ]},
+       {"type": "value_path", "start": 589, "end": 590, "field": "argument", "children": [
+        {"type": "value_name", "start": 589, "end": 590, "text": "k"}
+       ]},
+       {"type": "string", "start": 590, "end": 609, "field": "argument", "children": [
+        {"type": "\"", "start": 590, "end": 591, "text": "\""},
+        {"type": "string_content", "start": 591, "end": 608, "text": " 1\nlet percent = "},
+        {"type": "\"", "start": 608, "end": 609, "text": "\""}
+       ]},
+       {"type": "number", "start": 609, "end": 612, "field": "argument", "text": "100"}
+      ]},
+      {"type": "mult_operator", "start": 612, "end": 613, "field": "operator", "text": "%"},
+      {"type": "ERROR", "start": 614, "end": 618, "children": [
+       {"type": "done", "start": 614, "end": 618, "text": "done"}
+      ]},
+      {"type": "string", "start": 618, "end": 620, "field": "right", "children": [
+       {"type": "\"", "start": 618, "end": 619, "text": "\""},
+       {"type": "string_content", "start": 619, "end": 620, "text": "\n"},
+       {"type": "\"", "start": 620, "end": 620, "text": "", "missing": true}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]}
+ ]}
+}

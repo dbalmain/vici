@@ -1,0 +1,1526 @@
+{
+ "language": "bash",
+ "source_file": "corpus/src/bash/pipes.sh",
+ "source": "ps aux | grep -v grep | awk '{print $2}' | sort -n | head -5\nfind . -name '*.log' -mtime +7 -print0 | xargs -0 rm -f\ncmd > out.txt 2> err.txt\ncmd >> out.txt 2>&1\ncmd &> all.txt\ncmd < input.txt > output.txt\ncmd 2>/dev/null || true\nexec 3> /tmp/fd3\necho \"to fd3\" >&3\nexec 3>&-\ndiff <(sort a.txt) <(sort b.txt)\ntee >(gzip > log.gz) < input.log\nmake && make test || echo \"failed\"\nsleep 10 &\nwait $!\ntime (sleep 1; echo done)\n{ echo grouped; echo output; } > group.txt\n! grep -q error log.txt\ncoproc worker { cat; }\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 511,
+  "children": [
+   {
+    "type": "pipeline",
+    "start": 0,
+    "end": 229,
+    "children": [
+     {
+      "type": "command",
+      "start": 0,
+      "end": 6,
+      "children": [
+       {
+        "type": "command_name",
+        "start": 0,
+        "end": 2,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 0,
+          "end": 2,
+          "text": "ps"
+         }
+        ]
+       },
+       {
+        "type": "word",
+        "start": 3,
+        "end": 6,
+        "field": "argument",
+        "text": "aux"
+       }
+      ]
+     },
+     {
+      "type": "|",
+      "start": 7,
+      "end": 8,
+      "text": "|"
+     },
+     {
+      "type": "list",
+      "start": 9,
+      "end": 229,
+      "children": [
+       {
+        "type": "pipeline",
+        "start": 9,
+        "end": 221,
+        "children": [
+         {
+          "type": "command",
+          "start": 9,
+          "end": 21,
+          "children": [
+           {
+            "type": "command_name",
+            "start": 9,
+            "end": 13,
+            "field": "name",
+            "children": [
+             {
+              "type": "word",
+              "start": 9,
+              "end": 13,
+              "text": "grep"
+             }
+            ]
+           },
+           {
+            "type": "word",
+            "start": 14,
+            "end": 16,
+            "field": "argument",
+            "text": "-v"
+           },
+           {
+            "type": "word",
+            "start": 17,
+            "end": 21,
+            "field": "argument",
+            "text": "grep"
+           }
+          ]
+         },
+         {
+          "type": "|",
+          "start": 22,
+          "end": 23,
+          "text": "|"
+         },
+         {
+          "type": "redirected_statement",
+          "start": 24,
+          "end": 221,
+          "children": [
+           {
+            "type": "pipeline",
+            "start": 24,
+            "end": 120,
+            "field": "body",
+            "children": [
+             {
+              "type": "command",
+              "start": 24,
+              "end": 40,
+              "children": [
+               {
+                "type": "command_name",
+                "start": 24,
+                "end": 27,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "word",
+                  "start": 24,
+                  "end": 27,
+                  "text": "awk"
+                 }
+                ]
+               },
+               {
+                "type": "raw_string",
+                "start": 28,
+                "end": 40,
+                "field": "argument",
+                "text": "'{print $2}'"
+               }
+              ]
+             },
+             {
+              "type": "|",
+              "start": 41,
+              "end": 42,
+              "text": "|"
+             },
+             {
+              "type": "command",
+              "start": 43,
+              "end": 50,
+              "children": [
+               {
+                "type": "command_name",
+                "start": 43,
+                "end": 47,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "word",
+                  "start": 43,
+                  "end": 47,
+                  "text": "sort"
+                 }
+                ]
+               },
+               {
+                "type": "word",
+                "start": 48,
+                "end": 50,
+                "field": "argument",
+                "text": "-n"
+               }
+              ]
+             },
+             {
+              "type": "|",
+              "start": 51,
+              "end": 52,
+              "text": "|"
+             },
+             {
+              "type": "command",
+              "start": 53,
+              "end": 99,
+              "children": [
+               {
+                "type": "command_name",
+                "start": 53,
+                "end": 57,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "word",
+                  "start": 53,
+                  "end": 57,
+                  "text": "head"
+                 }
+                ]
+               },
+               {
+                "type": "number",
+                "start": 58,
+                "end": 60,
+                "field": "argument",
+                "text": "-5"
+               },
+               {
+                "type": "word",
+                "start": 61,
+                "end": 65,
+                "field": "argument",
+                "text": "find"
+               },
+               {
+                "type": "word",
+                "start": 66,
+                "end": 67,
+                "field": "argument",
+                "text": "."
+               },
+               {
+                "type": "word",
+                "start": 68,
+                "end": 73,
+                "field": "argument",
+                "text": "-name"
+               },
+               {
+                "type": "raw_string",
+                "start": 74,
+                "end": 81,
+                "field": "argument",
+                "text": "'*.log'"
+               },
+               {
+                "type": "word",
+                "start": 82,
+                "end": 88,
+                "field": "argument",
+                "text": "-mtime"
+               },
+               {
+                "type": "word",
+                "start": 89,
+                "end": 91,
+                "field": "argument",
+                "text": "+7"
+               },
+               {
+                "type": "word",
+                "start": 92,
+                "end": 99,
+                "field": "argument",
+                "text": "-print0"
+               }
+              ]
+             },
+             {
+              "type": "|",
+              "start": 100,
+              "end": 101,
+              "text": "|"
+             },
+             {
+              "type": "command",
+              "start": 102,
+              "end": 120,
+              "children": [
+               {
+                "type": "command_name",
+                "start": 102,
+                "end": 107,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "word",
+                  "start": 102,
+                  "end": 107,
+                  "text": "xargs"
+                 }
+                ]
+               },
+               {
+                "type": "number",
+                "start": 108,
+                "end": 110,
+                "field": "argument",
+                "text": "-0"
+               },
+               {
+                "type": "word",
+                "start": 111,
+                "end": 113,
+                "field": "argument",
+                "text": "rm"
+               },
+               {
+                "type": "word",
+                "start": 114,
+                "end": 116,
+                "field": "argument",
+                "text": "-f"
+               },
+               {
+                "type": "word",
+                "start": 117,
+                "end": 120,
+                "field": "argument",
+                "text": "cmd"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 121,
+            "end": 130,
+            "field": "redirect",
+            "children": [
+             {
+              "type": ">",
+              "start": 121,
+              "end": 122,
+              "text": ">"
+             },
+             {
+              "type": "word",
+              "start": 123,
+              "end": 130,
+              "field": "destination",
+              "text": "out.txt"
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 131,
+            "end": 145,
+            "field": "redirect",
+            "children": [
+             {
+              "type": "file_descriptor",
+              "start": 131,
+              "end": 132,
+              "field": "descriptor",
+              "text": "2"
+             },
+             {
+              "type": ">",
+              "start": 132,
+              "end": 133,
+              "text": ">"
+             },
+             {
+              "type": "word",
+              "start": 134,
+              "end": 141,
+              "field": "destination",
+              "text": "err.txt"
+             },
+             {
+              "type": "word",
+              "start": 142,
+              "end": 145,
+              "field": "destination",
+              "text": "cmd"
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 146,
+            "end": 156,
+            "field": "redirect",
+            "children": [
+             {
+              "type": ">>",
+              "start": 146,
+              "end": 148,
+              "text": ">>"
+             },
+             {
+              "type": "word",
+              "start": 149,
+              "end": 156,
+              "field": "destination",
+              "text": "out.txt"
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 157,
+            "end": 165,
+            "field": "redirect",
+            "children": [
+             {
+              "type": "file_descriptor",
+              "start": 157,
+              "end": 158,
+              "field": "descriptor",
+              "text": "2"
+             },
+             {
+              "type": ">&",
+              "start": 158,
+              "end": 160,
+              "text": ">&"
+             },
+             {
+              "type": "number",
+              "start": 160,
+              "end": 161,
+              "field": "destination",
+              "text": "1"
+             },
+             {
+              "type": "word",
+              "start": 162,
+              "end": 165,
+              "field": "destination",
+              "text": "cmd"
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 166,
+            "end": 180,
+            "field": "redirect",
+            "children": [
+             {
+              "type": "&>",
+              "start": 166,
+              "end": 168,
+              "text": "&>"
+             },
+             {
+              "type": "word",
+              "start": 169,
+              "end": 176,
+              "field": "destination",
+              "text": "all.txt"
+             },
+             {
+              "type": "word",
+              "start": 177,
+              "end": 180,
+              "field": "destination",
+              "text": "cmd"
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 181,
+            "end": 192,
+            "field": "redirect",
+            "children": [
+             {
+              "type": "<",
+              "start": 181,
+              "end": 182,
+              "text": "<"
+             },
+             {
+              "type": "word",
+              "start": 183,
+              "end": 192,
+              "field": "destination",
+              "text": "input.txt"
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 193,
+            "end": 209,
+            "field": "redirect",
+            "children": [
+             {
+              "type": ">",
+              "start": 193,
+              "end": 194,
+              "text": ">"
+             },
+             {
+              "type": "word",
+              "start": 195,
+              "end": 205,
+              "field": "destination",
+              "text": "output.txt"
+             },
+             {
+              "type": "word",
+              "start": 206,
+              "end": 209,
+              "field": "destination",
+              "text": "cmd"
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 210,
+            "end": 221,
+            "field": "redirect",
+            "children": [
+             {
+              "type": "file_descriptor",
+              "start": 210,
+              "end": 211,
+              "field": "descriptor",
+              "text": "2"
+             },
+             {
+              "type": ">",
+              "start": 211,
+              "end": 212,
+              "text": ">"
+             },
+             {
+              "type": "word",
+              "start": 212,
+              "end": 221,
+              "field": "destination",
+              "text": "/dev/null"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "||",
+        "start": 222,
+        "end": 224,
+        "text": "||"
+       },
+       {
+        "type": "command",
+        "start": 225,
+        "end": 229,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 225,
+          "end": 229,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 225,
+            "end": 229,
+            "text": "true"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "redirected_statement",
+    "start": 230,
+    "end": 246,
+    "children": [
+     {
+      "type": "command",
+      "start": 230,
+      "end": 234,
+      "field": "body",
+      "children": [
+       {
+        "type": "command_name",
+        "start": 230,
+        "end": 234,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 230,
+          "end": 234,
+          "text": "exec"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "file_redirect",
+      "start": 235,
+      "end": 246,
+      "field": "redirect",
+      "children": [
+       {
+        "type": "file_descriptor",
+        "start": 235,
+        "end": 236,
+        "field": "descriptor",
+        "text": "3"
+       },
+       {
+        "type": ">",
+        "start": 236,
+        "end": 237,
+        "text": ">"
+       },
+       {
+        "type": "word",
+        "start": 238,
+        "end": 246,
+        "field": "destination",
+        "text": "/tmp/fd3"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "redirected_statement",
+    "start": 247,
+    "end": 264,
+    "children": [
+     {
+      "type": "command",
+      "start": 247,
+      "end": 260,
+      "field": "body",
+      "children": [
+       {
+        "type": "command_name",
+        "start": 247,
+        "end": 251,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 247,
+          "end": 251,
+          "text": "echo"
+         }
+        ]
+       },
+       {
+        "type": "string",
+        "start": 252,
+        "end": 260,
+        "field": "argument",
+        "children": [
+         {
+          "type": "\"",
+          "start": 252,
+          "end": 253,
+          "text": "\""
+         },
+         {
+          "type": "string_content",
+          "start": 253,
+          "end": 259,
+          "text": "to fd3"
+         },
+         {
+          "type": "\"",
+          "start": 259,
+          "end": 260,
+          "text": "\""
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "file_redirect",
+      "start": 261,
+      "end": 264,
+      "field": "redirect",
+      "children": [
+       {
+        "type": ">&",
+        "start": 261,
+        "end": 263,
+        "text": ">&"
+       },
+       {
+        "type": "number",
+        "start": 263,
+        "end": 264,
+        "field": "destination",
+        "text": "3"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "redirected_statement",
+    "start": 265,
+    "end": 274,
+    "children": [
+     {
+      "type": "command",
+      "start": 265,
+      "end": 269,
+      "field": "body",
+      "children": [
+       {
+        "type": "command_name",
+        "start": 265,
+        "end": 269,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 265,
+          "end": 269,
+          "text": "exec"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "file_redirect",
+      "start": 270,
+      "end": 274,
+      "field": "redirect",
+      "children": [
+       {
+        "type": "file_descriptor",
+        "start": 270,
+        "end": 271,
+        "field": "descriptor",
+        "text": "3"
+       },
+       {
+        "type": ">&-",
+        "start": 271,
+        "end": 274,
+        "text": ">&-"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "command",
+    "start": 275,
+    "end": 307,
+    "children": [
+     {
+      "type": "command_name",
+      "start": 275,
+      "end": 279,
+      "field": "name",
+      "children": [
+       {
+        "type": "word",
+        "start": 275,
+        "end": 279,
+        "text": "diff"
+       }
+      ]
+     },
+     {
+      "type": "process_substitution",
+      "start": 280,
+      "end": 293,
+      "field": "argument",
+      "children": [
+       {
+        "type": "<(",
+        "start": 280,
+        "end": 282,
+        "text": "<("
+       },
+       {
+        "type": "command",
+        "start": 282,
+        "end": 292,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 282,
+          "end": 286,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 282,
+            "end": 286,
+            "text": "sort"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 287,
+          "end": 292,
+          "field": "argument",
+          "text": "a.txt"
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 292,
+        "end": 293,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "process_substitution",
+      "start": 294,
+      "end": 307,
+      "field": "argument",
+      "children": [
+       {
+        "type": "<(",
+        "start": 294,
+        "end": 296,
+        "text": "<("
+       },
+       {
+        "type": "command",
+        "start": 296,
+        "end": 306,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 296,
+          "end": 300,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 296,
+            "end": 300,
+            "text": "sort"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 301,
+          "end": 306,
+          "field": "argument",
+          "text": "b.txt"
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 306,
+        "end": 307,
+        "text": ")"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "redirected_statement",
+    "start": 308,
+    "end": 340,
+    "children": [
+     {
+      "type": "command",
+      "start": 308,
+      "end": 328,
+      "field": "body",
+      "children": [
+       {
+        "type": "command_name",
+        "start": 308,
+        "end": 311,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 308,
+          "end": 311,
+          "text": "tee"
+         }
+        ]
+       },
+       {
+        "type": "process_substitution",
+        "start": 312,
+        "end": 328,
+        "field": "argument",
+        "children": [
+         {
+          "type": ">(",
+          "start": 312,
+          "end": 314,
+          "text": ">("
+         },
+         {
+          "type": "redirected_statement",
+          "start": 314,
+          "end": 327,
+          "children": [
+           {
+            "type": "command",
+            "start": 314,
+            "end": 318,
+            "field": "body",
+            "children": [
+             {
+              "type": "command_name",
+              "start": 314,
+              "end": 318,
+              "field": "name",
+              "children": [
+               {
+                "type": "word",
+                "start": 314,
+                "end": 318,
+                "text": "gzip"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 319,
+            "end": 327,
+            "field": "redirect",
+            "children": [
+             {
+              "type": ">",
+              "start": 319,
+              "end": 320,
+              "text": ">"
+             },
+             {
+              "type": "word",
+              "start": 321,
+              "end": 327,
+              "field": "destination",
+              "text": "log.gz"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 327,
+          "end": 328,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "file_redirect",
+      "start": 329,
+      "end": 340,
+      "field": "redirect",
+      "children": [
+       {
+        "type": "<",
+        "start": 329,
+        "end": 330,
+        "text": "<"
+       },
+       {
+        "type": "word",
+        "start": 331,
+        "end": 340,
+        "field": "destination",
+        "text": "input.log"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "list",
+    "start": 341,
+    "end": 375,
+    "children": [
+     {
+      "type": "list",
+      "start": 341,
+      "end": 358,
+      "children": [
+       {
+        "type": "command",
+        "start": 341,
+        "end": 345,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 341,
+          "end": 345,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 341,
+            "end": 345,
+            "text": "make"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "&&",
+        "start": 346,
+        "end": 348,
+        "text": "&&"
+       },
+       {
+        "type": "command",
+        "start": 349,
+        "end": 358,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 349,
+          "end": 353,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 349,
+            "end": 353,
+            "text": "make"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 354,
+          "end": 358,
+          "field": "argument",
+          "text": "test"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "||",
+      "start": 359,
+      "end": 361,
+      "text": "||"
+     },
+     {
+      "type": "command",
+      "start": 362,
+      "end": 375,
+      "children": [
+       {
+        "type": "command_name",
+        "start": 362,
+        "end": 366,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 362,
+          "end": 366,
+          "text": "echo"
+         }
+        ]
+       },
+       {
+        "type": "string",
+        "start": 367,
+        "end": 375,
+        "field": "argument",
+        "children": [
+         {
+          "type": "\"",
+          "start": 367,
+          "end": 368,
+          "text": "\""
+         },
+         {
+          "type": "string_content",
+          "start": 368,
+          "end": 374,
+          "text": "failed"
+         },
+         {
+          "type": "\"",
+          "start": 374,
+          "end": 375,
+          "text": "\""
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "command",
+    "start": 376,
+    "end": 384,
+    "children": [
+     {
+      "type": "command_name",
+      "start": 376,
+      "end": 381,
+      "field": "name",
+      "children": [
+       {
+        "type": "word",
+        "start": 376,
+        "end": 381,
+        "text": "sleep"
+       }
+      ]
+     },
+     {
+      "type": "number",
+      "start": 382,
+      "end": 384,
+      "field": "argument",
+      "text": "10"
+     }
+    ]
+   },
+   {
+    "type": "&",
+    "start": 385,
+    "end": 386,
+    "text": "&"
+   },
+   {
+    "type": "command",
+    "start": 387,
+    "end": 394,
+    "children": [
+     {
+      "type": "command_name",
+      "start": 387,
+      "end": 391,
+      "field": "name",
+      "children": [
+       {
+        "type": "word",
+        "start": 387,
+        "end": 391,
+        "text": "wait"
+       }
+      ]
+     },
+     {
+      "type": "simple_expansion",
+      "start": 392,
+      "end": 394,
+      "field": "argument",
+      "children": [
+       {
+        "type": "$",
+        "start": 392,
+        "end": 393,
+        "text": "$"
+       },
+       {
+        "type": "special_variable_name",
+        "start": 393,
+        "end": 394,
+        "text": "!"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "command",
+    "start": 395,
+    "end": 420,
+    "children": [
+     {
+      "type": "command_name",
+      "start": 395,
+      "end": 399,
+      "field": "name",
+      "children": [
+       {
+        "type": "word",
+        "start": 395,
+        "end": 399,
+        "text": "time"
+       }
+      ]
+     },
+     {
+      "type": "subshell",
+      "start": 400,
+      "end": 420,
+      "children": [
+       {
+        "type": "(",
+        "start": 400,
+        "end": 401,
+        "text": "("
+       },
+       {
+        "type": "command",
+        "start": 401,
+        "end": 408,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 401,
+          "end": 406,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 401,
+            "end": 406,
+            "text": "sleep"
+           }
+          ]
+         },
+         {
+          "type": "number",
+          "start": 407,
+          "end": 408,
+          "field": "argument",
+          "text": "1"
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 408,
+        "end": 409,
+        "text": ";"
+       },
+       {
+        "type": "command",
+        "start": 410,
+        "end": 419,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 410,
+          "end": 414,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 410,
+            "end": 414,
+            "text": "echo"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 415,
+          "end": 419,
+          "field": "argument",
+          "text": "done"
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 419,
+        "end": 420,
+        "text": ")"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "redirected_statement",
+    "start": 421,
+    "end": 463,
+    "children": [
+     {
+      "type": "compound_statement",
+      "start": 421,
+      "end": 451,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 421,
+        "end": 422,
+        "text": "{"
+       },
+       {
+        "type": "command",
+        "start": 423,
+        "end": 435,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 423,
+          "end": 427,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 423,
+            "end": 427,
+            "text": "echo"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 428,
+          "end": 435,
+          "field": "argument",
+          "text": "grouped"
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 435,
+        "end": 436,
+        "text": ";"
+       },
+       {
+        "type": "command",
+        "start": 437,
+        "end": 448,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 437,
+          "end": 441,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 437,
+            "end": 441,
+            "text": "echo"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 442,
+          "end": 448,
+          "field": "argument",
+          "text": "output"
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 448,
+        "end": 449,
+        "text": ";"
+       },
+       {
+        "type": "}",
+        "start": 450,
+        "end": 451,
+        "text": "}"
+       }
+      ]
+     },
+     {
+      "type": "file_redirect",
+      "start": 452,
+      "end": 463,
+      "field": "redirect",
+      "children": [
+       {
+        "type": ">",
+        "start": 452,
+        "end": 453,
+        "text": ">"
+       },
+       {
+        "type": "word",
+        "start": 454,
+        "end": 463,
+        "field": "destination",
+        "text": "group.txt"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "negated_command",
+    "start": 464,
+    "end": 487,
+    "children": [
+     {
+      "type": "!",
+      "start": 464,
+      "end": 465,
+      "text": "!"
+     },
+     {
+      "type": "command",
+      "start": 466,
+      "end": 487,
+      "children": [
+       {
+        "type": "command_name",
+        "start": 466,
+        "end": 470,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 466,
+          "end": 470,
+          "text": "grep"
+         }
+        ]
+       },
+       {
+        "type": "word",
+        "start": 471,
+        "end": 473,
+        "field": "argument",
+        "text": "-q"
+       },
+       {
+        "type": "word",
+        "start": 474,
+        "end": 479,
+        "field": "argument",
+        "text": "error"
+       },
+       {
+        "type": "word",
+        "start": 480,
+        "end": 487,
+        "field": "argument",
+        "text": "log.txt"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "command",
+    "start": 488,
+    "end": 507,
+    "children": [
+     {
+      "type": "command_name",
+      "start": 488,
+      "end": 494,
+      "field": "name",
+      "children": [
+       {
+        "type": "word",
+        "start": 488,
+        "end": 494,
+        "text": "coproc"
+       }
+      ]
+     },
+     {
+      "type": "word",
+      "start": 495,
+      "end": 501,
+      "field": "argument",
+      "text": "worker"
+     },
+     {
+      "type": "word",
+      "start": 502,
+      "end": 503,
+      "field": "argument",
+      "text": "{"
+     },
+     {
+      "type": "word",
+      "start": 504,
+      "end": 507,
+      "field": "argument",
+      "text": "cat"
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 507,
+    "end": 508,
+    "text": ";"
+   },
+   {
+    "type": "command",
+    "start": 509,
+    "end": 510,
+    "children": [
+     {
+      "type": "command_name",
+      "start": 509,
+      "end": 510,
+      "field": "name",
+      "children": [
+       {
+        "type": "word",
+        "start": 509,
+        "end": 510,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

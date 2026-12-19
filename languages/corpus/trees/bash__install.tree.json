@@ -1,0 +1,1236 @@
+{
+ "language": "bash",
+ "source_file": "corpus/src/bash/install.sh",
+ "source": "#!/bin/bash\n# Install dependencies on Debian or macOS.\n\nset -e\n\nOS=\"$(uname -s)\"\nPACKAGES=\"git curl jq\"\n\ninstall_debian() {\n    sudo apt-get update -qq\n    sudo apt-get install -y $PACKAGES\n}\n\ninstall_macos() {\n    if ! command -v brew >/dev/null 2>&1; then\n        /bin/bash -c \"$(curl -fsSL https://brew.sh/install.sh)\"\n    fi\n    brew install $PACKAGES\n}\n\ncase \"$OS\" in\n    Linux*)  install_debian ;;\n    Darwin*) install_macos ;;\n    *)       echo \"unsupported OS: $OS\" >&2; exit 1 ;;\nesac\n\nmkdir -p ~/.config/tool && \\\n    curl -fsSL -o ~/.config/tool/config.json \\\n    https://example.com/config.json\n\necho \"installed $(git --version | cut -d' ' -f3)\"\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 658,
+  "children": [
+   {
+    "type": "comment",
+    "start": 0,
+    "end": 11,
+    "text": "#!/bin/bash"
+   },
+   {
+    "type": "comment",
+    "start": 12,
+    "end": 54,
+    "text": "# Install dependencies on Debian or macOS."
+   },
+   {
+    "type": "command",
+    "start": 56,
+    "end": 62,
+    "children": [
+     {
+      "type": "command_name",
+      "start": 56,
+      "end": 59,
+      "field": "name",
+      "children": [
+       {
+        "type": "word",
+        "start": 56,
+        "end": 59,
+        "text": "set"
+       }
+      ]
+     },
+     {
+      "type": "word",
+      "start": 60,
+      "end": 62,
+      "field": "argument",
+      "text": "-e"
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 64,
+    "end": 80,
+    "children": [
+     {
+      "type": "variable_name",
+      "start": 64,
+      "end": 66,
+      "field": "name",
+      "text": "OS"
+     },
+     {
+      "type": "=",
+      "start": 66,
+      "end": 67,
+      "text": "="
+     },
+     {
+      "type": "string",
+      "start": 67,
+      "end": 80,
+      "field": "value",
+      "children": [
+       {
+        "type": "\"",
+        "start": 67,
+        "end": 68,
+        "text": "\""
+       },
+       {
+        "type": "command_substitution",
+        "start": 68,
+        "end": 79,
+        "children": [
+         {
+          "type": "$(",
+          "start": 68,
+          "end": 70,
+          "text": "$("
+         },
+         {
+          "type": "command",
+          "start": 70,
+          "end": 78,
+          "children": [
+           {
+            "type": "command_name",
+            "start": 70,
+            "end": 75,
+            "field": "name",
+            "children": [
+             {
+              "type": "word",
+              "start": 70,
+              "end": 75,
+              "text": "uname"
+             }
+            ]
+           },
+           {
+            "type": "word",
+            "start": 76,
+            "end": 78,
+            "field": "argument",
+            "text": "-s"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 78,
+          "end": 79,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "\"",
+        "start": 79,
+        "end": 80,
+        "text": "\""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 81,
+    "end": 103,
+    "children": [
+     {
+      "type": "variable_name",
+      "start": 81,
+      "end": 89,
+      "field": "name",
+      "text": "PACKAGES"
+     },
+     {
+      "type": "=",
+      "start": 89,
+      "end": 90,
+      "text": "="
+     },
+     {
+      "type": "string",
+      "start": 90,
+      "end": 103,
+      "field": "value",
+      "children": [
+       {
+        "type": "\"",
+        "start": 90,
+        "end": 91,
+        "text": "\""
+       },
+       {
+        "type": "string_content",
+        "start": 91,
+        "end": 102,
+        "text": "git curl jq"
+       },
+       {
+        "type": "\"",
+        "start": 102,
+        "end": 103,
+        "text": "\""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_definition",
+    "start": 105,
+    "end": 191,
+    "children": [
+     {
+      "type": "word",
+      "start": 105,
+      "end": 119,
+      "field": "name",
+      "text": "install_debian"
+     },
+     {
+      "type": "(",
+      "start": 119,
+      "end": 120,
+      "text": "("
+     },
+     {
+      "type": ")",
+      "start": 120,
+      "end": 121,
+      "text": ")"
+     },
+     {
+      "type": "compound_statement",
+      "start": 122,
+      "end": 191,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 122,
+        "end": 123,
+        "text": "{"
+       },
+       {
+        "type": "command",
+        "start": 128,
+        "end": 151,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 128,
+          "end": 132,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 128,
+            "end": 132,
+            "text": "sudo"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 133,
+          "end": 140,
+          "field": "argument",
+          "text": "apt-get"
+         },
+         {
+          "type": "word",
+          "start": 141,
+          "end": 147,
+          "field": "argument",
+          "text": "update"
+         },
+         {
+          "type": "word",
+          "start": 148,
+          "end": 151,
+          "field": "argument",
+          "text": "-qq"
+         }
+        ]
+       },
+       {
+        "type": "command",
+        "start": 156,
+        "end": 189,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 156,
+          "end": 160,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 156,
+            "end": 160,
+            "text": "sudo"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 161,
+          "end": 168,
+          "field": "argument",
+          "text": "apt-get"
+         },
+         {
+          "type": "word",
+          "start": 169,
+          "end": 176,
+          "field": "argument",
+          "text": "install"
+         },
+         {
+          "type": "word",
+          "start": 177,
+          "end": 179,
+          "field": "argument",
+          "text": "-y"
+         },
+         {
+          "type": "simple_expansion",
+          "start": 180,
+          "end": 189,
+          "field": "argument",
+          "children": [
+           {
+            "type": "$",
+            "start": 180,
+            "end": 181,
+            "text": "$"
+           },
+           {
+            "type": "variable_name",
+            "start": 181,
+            "end": 189,
+            "text": "PACKAGES"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 190,
+        "end": 191,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_definition",
+    "start": 193,
+    "end": 357,
+    "children": [
+     {
+      "type": "word",
+      "start": 193,
+      "end": 206,
+      "field": "name",
+      "text": "install_macos"
+     },
+     {
+      "type": "(",
+      "start": 206,
+      "end": 207,
+      "text": "("
+     },
+     {
+      "type": ")",
+      "start": 207,
+      "end": 208,
+      "text": ")"
+     },
+     {
+      "type": "compound_statement",
+      "start": 209,
+      "end": 357,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 209,
+        "end": 210,
+        "text": "{"
+       },
+       {
+        "type": "if_statement",
+        "start": 215,
+        "end": 328,
+        "children": [
+         {
+          "type": "if",
+          "start": 215,
+          "end": 217,
+          "text": "if"
+         },
+         {
+          "type": "redirected_statement",
+          "start": 218,
+          "end": 251,
+          "field": "condition",
+          "children": [
+           {
+            "type": "negated_command",
+            "start": 218,
+            "end": 235,
+            "field": "body",
+            "children": [
+             {
+              "type": "!",
+              "start": 218,
+              "end": 219,
+              "text": "!"
+             },
+             {
+              "type": "command",
+              "start": 220,
+              "end": 235,
+              "children": [
+               {
+                "type": "command_name",
+                "start": 220,
+                "end": 227,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "word",
+                  "start": 220,
+                  "end": 227,
+                  "text": "command"
+                 }
+                ]
+               },
+               {
+                "type": "word",
+                "start": 228,
+                "end": 230,
+                "field": "argument",
+                "text": "-v"
+               },
+               {
+                "type": "word",
+                "start": 231,
+                "end": 235,
+                "field": "argument",
+                "text": "brew"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 236,
+            "end": 246,
+            "field": "redirect",
+            "children": [
+             {
+              "type": ">",
+              "start": 236,
+              "end": 237,
+              "text": ">"
+             },
+             {
+              "type": "word",
+              "start": 237,
+              "end": 246,
+              "field": "destination",
+              "text": "/dev/null"
+             }
+            ]
+           },
+           {
+            "type": "file_redirect",
+            "start": 247,
+            "end": 251,
+            "field": "redirect",
+            "children": [
+             {
+              "type": "file_descriptor",
+              "start": 247,
+              "end": 248,
+              "field": "descriptor",
+              "text": "2"
+             },
+             {
+              "type": ">&",
+              "start": 248,
+              "end": 250,
+              "text": ">&"
+             },
+             {
+              "type": "number",
+              "start": 250,
+              "end": 251,
+              "field": "destination",
+              "text": "1"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 251,
+          "end": 252,
+          "field": "condition",
+          "text": ";"
+         },
+         {
+          "type": "then",
+          "start": 253,
+          "end": 257,
+          "text": "then"
+         },
+         {
+          "type": "command",
+          "start": 266,
+          "end": 321,
+          "children": [
+           {
+            "type": "command_name",
+            "start": 266,
+            "end": 275,
+            "field": "name",
+            "children": [
+             {
+              "type": "word",
+              "start": 266,
+              "end": 275,
+              "text": "/bin/bash"
+             }
+            ]
+           },
+           {
+            "type": "word",
+            "start": 276,
+            "end": 278,
+            "field": "argument",
+            "text": "-c"
+           },
+           {
+            "type": "string",
+            "start": 279,
+            "end": 321,
+            "field": "argument",
+            "children": [
+             {
+              "type": "\"",
+              "start": 279,
+              "end": 280,
+              "text": "\""
+             },
+             {
+              "type": "command_substitution",
+              "start": 280,
+              "end": 320,
+              "children": [
+               {
+                "type": "$(",
+                "start": 280,
+                "end": 282,
+                "text": "$("
+               },
+               {
+                "type": "command",
+                "start": 282,
+                "end": 319,
+                "children": [
+                 {
+                  "type": "command_name",
+                  "start": 282,
+                  "end": 286,
+                  "field": "name",
+                  "children": [
+                   {
+                    "type": "word",
+                    "start": 282,
+                    "end": 286,
+                    "text": "curl"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "word",
+                  "start": 287,
+                  "end": 292,
+                  "field": "argument",
+                  "text": "-fsSL"
+                 },
+                 {
+                  "type": "word",
+                  "start": 293,
+                  "end": 319,
+                  "field": "argument",
+                  "text": "https://brew.sh/install.sh"
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 319,
+                "end": 320,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": "\"",
+              "start": 320,
+              "end": 321,
+              "text": "\""
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "fi",
+          "start": 326,
+          "end": 328,
+          "text": "fi"
+         }
+        ]
+       },
+       {
+        "type": "command",
+        "start": 333,
+        "end": 355,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 333,
+          "end": 337,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 333,
+            "end": 337,
+            "text": "brew"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 338,
+          "end": 345,
+          "field": "argument",
+          "text": "install"
+         },
+         {
+          "type": "simple_expansion",
+          "start": 346,
+          "end": 355,
+          "field": "argument",
+          "children": [
+           {
+            "type": "$",
+            "start": 346,
+            "end": 347,
+            "text": "$"
+           },
+           {
+            "type": "variable_name",
+            "start": 347,
+            "end": 355,
+            "text": "PACKAGES"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 356,
+        "end": 357,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "case_statement",
+    "start": 359,
+    "end": 493,
+    "children": [
+     {
+      "type": "case",
+      "start": 359,
+      "end": 363,
+      "text": "case"
+     },
+     {
+      "type": "string",
+      "start": 364,
+      "end": 369,
+      "field": "value",
+      "children": [
+       {
+        "type": "\"",
+        "start": 364,
+        "end": 365,
+        "text": "\""
+       },
+       {
+        "type": "simple_expansion",
+        "start": 365,
+        "end": 368,
+        "children": [
+         {
+          "type": "$",
+          "start": 365,
+          "end": 366,
+          "text": "$"
+         },
+         {
+          "type": "variable_name",
+          "start": 366,
+          "end": 368,
+          "text": "OS"
+         }
+        ]
+       },
+       {
+        "type": "\"",
+        "start": 368,
+        "end": 369,
+        "text": "\""
+       }
+      ]
+     },
+     {
+      "type": "in",
+      "start": 370,
+      "end": 372,
+      "text": "in"
+     },
+     {
+      "type": "case_item",
+      "start": 377,
+      "end": 403,
+      "children": [
+       {
+        "type": "extglob_pattern",
+        "start": 377,
+        "end": 383,
+        "field": "value",
+        "text": "Linux*"
+       },
+       {
+        "type": ")",
+        "start": 383,
+        "end": 384,
+        "text": ")"
+       },
+       {
+        "type": "command",
+        "start": 386,
+        "end": 400,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 386,
+          "end": 400,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 386,
+            "end": 400,
+            "text": "install_debian"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";;",
+        "start": 401,
+        "end": 403,
+        "field": "termination",
+        "text": ";;"
+       }
+      ]
+     },
+     {
+      "type": "case_item",
+      "start": 408,
+      "end": 433,
+      "children": [
+       {
+        "type": "extglob_pattern",
+        "start": 408,
+        "end": 415,
+        "field": "value",
+        "text": "Darwin*"
+       },
+       {
+        "type": ")",
+        "start": 415,
+        "end": 416,
+        "text": ")"
+       },
+       {
+        "type": "command",
+        "start": 417,
+        "end": 430,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 417,
+          "end": 430,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 417,
+            "end": 430,
+            "text": "install_macos"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";;",
+        "start": 431,
+        "end": 433,
+        "field": "termination",
+        "text": ";;"
+       }
+      ]
+     },
+     {
+      "type": "case_item",
+      "start": 438,
+      "end": 488,
+      "children": [
+       {
+        "type": "extglob_pattern",
+        "start": 438,
+        "end": 439,
+        "field": "value",
+        "text": "*"
+       },
+       {
+        "type": ")",
+        "start": 439,
+        "end": 440,
+        "text": ")"
+       },
+       {
+        "type": "redirected_statement",
+        "start": 447,
+        "end": 477,
+        "children": [
+         {
+          "type": "command",
+          "start": 447,
+          "end": 473,
+          "field": "body",
+          "children": [
+           {
+            "type": "command_name",
+            "start": 447,
+            "end": 451,
+            "field": "name",
+            "children": [
+             {
+              "type": "word",
+              "start": 447,
+              "end": 451,
+              "text": "echo"
+             }
+            ]
+           },
+           {
+            "type": "string",
+            "start": 452,
+            "end": 473,
+            "field": "argument",
+            "children": [
+             {
+              "type": "\"",
+              "start": 452,
+              "end": 453,
+              "text": "\""
+             },
+             {
+              "type": "string_content",
+              "start": 453,
+              "end": 469,
+              "text": "unsupported OS: "
+             },
+             {
+              "type": "simple_expansion",
+              "start": 469,
+              "end": 472,
+              "children": [
+               {
+                "type": "$",
+                "start": 469,
+                "end": 470,
+                "text": "$"
+               },
+               {
+                "type": "variable_name",
+                "start": 470,
+                "end": 472,
+                "text": "OS"
+               }
+              ]
+             },
+             {
+              "type": "\"",
+              "start": 472,
+              "end": 473,
+              "text": "\""
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "file_redirect",
+          "start": 474,
+          "end": 477,
+          "field": "redirect",
+          "children": [
+           {
+            "type": ">&",
+            "start": 474,
+            "end": 476,
+            "text": ">&"
+           },
+           {
+            "type": "number",
+            "start": 476,
+            "end": 477,
+            "field": "destination",
+            "text": "2"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 477,
+        "end": 478,
+        "text": ";"
+       },
+       {
+        "type": "command",
+        "start": 479,
+        "end": 485,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 479,
+          "end": 483,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 479,
+            "end": 483,
+            "text": "exit"
+           }
+          ]
+         },
+         {
+          "type": "number",
+          "start": 484,
+          "end": 485,
+          "field": "argument",
+          "text": "1"
+         }
+        ]
+       },
+       {
+        "type": ";;",
+        "start": 486,
+        "end": 488,
+        "text": ";;"
+       }
+      ]
+     },
+     {
+      "type": "esac",
+      "start": 489,
+      "end": 493,
+      "text": "esac"
+     }
+    ]
+   },
+   {
+    "type": "list",
+    "start": 495,
+    "end": 606,
+    "children": [
+     {
+      "type": "command",
+      "start": 495,
+      "end": 518,
+      "children": [
+       {
+        "type": "command_name",
+        "start": 495,
+        "end": 500,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 495,
+          "end": 500,
+          "text": "mkdir"
+         }
+        ]
+       },
+       {
+        "type": "word",
+        "start": 501,
+        "end": 503,
+        "field": "argument",
+        "text": "-p"
+       },
+       {
+        "type": "word",
+        "start": 504,
+        "end": 518,
+        "field": "argument",
+        "text": "~/.config/tool"
+       }
+      ]
+     },
+     {
+      "type": "&&",
+      "start": 519,
+      "end": 521,
+      "text": "&&"
+     },
+     {
+      "type": "command",
+      "start": 528,
+      "end": 606,
+      "children": [
+       {
+        "type": "command_name",
+        "start": 528,
+        "end": 532,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 528,
+          "end": 532,
+          "text": "curl"
+         }
+        ]
+       },
+       {
+        "type": "word",
+        "start": 533,
+        "end": 538,
+        "field": "argument",
+        "text": "-fsSL"
+       },
+       {
+        "type": "word",
+        "start": 539,
+        "end": 541,
+        "field": "argument",
+        "text": "-o"
+       },
+       {
+        "type": "word",
+        "start": 542,
+        "end": 568,
+        "field": "argument",
+        "text": "~/.config/tool/config.json"
+       },
+       {
+        "type": "word",
+        "start": 575,
+        "end": 606,
+        "field": "argument",
+        "text": "https://example.com/config.json"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "command",
+    "start": 608,
+    "end": 657,
+    "children": [
+     {
+      "type": "command_name",
+      "start": 608,
+      "end": 612,
+      "field": "name",
+      "children": [
+       {
+        "type": "word",
+        "start": 608,
+        "end": 612,
+        "text": "echo"
+       }
+      ]
+     },
+     {
+      "type": "string",
+      "start": 613,
+      "end": 657,
+      "field": "argument",
+      "children": [
+       {
+        "type": "\"",
+        "start": 613,
+        "end": 614,
+        "text": "\""
+       },
+       {
+        "type": "string_content",
+        "start": 614,
+        "end": 624,
+        "text": "installed "
+       },
+       {
+        "type": "command_substitution",
+        "start": 624,
+        "end": 656,
+        "children": [
+         {
+          "type": "$(",
+          "start": 624,
+          "end": 626,
+          "text": "$("
+         },
+         {
+          "type": "pipeline",
+          "start": 626,
+          "end": 655,
+          "children": [
+           {
+            "type": "command",
+            "start": 626,
+            "end": 639,
+            "children": [
+             {
+              "type": "command_name",
+              "start": 626,
+              "end": 629,
+              "field": "name",
+              "children": [
+               {
+                "type": "word",
+                "start": 626,
+                "end": 629,
+                "text": "git"
+               }
+              ]
+             },
+             {
+              "type": "word",
+              "start": 630,
+              "end": 639,
+              "field": "argument",
+              "text": "--version"
+             }
+            ]
+           },
+           {
+            "type": "|",
+            "start": 640,
+            "end": 641,
+            "text": "|"
+           },
+           {
+            "type": "command",
+            "start": 642,
+            "end": 655,
+            "children": [
+             {
+              "type": "command_name",
+              "start": 642,
+              "end": 645,
+              "field": "name",
+              "children": [
+               {
+                "type": "word",
+                "start": 642,
+                "end": 645,
+                "text": "cut"
+               }
+              ]
+             },
+             {
+              "type": "concatenation",
+              "start": 646,
+              "end": 651,
+              "field": "argument",
+              "children": [
+               {
+                "type": "word",
+                "start": 646,
+                "end": 648,
+                "text": "-d"
+               },
+               {
+                "type": "raw_string",
+                "start": 648,
+                "end": 651,
+                "text": "' '"
+               }
+              ]
+             },
+             {
+              "type": "word",
+              "start": 652,
+              "end": 655,
+              "field": "argument",
+              "text": "-f3"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 655,
+          "end": 656,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "\"",
+        "start": 656,
+        "end": 657,
+        "text": "\""
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

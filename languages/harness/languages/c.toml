@@ -1,0 +1,36 @@
+# C. Highlight only: a formatter is a later slice, and this one does not
+# choose or run a reference formatter.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "c"
+extensions = [".c", ".h"]
+
+# Live PyPI on 2026-11-28: distribution tree-sitter-c 0.24.2 is the latest
+# release (uploaded 2026-04-22, owner amaanq; authors Max Brunsfeld and
+# Amaan Qureshi). requires-python >=3.10. This machine is x86_64, CPython
+# 3.13. Wheels include manylinux and musllinux x86_64 (cp310-abi3), plus
+# aarch64, macOS and Windows. Imported as tree_sitter_c. The module exports
+# language(), HIGHLIGHTS_QUERY and TAGS_QUERY. language() returns a
+# tree_sitter.Language capsule.
+#
+# No external scanner. src/ holds parser.c, grammar.json and node-types.json
+# only. parser.c says EXTERNAL_TOKEN_COUNT 0 and LANGUAGE_VERSION 15.
+# parser.c is about 3.8 MB (STATE_COUNT 2015).
+grammar = "tree-sitter-c==0.24.2"
+grammar_module = "tree_sitter_c"
+grammar_symbol = "language"
+
+# Markdown info strings that select this grammar for a fenced region.
+# `c` is the language name. highlight.js lists one alias, `h`. Linguist
+# gives C no aliases; its extensions are .c, .cats, .h, .h.in and .idc.
+# Linguist also lists .h on C++ and Objective-C, and GitHub then
+# disambiguates. This manifest follows the C entry and the brief: .h is C.
+# Neither `c` nor `h` is used by another manifest (Haskell's short alias
+# is `hs`). `cats` and `idc` are not fence tags anyone writes.
+injection_aliases = ["c", "h"]
+
+# `//` and `/* */` are one `comment` extra, including a block that starts
+# `/**`. comment_kinds (non-extra comment nodes) stays empty. The highlight
+# package paints the extra.
+
+highlight_only = true
+highlight_only_reason = "C formatting is deferred; this manifest is the highlight corpus only"

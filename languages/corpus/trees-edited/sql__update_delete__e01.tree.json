@@ -1,0 +1,36 @@
+{
+ "language": "sql",
+ "source_file": "corpus/src/sql/update_delete.sql",
+ "source": "UPDATE orders\nSET status = 'paid',andoned'otal_cents = total_cents + 100\nWHERE id = 42;\n\nDELETE FROM orders\nWHERE status = 'abandoned'\n  AND placed_at < '2024-01-01';\n",
+ "base_source": "UPDATE orders\nSET status = 'paid', total_cents = total_cents + 100\nWHERE id = 42;\n\nDELETE FROM orders\nWHERE status = 'abandoned'\n  AND placed_at < '2024-01-01';\n",
+ "edit": {"kind": "replace", "label": "splice 120..128", "start": 34, "old_end": 36, "new_end": 42, "removed": " t", "inserted": "andoned'"},
+ "problems": {"error": 2, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-sql==0.3.11",
+ "seed": 0,
+ "root":
+ {"type": "ERROR", "start": 0, "end": 167, "children": [
+  {"type": "keyword_update", "start": 0, "end": 6, "text": "UPDATE"},
+  {"type": "relation", "start": 7, "end": 13, "children": [
+   {"type": "object_reference", "start": 7, "end": 13, "children": [
+    {"type": "identifier", "start": 7, "end": 13, "field": "name", "text": "orders"}
+   ]}
+  ]},
+  {"type": "keyword_set", "start": 14, "end": 17, "text": "SET"},
+  {"type": "assignment", "start": 18, "end": 33, "children": [
+   {"type": "field", "start": 18, "end": 24, "field": "left", "children": [
+    {"type": "identifier", "start": 18, "end": 24, "field": "name", "text": "status"}
+   ]},
+   {"type": "=", "start": 25, "end": 26, "text": "="},
+   {"type": "literal", "start": 27, "end": 33, "field": "right", "text": "'paid'"}
+  ]},
+  {"type": ",", "start": 33, "end": 34, "text": ","},
+  {"type": "object_reference", "start": 34, "end": 41, "children": [
+   {"type": "identifier", "start": 34, "end": 41, "field": "name", "text": "andoned"}
+  ]},
+  {"type": "-", "start": 158, "end": 159, "text": "-"},
+  {"type": "-", "start": 161, "end": 162, "text": "-"},
+  {"type": "ERROR", "start": 164, "end": 167, "text": "';\n"}
+ ]}
+}

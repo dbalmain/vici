@@ -1,0 +1,174 @@
+{
+ "language": "nix",
+ "source_file": "corpus/src/nix/strings.nix",
+ "source": "let\n  name = \"world\";\n  plain = \"hello\";\n  interp = \"hello, ${name}!\";\n  escapes tab\\t newline\\n quote\\\" dollar\\${name} backslash\\\\\";\n  dollars = \"$$ and $name and $${not} and $$${name}\";\n  indented = ''\n    first line\n    interp ${name}\n    escaped ''${name} and '''quote and ''\\n\n    dollar $$ here\n  '';\n  empty = \"\";\n  emptyIndented = '''';\nin\n  plain + interp\n",
+ "base_source": "let\n  name = \"world\";\n  plain = \"hello\";\n  interp = \"hello, ${name}!\";\n  escapes = \"tab\\t newline\\n quote\\\" dollar\\${name} backslash\\\\\";\n  dollars = \"$$ and $name and $${not} and $$${name}\";\n  indented = ''\n    first line\n    interp ${name}\n    escaped ''${name} and '''quote and ''\\n\n    dollar $$ here\n  '';\n  empty = \"\";\n  emptyIndented = '''';\nin\n  plain + interp\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 81, "old_end": 84, "new_end": 81, "removed": "= \"", "inserted": ""},
+ "problems": {"error": 9, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-nix==0.1.0",
+ "seed": 0,
+ "root":
+ {"type": "source_code", "start": 0, "end": 365, "children": [
+  {"type": "ERROR", "start": 0, "end": 276, "children": [
+   {"type": "let", "start": 0, "end": 3, "text": "let"},
+   {"type": "binding", "start": 6, "end": 21, "field": "binding", "children": [
+    {"type": "attrpath", "start": 6, "end": 10, "field": "attrpath", "children": [
+     {"type": "identifier", "start": 6, "end": 10, "field": "attr", "text": "name"}
+    ]},
+    {"type": "=", "start": 11, "end": 12, "text": "="},
+    {"type": "string_expression", "start": 13, "end": 20, "field": "expression", "children": [
+     {"type": "\"", "start": 13, "end": 14, "text": "\""},
+     {"type": "string_fragment", "start": 14, "end": 19, "text": "world"},
+     {"type": "\"", "start": 19, "end": 20, "text": "\""}
+    ]},
+    {"type": ";", "start": 20, "end": 21, "text": ";"}
+   ]},
+   {"type": "binding", "start": 24, "end": 40, "field": "binding", "children": [
+    {"type": "attrpath", "start": 24, "end": 29, "field": "attrpath", "children": [
+     {"type": "identifier", "start": 24, "end": 29, "field": "attr", "text": "plain"}
+    ]},
+    {"type": "=", "start": 30, "end": 31, "text": "="},
+    {"type": "string_expression", "start": 32, "end": 39, "field": "expression", "children": [
+     {"type": "\"", "start": 32, "end": 33, "text": "\""},
+     {"type": "string_fragment", "start": 33, "end": 38, "text": "hello"},
+     {"type": "\"", "start": 38, "end": 39, "text": "\""}
+    ]},
+    {"type": ";", "start": 39, "end": 40, "text": ";"}
+   ]},
+   {"type": "binding", "start": 43, "end": 70, "field": "binding", "children": [
+    {"type": "attrpath", "start": 43, "end": 49, "field": "attrpath", "children": [
+     {"type": "identifier", "start": 43, "end": 49, "field": "attr", "text": "interp"}
+    ]},
+    {"type": "=", "start": 50, "end": 51, "text": "="},
+    {"type": "string_expression", "start": 52, "end": 69, "field": "expression", "children": [
+     {"type": "\"", "start": 52, "end": 53, "text": "\""},
+     {"type": "string_fragment", "start": 53, "end": 60, "text": "hello, "},
+     {"type": "interpolation", "start": 60, "end": 67, "children": [
+      {"type": "${", "start": 60, "end": 62, "text": "${"},
+      {"type": "variable_expression", "start": 62, "end": 66, "field": "expression", "children": [
+       {"type": "identifier", "start": 62, "end": 66, "field": "name", "text": "name"}
+      ]},
+      {"type": "}", "start": 66, "end": 67, "text": "}"}
+     ]},
+     {"type": "string_fragment", "start": 67, "end": 68, "text": "!"},
+     {"type": "\"", "start": 68, "end": 69, "text": "\""}
+    ]},
+    {"type": ";", "start": 69, "end": 70, "text": ";"}
+   ]},
+   {"type": "ERROR", "start": 73, "end": 267, "children": [
+    {"type": "identifier", "start": 73, "end": 80, "text": "escapes"},
+    {"type": "identifier", "start": 81, "end": 84, "text": "tab"},
+    {"type": "escape_sequence", "start": 84, "end": 86, "text": "\\t"},
+    {"type": "identifier", "start": 87, "end": 94, "text": "newline"},
+    {"type": "escape_sequence", "start": 94, "end": 96, "text": "\\n"},
+    {"type": "identifier", "start": 97, "end": 102, "text": "quote"},
+    {"type": "escape_sequence", "start": 102, "end": 104, "text": "\\\""},
+    {"type": "identifier", "start": 105, "end": 111, "text": "dollar"},
+    {"type": "ERROR", "start": 111, "end": 112, "text": "\\"},
+    {"type": "${", "start": 112, "end": 114, "text": "${"},
+    {"type": "identifier", "start": 114, "end": 118, "text": "name"},
+    {"type": "}", "start": 118, "end": 119, "text": "}"},
+    {"type": "identifier", "start": 120, "end": 129, "text": "backslash"},
+    {"type": "escape_sequence", "start": 129, "end": 131, "text": "\\\\"},
+    {"type": "string_expression", "start": 131, "end": 147, "children": [
+     {"type": "\"", "start": 131, "end": 132, "text": "\""},
+     {"type": "string_fragment", "start": 132, "end": 146, "text": ";\n  dollars = "},
+     {"type": "\"", "start": 146, "end": 147, "text": "\""}
+    ]},
+    {"type": "string_fragment", "start": 147, "end": 148, "text": "$"},
+    {"type": "string_fragment", "start": 148, "end": 149, "text": "$"},
+    {"type": "identifier", "start": 150, "end": 153, "text": "and"},
+    {"type": "string_fragment", "start": 154, "end": 155, "text": "$"},
+    {"type": "identifier", "start": 155, "end": 159, "text": "name"},
+    {"type": "identifier", "start": 160, "end": 163, "text": "and"},
+    {"type": "string_fragment", "start": 164, "end": 165, "text": "$"},
+    {"type": "${", "start": 165, "end": 167, "text": "${"},
+    {"type": "identifier", "start": 167, "end": 170, "text": "not"},
+    {"type": "}", "start": 170, "end": 171, "text": "}"},
+    {"type": "identifier", "start": 172, "end": 175, "text": "and"},
+    {"type": "string_fragment", "start": 176, "end": 177, "text": "$"},
+    {"type": "string_fragment", "start": 177, "end": 178, "text": "$"},
+    {"type": "${", "start": 178, "end": 180, "text": "${"},
+    {"type": "identifier", "start": 180, "end": 184, "text": "name"},
+    {"type": "}", "start": 184, "end": 185, "text": "}"},
+    {"type": "\"", "start": 185, "end": 186, "text": "\""},
+    {"type": ";", "start": 186, "end": 187, "text": ";"},
+    {"type": "identifier", "start": 190, "end": 198, "text": "indented"},
+    {"type": "=", "start": 199, "end": 200, "text": "="},
+    {"type": "''", "start": 201, "end": 203, "text": "''"},
+    {"type": "identifier", "start": 208, "end": 213, "text": "first"},
+    {"type": "identifier", "start": 214, "end": 218, "text": "line"},
+    {"type": "identifier", "start": 223, "end": 229, "text": "interp"},
+    {"type": "${", "start": 230, "end": 232, "text": "${"},
+    {"type": "identifier", "start": 232, "end": 236, "text": "name"},
+    {"type": "}", "start": 236, "end": 237, "text": "}"},
+    {"type": "identifier", "start": 242, "end": 249, "text": "escaped"},
+    {"type": "''", "start": 250, "end": 252, "text": "''"},
+    {"type": "${", "start": 252, "end": 254, "text": "${"},
+    {"type": "identifier", "start": 254, "end": 258, "text": "name"},
+    {"type": "}", "start": 258, "end": 259, "text": "}"},
+    {"type": "identifier", "start": 260, "end": 263, "text": "and"},
+    {"type": "''", "start": 264, "end": 266, "text": "''"},
+    {"type": "ERROR", "start": 266, "end": 267, "text": "'"}
+   ]},
+   {"type": "identifier", "start": 267, "end": 272, "text": "quote"},
+   {"type": "identifier", "start": 273, "end": 276, "text": "and"}
+  ]},
+  {"type": "binary_expression", "start": 277, "end": 364, "field": "expression", "children": [
+   {"type": "apply_expression", "start": 277, "end": 355, "field": "left", "children": [
+    {"type": "apply_expression", "start": 277, "end": 343, "field": "function", "children": [
+     {"type": "apply_expression", "start": 277, "end": 336, "field": "function", "children": [
+      {"type": "apply_expression", "start": 277, "end": 319, "field": "function", "children": [
+       {"type": "apply_expression", "start": 277, "end": 314, "field": "function", "children": [
+        {"type": "indented_string_expression", "start": 277, "end": 305, "field": "function", "children": [
+         {"type": "''", "start": 277, "end": 279, "text": "''"},
+         {"type": "string_fragment", "start": 279, "end": 303, "text": "\\n\n    dollar $$ here\n  "},
+         {"type": "''", "start": 303, "end": 305, "text": "''"}
+        ]},
+        {"type": "ERROR", "start": 305, "end": 306, "children": [
+         {"type": ";", "start": 305, "end": 306, "text": ";"}
+        ]},
+        {"type": "variable_expression", "start": 309, "end": 314, "field": "argument", "children": [
+         {"type": "identifier", "start": 309, "end": 314, "field": "name", "text": "empty"}
+        ]}
+       ]},
+       {"type": "ERROR", "start": 315, "end": 316, "children": [
+        {"type": "=", "start": 315, "end": 316, "text": "="}
+       ]},
+       {"type": "string_expression", "start": 317, "end": 319, "field": "argument", "children": [
+        {"type": "\"", "start": 317, "end": 318, "text": "\""},
+        {"type": "\"", "start": 318, "end": 319, "text": "\""}
+       ]}
+      ]},
+      {"type": "ERROR", "start": 319, "end": 320, "children": [
+       {"type": ";", "start": 319, "end": 320, "text": ";"}
+      ]},
+      {"type": "variable_expression", "start": 323, "end": 336, "field": "argument", "children": [
+       {"type": "identifier", "start": 323, "end": 336, "field": "name", "text": "emptyIndented"}
+      ]}
+     ]},
+     {"type": "ERROR", "start": 337, "end": 338, "children": [
+      {"type": "=", "start": 337, "end": 338, "text": "="}
+     ]},
+     {"type": "indented_string_expression", "start": 339, "end": 343, "field": "argument", "children": [
+      {"type": "''", "start": 339, "end": 341, "text": "''"},
+      {"type": "''", "start": 341, "end": 343, "text": "''"}
+     ]}
+    ]},
+    {"type": "ERROR", "start": 343, "end": 347, "children": [
+     {"type": ";", "start": 343, "end": 344, "text": ";"},
+     {"type": "in", "start": 345, "end": 347, "text": "in"}
+    ]},
+    {"type": "variable_expression", "start": 350, "end": 355, "field": "argument", "children": [
+     {"type": "identifier", "start": 350, "end": 355, "field": "name", "text": "plain"}
+    ]}
+   ]},
+   {"type": "+", "start": 356, "end": 357, "field": "operator", "text": "+"},
+   {"type": "variable_expression", "start": 358, "end": 364, "field": "right", "children": [
+    {"type": "identifier", "start": 358, "end": 364, "field": "name", "text": "interp"}
+   ]}
+  ]}
+ ]}
+}

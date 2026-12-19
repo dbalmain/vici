@@ -1,0 +1,204 @@
+{
+ "language": "c",
+ "source_file": "corpus/src/c/table.c",
+ "source": "typedef int (*Handler)(int value);\n\nstatic int on_add(int value) {\n   if (op < 0 ||  return value + 1;\n}\n\nstatic int on_nop(int value) {\n    return value;\n}\n\nstatic const Handler table[] = {\n    on_add,\n    on_nop,\n};\n\nint dispatch(int op, int value) {\n    if (op < 0 || op > 1) {\n        return value;\n    }\n    return table[op](value);\n}\n",
+ "base_source": "typedef int (*Handler)(int value);\n\nstatic int on_add(int value) {\n    return value + 1;\n}\n\nstatic int on_nop(int value) {\n    return value;\n}\n\nstatic const Handler table[] = {\n    on_add,\n    on_nop,\n};\n\nint dispatch(int op, int value) {\n    if (op < 0 || op > 1) {\n        return value;\n    }\n    return table[op](value);\n}\n",
+ "edit": {"kind": "replace", "label": "splice 241..257", "start": 68, "old_end": 70, "new_end": 84, "removed": "  ", "inserted": "  if (op < 0 || "},
+ "problems": {"error": 0, "missing": 1},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "en_AU.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-c==0.24.2",
+ "seed": 0,
+ "root":
+ {"type": "translation_unit", "start": 0, "end": 340, "children": [
+  {"type": "type_definition", "start": 0, "end": 34, "children": [
+   {"type": "typedef", "start": 0, "end": 7, "text": "typedef"},
+   {"type": "primitive_type", "start": 8, "end": 11, "field": "type", "text": "int"},
+   {"type": "function_declarator", "start": 12, "end": 33, "field": "declarator", "children": [
+    {"type": "parenthesized_declarator", "start": 12, "end": 22, "field": "declarator", "children": [
+     {"type": "(", "start": 12, "end": 13, "text": "("},
+     {"type": "pointer_declarator", "start": 13, "end": 21, "children": [
+      {"type": "*", "start": 13, "end": 14, "text": "*"},
+      {"type": "type_identifier", "start": 14, "end": 21, "field": "declarator", "text": "Handler"}
+     ]},
+     {"type": ")", "start": 21, "end": 22, "text": ")"}
+    ]},
+    {"type": "parameter_list", "start": 22, "end": 33, "field": "parameters", "children": [
+     {"type": "(", "start": 22, "end": 23, "text": "("},
+     {"type": "parameter_declaration", "start": 23, "end": 32, "children": [
+      {"type": "primitive_type", "start": 23, "end": 26, "field": "type", "text": "int"},
+      {"type": "identifier", "start": 27, "end": 32, "field": "declarator", "text": "value"}
+     ]},
+     {"type": ")", "start": 32, "end": 33, "text": ")"}
+    ]}
+   ]},
+   {"type": ";", "start": 33, "end": 34, "text": ";"}
+  ]},
+  {"type": "function_definition", "start": 36, "end": 104, "children": [
+   {"type": "storage_class_specifier", "start": 36, "end": 42, "children": [
+    {"type": "static", "start": 36, "end": 42, "text": "static"}
+   ]},
+   {"type": "primitive_type", "start": 43, "end": 46, "field": "type", "text": "int"},
+   {"type": "function_declarator", "start": 47, "end": 64, "field": "declarator", "children": [
+    {"type": "identifier", "start": 47, "end": 53, "field": "declarator", "text": "on_add"},
+    {"type": "parameter_list", "start": 53, "end": 64, "field": "parameters", "children": [
+     {"type": "(", "start": 53, "end": 54, "text": "("},
+     {"type": "parameter_declaration", "start": 54, "end": 63, "children": [
+      {"type": "primitive_type", "start": 54, "end": 57, "field": "type", "text": "int"},
+      {"type": "identifier", "start": 58, "end": 63, "field": "declarator", "text": "value"}
+     ]},
+     {"type": ")", "start": 63, "end": 64, "text": ")"}
+    ]}
+   ]},
+   {"type": "compound_statement", "start": 65, "end": 104, "field": "body", "children": [
+    {"type": "{", "start": 65, "end": 66, "text": "{"},
+    {"type": "if_statement", "start": 70, "end": 102, "children": [
+     {"type": "if", "start": 70, "end": 72, "text": "if"},
+     {"type": "parenthesized_expression", "start": 73, "end": 91, "field": "condition", "children": [
+      {"type": "(", "start": 73, "end": 74, "text": "("},
+      {"type": "binary_expression", "start": 74, "end": 91, "children": [
+       {"type": "binary_expression", "start": 74, "end": 80, "field": "left", "children": [
+        {"type": "identifier", "start": 74, "end": 76, "field": "left", "text": "op"},
+        {"type": "<", "start": 77, "end": 78, "field": "operator", "text": "<"},
+        {"type": "number_literal", "start": 79, "end": 80, "field": "right", "text": "0"}
+       ]},
+       {"type": "||", "start": 81, "end": 83, "field": "operator", "text": "||"},
+       {"type": "identifier", "start": 85, "end": 91, "field": "right", "text": "return"}
+      ]},
+      {"type": ")", "start": 91, "end": 91, "text": "", "missing": true}
+     ]},
+     {"type": "expression_statement", "start": 92, "end": 102, "field": "consequence", "children": [
+      {"type": "binary_expression", "start": 92, "end": 101, "children": [
+       {"type": "identifier", "start": 92, "end": 97, "field": "left", "text": "value"},
+       {"type": "+", "start": 98, "end": 99, "field": "operator", "text": "+"},
+       {"type": "number_literal", "start": 100, "end": 101, "field": "right", "text": "1"}
+      ]},
+      {"type": ";", "start": 101, "end": 102, "text": ";"}
+     ]}
+    ]},
+    {"type": "}", "start": 103, "end": 104, "text": "}"}
+   ]}
+  ]},
+  {"type": "function_definition", "start": 106, "end": 156, "children": [
+   {"type": "storage_class_specifier", "start": 106, "end": 112, "children": [
+    {"type": "static", "start": 106, "end": 112, "text": "static"}
+   ]},
+   {"type": "primitive_type", "start": 113, "end": 116, "field": "type", "text": "int"},
+   {"type": "function_declarator", "start": 117, "end": 134, "field": "declarator", "children": [
+    {"type": "identifier", "start": 117, "end": 123, "field": "declarator", "text": "on_nop"},
+    {"type": "parameter_list", "start": 123, "end": 134, "field": "parameters", "children": [
+     {"type": "(", "start": 123, "end": 124, "text": "("},
+     {"type": "parameter_declaration", "start": 124, "end": 133, "children": [
+      {"type": "primitive_type", "start": 124, "end": 127, "field": "type", "text": "int"},
+      {"type": "identifier", "start": 128, "end": 133, "field": "declarator", "text": "value"}
+     ]},
+     {"type": ")", "start": 133, "end": 134, "text": ")"}
+    ]}
+   ]},
+   {"type": "compound_statement", "start": 135, "end": 156, "field": "body", "children": [
+    {"type": "{", "start": 135, "end": 136, "text": "{"},
+    {"type": "return_statement", "start": 141, "end": 154, "children": [
+     {"type": "return", "start": 141, "end": 147, "text": "return"},
+     {"type": "identifier", "start": 148, "end": 153, "text": "value"},
+     {"type": ";", "start": 153, "end": 154, "text": ";"}
+    ]},
+    {"type": "}", "start": 155, "end": 156, "text": "}"}
+   ]}
+  ]},
+  {"type": "declaration", "start": 158, "end": 217, "children": [
+   {"type": "storage_class_specifier", "start": 158, "end": 164, "children": [
+    {"type": "static", "start": 158, "end": 164, "text": "static"}
+   ]},
+   {"type": "type_qualifier", "start": 165, "end": 170, "children": [
+    {"type": "const", "start": 165, "end": 170, "text": "const"}
+   ]},
+   {"type": "type_identifier", "start": 171, "end": 178, "field": "type", "text": "Handler"},
+   {"type": "init_declarator", "start": 179, "end": 216, "field": "declarator", "children": [
+    {"type": "array_declarator", "start": 179, "end": 186, "field": "declarator", "children": [
+     {"type": "identifier", "start": 179, "end": 184, "field": "declarator", "text": "table"},
+     {"type": "[", "start": 184, "end": 185, "text": "["},
+     {"type": "]", "start": 185, "end": 186, "text": "]"}
+    ]},
+    {"type": "=", "start": 187, "end": 188, "text": "="},
+    {"type": "initializer_list", "start": 189, "end": 216, "field": "value", "children": [
+     {"type": "{", "start": 189, "end": 190, "text": "{"},
+     {"type": "identifier", "start": 195, "end": 201, "text": "on_add"},
+     {"type": ",", "start": 201, "end": 202, "text": ","},
+     {"type": "identifier", "start": 207, "end": 213, "text": "on_nop"},
+     {"type": ",", "start": 213, "end": 214, "text": ","},
+     {"type": "}", "start": 215, "end": 216, "text": "}"}
+    ]}
+   ]},
+   {"type": ";", "start": 216, "end": 217, "text": ";"}
+  ]},
+  {"type": "function_definition", "start": 219, "end": 339, "children": [
+   {"type": "primitive_type", "start": 219, "end": 222, "field": "type", "text": "int"},
+   {"type": "function_declarator", "start": 223, "end": 250, "field": "declarator", "children": [
+    {"type": "identifier", "start": 223, "end": 231, "field": "declarator", "text": "dispatch"},
+    {"type": "parameter_list", "start": 231, "end": 250, "field": "parameters", "children": [
+     {"type": "(", "start": 231, "end": 232, "text": "("},
+     {"type": "parameter_declaration", "start": 232, "end": 238, "children": [
+      {"type": "primitive_type", "start": 232, "end": 235, "field": "type", "text": "int"},
+      {"type": "identifier", "start": 236, "end": 238, "field": "declarator", "text": "op"}
+     ]},
+     {"type": ",", "start": 238, "end": 239, "text": ","},
+     {"type": "parameter_declaration", "start": 240, "end": 249, "children": [
+      {"type": "primitive_type", "start": 240, "end": 243, "field": "type", "text": "int"},
+      {"type": "identifier", "start": 244, "end": 249, "field": "declarator", "text": "value"}
+     ]},
+     {"type": ")", "start": 249, "end": 250, "text": ")"}
+    ]}
+   ]},
+   {"type": "compound_statement", "start": 251, "end": 339, "field": "body", "children": [
+    {"type": "{", "start": 251, "end": 252, "text": "{"},
+    {"type": "if_statement", "start": 257, "end": 308, "children": [
+     {"type": "if", "start": 257, "end": 259, "text": "if"},
+     {"type": "parenthesized_expression", "start": 260, "end": 278, "field": "condition", "children": [
+      {"type": "(", "start": 260, "end": 261, "text": "("},
+      {"type": "binary_expression", "start": 261, "end": 277, "children": [
+       {"type": "binary_expression", "start": 261, "end": 267, "field": "left", "children": [
+        {"type": "identifier", "start": 261, "end": 263, "field": "left", "text": "op"},
+        {"type": "<", "start": 264, "end": 265, "field": "operator", "text": "<"},
+        {"type": "number_literal", "start": 266, "end": 267, "field": "right", "text": "0"}
+       ]},
+       {"type": "||", "start": 268, "end": 270, "field": "operator", "text": "||"},
+       {"type": "binary_expression", "start": 271, "end": 277, "field": "right", "children": [
+        {"type": "identifier", "start": 271, "end": 273, "field": "left", "text": "op"},
+        {"type": ">", "start": 274, "end": 275, "field": "operator", "text": ">"},
+        {"type": "number_literal", "start": 276, "end": 277, "field": "right", "text": "1"}
+       ]}
+      ]},
+      {"type": ")", "start": 277, "end": 278, "text": ")"}
+     ]},
+     {"type": "compound_statement", "start": 279, "end": 308, "field": "consequence", "children": [
+      {"type": "{", "start": 279, "end": 280, "text": "{"},
+      {"type": "return_statement", "start": 289, "end": 302, "children": [
+       {"type": "return", "start": 289, "end": 295, "text": "return"},
+       {"type": "identifier", "start": 296, "end": 301, "text": "value"},
+       {"type": ";", "start": 301, "end": 302, "text": ";"}
+      ]},
+      {"type": "}", "start": 307, "end": 308, "text": "}"}
+     ]}
+    ]},
+    {"type": "return_statement", "start": 313, "end": 337, "children": [
+     {"type": "return", "start": 313, "end": 319, "text": "return"},
+     {"type": "call_expression", "start": 320, "end": 336, "children": [
+      {"type": "subscript_expression", "start": 320, "end": 329, "field": "function", "children": [
+       {"type": "identifier", "start": 320, "end": 325, "field": "argument", "text": "table"},
+       {"type": "[", "start": 325, "end": 326, "text": "["},
+       {"type": "identifier", "start": 326, "end": 328, "field": "index", "text": "op"},
+       {"type": "]", "start": 328, "end": 329, "text": "]"}
+      ]},
+      {"type": "argument_list", "start": 329, "end": 336, "field": "arguments", "children": [
+       {"type": "(", "start": 329, "end": 330, "text": "("},
+       {"type": "identifier", "start": 330, "end": 335, "text": "value"},
+       {"type": ")", "start": 335, "end": 336, "text": ")"}
+      ]}
+     ]},
+     {"type": ";", "start": 336, "end": 337, "text": ";"}
+    ]},
+    {"type": "}", "start": 338, "end": 339, "text": "}"}
+   ]}
+  ]}
+ ]}
+}

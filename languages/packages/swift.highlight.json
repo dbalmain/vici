@@ -1,0 +1,352 @@
+{
+  "format": "et-highlight/1",
+  "grammar": {
+    "name": "tree-sitter-swift"
+  },
+  "notes": [
+    "A method call is a call_expression whose target is a navigation_expression; the name's parent is navigation_suffix, which a row cannot tell from a property access, so `items.append(x)` paints append property. A bare call (`print(x)`) is the identifier directly under call_expression and paints function.",
+    "Argument labels (`radius:` in Circle(radius: 1)) and external parameter names paint parameter.",
+    "String bodies are separate text leaves, so interpolations (`\\(name)`) keep their own paints between them.",
+    "tree-sitter-swift 0.7.4 has no defer statement: `defer { … }` parses as a call to an identifier named defer with a trailing closure, so it paints function. A row cannot read text, so this stays until the grammar learns it."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "namespace",
+    "decorator",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "actor",
+    "any",
+    "as",
+    "as?",
+    "as!",
+    "associatedtype",
+    "async",
+    "await",
+    "borrowing",
+    "break",
+    "case",
+    "catch_keyword",
+    "class",
+    "consuming",
+    "continue",
+    "convenience",
+    "default",
+    "defer",
+    "deinit",
+    "didSet",
+    "do",
+    "dynamic",
+    "each",
+    "else",
+    "enum",
+    "extension",
+    "fallthrough",
+    "fileprivate",
+    "final",
+    "for",
+    "func",
+    "get",
+    "guard",
+    "if",
+    "import",
+    "in",
+    "indirect",
+    "infix",
+    "init",
+    "inout",
+    "internal",
+    "is",
+    "lazy",
+    "let",
+    "macro",
+    "mutating",
+    "nonisolated",
+    "nonmutating",
+    "open",
+    "operator",
+    "optional",
+    "override",
+    "package",
+    "postfix",
+    "precedencegroup",
+    "prefix",
+    "private",
+    "protocol",
+    "public",
+    "repeat",
+    "required",
+    "rethrows",
+    "return",
+    "set",
+    "some",
+    "static",
+    "struct",
+    "subscript",
+    "super",
+    "switch",
+    "throw_keyword",
+    "throws",
+    "try",
+    "typealias",
+    "unowned",
+    "var",
+    "weak",
+    "where_keyword",
+    "while",
+    "willSet",
+    "self",
+    "Self"
+  ],
+  "operator": [
+    "!",
+    "%",
+    "&",
+    "&&",
+    "||",
+    "*",
+    "+",
+    "+=",
+    "-",
+    "-=",
+    "*=",
+    "/=",
+    "/",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "=",
+    "==",
+    "!=",
+    "===",
+    "!==",
+    "??",
+    "?",
+    "->",
+    "...",
+    "..<",
+    "<<",
+    ">>",
+    "^",
+    "|",
+    "~",
+    "bang",
+    "custom_operator"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    ":",
+    ";",
+    "\\(",
+    "raw_str_interpolation_start"
+  ],
+  "leaf": {
+    "simple_identifier": "variable",
+    "type_identifier": "type",
+    "comment": "comment",
+    "multiline_comment": "comment",
+    "\"": "string",
+    "\"\"\"": "string",
+    "line_str_text": "string",
+    "multi_line_str_text": "string",
+    "raw_str_part": "string",
+    "raw_str_end_part": "string",
+    "raw_str_continuing_indicator": "string",
+    "regex_literal": "string",
+    "str_escaped_char": "string.escape",
+    "integer_literal": "number",
+    "real_literal": "number",
+    "hex_literal": "number",
+    "bin_literal": "number",
+    "oct_literal": "number",
+    "true": "constant",
+    "false": "constant",
+    "nil_literal": "constant",
+    "#if": "keyword",
+    "#else": "keyword",
+    "#elseif": "keyword",
+    "#endif": "keyword",
+    "wildcard_pattern": "keyword",
+    "@escaping": "decorator"
+  },
+  "background": {
+    "line_string_literal": "string",
+    "multi_line_string_literal": "string",
+    "raw_string_literal": "string",
+    "str_escaped_char": "string.escape",
+    "throws_clause": "keyword"
+  },
+  "context": [
+    {
+      "parent": "availability_condition",
+      "type": "#",
+      "scope": "keyword"
+    },
+    {
+      "parent": "availability_condition",
+      "type": "available",
+      "scope": "keyword"
+    },
+    {
+      "parent": "selector_expression",
+      "type": "#",
+      "scope": "keyword"
+    },
+    {
+      "parent": "selector_expression",
+      "type": "selector",
+      "scope": "keyword"
+    },
+    {
+      "parent": "key_path_string_expression",
+      "type": "#",
+      "scope": "keyword"
+    },
+    {
+      "parent": "key_path_string_expression",
+      "type": "keyPath",
+      "scope": "keyword"
+    },
+    {
+      "parent": "str_escaped_char",
+      "scope": "string.escape"
+    },
+    {
+      "parent": "special_literal",
+      "scope": "constant"
+    },
+    {
+      "parent": "macro_invocation",
+      "type": "#",
+      "scope": "decorator"
+    },
+    {
+      "parent": "macro_invocation",
+      "type": "simple_identifier",
+      "scope": "decorator"
+    },
+    {
+      "parent": "key_path_expression",
+      "type": "\\",
+      "scope": "operator"
+    },
+    {
+      "parent": "directive",
+      "type": "os",
+      "scope": "function"
+    },
+    {
+      "parent": "directive",
+      "type": "canImport",
+      "scope": "function"
+    },
+    {
+      "parent": "directive",
+      "type": "arch",
+      "scope": "function"
+    },
+    {
+      "parent": "directive",
+      "type": "targetEnvironment",
+      "scope": "function"
+    },
+    {
+      "parent": "directive",
+      "type": "swift",
+      "scope": "function"
+    },
+    {
+      "parent": "directive",
+      "type": "compiler",
+      "scope": "function"
+    },
+    {
+      "ancestor": "attribute",
+      "parent": "user_type",
+      "parent_field": "name",
+      "type": "type_identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "attribute",
+      "type": "type_identifier",
+      "scope": "decorator"
+    },
+    {
+      "parent": "attribute",
+      "type": "@",
+      "scope": "decorator"
+    },
+    {
+      "parent": "identifier",
+      "ancestor": "import_declaration",
+      "type": "simple_identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "call_expression",
+      "type": "simple_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_declaration",
+      "field": "name",
+      "type": "simple_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "protocol_function_declaration",
+      "field": "name",
+      "type": "simple_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "parameter",
+      "type": "simple_identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "lambda_parameter",
+      "type": "simple_identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "value_argument_label",
+      "type": "simple_identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "enum_entry",
+      "field": "name",
+      "type": "simple_identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "navigation_suffix",
+      "field": "suffix",
+      "type": "simple_identifier",
+      "scope": "property"
+    }
+  ]
+}

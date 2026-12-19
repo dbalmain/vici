@@ -1,0 +1,1355 @@
+{
+ "language": "julia",
+ "source_file": "corpus/src/julia/modules.jl",
+ "source": "module Geometry\n\nusing LinearAlgebra\nusing Statistics: mean, median\nimport Base: +, show\nimport ..Parent.Child\n\nexport Vec2, norm2\n\nstruct Vec2\n    x::Float64\n    y::Float64\nend\n\n+(a::Vec2, b::Vec2) = Vec2(a.x + b.x, a.y + b.y)\nnorm2(v::Vec2) = sqrt(v.x^2 + v.y^2)\n\ninclude(\"helpers.jl\")\n\nbaremodule Inner\nend\n\nend\n\nimport LinearAlgebra as LA\nusing .Geometry: Vec2 as V\npublic helper\n\nfunction counter()\n    for outer k in 1:3\n        k > 2 && break\n    end\n    k\nend\n\nbuf = zeros(3)\nbuf .= 1.0\nnothing_typed(::Type{Int}) = 0\n",
+ "root": {
+  "type": "source_file",
+  "start": 0,
+  "end": 526,
+  "children": [
+   {
+    "type": "module_definition",
+    "start": 0,
+    "end": 314,
+    "children": [
+     {
+      "type": "module",
+      "start": 0,
+      "end": 6,
+      "text": "module"
+     },
+     {
+      "type": "identifier",
+      "start": 7,
+      "end": 15,
+      "field": "name",
+      "text": "Geometry"
+     },
+     {
+      "type": "using_statement",
+      "start": 17,
+      "end": 36,
+      "children": [
+       {
+        "type": "using",
+        "start": 17,
+        "end": 22,
+        "text": "using"
+       },
+       {
+        "type": "identifier",
+        "start": 23,
+        "end": 36,
+        "text": "LinearAlgebra"
+       }
+      ]
+     },
+     {
+      "type": "using_statement",
+      "start": 37,
+      "end": 67,
+      "children": [
+       {
+        "type": "using",
+        "start": 37,
+        "end": 42,
+        "text": "using"
+       },
+       {
+        "type": "selected_import",
+        "start": 43,
+        "end": 67,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 43,
+          "end": 53,
+          "text": "Statistics"
+         },
+         {
+          "type": ":",
+          "start": 53,
+          "end": 54,
+          "text": ":"
+         },
+         {
+          "type": "identifier",
+          "start": 55,
+          "end": 59,
+          "text": "mean"
+         },
+         {
+          "type": ",",
+          "start": 59,
+          "end": 60,
+          "text": ","
+         },
+         {
+          "type": "identifier",
+          "start": 61,
+          "end": 67,
+          "text": "median"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "import_statement",
+      "start": 68,
+      "end": 88,
+      "children": [
+       {
+        "type": "import",
+        "start": 68,
+        "end": 74,
+        "text": "import"
+       },
+       {
+        "type": "selected_import",
+        "start": 75,
+        "end": 88,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 75,
+          "end": 79,
+          "text": "Base"
+         },
+         {
+          "type": ":",
+          "start": 79,
+          "end": 80,
+          "text": ":"
+         },
+         {
+          "type": "operator",
+          "start": 81,
+          "end": 82,
+          "text": "+"
+         },
+         {
+          "type": ",",
+          "start": 82,
+          "end": 83,
+          "text": ","
+         },
+         {
+          "type": "identifier",
+          "start": 84,
+          "end": 88,
+          "text": "show"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "import_statement",
+      "start": 89,
+      "end": 110,
+      "children": [
+       {
+        "type": "import",
+        "start": 89,
+        "end": 95,
+        "text": "import"
+       },
+       {
+        "type": "import_path",
+        "start": 96,
+        "end": 110,
+        "children": [
+         {
+          "type": "scoped_identifier",
+          "start": 98,
+          "end": 110,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 98,
+            "end": 104,
+            "text": "Parent"
+           },
+           {
+            "type": ".",
+            "start": 104,
+            "end": 105,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 105,
+            "end": 110,
+            "text": "Child"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "export_statement",
+      "start": 112,
+      "end": 130,
+      "children": [
+       {
+        "type": "export",
+        "start": 112,
+        "end": 118,
+        "text": "export"
+       },
+       {
+        "type": "identifier",
+        "start": 119,
+        "end": 123,
+        "text": "Vec2"
+       },
+       {
+        "type": ",",
+        "start": 123,
+        "end": 124,
+        "text": ","
+       },
+       {
+        "type": "identifier",
+        "start": 125,
+        "end": 130,
+        "text": "norm2"
+       }
+      ]
+     },
+     {
+      "type": "struct_definition",
+      "start": 132,
+      "end": 177,
+      "children": [
+       {
+        "type": "struct",
+        "start": 132,
+        "end": 138,
+        "text": "struct"
+       },
+       {
+        "type": "type_head",
+        "start": 139,
+        "end": 143,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 139,
+          "end": 143,
+          "text": "Vec2"
+         }
+        ]
+       },
+       {
+        "type": "typed_expression",
+        "start": 148,
+        "end": 158,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 148,
+          "end": 149,
+          "text": "x"
+         },
+         {
+          "type": "::",
+          "start": 149,
+          "end": 151,
+          "text": "::"
+         },
+         {
+          "type": "identifier",
+          "start": 151,
+          "end": 158,
+          "text": "Float64"
+         }
+        ]
+       },
+       {
+        "type": "typed_expression",
+        "start": 163,
+        "end": 173,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 163,
+          "end": 164,
+          "text": "y"
+         },
+         {
+          "type": "::",
+          "start": 164,
+          "end": 166,
+          "text": "::"
+         },
+         {
+          "type": "identifier",
+          "start": 166,
+          "end": 173,
+          "text": "Float64"
+         }
+        ]
+       },
+       {
+        "type": "end",
+        "start": 174,
+        "end": 177,
+        "text": "end"
+       }
+      ]
+     },
+     {
+      "type": "assignment",
+      "start": 179,
+      "end": 227,
+      "children": [
+       {
+        "type": "call_expression",
+        "start": 179,
+        "end": 198,
+        "children": [
+         {
+          "type": "operator",
+          "start": 179,
+          "end": 180,
+          "text": "+"
+         },
+         {
+          "type": "argument_list",
+          "start": 180,
+          "end": 198,
+          "children": [
+           {
+            "type": "(",
+            "start": 180,
+            "end": 181,
+            "text": "("
+           },
+           {
+            "type": "typed_expression",
+            "start": 181,
+            "end": 188,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 181,
+              "end": 182,
+              "text": "a"
+             },
+             {
+              "type": "::",
+              "start": 182,
+              "end": 184,
+              "text": "::"
+             },
+             {
+              "type": "identifier",
+              "start": 184,
+              "end": 188,
+              "text": "Vec2"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 188,
+            "end": 189,
+            "text": ","
+           },
+           {
+            "type": "typed_expression",
+            "start": 190,
+            "end": 197,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 190,
+              "end": 191,
+              "text": "b"
+             },
+             {
+              "type": "::",
+              "start": 191,
+              "end": 193,
+              "text": "::"
+             },
+             {
+              "type": "identifier",
+              "start": 193,
+              "end": 197,
+              "text": "Vec2"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 197,
+            "end": 198,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "operator",
+        "start": 199,
+        "end": 200,
+        "text": "="
+       },
+       {
+        "type": "call_expression",
+        "start": 201,
+        "end": 227,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 201,
+          "end": 205,
+          "text": "Vec2"
+         },
+         {
+          "type": "argument_list",
+          "start": 205,
+          "end": 227,
+          "children": [
+           {
+            "type": "(",
+            "start": 205,
+            "end": 206,
+            "text": "("
+           },
+           {
+            "type": "binary_expression",
+            "start": 206,
+            "end": 215,
+            "children": [
+             {
+              "type": "field_expression",
+              "start": 206,
+              "end": 209,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 206,
+                "end": 207,
+                "field": "value",
+                "text": "a"
+               },
+               {
+                "type": ".",
+                "start": 207,
+                "end": 208,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 208,
+                "end": 209,
+                "text": "x"
+               }
+              ]
+             },
+             {
+              "type": "operator",
+              "start": 210,
+              "end": 211,
+              "text": "+"
+             },
+             {
+              "type": "field_expression",
+              "start": 212,
+              "end": 215,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 212,
+                "end": 213,
+                "field": "value",
+                "text": "b"
+               },
+               {
+                "type": ".",
+                "start": 213,
+                "end": 214,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 214,
+                "end": 215,
+                "text": "x"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 215,
+            "end": 216,
+            "text": ","
+           },
+           {
+            "type": "binary_expression",
+            "start": 217,
+            "end": 226,
+            "children": [
+             {
+              "type": "field_expression",
+              "start": 217,
+              "end": 220,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 217,
+                "end": 218,
+                "field": "value",
+                "text": "a"
+               },
+               {
+                "type": ".",
+                "start": 218,
+                "end": 219,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 219,
+                "end": 220,
+                "text": "y"
+               }
+              ]
+             },
+             {
+              "type": "operator",
+              "start": 221,
+              "end": 222,
+              "text": "+"
+             },
+             {
+              "type": "field_expression",
+              "start": 223,
+              "end": 226,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 223,
+                "end": 224,
+                "field": "value",
+                "text": "b"
+               },
+               {
+                "type": ".",
+                "start": 224,
+                "end": 225,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 225,
+                "end": 226,
+                "text": "y"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 226,
+            "end": 227,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "assignment",
+      "start": 228,
+      "end": 264,
+      "children": [
+       {
+        "type": "call_expression",
+        "start": 228,
+        "end": 242,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 228,
+          "end": 233,
+          "text": "norm2"
+         },
+         {
+          "type": "argument_list",
+          "start": 233,
+          "end": 242,
+          "children": [
+           {
+            "type": "(",
+            "start": 233,
+            "end": 234,
+            "text": "("
+           },
+           {
+            "type": "typed_expression",
+            "start": 234,
+            "end": 241,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 234,
+              "end": 235,
+              "text": "v"
+             },
+             {
+              "type": "::",
+              "start": 235,
+              "end": 237,
+              "text": "::"
+             },
+             {
+              "type": "identifier",
+              "start": 237,
+              "end": 241,
+              "text": "Vec2"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 241,
+            "end": 242,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "operator",
+        "start": 243,
+        "end": 244,
+        "text": "="
+       },
+       {
+        "type": "call_expression",
+        "start": 245,
+        "end": 264,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 245,
+          "end": 249,
+          "text": "sqrt"
+         },
+         {
+          "type": "argument_list",
+          "start": 249,
+          "end": 264,
+          "children": [
+           {
+            "type": "(",
+            "start": 249,
+            "end": 250,
+            "text": "("
+           },
+           {
+            "type": "binary_expression",
+            "start": 250,
+            "end": 263,
+            "children": [
+             {
+              "type": "binary_expression",
+              "start": 250,
+              "end": 255,
+              "children": [
+               {
+                "type": "field_expression",
+                "start": 250,
+                "end": 253,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 250,
+                  "end": 251,
+                  "field": "value",
+                  "text": "v"
+                 },
+                 {
+                  "type": ".",
+                  "start": 251,
+                  "end": 252,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 252,
+                  "end": 253,
+                  "text": "x"
+                 }
+                ]
+               },
+               {
+                "type": "operator",
+                "start": 253,
+                "end": 254,
+                "text": "^"
+               },
+               {
+                "type": "integer_literal",
+                "start": 254,
+                "end": 255,
+                "text": "2"
+               }
+              ]
+             },
+             {
+              "type": "operator",
+              "start": 256,
+              "end": 257,
+              "text": "+"
+             },
+             {
+              "type": "binary_expression",
+              "start": 258,
+              "end": 263,
+              "children": [
+               {
+                "type": "field_expression",
+                "start": 258,
+                "end": 261,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 258,
+                  "end": 259,
+                  "field": "value",
+                  "text": "v"
+                 },
+                 {
+                  "type": ".",
+                  "start": 259,
+                  "end": 260,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 260,
+                  "end": 261,
+                  "text": "y"
+                 }
+                ]
+               },
+               {
+                "type": "operator",
+                "start": 261,
+                "end": 262,
+                "text": "^"
+               },
+               {
+                "type": "integer_literal",
+                "start": 262,
+                "end": 263,
+                "text": "2"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 263,
+            "end": 264,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "call_expression",
+      "start": 266,
+      "end": 287,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 266,
+        "end": 273,
+        "text": "include"
+       },
+       {
+        "type": "argument_list",
+        "start": 273,
+        "end": 287,
+        "children": [
+         {
+          "type": "(",
+          "start": 273,
+          "end": 274,
+          "text": "("
+         },
+         {
+          "type": "string_literal",
+          "start": 274,
+          "end": 286,
+          "children": [
+           {
+            "type": "\"",
+            "start": 274,
+            "end": 275,
+            "text": "\""
+           },
+           {
+            "type": "content",
+            "start": 275,
+            "end": 285,
+            "text": "helpers.jl"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 286,
+          "end": 287,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "module_definition",
+      "start": 289,
+      "end": 309,
+      "children": [
+       {
+        "type": "baremodule",
+        "start": 289,
+        "end": 299,
+        "text": "baremodule"
+       },
+       {
+        "type": "identifier",
+        "start": 300,
+        "end": 305,
+        "field": "name",
+        "text": "Inner"
+       },
+       {
+        "type": "end",
+        "start": 306,
+        "end": 309,
+        "text": "end"
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 311,
+      "end": 314,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "import_statement",
+    "start": 316,
+    "end": 342,
+    "children": [
+     {
+      "type": "import",
+      "start": 316,
+      "end": 322,
+      "text": "import"
+     },
+     {
+      "type": "import_alias",
+      "start": 323,
+      "end": 342,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 323,
+        "end": 336,
+        "text": "LinearAlgebra"
+       },
+       {
+        "type": "as",
+        "start": 337,
+        "end": 339,
+        "text": "as"
+       },
+       {
+        "type": "identifier",
+        "start": 340,
+        "end": 342,
+        "text": "LA"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "using_statement",
+    "start": 343,
+    "end": 369,
+    "children": [
+     {
+      "type": "using",
+      "start": 343,
+      "end": 348,
+      "text": "using"
+     },
+     {
+      "type": "selected_import",
+      "start": 349,
+      "end": 369,
+      "children": [
+       {
+        "type": "import_path",
+        "start": 349,
+        "end": 358,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 350,
+          "end": 358,
+          "text": "Geometry"
+         }
+        ]
+       },
+       {
+        "type": ":",
+        "start": 358,
+        "end": 359,
+        "text": ":"
+       },
+       {
+        "type": "import_alias",
+        "start": 360,
+        "end": 369,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 360,
+          "end": 364,
+          "text": "Vec2"
+         },
+         {
+          "type": "as",
+          "start": 365,
+          "end": 367,
+          "text": "as"
+         },
+         {
+          "type": "identifier",
+          "start": 368,
+          "end": 369,
+          "text": "V"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "public_statement",
+    "start": 370,
+    "end": 383,
+    "children": [
+     {
+      "type": "public",
+      "start": 370,
+      "end": 376,
+      "text": "public"
+     },
+     {
+      "type": "identifier",
+      "start": 377,
+      "end": 383,
+      "text": "helper"
+     }
+    ]
+   },
+   {
+    "type": "function_definition",
+    "start": 385,
+    "end": 467,
+    "children": [
+     {
+      "type": "function",
+      "start": 385,
+      "end": 393,
+      "text": "function"
+     },
+     {
+      "type": "signature",
+      "start": 394,
+      "end": 403,
+      "children": [
+       {
+        "type": "call_expression",
+        "start": 394,
+        "end": 403,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 394,
+          "end": 401,
+          "text": "counter"
+         },
+         {
+          "type": "argument_list",
+          "start": 401,
+          "end": 403,
+          "children": [
+           {
+            "type": "(",
+            "start": 401,
+            "end": 402,
+            "text": "("
+           },
+           {
+            "type": ")",
+            "start": 402,
+            "end": 403,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "for_statement",
+      "start": 408,
+      "end": 457,
+      "children": [
+       {
+        "type": "for",
+        "start": 408,
+        "end": 411,
+        "text": "for"
+       },
+       {
+        "type": "for_binding",
+        "start": 412,
+        "end": 426,
+        "children": [
+         {
+          "type": "outer",
+          "start": 412,
+          "end": 417,
+          "text": "outer"
+         },
+         {
+          "type": "identifier",
+          "start": 418,
+          "end": 419,
+          "text": "k"
+         },
+         {
+          "type": "operator",
+          "start": 420,
+          "end": 422,
+          "text": "in"
+         },
+         {
+          "type": "range_expression",
+          "start": 423,
+          "end": 426,
+          "children": [
+           {
+            "type": "integer_literal",
+            "start": 423,
+            "end": 424,
+            "text": "1"
+           },
+           {
+            "type": ":",
+            "start": 424,
+            "end": 425,
+            "text": ":"
+           },
+           {
+            "type": "integer_literal",
+            "start": 425,
+            "end": 426,
+            "text": "3"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "binary_expression",
+        "start": 435,
+        "end": 449,
+        "children": [
+         {
+          "type": "binary_expression",
+          "start": 435,
+          "end": 440,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 435,
+            "end": 436,
+            "text": "k"
+           },
+           {
+            "type": "operator",
+            "start": 437,
+            "end": 438,
+            "text": ">"
+           },
+           {
+            "type": "integer_literal",
+            "start": 439,
+            "end": 440,
+            "text": "2"
+           }
+          ]
+         },
+         {
+          "type": "operator",
+          "start": 441,
+          "end": 443,
+          "text": "&&"
+         },
+         {
+          "type": "break_statement",
+          "start": 444,
+          "end": 449,
+          "text": "break"
+         }
+        ]
+       },
+       {
+        "type": "end",
+        "start": 454,
+        "end": 457,
+        "text": "end"
+       }
+      ]
+     },
+     {
+      "type": "identifier",
+      "start": 462,
+      "end": 463,
+      "text": "k"
+     },
+     {
+      "type": "end",
+      "start": 464,
+      "end": 467,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "assignment",
+    "start": 469,
+    "end": 483,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 469,
+      "end": 472,
+      "text": "buf"
+     },
+     {
+      "type": "operator",
+      "start": 473,
+      "end": 474,
+      "text": "="
+     },
+     {
+      "type": "call_expression",
+      "start": 475,
+      "end": 483,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 475,
+        "end": 480,
+        "text": "zeros"
+       },
+       {
+        "type": "argument_list",
+        "start": 480,
+        "end": 483,
+        "children": [
+         {
+          "type": "(",
+          "start": 480,
+          "end": 481,
+          "text": "("
+         },
+         {
+          "type": "integer_literal",
+          "start": 481,
+          "end": 482,
+          "text": "3"
+         },
+         {
+          "type": ")",
+          "start": 482,
+          "end": 483,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "compound_assignment_expression",
+    "start": 484,
+    "end": 494,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 484,
+      "end": 487,
+      "text": "buf"
+     },
+     {
+      "type": "operator",
+      "start": 488,
+      "end": 490,
+      "children": [
+       {
+        "type": ".=",
+        "start": 488,
+        "end": 490,
+        "text": ".="
+       }
+      ]
+     },
+     {
+      "type": "float_literal",
+      "start": 491,
+      "end": 494,
+      "text": "1.0"
+     }
+    ]
+   },
+   {
+    "type": "assignment",
+    "start": 495,
+    "end": 525,
+    "children": [
+     {
+      "type": "call_expression",
+      "start": 495,
+      "end": 521,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 495,
+        "end": 508,
+        "text": "nothing_typed"
+       },
+       {
+        "type": "argument_list",
+        "start": 508,
+        "end": 521,
+        "children": [
+         {
+          "type": "(",
+          "start": 508,
+          "end": 509,
+          "text": "("
+         },
+         {
+          "type": "unary_typed_expression",
+          "start": 509,
+          "end": 520,
+          "children": [
+           {
+            "type": "::",
+            "start": 509,
+            "end": 511,
+            "text": "::"
+           },
+           {
+            "type": "parametrized_type_expression",
+            "start": 511,
+            "end": 520,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 511,
+              "end": 515,
+              "text": "Type"
+             },
+             {
+              "type": "curly_expression",
+              "start": 515,
+              "end": 520,
+              "children": [
+               {
+                "type": "{",
+                "start": 515,
+                "end": 516,
+                "text": "{"
+               },
+               {
+                "type": "identifier",
+                "start": 516,
+                "end": 519,
+                "text": "Int"
+               },
+               {
+                "type": "}",
+                "start": 519,
+                "end": 520,
+                "text": "}"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 520,
+          "end": 521,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "operator",
+      "start": 522,
+      "end": 523,
+      "text": "="
+     },
+     {
+      "type": "integer_literal",
+      "start": 524,
+      "end": 525,
+      "text": "0"
+     }
+    ]
+   }
+  ]
+ }
+}

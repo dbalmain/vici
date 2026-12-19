@@ -1,0 +1,405 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-java" },
+  "notes": [
+    "var is a type_identifier, the same node as String, so the leaf paints it type. A local named var is an identifier and stays variable. There is no var keyword token. control.java and identifiers.java freeze both.",
+    "method_reference stores the receiver and the method as two field-less identifier children. String::toUpperCase, String::compareTo, LineItem::sku and Integer::sum paint both function. Collectors.toList and Long.compare keep the type receiver as variable and the method as function: the receiver is the object of a method_invocation. System.out paints System variable and out property. A case split would be a word list. lambdas.java, records.java and patterns.java freeze those shapes.",
+    "The last identifier of an annotation name is decorator; earlier components of a qualified annotation are namespace, the same row as a package or import. A static import's member is namespace too: import static Money.ZERO paints ZERO namespace, and the use site is variable. static final fields are field_declaration, so the ZERO declaration stays property. constant_declaration and enum_constant are constant at the declaration; OrderStatus.DRAFT at a use is field_access, so DRAFT is property there. A block_comment is one leaf, so a Javadoc tag is comment text."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "namespace",
+    "decorator",
+    "error"
+  ],
+  "keyword": [
+    "@interface",
+    "abstract",
+    "assert",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "continue",
+    "default",
+    "do",
+    "else",
+    "enum",
+    "exports",
+    "extends",
+    "final",
+    "finally",
+    "for",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "interface",
+    "module",
+    "native",
+    "new",
+    "non-sealed",
+    "open",
+    "opens",
+    "package",
+    "permits",
+    "private",
+    "protected",
+    "provides",
+    "public",
+    "record",
+    "requires",
+    "return",
+    "sealed",
+    "static",
+    "strictfp",
+    "switch",
+    "synchronized",
+    "throw",
+    "throws",
+    "to",
+    "transient",
+    "transitive",
+    "try",
+    "uses",
+    "volatile",
+    "when",
+    "while",
+    "with",
+    "yield"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "%",
+    "%=",
+    "&",
+    "&&",
+    "&=",
+    "*",
+    "*=",
+    "+",
+    "++",
+    "+=",
+    "-",
+    "--",
+    "-=",
+    "->",
+    "...",
+    "/",
+    "/=",
+    "::",
+    "<",
+    "<<",
+    "<<=",
+    "<=",
+    "=",
+    "==",
+    ">",
+    ">=",
+    ">>",
+    ">>=",
+    ">>>",
+    ">>>=",
+    "?",
+    "^",
+    "^=",
+    "|",
+    "|=",
+    "||",
+    "~"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    ",",
+    ".",
+    ":",
+    ";",
+    "@",
+    "[",
+    "\\{",
+    "]",
+    "{",
+    "}"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "type_identifier": "type",
+    "line_comment": "comment",
+    "block_comment": "comment",
+    "string_fragment": "string",
+    "multiline_string_fragment": "string",
+    "escape_sequence": "string.escape",
+    "character_literal": "string",
+    "\"": "string",
+    "\"\"\"": "string",
+    "decimal_integer_literal": "number",
+    "hex_integer_literal": "number",
+    "octal_integer_literal": "number",
+    "binary_integer_literal": "number",
+    "decimal_floating_point_literal": "number",
+    "hex_floating_point_literal": "number",
+    "true": "constant",
+    "false": "constant",
+    "null_literal": "constant",
+    "this": "keyword",
+    "super": "keyword",
+    "boolean_type": "type",
+    "void_type": "type",
+    "byte": "type",
+    "short": "type",
+    "int": "type",
+    "long": "type",
+    "char": "type",
+    "float": "type",
+    "double": "type",
+    "underscore_pattern": "variable"
+  },
+  "background": {
+    "string_literal": "string"
+  },
+  "context": [
+    {
+      "parent": "method_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "method_invocation",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "annotation_type_element_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "lambda_expression",
+      "field": "parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "inferred_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "formal_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "formal_parameter",
+      "field": "name",
+      "type": "underscore_pattern",
+      "scope": "parameter"
+    },
+    {
+      "parent": "catch_formal_parameter",
+      "field": "name",
+      "type": "underscore_pattern",
+      "scope": "parameter"
+    },
+    {
+      "parent": "catch_formal_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "formal_parameters",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "type_pattern",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "record_pattern_component",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "record_pattern_component",
+      "type": "underscore_pattern",
+      "scope": "parameter"
+    },
+    {
+      "parent": "instanceof_expression",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "record_pattern",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "class_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "interface_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "record_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "annotation_type_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "constructor_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "compact_constructor_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "receiver_parameter",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "marker_annotation",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "parent": "annotation",
+      "field": "name",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "ancestor": "marker_annotation",
+      "parent": "scoped_identifier",
+      "field": "name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "ancestor": "annotation",
+      "parent": "scoped_identifier",
+      "field": "name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "parent": "enum_constant",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "ancestor": "local_variable_declaration",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "constant_declaration",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "ancestor": "field_declaration",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "field_access",
+      "field": "field",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "element_value_pair",
+      "field": "key",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "method_reference",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "scoped_identifier",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "package_declaration",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "import_declaration",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "ancestor": "annotation_argument_list",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "module_declaration",
+      "type": "identifier",
+      "scope": "namespace"
+    }
+  ]
+}

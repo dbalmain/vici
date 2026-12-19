@@ -1,0 +1,28 @@
+// Generates language-layer.excalidraw. Colours as in editor-map.mjs.
+import { homedir } from "node:os";
+const { Diagram } = await import(`${homedir()}/.claude/skills/excalidraw-diagram/lib.mjs`);
+const d = new Diagram();
+const W = { fill: "white", size: 16 };
+d.title(0, 0, "LANGUAGE-LAYER", "From text to formatted text and colours");
+d.zone(0, 70, 1560, 520, "In the browser: web/js/lang.js", { fill: "violet" });
+const text = d.box(30, 150, 160, 110, "Text", { fill: "amber", size: 20 });
+const parse = d.box(270, 150, 240, 110, "parseDoc()\ntable-driven parser", W);
+const sec = d.box(590, 150, 260, 110, "attachSecondaries()\nmarkdown's inline text,\nwhen asked or needed", { ...W, dashed: true });
+const inj = d.box(930, 150, 260, 110, "injectAll()\ncode fences in their own\nlanguage, where it can", { ...W, dashed: true });
+const tree = d.box(1270, 150, 250, 110, "Tree\nnode types and\nbyte offsets", { fill: "white", size: 18 });
+d.arrow(text, parse); d.arrow(parse, sec); d.arrow(sec, inj); d.arrow(inj, tree);
+const out = d.box(320, 420, 200, 110, "Formatted text,\nor a Refusal", { fill: "amber", size: 18 });
+const fmt = d.box(590, 420, 260, 110, "format()\nafter project()\nfor markdown", W);
+const hl = d.box(930, 420, 260, 110, "guestSpans()\nhighlight(), keeping\nonly guest regions", W);
+const spans = d.box(1270, 420, 250, 110, "Colours\n{start, end, scope}", { fill: "amber", size: 18 });
+d.arrow([1320, 266], [760, 414]); d.arrow([1380, 266], [1120, 414]); d.arrow(fmt, out); d.arrow(hl, spans);
+d.zone(0, 710, 1560, 220, "", { fill: "grey" });
+d.text(30, 890, "Generated beforehand by ./web/gen.py. The data files are fetched when first needed.", { size: 19, colour: "#475569" });
+d.box(30, 750, 280, 110, "web/data/blobs/\nparse tables, made from\ntree-sitter grammars", W);
+d.box(590, 750, 260, 110, "web/data/packages/\nformat rules, copied from\npackages/*.json", W);
+d.box(930, 750, 260, 110, "web/data/highlight/\nhighlight rules", W);
+d.box(1270, 750, 250, 110, "web/vendor/\nparser, formatter and\nhighlighter code", W);
+d.arrow([200, 744], [290, 266], { dashed: true });
+d.arrow([720, 744], [720, 536], { dashed: true }); d.arrow([1060, 744], [1060, 536], { dashed: true });
+d.text(0, 950, "formatText(text) loads the format rules, calls parse(), then format(). Dashed boxes run only for some languages or calls.\nThe formatter and highlighter also exist in Rust (rust/).", { size: 18 });
+d.save("language-layer.excalidraw");

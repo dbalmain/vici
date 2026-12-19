@@ -1,0 +1,1 @@
+let x = """open triple

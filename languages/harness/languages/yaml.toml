@@ -1,0 +1,88 @@
+# YAML. Schema: docs/onboarding/WORKFLOW.md, "Stage 0".
+name = "yaml"
+extensions = [".yaml", ".yml"]
+
+# PyPI name matches the orchestrator's tree_sitter_yaml guess after the usual
+# hyphen-to-underscore swap. 0.7.2 is the latest release (2025-10-07), confirmed
+# against the live index; imported as tree_sitter_yaml; the only language()
+# export is language(), which returns a tree_sitter.Language capsule.
+grammar = "tree-sitter-yaml==0.7.2"
+grammar_module = "tree_sitter_yaml"
+grammar_symbol = "language"
+
+# `yaml` is the canonical info-string. `yml` is the conventional alternate
+# (GitHub linguist, prettier's own support-info aliases, common fence spelling).
+# No other alias is worth vouching for.
+injection_aliases = ["yaml", "yml"]
+
+# prettier 3.9.6 observed from `npx --yes prettier@3.9.6 --version`.
+# `--parser yaml` is required: stdin with no parser and no filepath errors
+# ("No parser and no file path given"). `--stdin-filepath x.yaml` also selects
+# the yaml parser and produces byte-identical output, but it is omitted because
+# it is redundant once the parser is explicit. A filepath enables editorconfig
+# lookup only while auto-config is enabled; the exact command below includes
+# `--no-config`, under which a planted .editorconfig is inert with or without a
+# filepath (verified on both prettier 3.6.2 and 3.9.6).
+#
+# `--no-config` is load-bearing. prettier walks cwd and ancestors for
+# .prettierrc / prettier.config.* / a package.json "prettier" key. A planted
+# config with tabWidth: 4 and singleQuote: true (options the command line does
+# not name) silently reindents and requotes. CLI --print-width wins over a
+# file printWidth under the default --config-precedence cli-override; the file
+# fills every option the CLI does not name. --config-precedence file-override
+# lets the file's printWidth win (checked). --no-config + --config is refused.
+# There is no PRETTIER_CONFIG env that reopens the search. Residual channel:
+# an explicit --config, which cannot be combined with --no-config.
+#
+# print-width honours {width} for flow collections only; established by
+# diffing 80 vs 40 rather than by reading --help. Block collections, strings,
+# comments, block scalars, keys and document markers never reflow.
+#
+# Measurement exclusions forced by the linearity invariant. prettier rewrites
+# that no package may match, so the corpus does not contain them:
+#   - quote delimiters and their escapes, chosen to minimise escaping, in
+#     values, keys, tagged and anchored values, and multiline quoted scalars
+#     ('hello' -> "hello", but also "she said \"hi\"" -> 'she said "hi"')
+#   - block-scalar bodies reindented to the canonical parent-relative indent
+#   - terminal block-scalar whitespace and chomping layout
+#   - block-scalar indicator order (`|-2` -> `|2-`)
+# The corpus therefore omits non-canonical quote spellings and writes block
+# scalars at prettier's indentation with canonical indicator order and
+# already-canonical chomping layout. It retains one explicit `?` key, which
+# prettier removes: the package now matches it with `drop` when the key is a
+# single-line plain scalar, so the probe measures that rewrite rather than
+# omitting it. prettier 3.9.6 preserves `---` and `...` markers.
+reference = "npx --yes prettier@3.9.6 --parser yaml --no-config --print-width {width}"
+reference_version = "3.9.6"
+reference_width = "flag"
+
+# prettier's own default, established by bisection: a flow-sequence line of
+# exactly 80 characters stays flat and 81 breaks. --help also says 80; the
+# bisection is what counts. 40 is the narrow width; it forces the flow
+# expand/collapse that 80 lets a package dodge.
+widths = [80, 40]
+
+# yaml.safe_load (and every other data-model loader) collapses the spellings a
+# formatter must preserve, so it would be weaker than the default if used as a
+# replacement. This override is instead `(generic default, chomp evidence)`:
+# conjunction cannot accept anything the default rejects, while the added part
+# sees `|+` / `>+` newlines that tree-sitter leaves outside the scalar node.
+# Leave wrappers/equivalences empty: YAML has no parenthesised-expression node,
+# and flow_node / block_node are structural.
+gate3 = "yaml"
+
+transparent_wrappers = []
+equivalent_kinds = []
+
+# Anonymous tokens are compared by default (gate3.py, `_generic`). A separator
+# the grammar makes optional is the formatter's to add or drop -- the same
+# permission `trail` has in the rule language -- so it is declared here and
+# elided from both signatures. Reparsing catches a load-bearing separator in
+# most positions but not all; the scope of the hole, with measured
+# counterexamples, is on `optional_tokens` in manifest.py. See
+# FINDINGS.md entry 5.
+# prettier adds a trailing `,` to a broken flow collection.
+# prettier also drops the explicit-key `?` where the key is short enough to
+# be implicit. FINDINGS entry 5's stage-B sweep named this as the fourth
+# member of the tail; the mapping pair keeps both its named children.
+optional_tokens = [",", "?"]

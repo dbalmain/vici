@@ -1,0 +1,263 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-typescript" },
+  "notes": [
+    "A rest name's parent is rest_pattern with no field, both in function f([...rest]) and in const [...rest] = xs inside a default. formal_parameters is an ancestor of both, and the row cannot see that the grandparent array pattern's field is pattern in one case and name in the other. The nested rest stays parameter. Dropping the row would unpaint a real rest parameter. An array element that is not a rest has no row, so function f([local]) leaves local variable."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "regexp",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "abstract",
+    "as",
+    "asserts",
+    "async",
+    "await",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "debugger",
+    "declare",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "enum",
+    "export",
+    "extends",
+    "finally",
+    "for",
+    "from",
+    "function",
+    "get",
+    "if",
+    "implements",
+    "import",
+    "infer",
+    "instanceof",
+    "interface",
+    "keyof",
+    "let",
+    "namespace",
+    "new",
+    "of",
+    "override",
+    "private",
+    "protected",
+    "public",
+    "readonly",
+    "return",
+    "satisfies",
+    "set",
+    "static",
+    "switch",
+    "throw",
+    "try",
+    "type",
+    "typeof",
+    "var",
+    "void",
+    "while",
+    "yield"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "!==",
+    "%",
+    "%=",
+    "&",
+    "&&",
+    "*",
+    "**",
+    "+",
+    "++",
+    "+=",
+    "-",
+    "--",
+    "-=",
+    "->",
+    "/",
+    "<",
+    "<<",
+    "<=",
+    "=",
+    "==",
+    "===",
+    "=>",
+    ">",
+    ">=",
+    ">>",
+    "??",
+    "^",
+    "in",
+    "is",
+    "|",
+    "||"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    "...",
+    ":",
+    ";",
+    "?",
+    "?:",
+    "-?:",
+    "@",
+    "${"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "property_identifier": "property",
+    "type_identifier": "type",
+    "comment": "comment",
+    "string_fragment": "string",
+    "escape_sequence": "string.escape",
+    "number": "number",
+    "true": "constant",
+    "false": "constant",
+    "null": "constant",
+    "undefined": "constant",
+    "this": "variable",
+    "super": "variable",
+    "\"": "string",
+    "'": "string",
+    "`": "string"
+  },
+  "context": [
+    { "parent": "regex", "scope": "regexp" },
+    {
+      "parent": "predefined_type",
+      "scope": "type"
+    },
+    {
+      "parent": "member_expression",
+      "field": "property",
+      "parent_field": "function",
+      "type": "property_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "method_definition",
+      "field": "name",
+      "type": "property_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "method_signature",
+      "field": "name",
+      "type": "property_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_signature",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "call_expression",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "new_expression",
+      "field": "constructor",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "decorator",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "enum_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "required_parameter",
+      "field": "pattern",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "required_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "required_parameter",
+      "type": "this",
+      "scope": "parameter"
+    },
+    {
+      "parent": "optional_parameter",
+      "field": "pattern",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "optional_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "rest_pattern",
+      "ancestor": "formal_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "arrow_function",
+      "field": "parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "enum_assignment",
+      "type": "property_identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "enum_body",
+      "type": "property_identifier",
+      "scope": "constant"
+    }
+  ]
+}

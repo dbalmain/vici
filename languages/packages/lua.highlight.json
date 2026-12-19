@@ -1,0 +1,181 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-lua" },
+  "notes": [
+    "A dotted call target and a dotted assignment target have the same immediate shape: dot_index_expression as the `name` of its parent, with the member in `field`. Only the grandparent differs (function_call or function_declaration against variable_list), and context rows see one level. The variable_list row therefore comes first, as an ancestor test, so `opt.number = true` paints number a property while `vim.keymap.set(...)` and `function M.new()` paint set and new as functions. A dotted call inside a target's bracket index (`x[f.g()] = 1`) is also under the variable_list, so a bracket_index_expression row ahead of it paints g function; a dotted call in a target's call prefix (`f.g().x = 1`) still paints property. The bracket row is an ancestor test too, so a dotted assignment target in a function written inside an index (`t[function() o.k = 1 end]`) paints k function.",
+    "A table constructor's computed key (`{ [key] = 1 }`) has the same row-visible shape as a named one (`{ key = 1 }`), so its reference paints property too.",
+    "`self` is an ordinary identifier in this grammar and stays variable. Highlighting it as a keyword would need a text test longer than `first` allows.",
+    "A block comment's `[[` and `]]` are the same tokens as a long string's, so an ancestor row sends everything inside a comment to comment before the string leaves apply."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "and",
+    "do",
+    "else",
+    "elseif",
+    "end",
+    "for",
+    "function",
+    "goto",
+    "if",
+    "in",
+    "local",
+    "not",
+    "or",
+    "repeat",
+    "return",
+    "then",
+    "until",
+    "while"
+  ],
+  "operator": [
+    "#",
+    "%",
+    "&",
+    "*",
+    "+",
+    "-",
+    "..",
+    "/",
+    "//",
+    "<",
+    "<<",
+    "<=",
+    "=",
+    "==",
+    ">",
+    ">=",
+    ">>",
+    "^",
+    "|",
+    "~",
+    "~="
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    ":",
+    "::",
+    ";"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "comment_content": "comment",
+    "--": "comment",
+    "string_content": "string",
+    "escape_sequence": "string.escape",
+    "number": "number",
+    "nil": "constant",
+    "true": "constant",
+    "false": "constant",
+    "vararg_expression": "parameter",
+    "break_statement": "keyword",
+    "\"": "string",
+    "'": "string",
+    "[[": "string",
+    "]]": "string"
+  },
+  "context": [
+    {
+      "ancestor": "comment",
+      "scope": "comment"
+    },
+    {
+      "parent": "attribute",
+      "type": "identifier",
+      "scope": "keyword"
+    },
+    {
+      "parent": "attribute",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "label_statement",
+      "type": "identifier",
+      "scope": "keyword"
+    },
+    {
+      "parent": "goto_statement",
+      "type": "identifier",
+      "scope": "keyword"
+    },
+    {
+      "parent": "parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "function_call",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "method_index_expression",
+      "field": "method",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "ancestor": "bracket_index_expression",
+      "parent": "dot_index_expression",
+      "parent_field": "name",
+      "field": "field",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "ancestor": "variable_list",
+      "parent": "dot_index_expression",
+      "field": "field",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "dot_index_expression",
+      "parent_field": "name",
+      "field": "field",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "dot_index_expression",
+      "field": "field",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "field",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    }
+  ]
+}

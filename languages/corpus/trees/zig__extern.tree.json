@@ -1,0 +1,1569 @@
+{
+ "language": "zig",
+ "source_file": "corpus/src/zig/extern.zig",
+ "source": "const c = @cImport({\n    @cInclude(\"stdio.h\");\n});\n\nextern \"c\" fn write(fd: c_int, buf: [*]const u8, count: usize) isize;\n\nexport fn add(a: c_int, b: c_int) callconv(.C) c_int {\n    return a + b;\n}\n\npub threadlocal var counter: u32 = 0;\n\npub extern var errno: c_int;\n\nnoinline fn slow() void {}\n\ninline fn fast() void {}\n\npub usingnamespace @import(\"std\").math;\n\nfn syscall(number: usize) usize {\n    return asm volatile (\"syscall\"\n        : [ret] \"={rax}\" (-> usize),\n        : [number] \"{rax}\" (number),\n        : \"rcx\", \"r11\"\n    );\n}\n\nconst section_value: u32 linksection(\".data\") = 1;\n",
+ "root": {
+  "type": "source_file",
+  "start": 0,
+  "end": 590,
+  "children": [
+   {
+    "type": "variable_declaration",
+    "start": 0,
+    "end": 50,
+    "children": [
+     {
+      "type": "const",
+      "start": 0,
+      "end": 5,
+      "text": "const"
+     },
+     {
+      "type": "identifier",
+      "start": 6,
+      "end": 7,
+      "text": "c"
+     },
+     {
+      "type": "=",
+      "start": 8,
+      "end": 9,
+      "text": "="
+     },
+     {
+      "type": "builtin_function",
+      "start": 10,
+      "end": 49,
+      "children": [
+       {
+        "type": "builtin_identifier",
+        "start": 10,
+        "end": 18,
+        "text": "@cImport"
+       },
+       {
+        "type": "arguments",
+        "start": 18,
+        "end": 49,
+        "children": [
+         {
+          "type": "(",
+          "start": 18,
+          "end": 19,
+          "text": "("
+         },
+         {
+          "type": "block",
+          "start": 19,
+          "end": 48,
+          "children": [
+           {
+            "type": "{",
+            "start": 19,
+            "end": 20,
+            "text": "{"
+           },
+           {
+            "type": "expression_statement",
+            "start": 25,
+            "end": 46,
+            "children": [
+             {
+              "type": "builtin_function",
+              "start": 25,
+              "end": 45,
+              "children": [
+               {
+                "type": "builtin_identifier",
+                "start": 25,
+                "end": 34,
+                "text": "@cInclude"
+               },
+               {
+                "type": "arguments",
+                "start": 34,
+                "end": 45,
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 34,
+                  "end": 35,
+                  "text": "("
+                 },
+                 {
+                  "type": "string",
+                  "start": 35,
+                  "end": 44,
+                  "children": [
+                   {
+                    "type": "\"",
+                    "start": 35,
+                    "end": 36,
+                    "text": "\""
+                   },
+                   {
+                    "type": "string_content",
+                    "start": 36,
+                    "end": 43,
+                    "text": "stdio.h"
+                   },
+                   {
+                    "type": "\"",
+                    "start": 43,
+                    "end": 44,
+                    "text": "\""
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 44,
+                  "end": 45,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 45,
+              "end": 46,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 47,
+            "end": 48,
+            "text": "}"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 48,
+          "end": 49,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 49,
+      "end": 50,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 52,
+    "end": 121,
+    "children": [
+     {
+      "type": "extern",
+      "start": 52,
+      "end": 58,
+      "text": "extern"
+     },
+     {
+      "type": "string",
+      "start": 59,
+      "end": 62,
+      "children": [
+       {
+        "type": "\"",
+        "start": 59,
+        "end": 60,
+        "text": "\""
+       },
+       {
+        "type": "string_content",
+        "start": 60,
+        "end": 61,
+        "text": "c"
+       },
+       {
+        "type": "\"",
+        "start": 61,
+        "end": 62,
+        "text": "\""
+       }
+      ]
+     },
+     {
+      "type": "fn",
+      "start": 63,
+      "end": 65,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 66,
+      "end": 71,
+      "field": "name",
+      "text": "write"
+     },
+     {
+      "type": "parameters",
+      "start": 71,
+      "end": 114,
+      "children": [
+       {
+        "type": "(",
+        "start": 71,
+        "end": 72,
+        "text": "("
+       },
+       {
+        "type": "parameter",
+        "start": 72,
+        "end": 81,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 72,
+          "end": 74,
+          "field": "name",
+          "text": "fd"
+         },
+         {
+          "type": ":",
+          "start": 74,
+          "end": 75,
+          "text": ":"
+         },
+         {
+          "type": "builtin_type",
+          "start": 76,
+          "end": 81,
+          "field": "type",
+          "children": [
+           {
+            "type": "c_int",
+            "start": 76,
+            "end": 81,
+            "text": "c_int"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 81,
+        "end": 82,
+        "text": ","
+       },
+       {
+        "type": "parameter",
+        "start": 83,
+        "end": 99,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 83,
+          "end": 86,
+          "field": "name",
+          "text": "buf"
+         },
+         {
+          "type": ":",
+          "start": 86,
+          "end": 87,
+          "text": ":"
+         },
+         {
+          "type": "pointer_type",
+          "start": 88,
+          "end": 99,
+          "field": "type",
+          "children": [
+           {
+            "type": "[",
+            "start": 88,
+            "end": 89,
+            "text": "["
+           },
+           {
+            "type": "*",
+            "start": 89,
+            "end": 90,
+            "text": "*"
+           },
+           {
+            "type": "]",
+            "start": 90,
+            "end": 91,
+            "text": "]"
+           },
+           {
+            "type": "const",
+            "start": 91,
+            "end": 96,
+            "text": "const"
+           },
+           {
+            "type": "builtin_type",
+            "start": 97,
+            "end": 99,
+            "text": "u8"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 99,
+        "end": 100,
+        "text": ","
+       },
+       {
+        "type": "parameter",
+        "start": 101,
+        "end": 113,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 101,
+          "end": 106,
+          "field": "name",
+          "text": "count"
+         },
+         {
+          "type": ":",
+          "start": 106,
+          "end": 107,
+          "text": ":"
+         },
+         {
+          "type": "builtin_type",
+          "start": 108,
+          "end": 113,
+          "field": "type",
+          "children": [
+           {
+            "type": "usize",
+            "start": 108,
+            "end": 113,
+            "text": "usize"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 113,
+        "end": 114,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "builtin_type",
+      "start": 115,
+      "end": 120,
+      "field": "type",
+      "children": [
+       {
+        "type": "isize",
+        "start": 115,
+        "end": 120,
+        "text": "isize"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 120,
+      "end": 121,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 123,
+    "end": 197,
+    "children": [
+     {
+      "type": "export",
+      "start": 123,
+      "end": 129,
+      "text": "export"
+     },
+     {
+      "type": "fn",
+      "start": 130,
+      "end": 132,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 133,
+      "end": 136,
+      "field": "name",
+      "text": "add"
+     },
+     {
+      "type": "parameters",
+      "start": 136,
+      "end": 156,
+      "children": [
+       {
+        "type": "(",
+        "start": 136,
+        "end": 137,
+        "text": "("
+       },
+       {
+        "type": "parameter",
+        "start": 137,
+        "end": 145,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 137,
+          "end": 138,
+          "field": "name",
+          "text": "a"
+         },
+         {
+          "type": ":",
+          "start": 138,
+          "end": 139,
+          "text": ":"
+         },
+         {
+          "type": "builtin_type",
+          "start": 140,
+          "end": 145,
+          "field": "type",
+          "children": [
+           {
+            "type": "c_int",
+            "start": 140,
+            "end": 145,
+            "text": "c_int"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 145,
+        "end": 146,
+        "text": ","
+       },
+       {
+        "type": "parameter",
+        "start": 147,
+        "end": 155,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 147,
+          "end": 148,
+          "field": "name",
+          "text": "b"
+         },
+         {
+          "type": ":",
+          "start": 148,
+          "end": 149,
+          "text": ":"
+         },
+         {
+          "type": "builtin_type",
+          "start": 150,
+          "end": 155,
+          "field": "type",
+          "children": [
+           {
+            "type": "c_int",
+            "start": 150,
+            "end": 155,
+            "text": "c_int"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 155,
+        "end": 156,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "calling_convention",
+      "start": 157,
+      "end": 169,
+      "children": [
+       {
+        "type": "callconv",
+        "start": 157,
+        "end": 165,
+        "text": "callconv"
+       },
+       {
+        "type": "(",
+        "start": 165,
+        "end": 166,
+        "text": "("
+       },
+       {
+        "type": "field_expression",
+        "start": 166,
+        "end": 168,
+        "children": [
+         {
+          "type": ".",
+          "start": 166,
+          "end": 167,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 167,
+          "end": 168,
+          "field": "member",
+          "text": "C"
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 168,
+        "end": 169,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "builtin_type",
+      "start": 170,
+      "end": 175,
+      "field": "type",
+      "children": [
+       {
+        "type": "c_int",
+        "start": 170,
+        "end": 175,
+        "text": "c_int"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 176,
+      "end": 197,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 176,
+        "end": 177,
+        "text": "{"
+       },
+       {
+        "type": "expression_statement",
+        "start": 182,
+        "end": 195,
+        "children": [
+         {
+          "type": "return_expression",
+          "start": 182,
+          "end": 194,
+          "children": [
+           {
+            "type": "return",
+            "start": 182,
+            "end": 188,
+            "text": "return"
+           },
+           {
+            "type": "binary_expression",
+            "start": 189,
+            "end": 194,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 189,
+              "end": 190,
+              "field": "left",
+              "text": "a"
+             },
+             {
+              "type": "+",
+              "start": 191,
+              "end": 192,
+              "field": "operator",
+              "text": "+"
+             },
+             {
+              "type": "identifier",
+              "start": 193,
+              "end": 194,
+              "field": "right",
+              "text": "b"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 194,
+          "end": 195,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 196,
+        "end": 197,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 199,
+    "end": 236,
+    "children": [
+     {
+      "type": "pub",
+      "start": 199,
+      "end": 202,
+      "text": "pub"
+     },
+     {
+      "type": "threadlocal",
+      "start": 203,
+      "end": 214,
+      "text": "threadlocal"
+     },
+     {
+      "type": "var",
+      "start": 215,
+      "end": 218,
+      "text": "var"
+     },
+     {
+      "type": "identifier",
+      "start": 219,
+      "end": 226,
+      "text": "counter"
+     },
+     {
+      "type": ":",
+      "start": 226,
+      "end": 227,
+      "text": ":"
+     },
+     {
+      "type": "builtin_type",
+      "start": 228,
+      "end": 231,
+      "field": "type",
+      "text": "u32"
+     },
+     {
+      "type": "=",
+      "start": 232,
+      "end": 233,
+      "text": "="
+     },
+     {
+      "type": "integer",
+      "start": 234,
+      "end": 235,
+      "text": "0"
+     },
+     {
+      "type": ";",
+      "start": 235,
+      "end": 236,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 238,
+    "end": 266,
+    "children": [
+     {
+      "type": "pub",
+      "start": 238,
+      "end": 241,
+      "text": "pub"
+     },
+     {
+      "type": "extern",
+      "start": 242,
+      "end": 248,
+      "text": "extern"
+     },
+     {
+      "type": "var",
+      "start": 249,
+      "end": 252,
+      "text": "var"
+     },
+     {
+      "type": "identifier",
+      "start": 253,
+      "end": 258,
+      "text": "errno"
+     },
+     {
+      "type": ":",
+      "start": 258,
+      "end": 259,
+      "text": ":"
+     },
+     {
+      "type": "builtin_type",
+      "start": 260,
+      "end": 265,
+      "field": "type",
+      "children": [
+       {
+        "type": "c_int",
+        "start": 260,
+        "end": 265,
+        "text": "c_int"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 265,
+      "end": 266,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 268,
+    "end": 294,
+    "children": [
+     {
+      "type": "noinline",
+      "start": 268,
+      "end": 276,
+      "text": "noinline"
+     },
+     {
+      "type": "fn",
+      "start": 277,
+      "end": 279,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 280,
+      "end": 284,
+      "field": "name",
+      "text": "slow"
+     },
+     {
+      "type": "parameters",
+      "start": 284,
+      "end": 286,
+      "children": [
+       {
+        "type": "(",
+        "start": 284,
+        "end": 285,
+        "text": "("
+       },
+       {
+        "type": ")",
+        "start": 285,
+        "end": 286,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "builtin_type",
+      "start": 287,
+      "end": 291,
+      "field": "type",
+      "children": [
+       {
+        "type": "void",
+        "start": 287,
+        "end": 291,
+        "text": "void"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 292,
+      "end": 294,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 292,
+        "end": 293,
+        "text": "{"
+       },
+       {
+        "type": "}",
+        "start": 293,
+        "end": 294,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 296,
+    "end": 320,
+    "children": [
+     {
+      "type": "inline",
+      "start": 296,
+      "end": 302,
+      "text": "inline"
+     },
+     {
+      "type": "fn",
+      "start": 303,
+      "end": 305,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 306,
+      "end": 310,
+      "field": "name",
+      "text": "fast"
+     },
+     {
+      "type": "parameters",
+      "start": 310,
+      "end": 312,
+      "children": [
+       {
+        "type": "(",
+        "start": 310,
+        "end": 311,
+        "text": "("
+       },
+       {
+        "type": ")",
+        "start": 311,
+        "end": 312,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "builtin_type",
+      "start": 313,
+      "end": 317,
+      "field": "type",
+      "children": [
+       {
+        "type": "void",
+        "start": 313,
+        "end": 317,
+        "text": "void"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 318,
+      "end": 320,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 318,
+        "end": 319,
+        "text": "{"
+       },
+       {
+        "type": "}",
+        "start": 319,
+        "end": 320,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "using_namespace_declaration",
+    "start": 322,
+    "end": 361,
+    "children": [
+     {
+      "type": "pub",
+      "start": 322,
+      "end": 325,
+      "text": "pub"
+     },
+     {
+      "type": "usingnamespace",
+      "start": 326,
+      "end": 340,
+      "text": "usingnamespace"
+     },
+     {
+      "type": "field_expression",
+      "start": 341,
+      "end": 360,
+      "children": [
+       {
+        "type": "builtin_function",
+        "start": 341,
+        "end": 355,
+        "field": "object",
+        "children": [
+         {
+          "type": "builtin_identifier",
+          "start": 341,
+          "end": 348,
+          "text": "@import"
+         },
+         {
+          "type": "arguments",
+          "start": 348,
+          "end": 355,
+          "children": [
+           {
+            "type": "(",
+            "start": 348,
+            "end": 349,
+            "text": "("
+           },
+           {
+            "type": "string",
+            "start": 349,
+            "end": 354,
+            "children": [
+             {
+              "type": "\"",
+              "start": 349,
+              "end": 350,
+              "text": "\""
+             },
+             {
+              "type": "string_content",
+              "start": 350,
+              "end": 353,
+              "text": "std"
+             },
+             {
+              "type": "\"",
+              "start": 353,
+              "end": 354,
+              "text": "\""
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 354,
+            "end": 355,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ".",
+        "start": 355,
+        "end": 356,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 356,
+        "end": 360,
+        "field": "member",
+        "text": "math"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 360,
+      "end": 361,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 363,
+    "end": 537,
+    "children": [
+     {
+      "type": "fn",
+      "start": 363,
+      "end": 365,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 366,
+      "end": 373,
+      "field": "name",
+      "text": "syscall"
+     },
+     {
+      "type": "parameters",
+      "start": 373,
+      "end": 388,
+      "children": [
+       {
+        "type": "(",
+        "start": 373,
+        "end": 374,
+        "text": "("
+       },
+       {
+        "type": "parameter",
+        "start": 374,
+        "end": 387,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 374,
+          "end": 380,
+          "field": "name",
+          "text": "number"
+         },
+         {
+          "type": ":",
+          "start": 380,
+          "end": 381,
+          "text": ":"
+         },
+         {
+          "type": "builtin_type",
+          "start": 382,
+          "end": 387,
+          "field": "type",
+          "children": [
+           {
+            "type": "usize",
+            "start": 382,
+            "end": 387,
+            "text": "usize"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 387,
+        "end": 388,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "builtin_type",
+      "start": 389,
+      "end": 394,
+      "field": "type",
+      "children": [
+       {
+        "type": "usize",
+        "start": 389,
+        "end": 394,
+        "text": "usize"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 395,
+      "end": 537,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 395,
+        "end": 396,
+        "text": "{"
+       },
+       {
+        "type": "expression_statement",
+        "start": 401,
+        "end": 535,
+        "children": [
+         {
+          "type": "return_expression",
+          "start": 401,
+          "end": 534,
+          "children": [
+           {
+            "type": "return",
+            "start": 401,
+            "end": 407,
+            "text": "return"
+           },
+           {
+            "type": "asm_expression",
+            "start": 408,
+            "end": 534,
+            "children": [
+             {
+              "type": "asm",
+              "start": 408,
+              "end": 411,
+              "text": "asm"
+             },
+             {
+              "type": "volatile",
+              "start": 412,
+              "end": 420,
+              "text": "volatile"
+             },
+             {
+              "type": "(",
+              "start": 421,
+              "end": 422,
+              "text": "("
+             },
+             {
+              "type": "string",
+              "start": 422,
+              "end": 431,
+              "children": [
+               {
+                "type": "\"",
+                "start": 422,
+                "end": 423,
+                "text": "\""
+               },
+               {
+                "type": "string_content",
+                "start": 423,
+                "end": 430,
+                "text": "syscall"
+               },
+               {
+                "type": "\"",
+                "start": 430,
+                "end": 431,
+                "text": "\""
+               }
+              ]
+             },
+             {
+              "type": "asm_output",
+              "start": 440,
+              "end": 528,
+              "children": [
+               {
+                "type": ":",
+                "start": 440,
+                "end": 441,
+                "text": ":"
+               },
+               {
+                "type": "asm_output_item",
+                "start": 442,
+                "end": 467,
+                "children": [
+                 {
+                  "type": "[",
+                  "start": 442,
+                  "end": 443,
+                  "text": "["
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 443,
+                  "end": 446,
+                  "text": "ret"
+                 },
+                 {
+                  "type": "]",
+                  "start": 446,
+                  "end": 447,
+                  "text": "]"
+                 },
+                 {
+                  "type": "string",
+                  "start": 448,
+                  "end": 456,
+                  "children": [
+                   {
+                    "type": "\"",
+                    "start": 448,
+                    "end": 449,
+                    "text": "\""
+                   },
+                   {
+                    "type": "string_content",
+                    "start": 449,
+                    "end": 455,
+                    "text": "={rax}"
+                   },
+                   {
+                    "type": "\"",
+                    "start": 455,
+                    "end": 456,
+                    "text": "\""
+                   }
+                  ]
+                 },
+                 {
+                  "type": "(",
+                  "start": 457,
+                  "end": 458,
+                  "text": "("
+                 },
+                 {
+                  "type": "->",
+                  "start": 458,
+                  "end": 460,
+                  "text": "->"
+                 },
+                 {
+                  "type": "builtin_type",
+                  "start": 461,
+                  "end": 466,
+                  "children": [
+                   {
+                    "type": "usize",
+                    "start": 461,
+                    "end": 466,
+                    "text": "usize"
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 466,
+                  "end": 467,
+                  "text": ")"
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 467,
+                "end": 468,
+                "text": ","
+               },
+               {
+                "type": "asm_input",
+                "start": 477,
+                "end": 528,
+                "children": [
+                 {
+                  "type": ":",
+                  "start": 477,
+                  "end": 478,
+                  "text": ":"
+                 },
+                 {
+                  "type": "asm_input_item",
+                  "start": 479,
+                  "end": 504,
+                  "children": [
+                   {
+                    "type": "[",
+                    "start": 479,
+                    "end": 480,
+                    "text": "["
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 480,
+                    "end": 486,
+                    "text": "number"
+                   },
+                   {
+                    "type": "]",
+                    "start": 486,
+                    "end": 487,
+                    "text": "]"
+                   },
+                   {
+                    "type": "string",
+                    "start": 488,
+                    "end": 495,
+                    "children": [
+                     {
+                      "type": "\"",
+                      "start": 488,
+                      "end": 489,
+                      "text": "\""
+                     },
+                     {
+                      "type": "string_content",
+                      "start": 489,
+                      "end": 494,
+                      "text": "{rax}"
+                     },
+                     {
+                      "type": "\"",
+                      "start": 494,
+                      "end": 495,
+                      "text": "\""
+                     }
+                    ]
+                   },
+                   {
+                    "type": "(",
+                    "start": 496,
+                    "end": 497,
+                    "text": "("
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 497,
+                    "end": 503,
+                    "text": "number"
+                   },
+                   {
+                    "type": ")",
+                    "start": 503,
+                    "end": 504,
+                    "text": ")"
+                   }
+                  ]
+                 },
+                 {
+                  "type": ",",
+                  "start": 504,
+                  "end": 505,
+                  "text": ","
+                 },
+                 {
+                  "type": "asm_clobbers",
+                  "start": 514,
+                  "end": 528,
+                  "children": [
+                   {
+                    "type": ":",
+                    "start": 514,
+                    "end": 515,
+                    "text": ":"
+                   },
+                   {
+                    "type": "string",
+                    "start": 516,
+                    "end": 521,
+                    "children": [
+                     {
+                      "type": "\"",
+                      "start": 516,
+                      "end": 517,
+                      "text": "\""
+                     },
+                     {
+                      "type": "string_content",
+                      "start": 517,
+                      "end": 520,
+                      "text": "rcx"
+                     },
+                     {
+                      "type": "\"",
+                      "start": 520,
+                      "end": 521,
+                      "text": "\""
+                     }
+                    ]
+                   },
+                   {
+                    "type": ",",
+                    "start": 521,
+                    "end": 522,
+                    "text": ","
+                   },
+                   {
+                    "type": "string",
+                    "start": 523,
+                    "end": 528,
+                    "children": [
+                     {
+                      "type": "\"",
+                      "start": 523,
+                      "end": 524,
+                      "text": "\""
+                     },
+                     {
+                      "type": "string_content",
+                      "start": 524,
+                      "end": 527,
+                      "text": "r11"
+                     },
+                     {
+                      "type": "\"",
+                      "start": 527,
+                      "end": 528,
+                      "text": "\""
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 533,
+              "end": 534,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 534,
+          "end": 535,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 536,
+        "end": 537,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 539,
+    "end": 589,
+    "children": [
+     {
+      "type": "const",
+      "start": 539,
+      "end": 544,
+      "text": "const"
+     },
+     {
+      "type": "identifier",
+      "start": 545,
+      "end": 558,
+      "text": "section_value"
+     },
+     {
+      "type": ":",
+      "start": 558,
+      "end": 559,
+      "text": ":"
+     },
+     {
+      "type": "builtin_type",
+      "start": 560,
+      "end": 563,
+      "field": "type",
+      "text": "u32"
+     },
+     {
+      "type": "link_section",
+      "start": 564,
+      "end": 584,
+      "children": [
+       {
+        "type": "linksection",
+        "start": 564,
+        "end": 575,
+        "text": "linksection"
+       },
+       {
+        "type": "(",
+        "start": 575,
+        "end": 576,
+        "text": "("
+       },
+       {
+        "type": "string",
+        "start": 576,
+        "end": 583,
+        "children": [
+         {
+          "type": "\"",
+          "start": 576,
+          "end": 577,
+          "text": "\""
+         },
+         {
+          "type": "string_content",
+          "start": 577,
+          "end": 582,
+          "text": ".data"
+         },
+         {
+          "type": "\"",
+          "start": 582,
+          "end": 583,
+          "text": "\""
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 583,
+        "end": 584,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "=",
+      "start": 585,
+      "end": 586,
+      "text": "="
+     },
+     {
+      "type": "integer",
+      "start": 587,
+      "end": 588,
+      "text": "1"
+     },
+     {
+      "type": ";",
+      "start": 588,
+      "end": 589,
+      "text": ";"
+     }
+    ]
+   }
+  ]
+ }
+}

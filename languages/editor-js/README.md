@@ -1,0 +1,423 @@
+# @dbalmain/editor-tools
+
+A vi-mode editor for the browser, built on the headless editing core
+[vici](https://github.com/dbalmain/vici), with an opt-in LSP client, a
+completion popup and diagnostics. No build step: the package is plain ES
+modules, one stylesheet, and hand-written type declarations.
+
+Projects depend on it and extend it through the extension points below. They do
+not copy it, patch it, or reach into its internals (decision D48).
+
+## Install
+
+The package is installed from git with a subdirectory path, not from npm (D51),
+so a project pins an exact commit:
+
+```sh
+pnpm add "github:dbalmain/edit-tools#<commit>&path:/editor-js"
+```
+
+The same form works from a local clone, which is how it was verified (pnpm
+11.27, default settings):
+
+```sh
+pnpm add "git+file:///path/to/edit-tools#<commit>&path:/editor-js"
+```
+
+It brings in one dependency, `@dbalmain/vici`, from npm.
+
+pnpm's default `minimumReleaseAge` holds back a package version for a day after
+it is published. In the day after a vici release, pnpm installs it anyway and
+adds the version to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, saying
+so in its output. That is expected; review it and commit it or drop it.
+
+### Loading it
+
+With a bundler (Vite, esbuild, Rollup) nothing more is needed:
+
+```js
+import "@dbalmain/editor-tools/editor.css";
+import { VimEditor } from "@dbalmain/editor-tools";
+```
+
+TypeScript resolves the types from the package's `exports`. A side-effect CSS
+import needs your bundler's module types, such as `"types": ["vite/client"]`.
+
+Without a bundler, a page cannot resolve bare names by itself: map both the
+package and vici with an import map before the first module script. pnpm links
+only your direct dependencies at the top of `node_modules`, and vici is the
+package's dependency, not yours. So add it as a direct dependency at the range
+the package asks for (`pnpm add @dbalmain/vici@^0.5.0`), which links it there
+and keeps one copy:
+
+```html
+<script type="importmap">
+  {
+    "imports": {
+      "@dbalmain/editor-tools": "/node_modules/@dbalmain/editor-tools/src/index.js",
+      "@dbalmain/vici": "/node_modules/@dbalmain/vici/src/index.js"
+    }
+  }
+</script>
+<link
+  rel="stylesheet"
+  href="/node_modules/@dbalmain/editor-tools/src/editor.css"
+/>
+```
+
+The demo pages in `../web/` use the same import map with relative paths into
+this directory's own `node_modules`.
+
+## The public API
+
+[`types/index.d.ts`](types/index.d.ts) is the contract (D53). It is written by
+hand, not generated, and the tests fail if it and the runtime exports drift
+apart. **Anything it does not declare is internal**, whatever the JavaScript
+happens to expose.
+
+Offsets (`cursor`, `start`, `end`, `offset`) are UTF-8 byte offsets, as vici
+counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
+`positionToByteOffset` and `rangeToByteSpan` convert between them.
+
+| Export                                                                      | What it is                                                                   |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `VimEditor`                                                                 | The editor: `new VimEditor(host, options)` builds it inside `host`           |
+| `attachCompletion(editor, { complete })`                                    | An insert-mode completion popup fed by your function                         |
+| `attachDiagnostics(editor)`                                                 | Diagnostic underlines and the bar that shows the one under the cursor        |
+| `attachLsp(editor, client, options)`                                        | Both of the above plus semantic tokens, wired to an `LspClient`              |
+| `LspClient`                                                                 | A JSON-RPC 2.0 LSP client over `postMessage` (a Web Worker or `MessagePort`) |
+| `byteOffsetToPosition`, `positionToByteOffset`, `rangeToByteSpan`           | Coordinate conversion                                                        |
+| `textEditsToByteEdits(text, edits)`                                         | LSP `TextEdit`s as `applyEdits` edits                                        |
+| `decodeSemanticTokens`, `diagnosticsToByteSpans`                            | LSP payloads to the editor's spans                                           |
+| `DEFAULT_TOKEN_TYPES`, `DEFAULT_TOKEN_MODIFIERS`, `DEFAULT_SEMANTIC_SCOPES` | The client's semantic-token legend and scope map                             |
+
+`VimEditor` members: `text()`, `setText(text)`, `cursor`, `mode`, `message`,
+`composing`, `jumpTo(offset)`, `applyEdits(edits, options)`, `handle(key)`,
+`focus()`, `blur()`, `render()`, `addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
+and the read-only `host`, `view` and `language`. Its options are in the
+declarations: `text`, `language`, `indent`, `lineComment`, `format` (what `:w`
+and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
+`leader` and `extensionEscapeFallback`.
+
+`message` is the status line's one message: set it and call `render()` to show
+it; the next key clears it. `composing` is true while an IME composition is open
+in the view, and `render()` defers drawing until it ends, because replacing the
+view's DOM mid-composition cancels it. A host calling `render()` from a hook
+needs no guard of its own.
+
+## Extension points
+
+### Hooks
+
+`addHook` takes an object with any of four callbacks and returns a function that
+removes it:
+
+- `onKey(key, editor)` sees each key, in vici's spelling, before vici does;
+  return `true` to consume it.
+- `onEdit(text, edits, editor)` runs after each logical edit. `edits` is `null`
+  when `setText` replaced the whole buffer.
+- `onRender(editor)` runs after each redraw.
+- `onModeChange(mode, previous, editor)` runs once per actual change of mode,
+  whatever caused it.
+
+A hook may call back into the editor synchronously, including `handle`,
+`setText` and `jumpTo` from `onModeChange`. Mode reports are queued and
+delivered in order: if a hook changes the mode while a report is being
+delivered, every hook gets the current report first and the new one after it, so
+no hook is left believing the editor is in a mode it has left.
+
+```js
+const stop = editor.addHook({
+  onEdit(text, edits) {
+    scheduleQuery(edits === null ? 0 : 120);
+  },
+});
+```
+
+### `mode` and `onModeChange`
+
+`editor.mode` is `"normal"`, `"insert"`, `"replace"`, `"visual"` or
+`"visual-line"`: a name, so a host never imports vici to read it. `onModeChange`
+fires for keys, for a completion popup's `<Esc>`, and for `setText`, which
+always returns to normal mode. It never fires for a key that leaves the mode
+alone.
+
+```js
+editor.addHook({
+  onModeChange(mode, previous) {
+    if (previous === "insert" && mode === "normal") saveDraft(editor.text());
+  },
+});
+```
+
+### `jumpTo(offset)`
+
+Moves the cursor to a byte offset and redraws. The offset is clamped to the
+buffer and to a character boundary, and the move goes on the jump list, so
+`<C-o>` returns to where the cursor was. It does not take focus.
+
+```js
+// Jump to an error the server reported as an LSP position.
+editor.jumpTo(positionToByteOffset(editor.text(), error.position));
+editor.focus();
+```
+
+### `applyEdits(edits, options)`
+
+Applies `{ from, to, text }` edits made outside the keys: a formatter's, a
+language server's. Every offset is a byte offset into the buffer as it stands,
+and the edits must not overlap; several may share a start if all but the last
+there are insertions. Each edit is trimmed to the bytes it changes, so a batch
+that changes nothing leaves no undo step.
+
+The batch is one undo step of its own, even in insert mode, unless
+`{ joinInsert: true }` makes it part of the insert session (as an accepted
+completion is). Marks, the jump list and highlight spans move with the text,
+and hooks see one edit. It does not redraw; call `render()`.
+
+The caret stays on its character, or goes to the end of `edits[i]` with
+`{ cursorAfter: i }`. That holds even when an edit covers it: servers often
+replace a whole word or line to change a character or two (quoting `lo` as
+`"lo"` is one edit over the word), so the edit over the caret is split into the
+line and character changes it makes before it is applied. After `i` `lo` Esc
+and that format, the caret is on the `o`, as Vim leaves it. A caret whose
+character was deleted goes to the next one. One limit: past 1,000 changed
+characters in the caret's hunk the split is skipped, and the caret keeps its
+row and column instead.
+
+Edits that break those rules throw vici's `EditError` (`name` `"EditError"`,
+`kind` one of `Malformed`, `Reversed`, `PastEnd`, `SplitsChar`, `Overlap`,
+`NoSuchEdit`) and change nothing. Catch it in a key handler.
+
+```js
+// Apply a server's formatting answer to the text it was asked about.
+const text = editor.text();
+const edits = await client.formatting(uri, { tabSize: 2, insertSpaces: true });
+if (editor.text() === text) {
+  editor.applyEdits(textEditsToByteEdits(text, edits));
+  editor.render();
+}
+```
+
+### Paste
+
+The clipboard's `text/plain` goes through vici; the browser never edits the
+view. CRLF and lone CR become LF, and pasted lines get no autoindent and no
+continued comment marker. Cut and drop are refused.
+
+- **Insert and Replace mode**: typed at the cursor as part of the session, so
+  one `u` takes back the session and `.` types the pasted text again. Replace
+  mode overwrites characters, but a pasted line break only inserts.
+- **Normal mode**: inserted before the cursor as one undo step, and after it
+  when the caret is already on the last character of the line, so a second
+  paste concatenates. That differs from gvim, which inserts before the last
+  character. An empty line has no character to sit past, so the first paste
+  lands at the caret and the next one appends. The mode does not change, so
+  `formatOnInsertLeave` does not run, and `.` still repeats the last vi edit.
+- **Visual mode, the ex line, or a half-typed command** (`d`, `/pattern`, the
+  leader): ignored.
+
+Ctrl+V is left to the browser, which answers with its paste event, unless vici
+has a binding for `<C-v>` in the current mode. While a command is half typed,
+Ctrl+V is ignored and that command stays.
+
+### The completion popup
+
+While an answer for the current text is awaited, in the debounce or at the
+server:
+
+- typing never waits for it;
+- `<Tab>` or `<C-y>` asks at once and accepts the first item when it lands. Any
+  other input takes that back: a key, a click, a paste, a cursor move, blur or
+  `setText`. A second `<Tab>` stops waiting and is a literal tab; a second
+  `<C-y>` stops waiting and types nothing. A server that never answers cannot
+  hold the key;
+- `<C-e>` cancels it, and the popup stays closed until the next edit.
+
+With `filter: false` the open list stays up, dimmed, until the new answer
+replaces it or, if it is empty, closes it. A stale item cannot be selected or
+accepted, so `accept()` returns `false` then even though `isOpen` is true.
+`<Down>` and `<Up>` while it is stale still count: two Downs select the second
+item of the fresh list. `<C-n>` and `<C-p>` select its first and last.
+
+Accepting an item whose text ends in a trigger character (`stream:`) asks again,
+as if that character had been typed. A space works as a trigger character when
+the server or the `triggerCharacters` option declares it.
+
+`.` repeats an accepted completion, with or without a `textEdit`, when its range
+is on the cursor's line and ends at the cursor. A `<BS>` goes into that repeat
+only for a character this insert session typed and still has. The rest of the
+range — a suffix already in the buffer, or a grapheme the session did not type —
+is replaced without being recorded, so `.` on another line never removes more
+than those typed keys would. A range reaching past the cursor, ending before it,
+or starting on an earlier line is replaced the same way, and `.` repeats only
+what was typed.
+
+### Zero-width diagnostics
+
+A diagnostic whose `start` equals its `end` ("expected a value here") is drawn
+under the character before it on its line, or the first one when it is at the
+line's start. A point inside a multibyte character marks that character. On an
+empty line it is a marker one cell wide. Only the drawing is widened:
+`getDiagnostics()` and the diagnostic bar keep the range they were given.
+
+### `format` and `:w`
+
+`options.format(text)` is what `:w` and `<leader>F` run over the whole buffer.
+It returns the formatted text, or `{ text, message }` to add a note to the
+status (`formatted -- 2 tables realigned`), directly or as a promise.
+
+Keys keep arriving while the formatter is awaited. If they changed the buffer or
+the mode, the result is for a text the user has moved past, so it is **not
+applied**: the buffer is left alone, the status says
+`not formatted: the buffer changed while formatting` (`not written: …` for
+`:w`), and `onWrite` does not fire. A cursor that only moved is kept where it
+was moved to.
+
+The result goes back as line edits through `applyEdits`, so `u` undoes the
+format alone and marks and the jump list survive it. The caret stays on its
+character, as `applyEdits` describes.
+
+```js
+const editor = new VimEditor(host, {
+  format: async (text) => {
+    const { formatted, reordered } = await formatQuery(text);
+    return {
+      text: formatted,
+      message: reordered ? `${reordered} clauses reordered` : undefined,
+    };
+  },
+});
+```
+
+### `LspClient#formatting(uri, options)`
+
+Sends `textDocument/formatting` and resolves with the server's `TextEdit[]`
+(`[]` when the server answers `null`). `options` is LSP `FormattingOptions`, so
+`tabSize` and `insertSpaces` are required. The edits' ranges are over the text
+the server last saw. `textEditsToByteEdits` turns them into edits for
+`applyEdits` (see the example there). It orders an insertion ahead of a
+replacement at the same start, as VS Code does, because servers may list the
+replacement first.
+
+`attachLsp(editor, client, { formatOnInsertLeave: true })` does this on every
+return to normal mode from insert or Replace mode (Vim's InsertLeave), as one
+undo step after the typing's. `.` repeating an insert never leaves insert mode,
+so its text is not formatted until the next Esc. An
+answer is dropped if the buffer or the mode changed while it was out, and a
+server without `documentFormattingProvider` is never asked.
+
+```js
+const edits = await client.formatting("file:///cart.query", {
+  tabSize: 2,
+  insertSpaces: true,
+});
+```
+
+### Styling: `editor.css` and its variables
+
+`editor.css` (D55) holds the editor, the completion popup, diagnostics and the
+`.hl-*` highlight classes. Restyle it **only** by setting `--editor-*`
+variables, on `:root` or on any ancestor of the editor's host element:
+
+```css
+.query-pane {
+  --editor-font-size: 14px;
+  --editor-line-height: 1.55;
+  --editor-hl-property: #7a5214;
+  --editor-hl-parameter: #9c4230;
+}
+```
+
+The sheet defines no variables itself (D58). Each default is a `var()` fallback
+where the variable is used, so whatever a host sets is inherited and wins,
+whatever its selector. The defaults are a light theme. **Dark mode is the
+host's**: set the variables in your own dark-mode rules. The demo's
+`../web/css/app.css` keeps its palette under its own names, with light and dark
+blocks, and maps it onto the editor in one block:
+
+```css
+:root {
+  --editor-panel: var(--panel);
+  --editor-ink: var(--ink);
+  --editor-accent: var(--pine);
+  /* … one line per variable you set */
+}
+```
+
+| Variable                                                                                                                            | Default                         | What it sets                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `--editor-font-family`                                                                                                              | system monospace stack          | the editor's font                                                                        |
+| `--editor-font-size`                                                                                                                | `13px`                          | the code's font size                                                                     |
+| `--editor-line-height`                                                                                                              | `1.5`                           | the code's line height                                                                   |
+| `--editor-panel`, `--editor-sunk`, `--editor-rule`                                                                                  | `#ffffff`, `#f2f1ec`, `#e0ded5` | the editor's background, recessed surfaces (the language tag, a hovered item), borders   |
+| `--editor-ink`, `--editor-ink-soft`, `--editor-ink-faint`                                                                           | `#1a1d1b`, `#4e534e`, `#838878` | text, secondary text (punctuation, details), faint text (comments, hints)                |
+| `--editor-accent`, `--editor-accent-wash`                                                                                           | `#2c5b48`, `#e8f0ea`            | the mode label, info diagnostics, the selected completion                                |
+| `--editor-error`, `--editor-error-wash`                                                                                             | `#9c4230`, `#fbecea`            | error diagnostics and `.hl-error`                                                        |
+| `--editor-warning`, `--editor-warning-wash`                                                                                         | `#8a5a15`, `#fbf2e2`            | warning diagnostics and status messages                                                  |
+| `--editor-cursor`, `--editor-cursor-ink`                                                                                            | `--editor-accent`, `#ffffff`    | the block cursor and the character under it                                              |
+| `--editor-hl-keyword`, `--editor-hl-string`, `--editor-hl-number`, `--editor-hl-type`, `--editor-hl-function`, `--editor-hl-escape` | a light palette                 | the highlight scopes                                                                     |
+| `--editor-hl-property`, `--editor-hl-parameter`, `--editor-hl-variable`                                                             | the text colour                 | the `property`, `parameter` and `variable` scopes, which are uncoloured until you opt in |
+
+`test/css.test.js` keeps this table, the sheet and its fallbacks in step.
+
+The `.hl-*` classes are global, not scoped to the editor, on purpose: a host's
+static code blocks painted with the same span scopes get the same colours, and
+any `.hl-keyword` on the page is styled by this sheet.
+
+## What is not public
+
+These exist at runtime and are not part of the API. They can change in any
+commit:
+
+- `editor.editor`, the vici core. Use `mode`, `cursor`, `jumpTo` and `handle`
+  instead; vici's numeric mode constants are not part of this API.
+- Every other `VimEditor` field and method not in the declarations: `code`,
+  `options`, `ex`, `batch`, `dispatch`, `replaceRange`, `runFormat`, and the
+  drawing seams `syntax`, `draw`, `drawText`, `forgetView` and `replaceAll`. The
+  markdown surface in `../web/js/markdown.js` subclasses `VimEditor` through
+  those seams. It is a demo in the same repository and changes with the package;
+  subclassing is not an extension point for other projects.
+- The `.vici-*` class names and the DOM inside the host element. Style through
+  the variables above, not by selecting these.
+- Deep imports such as `@dbalmain/editor-tools/src/host.js`; the package's
+  `exports` map does not allow them.
+
+## Repository layout
+
+The package sits at `editor-js/` in the editor-tools repository, beside
+`runtime-js/` (D54). `../web/` is its demo and first consumer. The language and
+LSP demos use only the public API above; the markdown surface is an in-repo
+exception that subclasses `VimEditor` and restyles `.vici-*` (see above), and is
+not a pattern to copy.
+
+```sh
+cd editor-js
+pnpm install
+node --test 'test/*.test.js'                                     # Node suites, including the d.ts checks
+node --test --test-isolation=none test/editor.browser.test.mjs   # needs Chromium and ../web/gen.py's output
+```
+
+The browser suite launches headless Chromium (`chromium` on `PATH`, or
+`CHROMIUM` set to its path). It also opens the demo pages, so it needs
+`../web/data/` and `../web/vendor/` from `./web/gen.py`.
+
+`test/types.test.js` is the d.ts staleness check. Reading `types/index.d.ts`
+with the TypeScript compiler, it checks that the runtime agrees on:
+
+- the value exports of `src/index.js`, and each declared class member;
+- each declared function's, constructor's and method's required parameter count
+  (`Function#length`) and parameter names in order, so an added, dropped or
+  swapped parameter fails; an optional runtime parameter needs a default;
+- the names that cross as strings: the hooks `editor.js` calls, the options it
+  reads, and the `Mode` names it reports.
+
+It also runs `tsc --noEmit` over `test/types/consumer.ts`, which uses every
+export and assigns every return value to a typed local, so a changed return type
+fails there. The browser suite checks the declared members of a live editor and
+its attach handles. What it cannot see: a parameter's or return value's _type_
+drifting while the runtime's behaviour drifts with it; the unit tests'
+assertions on each function's results are the guard there.
+
+The suites import the toy LSP server from `../web/js/lsp-demo-worker.js`, so
+they run from this repository, not from an installed copy.

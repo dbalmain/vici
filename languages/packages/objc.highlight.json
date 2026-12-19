@@ -1,0 +1,472 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-objc"
+  },
+  "notes": [
+    "The C rows and tables carry over from c.highlight.json; the grammar extends tree-sitter-c's, and the C notes apply.",
+    "A method's selector parts paint function, at the declaration (`- (void)moveBy:(CGFloat)dx :(CGFloat)dy`) and in a message (`[p moveBy:1 :2]`); the parameter names paint parameter and the message's arguments variable. Class, category and protocol names in @interface, @implementation, @protocol and a protocol list paint type. A message's receiver starting with an upper-case letter paints type, as a class by convention (`[NSString class]`), so an upper-case variable receiver does too. An upper-case identifier after a method declaration's selector is an availability or attribute macro (NS_DESIGNATED_INITIALIZER) and paints decorator, so does an upper-case selector part in a declaration (`- (void)URLSession:…`), which paints function in the definition and in a message. Both are an identifier directly under method_declaration; NS_DESIGNATED_INITIALIZER is in the corpus, so the row stays. The selector inside @selector(…) is not a token in the tree; it paints function as background.",
+    "YES, NO, nil, Nil, self and super are plain identifiers in this grammar, and a row cannot read text, so they paint variable. `@` paints string as part of every literal: `@\"…\"`, `@42`, `@[…]`, `@{…}`. @property attributes (nonatomic, copy) paint keyword, and so do a custom accessor's name and the getter= and setter= words: all are identifiers under property_attribute.",
+    "Grammar limits: `typedef NS_ENUM(NSInteger, Name) {…};` and a bare macro line such as NS_ASSUME_NONNULL_BEGIN are ERRORs in 3.0.2. The corpus writes `typedef enum : NSInteger {…} Name;` and leaves the macro lines out.",
+    "A property's or instance variable's name paints property through a struct_declarator ancestor under a pointer, array or block declarator (`NSString *name`, `int counts[4]`, `void (^onDone)(BOOL)`), and a block parameter (`void (^handler)(BOOL)`) paints parameter. Anchoring on struct_declarator rather than struct_declaration keeps a local inside `typeof(({ … }))` a variable."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "namespace",
+    "punctuation",
+    "decorator",
+    "error"
+  ],
+  "keyword": [
+    "#define",
+    "#elif",
+    "#elifdef",
+    "#elifndef",
+    "#else",
+    "#endif",
+    "#if",
+    "#ifdef",
+    "#ifndef",
+    "#import",
+    "#include",
+    "(class)",
+    "@autoreleasepool",
+    "@available",
+    "@catch",
+    "@compatibility_alias",
+    "@defs",
+    "@dynamic",
+    "@encode",
+    "@end",
+    "@finally",
+    "@implementation",
+    "@import",
+    "@interface",
+    "@optional",
+    "@package",
+    "@private",
+    "@property",
+    "@protected",
+    "@protocol",
+    "@public",
+    "@required",
+    "@selector",
+    "@synchronized",
+    "@synthesize",
+    "@throw",
+    "@try",
+    "IBInspectable",
+    "IBOutlet",
+    "IB_DESIGNABLE",
+    "_Alignas",
+    "_Alignof",
+    "_Atomic",
+    "_Generic",
+    "_Nonnull",
+    "_Noreturn",
+    "_Null_unspecified",
+    "_Nullable",
+    "_Nullable_result",
+    "__asm__",
+    "__attribute__",
+    "__autoreleasing",
+    "__block",
+    "__bridge",
+    "__bridge_retained",
+    "__bridge_transfer",
+    "__contravariant",
+    "__covariant",
+    "__extension__",
+    "__kindof",
+    "__nonnull",
+    "__nullable",
+    "__strong",
+    "__typeof",
+    "__typeof__",
+    "__unsafe_unretained",
+    "__weak",
+    "alignas",
+    "alignof",
+    "asm",
+    "auto",
+    "break",
+    "bycopy",
+    "byref",
+    "case",
+    "const",
+    "constexpr",
+    "continue",
+    "default",
+    "defined",
+    "do",
+    "else",
+    "enum",
+    "extern",
+    "for",
+    "goto",
+    "if",
+    "in",
+    "inline",
+    "inout",
+    "long",
+    "noreturn",
+    "nullable",
+    "offsetof",
+    "oneway",
+    "out",
+    "register",
+    "restrict",
+    "return",
+    "short",
+    "signed",
+    "sizeof",
+    "static",
+    "struct",
+    "switch",
+    "thread_local",
+    "typedef",
+    "typeof",
+    "union",
+    "unsigned",
+    "volatile",
+    "while"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "%",
+    "%=",
+    "&",
+    "&&",
+    "&=",
+    "*",
+    "*=",
+    "+",
+    "++",
+    "+=",
+    "-",
+    "--",
+    "-=",
+    "->",
+    "/",
+    "/=",
+    "<",
+    "<<",
+    "<<=",
+    "<=",
+    "=",
+    "==",
+    ">",
+    ">=",
+    ">>",
+    ">>=",
+    "?",
+    "^",
+    "^=",
+    "|",
+    "|=",
+    "||",
+    "~"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    ",",
+    ".",
+    "...",
+    ":",
+    ";",
+    "[",
+    "[[",
+    "]",
+    "]]",
+    "{",
+    "}"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "field_identifier": "property",
+    "statement_identifier": "variable",
+    "type_identifier": "type",
+    "primitive_type": "type",
+    "comment": "comment",
+    "string_content": "string",
+    "character": "string",
+    "escape_sequence": "string.escape",
+    "system_lib_string": "string",
+    "number_literal": "number",
+    "true": "constant",
+    "false": "constant",
+    "NULL": "constant",
+    "nullptr": "constant",
+    "preproc_directive": "keyword",
+    "\"": "string",
+    "'": "string",
+    "u\"": "string",
+    "u'": "string",
+    "U\"": "string",
+    "U'": "string",
+    "L\"": "string",
+    "L'": "string",
+    "u8\"": "string",
+    "u8'": "string",
+    "BOOL": "type",
+    "SEL": "type",
+    "Class": "type",
+    "IMP": "type",
+    "id": "type",
+    "@": "string",
+    "version_number": "number"
+  },
+  "context": [
+    {
+      "parent": "class_declaration",
+      "type": "@",
+      "scope": "keyword"
+    },
+    {
+      "parent": "class_declaration",
+      "type": "class",
+      "scope": "keyword"
+    },
+    {
+      "parent": "module_import",
+      "field": "path",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "message_expression",
+      "field": "receiver",
+      "type": "identifier",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "type"
+    },
+    {
+      "parent": "method_parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "method_declaration",
+      "type": "identifier",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "decorator"
+    },
+    {
+      "parent": "method_declaration",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "method_definition",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "message_expression",
+      "field": "method",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "class_interface",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "class_implementation",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "protocol_declaration",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "protocol_reference_list",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "protocol_forward_declaration",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "class_declaration",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "compatibility_alias_declaration",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "property_attribute",
+      "type": "identifier",
+      "scope": "keyword"
+    },
+    {
+      "parent": "property_implementation",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "struct_declarator",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "available_expression",
+      "type": "identifier",
+      "scope": "keyword"
+    },
+    {
+      "parent": "selector_expression",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "parameter_declaration",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "parameter_declaration",
+      "parent": "pointer_declarator",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "parameter_declaration",
+      "parent": "array_declarator",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "parameter_declaration",
+      "parent": "function_declarator",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "parameter_declaration",
+      "parent": "block_pointer_declarator",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "preproc_params",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "function_declarator",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "preproc_function_def",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "call_expression",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "field_expression",
+      "field": "field",
+      "parent_field": "function",
+      "type": "field_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "enumerator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_def",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "attribute",
+      "field": "name",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "ancestor": "attribute_specifier",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "parent": "preproc_ifdef",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_elifdef",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_defined",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "ancestor": "struct_declarator",
+      "parent": "pointer_declarator",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "ancestor": "struct_declarator",
+      "parent": "array_declarator",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "ancestor": "struct_declarator",
+      "parent": "block_pointer_declarator",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "property"
+    }
+  ],
+  "background": {
+    "selector_expression": "function"
+  }
+}

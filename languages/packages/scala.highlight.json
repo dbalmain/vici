@@ -1,0 +1,328 @@
+{
+  "format": "et-highlight/1",
+  "grammar": {
+    "name": "tree-sitter-scala"
+  },
+  "notes": [
+    "this and super are identifier nodes with no field or parent that sets them apart from a variable, so they paint variable, the leaf. coverage.scala freezes both.",
+    "A word used as an infix operator (xs map f, 1 to n) is the operator field of infix_expression and paints operator, as tree-sitter-scala's own query does. With a colon argument, xs map: x => … parses as a postfix_expression whose operand and operator are both unfielded identifiers, so map stays variable there; idioms.scala freezes it.",
+    "`end` is lexed by the scanner and is no node, so the end_marker background paints `end ` keyword. The ended name is its own child: a keyword (end while) paints keyword, and a name (_end_ident, end Box) paints variable.",
+    "A using directive's value token starts at the blank after its key, so the string scope covers that blank.",
+    "_ is a leaf that paints keyword in patterns and lambdas; in an import a namespace_wildcard row paints it operator, like *. A named given is a term, so its name paints variable, as implicit val does."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "decorator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "abstract",
+    "as",
+    "case",
+    "catch",
+    "class",
+    "def",
+    "derives",
+    "do",
+    "else",
+    "enum",
+    "export",
+    "extends",
+    "extension",
+    "final",
+    "finally",
+    "for",
+    "forSome",
+    "given",
+    "if",
+    "implicit",
+    "import",
+    "lazy",
+    "macro",
+    "match",
+    "new",
+    "object",
+    "override",
+    "package",
+    "private",
+    "protected",
+    "return",
+    "sealed",
+    "super",
+    "then",
+    "this",
+    "throw",
+    "trait",
+    "try",
+    "type",
+    "uses",
+    "using",
+    "val",
+    "var",
+    "while",
+    "with",
+    "yield"
+  ],
+  "operator": [
+    "!",
+    "#",
+    "*",
+    "+",
+    "-",
+    "->",
+    "<%",
+    "<-",
+    "<:",
+    "=",
+    "=>",
+    "=>>",
+    ">:",
+    "?->",
+    "?=>",
+    "^",
+    "|",
+    "~",
+    "←"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    ":",
+    ";",
+    "@",
+    "$",
+    "${",
+    "$[",
+    "<",
+    ">",
+    "</",
+    "/>"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "type_identifier": "type",
+    "operator_identifier": "operator",
+    "integer_literal": "number",
+    "floating_point_literal": "number",
+    "character_literal": "string",
+    "escape_sequence": "string.escape",
+    "block_comment": "comment",
+    "null_literal": "constant",
+    "true": "constant",
+    "false": "constant",
+    "using_directive_key": "property",
+    "using_directive_value": "string",
+    "xml_name": "type",
+    "xml_string": "string",
+    "xml_comment": "comment",
+    "xml_cdata": "string",
+    "\"": "string",
+    "\"\"\"": "string",
+    "open_modifier": "keyword",
+    "opaque_modifier": "keyword",
+    "infix_modifier": "keyword",
+    "transparent_modifier": "keyword",
+    "inline_modifier": "keyword",
+    "erased_modifier": "keyword",
+    "tracked_modifier": "keyword",
+    "into_modifier": "keyword",
+    "update_modifier": "keyword",
+    "consume_modifier": "keyword",
+    "//": "comment",
+    "_": "keyword",
+    "_end_ident": "variable",
+    "xml_processing_instruction": "keyword"
+  },
+  "background": {
+    "string": "string",
+    "interpolated_string": "string",
+    "comment": "comment",
+    "end_marker": "keyword"
+  },
+  "context": [
+    {
+      "parent": "using_directive",
+      "type": ">",
+      "scope": "comment"
+    },
+    {
+      "parent": "function_definition",
+      "field": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "function_declaration",
+      "field": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "class_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "object_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "trait_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "full_enum_case",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "simple_enum_case",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "type_parameters",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "covariant_type_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "contravariant_type_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "class_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "binding",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "lambda_expression",
+      "field": "parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "colon_argument",
+      "field": "lambda_start",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "call_expression",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "generic_function",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "field_expression",
+      "parent_field": "function",
+      "field": "field",
+      "scope": "function"
+    },
+    {
+      "parent": "interpolated_string_expression",
+      "field": "interpolator",
+      "scope": "function"
+    },
+    {
+      "parent": "field_expression",
+      "field": "field",
+      "scope": "property"
+    },
+    {
+      "parent": "infix_expression",
+      "field": "operator",
+      "scope": "operator"
+    },
+    {
+      "parent": "annotation",
+      "field": "name",
+      "scope": "decorator"
+    },
+    {
+      "ancestor": "annotation",
+      "parent": "stable_type_identifier",
+      "parent_field": "name",
+      "type": "type_identifier",
+      "scope": "decorator"
+    },
+    {
+      "ancestor": "annotation",
+      "parent": "generic_type",
+      "parent_field": "name",
+      "field": "type",
+      "scope": "decorator"
+    },
+    {
+      "parent": "type_lambda",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "xml_attribute",
+      "field": "key",
+      "scope": "property"
+    },
+    {
+      "parent": "namespace_wildcard",
+      "scope": "operator"
+    }
+  ]
+}

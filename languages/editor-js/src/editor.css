@@ -1,0 +1,186 @@
+/* The editor's stylesheet: the view and status line, the completion popup,
+ * diagnostics, and the `.hl-*` highlight classes.
+ *
+ * It defines no custom properties, on `:root` or anywhere else. Every colour,
+ * the font and the code's size are read from an `--editor-*` variable, with
+ * the default as a `var()` fallback at the use site. So a value a host sets
+ * on `:root` or on any ancestor of the editor's host element is inherited,
+ * never shadowed by one set here, whatever its selector's specificity. The
+ * defaults are the light theme; a host that wants dark mode sets the
+ * variables in its own dark-mode rules (`web/css/app.css` is the example).
+ *
+ * The variables are listed in `README.md`. Each one's fallback is the same at
+ * every use site (`test/css.test.js` checks it). Never restyle the `.vici-*`
+ * classes, whose structure is not part of the API.
+ *
+ * `--editor-hl-property`, `--editor-hl-parameter` and `--editor-hl-variable`
+ * default to the text colour: colouring every identifier is noise, so a host
+ * opts in.
+ */
+
+/* -- the editor component ----------------------------------------------- */
+
+.vici {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  background: var(--editor-panel, #ffffff);
+  color: var(--editor-ink, #1a1d1b);
+}
+.vici-view {
+  overflow: auto;
+  padding: .5rem .8rem;
+  outline-offset: -2px;
+  /* The view is contenteditable only so keyboard extensions treat it as a
+     text field (see EDITABLE in host.js). The caret is vici's block cursor;
+     the browser's own would blink at the DOM selection, which means nothing. */
+  caret-color: transparent;
+}
+.vici-code {
+  margin: 0;
+  font-family: var(--editor-font-family, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: var(--editor-font-size, 13px);
+  line-height: var(--editor-line-height, 1.5);
+  white-space: pre;
+  tab-size: 4;
+}
+.vici-cursor {
+  background: var(--editor-cursor, var(--editor-accent, #2c5b48));
+  color: var(--editor-cursor-ink, #ffffff);
+  border-radius: 1px;
+}
+.vici-view:not(:focus) .vici-cursor {
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--editor-cursor, var(--editor-accent, #2c5b48));
+}
+.vici-status {
+  display: flex;
+  gap: .8rem;
+  align-items: baseline;
+  padding: .25rem .8rem;
+  border-top: 1px solid var(--editor-rule, #e0ded5);
+  background: var(--editor-panel, #ffffff);
+  font-family: var(--editor-font-family, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: .76rem;
+  min-height: 1.9rem;
+}
+/* The language in force at the cursor. It changes as the cursor crosses into a
+   fenced block, which is the visible half of the injection second pass. */
+.vici-lang {
+  color: var(--editor-ink-faint, #838878);
+  background: var(--editor-sunk, #f2f1ec);
+  border-radius: 3px;
+  padding: 0 .4rem;
+}
+.vici-lang:empty { display: none; }
+.vici-mode { color: var(--editor-accent, #2c5b48); font-weight: 700; }
+.vici-message { color: var(--editor-warning, #8a5a15); }
+.vici-ex { color: var(--editor-ink, #1a1d1b); flex: 1 1 auto; }
+.vici-pending { color: var(--editor-ink-faint, #838878); margin-left: auto; }
+
+/* -- opt-in completion popup & diagnostics ------------------------------ */
+
+.vici-diag-error { text-decoration: underline wavy var(--editor-error, #9c4230); text-decoration-skip-ink: none; }
+.vici-diag-warning { text-decoration: underline wavy var(--editor-warning, #8a5a15); text-decoration-skip-ink: none; }
+.vici-diag-info { text-decoration: underline dotted var(--editor-accent, #2c5b48); text-decoration-skip-ink: none; }
+.vici-diag-hint { text-decoration: underline dotted var(--editor-ink-faint, #838878); text-decoration-skip-ink: none; }
+/* A zero-width diagnostic on an empty line has no character to underline.
+   Generated content, so a native copy never picks it up. */
+.vici-diag-mark:empty::before { content: "\00a0"; }
+
+.vici-diag-bar {
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
+  padding: .25rem .8rem;
+  border-top: 1px solid var(--editor-rule, #e0ded5);
+  font-family: var(--editor-font-family, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: .76rem;
+  line-height: 1.4;
+}
+.vici-diag-bar[hidden] { display: none; }
+.vici-diag-error-bar { background: var(--editor-error-wash, #fbecea); color: var(--editor-error, #9c4230); }
+.vici-diag-warning-bar { background: var(--editor-warning-wash, #fbf2e2); color: var(--editor-warning, #8a5a15); }
+.vici-diag-info-bar { background: var(--editor-accent-wash, #e8f0ea); color: var(--editor-accent, #2c5b48); }
+.vici-diag-hint-bar { background: var(--editor-sunk, #f2f1ec); color: var(--editor-ink-soft, #4e534e); }
+.vici-diag-badge {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: .68rem;
+  letter-spacing: .06em;
+  flex: 0 0 auto;
+}
+.vici-diag-text {
+  color: var(--editor-ink, #1a1d1b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vici-completion {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  /* `100vw` includes a classic page scrollbar, so a wide item paints under it.
+     Percentage of a fixed element is the layout viewport, which does not. */
+  min-width: min(12rem, calc(100% - 8px));
+  max-width: min(28rem, calc(100% - 8px));
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: 2px 0;
+  background: var(--editor-panel, #ffffff);
+  border: 1px solid var(--editor-rule, #e0ded5);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .14);
+  font-family: var(--editor-font-family, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.vici-completion[hidden] { display: none; }
+.vici-completion[data-stale="true"] { opacity: .6; }
+.vici-completion-item {
+  display: flex;
+  align-items: baseline;
+  gap: .6rem;
+  padding: .18rem .6rem;
+  cursor: pointer;
+  color: var(--editor-ink, #1a1d1b);
+}
+.vici-completion-item:hover { background: var(--editor-sunk, #f2f1ec); }
+.vici-completion-item[aria-selected="true"] {
+  background: var(--editor-accent-wash, #e8f0ea);
+  box-shadow: inset 2px 0 0 var(--editor-accent, #2c5b48);
+}
+.vici-completion-label { font-weight: 500; flex: 0 0 auto; }
+.vici-completion-kind {
+  font-size: .7rem;
+  color: var(--editor-ink-faint, #838878);
+  flex: 0 0 auto;
+}
+.vici-completion-detail {
+  font-size: .75rem;
+  color: var(--editor-ink-soft, #4e534e);
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Highlight scopes, from editor-tools' highlight packages (docs/highlight-design.md)
+   or a language server's semantic tokens. Properties, parameters and variables
+   keep the text colour unless a host sets their variables (see the header).
+   The classes are global, not scoped to `.vici`, on purpose: a host's static
+   code blocks painted with the same spans get the same colours. */
+.hl-keyword { color: var(--editor-hl-keyword, #7c3a8a); }
+.hl-string { color: var(--editor-hl-string, #3d6b2f); }
+.hl-string-escape, .hl-string-special, .hl-regexp { color: var(--editor-hl-escape, #9c4230); }
+.hl-number, .hl-constant { color: var(--editor-hl-number, #8a5a15); }
+.hl-type, .hl-namespace { color: var(--editor-hl-type, #255f8f); }
+.hl-function, .hl-decorator, .hl-macro { color: var(--editor-hl-function, #2c5b48); }
+.hl-comment { color: var(--editor-ink-faint, #838878); font-style: italic; }
+.hl-operator, .hl-punctuation { color: var(--editor-ink-soft, #4e534e); }
+.hl-error { text-decoration: underline wavy var(--editor-error, #9c4230); text-decoration-skip-ink: none; }
+.hl-property { color: var(--editor-hl-property, currentcolor); }
+.hl-parameter { color: var(--editor-hl-parameter, currentcolor); }
+.hl-variable { color: var(--editor-hl-variable, currentcolor); }

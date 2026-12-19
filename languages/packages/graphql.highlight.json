@@ -1,0 +1,231 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-graphql"
+  },
+  "scopes": [
+    "comment",
+    "string",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "punctuation",
+    "function",
+    "variable",
+    "parameter",
+    "property",
+    "type",
+    "decorator"
+  ],
+  "keyword": [
+    "query",
+    "mutation",
+    "subscription",
+    "fragment",
+    "on",
+    "type",
+    "interface",
+    "enum",
+    "input",
+    "union",
+    "scalar",
+    "schema",
+    "extend",
+    "implements",
+    "directive",
+    "repeatable"
+  ],
+  "operator": [
+    "!",
+    "=",
+    "|",
+    "&"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ":",
+    "..."
+  ],
+  "leaf": {
+    "comment": "comment",
+    "\"": "string",
+    "\"\"\"": "string",
+    "int_value": "number",
+    "float_value": "number",
+    "true": "constant",
+    "false": "constant",
+    "null_value": "constant",
+    "comma": "punctuation"
+  },
+  "background": {
+    "string_value": "string"
+  },
+  "context": [
+    {
+      "parent": "variable",
+      "type": "name",
+      "scope": "variable"
+    },
+    {
+      "parent": "variable",
+      "type": "$",
+      "scope": "variable"
+    },
+    {
+      "parent": "directive",
+      "type": "name",
+      "scope": "decorator"
+    },
+    {
+      "parent": "directive",
+      "type": "@",
+      "scope": "decorator"
+    },
+    {
+      "parent": "directive_definition",
+      "type": "name",
+      "scope": "decorator"
+    },
+    {
+      "parent": "directive_definition",
+      "type": "@",
+      "scope": "decorator"
+    },
+    {
+      "parent": "type_system_directive_location",
+      "scope": "constant"
+    },
+    {
+      "parent": "executable_directive_location",
+      "scope": "constant"
+    },
+    {
+      "parent": "named_type",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "object_type_definition",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "interface_type_definition",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_type_definition",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "input_object_type_definition",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "union_type_definition",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "scalar_type_definition",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "object_type_extension",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "interface_type_extension",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_type_extension",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "input_object_type_extension",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "union_type_extension",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "scalar_type_extension",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_value",
+      "type": "name",
+      "scope": "constant"
+    },
+    {
+      "parent": "field",
+      "type": "name",
+      "scope": "property"
+    },
+    {
+      "parent": "alias",
+      "type": "name",
+      "scope": "property"
+    },
+    {
+      "parent": "object_field",
+      "type": "name",
+      "scope": "property"
+    },
+    {
+      "parent": "field_definition",
+      "type": "name",
+      "scope": "property"
+    },
+    {
+      "parent": "argument",
+      "type": "name",
+      "scope": "parameter"
+    },
+    {
+      "parent": "input_value_definition",
+      "ancestor": "input_fields_definition",
+      "type": "name",
+      "scope": "property"
+    },
+    {
+      "parent": "input_value_definition",
+      "type": "name",
+      "scope": "parameter"
+    },
+    {
+      "parent": "operation_definition",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "fragment_name",
+      "type": "name",
+      "scope": "function"
+    }
+  ],
+  "notes": [
+    "Type names paint type wherever they are declared or used (`type User`, `: [Post!]!`, `on User`, `implements Node & Entity`); field names paint property, and so do input-object fields where they are declared (`input Filter { text: String }`) as where they are used (`{text: \"x\"}`); argument names paint parameter, variables (`$id`) variable, directives (`@deprecated`) decorator, and enum values (`FULL`, `ADMIN`) and directive locations (`OBJECT`) constant. An operation's or fragment's own name paints function.",
+    "Descriptions are strings in the grammar and paint string, the same as any string value.",
+    "tree-sitter-graphql 0.1.0 has no rule for an escape in a string: `\"say \\\"hi\\\"\"` or `\"a\\nb\"` parses as an error inside the string, and recovery ends at the string, so the rest of the document paints normally. The corpus has no escapes for that reason. It also requires a body on `extend schema`.",
+    "No GraphQL formatter is ported: this package highlights only."
+  ]
+}

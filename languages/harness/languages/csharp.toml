@@ -1,0 +1,32 @@
+# C#. Highlight only: a formatter is out of scope for this slice.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "csharp"
+extensions = [".cs"]
+
+# Live PyPI on 2026-11-28: distribution tree-sitter-c-sharp 0.24.0 is latest
+# (uploaded 2026-11-18T15:27Z, requires-python >=3.9). Wheels include
+# cp310-abi3 manylinux x86_64 and musllinux x86_64, which install on this
+# machine's CPython 3.13 x86_64. Checked against
+# https://pypi.org/pypi/tree-sitter-c-sharp/json.
+# Imported as tree_sitter_c_sharp. The module exports language,
+# HIGHLIGHTS_QUERY, INJECTIONS_QUERY, LOCALS_QUERY and TAGS_QUERY.
+# language() returns a PyCapsule; the harness wraps it as a
+# tree_sitter.Language. The grammar's own README notes that async, var and
+# await are not identifiers in every position the language allows.
+grammar = "tree-sitter-c-sharp==0.24.0"
+grammar_module = "tree_sitter_c_sharp"
+grammar_symbol = "language"
+
+# Markdown info strings. highlight.js lists csharp and cs for C#, and the
+# language source also accepts c#. GitHub linguist (main, 2026-11-28) lists
+# csharp, cake and cakescript, and does not list cs or c#. cake and
+# cakescript are Cake build files; this corpus is C#, so those stay off.
+# None of csharp, cs, c# collide with another manifest.
+injection_aliases = ["csharp", "cs", "c#"]
+
+# `//`, `/* */` and `///` are all `comment` extras. comment_kinds stays
+# empty. The highlight package paints the one node; the tree does not
+# distinguish a doc comment from a line comment.
+
+highlight_only = true
+highlight_only_reason = "C# formatting is deferred; this manifest is the highlight corpus only"

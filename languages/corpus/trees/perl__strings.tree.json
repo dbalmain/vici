@@ -1,0 +1,3073 @@
+{
+ "language": "perl",
+ "source_file": "corpus/src/perl/strings.pl",
+ "source": "use strict;\nuse warnings;\n\nmy $who = 'Perl';\nmy $single = 'it\\'s $not interpolated';\nmy $double = \"tab\\there, ${who}'s turn, @{[ 1 + 2 ]}\";\nmy $q = q{braces {nested} ok};\nmy $qq = qq<angle $who>;\nmy @words = qw(alpha beta gamma);\nmy $cmd = qx{echo hi};\nmy $back = `date`;\n\nmy $text = <<\"END\";\nDear $who,\n  indented line\nEND\n\nmy $raw = <<'RAW';\nNo $interpolation here.\nRAW\n\nmy $tidy = <<~EOT;\n    stripped indent\n      kept two\n    EOT\n\nif ($text =~ /Dear\\s+(\\w+)/i) {\n    print \"matched $1\\n\";\n}\n(my $copy = $text) =~ s/Dear/Hi/g;\n$copy =~ tr/a-z/A-Z/;\n$copy =~ y/A/a/;\nmy $re = qr{^\\d+(?:\\.\\d+)?$}x;\nmy @parts = split /,\\s*/, \"a, b,c\";\nmy $n = () = $text =~ m!e!g;\n$copy =~ s{(\\w+)}{<$1>}gr;\nmy $sprintf = sprintf('%-10s|%5.2f', $who, 3.14159);\nmy $len = length $who;\nmy $num = 0x1F + 0b101 + 017 + 1_000 + 1.5e3;\nmy $v = v5.36.0;\nprint STDERR \"to stderr\\n\";\nprint {*STDOUT} \"glob\\n\";\n__END__\nAnything after this line is data.\n",
+ "root": {
+  "type": "source_file",
+  "start": 0,
+  "end": 928,
+  "children": [
+   {
+    "type": "use_statement",
+    "start": 0,
+    "end": 11,
+    "children": [
+     {
+      "type": "use",
+      "start": 0,
+      "end": 3,
+      "text": "use"
+     },
+     {
+      "type": "package",
+      "start": 4,
+      "end": 10,
+      "field": "module",
+      "text": "strict"
+     },
+     {
+      "type": ";",
+      "start": 10,
+      "end": 11,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "use_statement",
+    "start": 12,
+    "end": 25,
+    "children": [
+     {
+      "type": "use",
+      "start": 12,
+      "end": 15,
+      "text": "use"
+     },
+     {
+      "type": "package",
+      "start": 16,
+      "end": 24,
+      "field": "module",
+      "text": "warnings"
+     },
+     {
+      "type": ";",
+      "start": 24,
+      "end": 25,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 27,
+    "end": 43,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 27,
+      "end": 43,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 27,
+        "end": 34,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 27,
+          "end": 29,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 30,
+          "end": 34,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 30,
+            "end": 31,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 31,
+            "end": 34,
+            "text": "who"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 35,
+        "end": 36,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "string_literal",
+        "start": 37,
+        "end": 43,
+        "field": "right",
+        "children": [
+         {
+          "type": "'",
+          "start": 37,
+          "end": 38,
+          "text": "'"
+         },
+         {
+          "type": "string_content",
+          "start": 38,
+          "end": 42,
+          "field": "content",
+          "text": "Perl"
+         },
+         {
+          "type": "'",
+          "start": 42,
+          "end": 43,
+          "text": "'"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 43,
+    "end": 44,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 45,
+    "end": 83,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 45,
+      "end": 83,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 45,
+        "end": 55,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 45,
+          "end": 47,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 48,
+          "end": 55,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 48,
+            "end": 49,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 49,
+            "end": 55,
+            "text": "single"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 56,
+        "end": 57,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "string_literal",
+        "start": 58,
+        "end": 83,
+        "field": "right",
+        "children": [
+         {
+          "type": "'",
+          "start": 58,
+          "end": 59,
+          "text": "'"
+         },
+         {
+          "type": "string_content",
+          "start": 59,
+          "end": 82,
+          "field": "content",
+          "children": [
+           {
+            "type": "escaped_delimiter",
+            "start": 61,
+            "end": 63,
+            "text": "\\'"
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 82,
+          "end": 83,
+          "text": "'"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 83,
+    "end": 84,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 85,
+    "end": 138,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 85,
+      "end": 138,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 85,
+        "end": 95,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 85,
+          "end": 87,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 88,
+          "end": 95,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 88,
+            "end": 89,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 89,
+            "end": 95,
+            "text": "double"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 96,
+        "end": 97,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "interpolated_string_literal",
+        "start": 98,
+        "end": 138,
+        "field": "right",
+        "children": [
+         {
+          "type": "'",
+          "start": 98,
+          "end": 99,
+          "text": "\""
+         },
+         {
+          "type": "string_content",
+          "start": 99,
+          "end": 137,
+          "field": "content",
+          "children": [
+           {
+            "type": "escape_sequence",
+            "start": 102,
+            "end": 104,
+            "text": "\\t"
+           },
+           {
+            "type": "scalar",
+            "start": 110,
+            "end": 116,
+            "children": [
+             {
+              "type": "$",
+              "start": 110,
+              "end": 111,
+              "text": "$"
+             },
+             {
+              "type": "{",
+              "start": 111,
+              "end": 112,
+              "text": "{"
+             },
+             {
+              "type": "varname",
+              "start": 112,
+              "end": 115,
+              "text": "who"
+             },
+             {
+              "type": "}",
+              "start": 115,
+              "end": 116,
+              "text": "}"
+             }
+            ]
+           },
+           {
+            "type": "array",
+            "start": 125,
+            "end": 137,
+            "children": [
+             {
+              "type": "@",
+              "start": 125,
+              "end": 126,
+              "text": "@"
+             },
+             {
+              "type": "block",
+              "start": 126,
+              "end": 137,
+              "children": [
+               {
+                "type": "{",
+                "start": 126,
+                "end": 127,
+                "text": "{"
+               },
+               {
+                "type": "expression_statement",
+                "start": 127,
+                "end": 136,
+                "children": [
+                 {
+                  "type": "anonymous_array_expression",
+                  "start": 127,
+                  "end": 136,
+                  "children": [
+                   {
+                    "type": "[",
+                    "start": 127,
+                    "end": 128,
+                    "text": "["
+                   },
+                   {
+                    "type": "binary_expression",
+                    "start": 129,
+                    "end": 134,
+                    "children": [
+                     {
+                      "type": "number",
+                      "start": 129,
+                      "end": 130,
+                      "field": "left",
+                      "text": "1"
+                     },
+                     {
+                      "type": "+",
+                      "start": 131,
+                      "end": 132,
+                      "field": "operator",
+                      "text": "+"
+                     },
+                     {
+                      "type": "number",
+                      "start": 133,
+                      "end": 134,
+                      "field": "right",
+                      "text": "2"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "]",
+                    "start": 135,
+                    "end": 136,
+                    "text": "]"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "}",
+                "start": 136,
+                "end": 137,
+                "text": "}"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 137,
+          "end": 138,
+          "text": "\""
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 138,
+    "end": 139,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 140,
+    "end": 169,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 140,
+      "end": 169,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 140,
+        "end": 145,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 140,
+          "end": 142,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 143,
+          "end": 145,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 143,
+            "end": 144,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 144,
+            "end": 145,
+            "text": "q"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 146,
+        "end": 147,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "string_literal",
+        "start": 148,
+        "end": 169,
+        "field": "right",
+        "children": [
+         {
+          "type": "q",
+          "start": 148,
+          "end": 149,
+          "text": "q"
+         },
+         {
+          "type": "'",
+          "start": 149,
+          "end": 150,
+          "text": "{"
+         },
+         {
+          "type": "string_content",
+          "start": 150,
+          "end": 168,
+          "field": "content",
+          "text": "braces {nested} ok"
+         },
+         {
+          "type": "'",
+          "start": 168,
+          "end": 169,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 169,
+    "end": 170,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 171,
+    "end": 194,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 171,
+      "end": 194,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 171,
+        "end": 177,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 171,
+          "end": 173,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 174,
+          "end": 177,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 174,
+            "end": 175,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 175,
+            "end": 177,
+            "text": "qq"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 178,
+        "end": 179,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "interpolated_string_literal",
+        "start": 180,
+        "end": 194,
+        "field": "right",
+        "children": [
+         {
+          "type": "qq",
+          "start": 180,
+          "end": 182,
+          "text": "qq"
+         },
+         {
+          "type": "'",
+          "start": 182,
+          "end": 183,
+          "text": "<"
+         },
+         {
+          "type": "string_content",
+          "start": 183,
+          "end": 193,
+          "field": "content",
+          "children": [
+           {
+            "type": "scalar",
+            "start": 189,
+            "end": 193,
+            "children": [
+             {
+              "type": "$",
+              "start": 189,
+              "end": 190,
+              "text": "$"
+             },
+             {
+              "type": "varname",
+              "start": 190,
+              "end": 193,
+              "text": "who"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 193,
+          "end": 194,
+          "text": ">"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 194,
+    "end": 195,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 196,
+    "end": 228,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 196,
+      "end": 228,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 196,
+        "end": 205,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 196,
+          "end": 198,
+          "text": "my"
+         },
+         {
+          "type": "array",
+          "start": 199,
+          "end": 205,
+          "field": "variable",
+          "children": [
+           {
+            "type": "@",
+            "start": 199,
+            "end": 200,
+            "text": "@"
+           },
+           {
+            "type": "varname",
+            "start": 200,
+            "end": 205,
+            "text": "words"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 206,
+        "end": 207,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "quoted_word_list",
+        "start": 208,
+        "end": 228,
+        "field": "right",
+        "children": [
+         {
+          "type": "qw",
+          "start": 208,
+          "end": 210,
+          "text": "qw"
+         },
+         {
+          "type": "'",
+          "start": 210,
+          "end": 211,
+          "text": "("
+         },
+         {
+          "type": "string_content",
+          "start": 211,
+          "end": 227,
+          "field": "content",
+          "text": "alpha beta gamma"
+         },
+         {
+          "type": "'",
+          "start": 227,
+          "end": 228,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 228,
+    "end": 229,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 230,
+    "end": 251,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 230,
+      "end": 251,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 230,
+        "end": 237,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 230,
+          "end": 232,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 233,
+          "end": 237,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 233,
+            "end": 234,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 234,
+            "end": 237,
+            "text": "cmd"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 238,
+        "end": 239,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "command_string",
+        "start": 240,
+        "end": 251,
+        "field": "right",
+        "children": [
+         {
+          "type": "qx",
+          "start": 240,
+          "end": 242,
+          "text": "qx"
+         },
+         {
+          "type": "'",
+          "start": 242,
+          "end": 243,
+          "text": "{"
+         },
+         {
+          "type": "string_content",
+          "start": 243,
+          "end": 250,
+          "field": "content",
+          "text": "echo hi"
+         },
+         {
+          "type": "'",
+          "start": 250,
+          "end": 251,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 251,
+    "end": 252,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 253,
+    "end": 270,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 253,
+      "end": 270,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 253,
+        "end": 261,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 253,
+          "end": 255,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 256,
+          "end": 261,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 256,
+            "end": 257,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 257,
+            "end": 261,
+            "text": "back"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 262,
+        "end": 263,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "command_string",
+        "start": 264,
+        "end": 270,
+        "field": "right",
+        "children": [
+         {
+          "type": "'",
+          "start": 264,
+          "end": 265,
+          "text": "`"
+         },
+         {
+          "type": "string_content",
+          "start": 265,
+          "end": 269,
+          "field": "content",
+          "text": "date"
+         },
+         {
+          "type": "'",
+          "start": 269,
+          "end": 270,
+          "text": "`"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 270,
+    "end": 271,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 273,
+    "end": 291,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 273,
+      "end": 291,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 273,
+        "end": 281,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 273,
+          "end": 275,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 276,
+          "end": 281,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 276,
+            "end": 277,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 277,
+            "end": 281,
+            "text": "text"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 282,
+        "end": 283,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "heredoc_token",
+        "start": 284,
+        "end": 291,
+        "field": "right",
+        "text": "<<\"END\""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 291,
+    "end": 292,
+    "text": ";"
+   },
+   {
+    "type": "heredoc_content",
+    "start": 293,
+    "end": 323,
+    "children": [
+     {
+      "type": "scalar",
+      "start": 298,
+      "end": 302,
+      "children": [
+       {
+        "type": "$",
+        "start": 298,
+        "end": 299,
+        "text": "$"
+       },
+       {
+        "type": "varname",
+        "start": 299,
+        "end": 302,
+        "text": "who"
+       }
+      ]
+     },
+     {
+      "type": "heredoc_end",
+      "start": 320,
+      "end": 323,
+      "text": "END"
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 325,
+    "end": 342,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 325,
+      "end": 342,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 325,
+        "end": 332,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 325,
+          "end": 327,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 328,
+          "end": 332,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 328,
+            "end": 329,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 329,
+            "end": 332,
+            "text": "raw"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 333,
+        "end": 334,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "heredoc_token",
+        "start": 335,
+        "end": 342,
+        "field": "right",
+        "text": "<<'RAW'"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 342,
+    "end": 343,
+    "text": ";"
+   },
+   {
+    "type": "heredoc_content",
+    "start": 344,
+    "end": 371,
+    "children": [
+     {
+      "type": "heredoc_end",
+      "start": 368,
+      "end": 371,
+      "text": "RAW"
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 373,
+    "end": 390,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 373,
+      "end": 390,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 373,
+        "end": 381,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 373,
+          "end": 375,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 376,
+          "end": 381,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 376,
+            "end": 377,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 377,
+            "end": 381,
+            "text": "tidy"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 382,
+        "end": 383,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "heredoc_token",
+        "start": 384,
+        "end": 390,
+        "field": "right",
+        "text": "<<~EOT"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 390,
+    "end": 391,
+    "text": ";"
+   },
+   {
+    "type": "heredoc_content",
+    "start": 392,
+    "end": 434,
+    "children": [
+     {
+      "type": "heredoc_end",
+      "start": 431,
+      "end": 434,
+      "text": "EOT"
+     }
+    ]
+   },
+   {
+    "type": "conditional_statement",
+    "start": 436,
+    "end": 495,
+    "children": [
+     {
+      "type": "if",
+      "start": 436,
+      "end": 438,
+      "text": "if"
+     },
+     {
+      "type": "(",
+      "start": 439,
+      "end": 440,
+      "text": "("
+     },
+     {
+      "type": "binary_expression",
+      "start": 440,
+      "end": 464,
+      "field": "condition",
+      "children": [
+       {
+        "type": "scalar",
+        "start": 440,
+        "end": 445,
+        "field": "left",
+        "children": [
+         {
+          "type": "$",
+          "start": 440,
+          "end": 441,
+          "text": "$"
+         },
+         {
+          "type": "varname",
+          "start": 441,
+          "end": 445,
+          "text": "text"
+         }
+        ]
+       },
+       {
+        "type": "=~",
+        "start": 446,
+        "end": 448,
+        "field": "operator",
+        "text": "=~"
+       },
+       {
+        "type": "match_regexp",
+        "start": 449,
+        "end": 464,
+        "field": "right",
+        "children": [
+         {
+          "type": "'",
+          "start": 449,
+          "end": 450,
+          "text": "/"
+         },
+         {
+          "type": "regexp_content",
+          "start": 450,
+          "end": 462,
+          "field": "content",
+          "children": [
+           {
+            "type": "escape_sequence",
+            "start": 454,
+            "end": 456,
+            "text": "\\s"
+           },
+           {
+            "type": "escape_sequence",
+            "start": 458,
+            "end": 460,
+            "text": "\\w"
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 462,
+          "end": 463,
+          "text": "/"
+         },
+         {
+          "type": "match_regexp_modifiers",
+          "start": 463,
+          "end": 464,
+          "field": "modifiers",
+          "text": "i"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ")",
+      "start": 464,
+      "end": 465,
+      "text": ")"
+     },
+     {
+      "type": "block",
+      "start": 466,
+      "end": 495,
+      "field": "block",
+      "children": [
+       {
+        "type": "{",
+        "start": 466,
+        "end": 467,
+        "text": "{"
+       },
+       {
+        "type": "expression_statement",
+        "start": 472,
+        "end": 492,
+        "children": [
+         {
+          "type": "ambiguous_function_call_expression",
+          "start": 472,
+          "end": 492,
+          "children": [
+           {
+            "type": "function",
+            "start": 472,
+            "end": 477,
+            "field": "function",
+            "children": [
+             {
+              "type": "print",
+              "start": 472,
+              "end": 477,
+              "text": "print"
+             }
+            ]
+           },
+           {
+            "type": "interpolated_string_literal",
+            "start": 478,
+            "end": 492,
+            "field": "arguments",
+            "children": [
+             {
+              "type": "'",
+              "start": 478,
+              "end": 479,
+              "text": "\""
+             },
+             {
+              "type": "string_content",
+              "start": 479,
+              "end": 491,
+              "field": "content",
+              "children": [
+               {
+                "type": "scalar",
+                "start": 487,
+                "end": 489,
+                "children": [
+                 {
+                  "type": "$",
+                  "start": 487,
+                  "end": 488,
+                  "text": "$"
+                 },
+                 {
+                  "type": "varname",
+                  "start": 488,
+                  "end": 489,
+                  "text": "1"
+                 }
+                ]
+               },
+               {
+                "type": "escape_sequence",
+                "start": 489,
+                "end": 491,
+                "text": "\\n"
+               }
+              ]
+             },
+             {
+              "type": "'",
+              "start": 491,
+              "end": 492,
+              "text": "\""
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 492,
+        "end": 493,
+        "text": ";"
+       },
+       {
+        "type": "}",
+        "start": 494,
+        "end": 495,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 496,
+    "end": 529,
+    "children": [
+     {
+      "type": "binary_expression",
+      "start": 496,
+      "end": 529,
+      "children": [
+       {
+        "type": "parenthesized_expression",
+        "start": 496,
+        "end": 514,
+        "field": "left",
+        "children": [
+         {
+          "type": "(",
+          "start": 496,
+          "end": 497,
+          "text": "("
+         },
+         {
+          "type": "assignment_expression",
+          "start": 497,
+          "end": 513,
+          "children": [
+           {
+            "type": "variable_declaration",
+            "start": 497,
+            "end": 505,
+            "field": "left",
+            "children": [
+             {
+              "type": "my",
+              "start": 497,
+              "end": 499,
+              "text": "my"
+             },
+             {
+              "type": "scalar",
+              "start": 500,
+              "end": 505,
+              "field": "variable",
+              "children": [
+               {
+                "type": "$",
+                "start": 500,
+                "end": 501,
+                "text": "$"
+               },
+               {
+                "type": "varname",
+                "start": 501,
+                "end": 505,
+                "text": "copy"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "=",
+            "start": 506,
+            "end": 507,
+            "field": "operator",
+            "text": "="
+           },
+           {
+            "type": "scalar",
+            "start": 508,
+            "end": 513,
+            "field": "right",
+            "children": [
+             {
+              "type": "$",
+              "start": 508,
+              "end": 509,
+              "text": "$"
+             },
+             {
+              "type": "varname",
+              "start": 509,
+              "end": 513,
+              "text": "text"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 513,
+          "end": 514,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "=~",
+        "start": 515,
+        "end": 517,
+        "field": "operator",
+        "text": "=~"
+       },
+       {
+        "type": "substitution_regexp",
+        "start": 518,
+        "end": 529,
+        "field": "right",
+        "children": [
+         {
+          "type": "s",
+          "start": 518,
+          "end": 519,
+          "field": "operator",
+          "text": "s"
+         },
+         {
+          "type": "'",
+          "start": 519,
+          "end": 520,
+          "text": "/"
+         },
+         {
+          "type": "regexp_content",
+          "start": 520,
+          "end": 524,
+          "field": "content",
+          "text": "Dear"
+         },
+         {
+          "type": "'",
+          "start": 524,
+          "end": 525,
+          "text": "/"
+         },
+         {
+          "type": "replacement",
+          "start": 525,
+          "end": 527,
+          "text": "Hi"
+         },
+         {
+          "type": "'",
+          "start": 527,
+          "end": 528,
+          "text": "/"
+         },
+         {
+          "type": "substitution_regexp_modifiers",
+          "start": 528,
+          "end": 529,
+          "field": "modifiers",
+          "text": "g"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 529,
+    "end": 530,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 531,
+    "end": 551,
+    "children": [
+     {
+      "type": "binary_expression",
+      "start": 531,
+      "end": 551,
+      "children": [
+       {
+        "type": "scalar",
+        "start": 531,
+        "end": 536,
+        "field": "left",
+        "children": [
+         {
+          "type": "$",
+          "start": 531,
+          "end": 532,
+          "text": "$"
+         },
+         {
+          "type": "varname",
+          "start": 532,
+          "end": 536,
+          "text": "copy"
+         }
+        ]
+       },
+       {
+        "type": "=~",
+        "start": 537,
+        "end": 539,
+        "field": "operator",
+        "text": "=~"
+       },
+       {
+        "type": "transliteration_expression",
+        "start": 540,
+        "end": 551,
+        "field": "right",
+        "children": [
+         {
+          "type": "tr",
+          "start": 540,
+          "end": 542,
+          "field": "operator",
+          "text": "tr"
+         },
+         {
+          "type": "'",
+          "start": 542,
+          "end": 543,
+          "text": "/"
+         },
+         {
+          "type": "transliteration_content",
+          "start": 543,
+          "end": 546,
+          "field": "content",
+          "children": [
+           {
+            "type": "not-interpolated",
+            "start": 544,
+            "end": 545,
+            "text": "-"
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 546,
+          "end": 547,
+          "text": "/"
+         },
+         {
+          "type": "replacement",
+          "start": 547,
+          "end": 550,
+          "children": [
+           {
+            "type": "not-interpolated",
+            "start": 548,
+            "end": 549,
+            "text": "-"
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 550,
+          "end": 551,
+          "text": "/"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 551,
+    "end": 552,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 553,
+    "end": 568,
+    "children": [
+     {
+      "type": "binary_expression",
+      "start": 553,
+      "end": 568,
+      "children": [
+       {
+        "type": "scalar",
+        "start": 553,
+        "end": 558,
+        "field": "left",
+        "children": [
+         {
+          "type": "$",
+          "start": 553,
+          "end": 554,
+          "text": "$"
+         },
+         {
+          "type": "varname",
+          "start": 554,
+          "end": 558,
+          "text": "copy"
+         }
+        ]
+       },
+       {
+        "type": "=~",
+        "start": 559,
+        "end": 561,
+        "field": "operator",
+        "text": "=~"
+       },
+       {
+        "type": "transliteration_expression",
+        "start": 562,
+        "end": 568,
+        "field": "right",
+        "children": [
+         {
+          "type": "y",
+          "start": 562,
+          "end": 563,
+          "field": "operator",
+          "text": "y"
+         },
+         {
+          "type": "'",
+          "start": 563,
+          "end": 564,
+          "text": "/"
+         },
+         {
+          "type": "transliteration_content",
+          "start": 564,
+          "end": 565,
+          "field": "content",
+          "text": "A"
+         },
+         {
+          "type": "'",
+          "start": 565,
+          "end": 566,
+          "text": "/"
+         },
+         {
+          "type": "replacement",
+          "start": 566,
+          "end": 567,
+          "text": "a"
+         },
+         {
+          "type": "'",
+          "start": 567,
+          "end": 568,
+          "text": "/"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 568,
+    "end": 569,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 570,
+    "end": 599,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 570,
+      "end": 599,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 570,
+        "end": 576,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 570,
+          "end": 572,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 573,
+          "end": 576,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 573,
+            "end": 574,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 574,
+            "end": 576,
+            "text": "re"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 577,
+        "end": 578,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "quoted_regexp",
+        "start": 579,
+        "end": 599,
+        "field": "right",
+        "children": [
+         {
+          "type": "qr",
+          "start": 579,
+          "end": 581,
+          "text": "qr"
+         },
+         {
+          "type": "'",
+          "start": 581,
+          "end": 582,
+          "text": "{"
+         },
+         {
+          "type": "regexp_content",
+          "start": 582,
+          "end": 597,
+          "field": "content",
+          "children": [
+           {
+            "type": "escape_sequence",
+            "start": 583,
+            "end": 585,
+            "text": "\\d"
+           },
+           {
+            "type": "escape_sequence",
+            "start": 589,
+            "end": 591,
+            "text": "\\."
+           },
+           {
+            "type": "escape_sequence",
+            "start": 591,
+            "end": 593,
+            "text": "\\d"
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 597,
+          "end": 598,
+          "text": "}"
+         },
+         {
+          "type": "quoted_regexp_modifiers",
+          "start": 598,
+          "end": 599,
+          "field": "modifiers",
+          "text": "x"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 599,
+    "end": 600,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 601,
+    "end": 635,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 601,
+      "end": 635,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 601,
+        "end": 610,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 601,
+          "end": 603,
+          "text": "my"
+         },
+         {
+          "type": "array",
+          "start": 604,
+          "end": 610,
+          "field": "variable",
+          "children": [
+           {
+            "type": "@",
+            "start": 604,
+            "end": 605,
+            "text": "@"
+           },
+           {
+            "type": "varname",
+            "start": 605,
+            "end": 610,
+            "text": "parts"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 611,
+        "end": 612,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "ambiguous_function_call_expression",
+        "start": 613,
+        "end": 635,
+        "field": "right",
+        "children": [
+         {
+          "type": "function",
+          "start": 613,
+          "end": 618,
+          "field": "function",
+          "children": [
+           {
+            "type": "split",
+            "start": 613,
+            "end": 618,
+            "text": "split"
+           }
+          ]
+         },
+         {
+          "type": "list_expression",
+          "start": 619,
+          "end": 635,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "match_regexp",
+            "start": 619,
+            "end": 625,
+            "children": [
+             {
+              "type": "'",
+              "start": 619,
+              "end": 620,
+              "text": "/"
+             },
+             {
+              "type": "regexp_content",
+              "start": 620,
+              "end": 624,
+              "field": "content",
+              "children": [
+               {
+                "type": "escape_sequence",
+                "start": 621,
+                "end": 623,
+                "text": "\\s"
+               }
+              ]
+             },
+             {
+              "type": "'",
+              "start": 624,
+              "end": 625,
+              "text": "/"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 625,
+            "end": 626,
+            "text": ","
+           },
+           {
+            "type": "interpolated_string_literal",
+            "start": 627,
+            "end": 635,
+            "children": [
+             {
+              "type": "'",
+              "start": 627,
+              "end": 628,
+              "text": "\""
+             },
+             {
+              "type": "string_content",
+              "start": 628,
+              "end": 634,
+              "field": "content",
+              "text": "a, b,c"
+             },
+             {
+              "type": "'",
+              "start": 634,
+              "end": 635,
+              "text": "\""
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 635,
+    "end": 636,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 637,
+    "end": 664,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 637,
+      "end": 664,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 637,
+        "end": 642,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 637,
+          "end": 639,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 640,
+          "end": 642,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 640,
+            "end": 641,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 641,
+            "end": 642,
+            "text": "n"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 643,
+        "end": 644,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "assignment_expression",
+        "start": 645,
+        "end": 664,
+        "field": "right",
+        "children": [
+         {
+          "type": "stub_expression",
+          "start": 645,
+          "end": 647,
+          "field": "left",
+          "children": [
+           {
+            "type": "(",
+            "start": 645,
+            "end": 646,
+            "text": "("
+           },
+           {
+            "type": ")",
+            "start": 646,
+            "end": 647,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 648,
+          "end": 649,
+          "field": "operator",
+          "text": "="
+         },
+         {
+          "type": "binary_expression",
+          "start": 650,
+          "end": 664,
+          "field": "right",
+          "children": [
+           {
+            "type": "scalar",
+            "start": 650,
+            "end": 655,
+            "field": "left",
+            "children": [
+             {
+              "type": "$",
+              "start": 650,
+              "end": 651,
+              "text": "$"
+             },
+             {
+              "type": "varname",
+              "start": 651,
+              "end": 655,
+              "text": "text"
+             }
+            ]
+           },
+           {
+            "type": "=~",
+            "start": 656,
+            "end": 658,
+            "field": "operator",
+            "text": "=~"
+           },
+           {
+            "type": "match_regexp",
+            "start": 659,
+            "end": 664,
+            "field": "right",
+            "children": [
+             {
+              "type": "m",
+              "start": 659,
+              "end": 660,
+              "field": "operator",
+              "text": "m"
+             },
+             {
+              "type": "'",
+              "start": 660,
+              "end": 661,
+              "text": "!"
+             },
+             {
+              "type": "regexp_content",
+              "start": 661,
+              "end": 662,
+              "field": "content",
+              "text": "e"
+             },
+             {
+              "type": "'",
+              "start": 662,
+              "end": 663,
+              "text": "!"
+             },
+             {
+              "type": "match_regexp_modifiers",
+              "start": 663,
+              "end": 664,
+              "field": "modifiers",
+              "text": "g"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 664,
+    "end": 665,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 666,
+    "end": 691,
+    "children": [
+     {
+      "type": "binary_expression",
+      "start": 666,
+      "end": 691,
+      "children": [
+       {
+        "type": "scalar",
+        "start": 666,
+        "end": 671,
+        "field": "left",
+        "children": [
+         {
+          "type": "$",
+          "start": 666,
+          "end": 667,
+          "text": "$"
+         },
+         {
+          "type": "varname",
+          "start": 667,
+          "end": 671,
+          "text": "copy"
+         }
+        ]
+       },
+       {
+        "type": "=~",
+        "start": 672,
+        "end": 674,
+        "field": "operator",
+        "text": "=~"
+       },
+       {
+        "type": "substitution_regexp",
+        "start": 675,
+        "end": 691,
+        "field": "right",
+        "children": [
+         {
+          "type": "s",
+          "start": 675,
+          "end": 676,
+          "field": "operator",
+          "text": "s"
+         },
+         {
+          "type": "'",
+          "start": 676,
+          "end": 677,
+          "text": "{"
+         },
+         {
+          "type": "regexp_content",
+          "start": 677,
+          "end": 682,
+          "field": "content",
+          "children": [
+           {
+            "type": "escape_sequence",
+            "start": 678,
+            "end": 680,
+            "text": "\\w"
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 682,
+          "end": 683,
+          "text": "}"
+         },
+         {
+          "type": "'",
+          "start": 683,
+          "end": 684,
+          "text": "{"
+         },
+         {
+          "type": "replacement",
+          "start": 684,
+          "end": 688,
+          "children": [
+           {
+            "type": "scalar",
+            "start": 685,
+            "end": 687,
+            "children": [
+             {
+              "type": "$",
+              "start": 685,
+              "end": 686,
+              "text": "$"
+             },
+             {
+              "type": "varname",
+              "start": 686,
+              "end": 687,
+              "text": "1"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 688,
+          "end": 689,
+          "text": "}"
+         },
+         {
+          "type": "substitution_regexp_modifiers",
+          "start": 689,
+          "end": 691,
+          "field": "modifiers",
+          "text": "gr"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 691,
+    "end": 692,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 693,
+    "end": 744,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 693,
+      "end": 744,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 693,
+        "end": 704,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 693,
+          "end": 695,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 696,
+          "end": 704,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 696,
+            "end": 697,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 697,
+            "end": 704,
+            "text": "sprintf"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 705,
+        "end": 706,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "function_call_expression",
+        "start": 707,
+        "end": 744,
+        "field": "right",
+        "children": [
+         {
+          "type": "function",
+          "start": 707,
+          "end": 714,
+          "field": "function",
+          "children": [
+           {
+            "type": "sprintf",
+            "start": 707,
+            "end": 714,
+            "text": "sprintf"
+           }
+          ]
+         },
+         {
+          "type": "(",
+          "start": 714,
+          "end": 715,
+          "text": "("
+         },
+         {
+          "type": "list_expression",
+          "start": 715,
+          "end": 743,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "string_literal",
+            "start": 715,
+            "end": 728,
+            "children": [
+             {
+              "type": "'",
+              "start": 715,
+              "end": 716,
+              "text": "'"
+             },
+             {
+              "type": "string_content",
+              "start": 716,
+              "end": 727,
+              "field": "content",
+              "text": "%-10s|%5.2f"
+             },
+             {
+              "type": "'",
+              "start": 727,
+              "end": 728,
+              "text": "'"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 728,
+            "end": 729,
+            "text": ","
+           },
+           {
+            "type": "scalar",
+            "start": 730,
+            "end": 734,
+            "children": [
+             {
+              "type": "$",
+              "start": 730,
+              "end": 731,
+              "text": "$"
+             },
+             {
+              "type": "varname",
+              "start": 731,
+              "end": 734,
+              "text": "who"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 734,
+            "end": 735,
+            "text": ","
+           },
+           {
+            "type": "number",
+            "start": 736,
+            "end": 743,
+            "text": "3.14159"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 743,
+          "end": 744,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 744,
+    "end": 745,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 746,
+    "end": 767,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 746,
+      "end": 767,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 746,
+        "end": 753,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 746,
+          "end": 748,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 749,
+          "end": 753,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 749,
+            "end": 750,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 750,
+            "end": 753,
+            "text": "len"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 754,
+        "end": 755,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "func1op_call_expression",
+        "start": 756,
+        "end": 767,
+        "field": "right",
+        "children": [
+         {
+          "type": "length",
+          "start": 756,
+          "end": 762,
+          "field": "function",
+          "text": "length"
+         },
+         {
+          "type": "scalar",
+          "start": 763,
+          "end": 767,
+          "children": [
+           {
+            "type": "$",
+            "start": 763,
+            "end": 764,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 764,
+            "end": 767,
+            "text": "who"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 767,
+    "end": 768,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 769,
+    "end": 813,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 769,
+      "end": 813,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 769,
+        "end": 776,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 769,
+          "end": 771,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 772,
+          "end": 776,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 772,
+            "end": 773,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 773,
+            "end": 776,
+            "text": "num"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 777,
+        "end": 778,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "binary_expression",
+        "start": 779,
+        "end": 813,
+        "field": "right",
+        "children": [
+         {
+          "type": "binary_expression",
+          "start": 779,
+          "end": 805,
+          "field": "left",
+          "children": [
+           {
+            "type": "binary_expression",
+            "start": 779,
+            "end": 797,
+            "field": "left",
+            "children": [
+             {
+              "type": "binary_expression",
+              "start": 779,
+              "end": 791,
+              "field": "left",
+              "children": [
+               {
+                "type": "number",
+                "start": 779,
+                "end": 783,
+                "field": "left",
+                "text": "0x1F"
+               },
+               {
+                "type": "+",
+                "start": 784,
+                "end": 785,
+                "field": "operator",
+                "text": "+"
+               },
+               {
+                "type": "number",
+                "start": 786,
+                "end": 791,
+                "field": "right",
+                "text": "0b101"
+               }
+              ]
+             },
+             {
+              "type": "+",
+              "start": 792,
+              "end": 793,
+              "field": "operator",
+              "text": "+"
+             },
+             {
+              "type": "number",
+              "start": 794,
+              "end": 797,
+              "field": "right",
+              "text": "017"
+             }
+            ]
+           },
+           {
+            "type": "+",
+            "start": 798,
+            "end": 799,
+            "field": "operator",
+            "text": "+"
+           },
+           {
+            "type": "number",
+            "start": 800,
+            "end": 805,
+            "field": "right",
+            "text": "1_000"
+           }
+          ]
+         },
+         {
+          "type": "+",
+          "start": 806,
+          "end": 807,
+          "field": "operator",
+          "text": "+"
+         },
+         {
+          "type": "number",
+          "start": 808,
+          "end": 813,
+          "field": "right",
+          "text": "1.5e3"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 813,
+    "end": 814,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 815,
+    "end": 830,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 815,
+      "end": 830,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 815,
+        "end": 820,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 815,
+          "end": 817,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 818,
+          "end": 820,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 818,
+            "end": 819,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 819,
+            "end": 820,
+            "text": "v"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 821,
+        "end": 822,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "version",
+        "start": 823,
+        "end": 830,
+        "field": "right",
+        "text": "v5.36.0"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 830,
+    "end": 831,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 832,
+    "end": 858,
+    "children": [
+     {
+      "type": "ambiguous_function_call_expression",
+      "start": 832,
+      "end": 858,
+      "children": [
+       {
+        "type": "function",
+        "start": 832,
+        "end": 837,
+        "field": "function",
+        "children": [
+         {
+          "type": "print",
+          "start": 832,
+          "end": 837,
+          "text": "print"
+         }
+        ]
+       },
+       {
+        "type": "indirect_object",
+        "start": 838,
+        "end": 844,
+        "children": [
+         {
+          "type": "filehandle",
+          "start": 838,
+          "end": 844,
+          "children": [
+           {
+            "type": "STDERR",
+            "start": 838,
+            "end": 844,
+            "text": "STDERR"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "interpolated_string_literal",
+        "start": 845,
+        "end": 858,
+        "field": "arguments",
+        "children": [
+         {
+          "type": "'",
+          "start": 845,
+          "end": 846,
+          "text": "\""
+         },
+         {
+          "type": "string_content",
+          "start": 846,
+          "end": 857,
+          "field": "content",
+          "children": [
+           {
+            "type": "escape_sequence",
+            "start": 855,
+            "end": 857,
+            "text": "\\n"
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 857,
+          "end": 858,
+          "text": "\""
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 858,
+    "end": 859,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 860,
+    "end": 884,
+    "children": [
+     {
+      "type": "ambiguous_function_call_expression",
+      "start": 860,
+      "end": 884,
+      "children": [
+       {
+        "type": "function",
+        "start": 860,
+        "end": 865,
+        "field": "function",
+        "children": [
+         {
+          "type": "print",
+          "start": 860,
+          "end": 865,
+          "text": "print"
+         }
+        ]
+       },
+       {
+        "type": "indirect_object",
+        "start": 866,
+        "end": 875,
+        "children": [
+         {
+          "type": "block",
+          "start": 866,
+          "end": 875,
+          "children": [
+           {
+            "type": "{",
+            "start": 866,
+            "end": 867,
+            "text": "{"
+           },
+           {
+            "type": "expression_statement",
+            "start": 867,
+            "end": 874,
+            "children": [
+             {
+              "type": "glob",
+              "start": 867,
+              "end": 874,
+              "children": [
+               {
+                "type": "*",
+                "start": 867,
+                "end": 868,
+                "text": "*"
+               },
+               {
+                "type": "varname",
+                "start": 868,
+                "end": 874,
+                "text": "STDOUT"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 874,
+            "end": 875,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "interpolated_string_literal",
+        "start": 876,
+        "end": 884,
+        "field": "arguments",
+        "children": [
+         {
+          "type": "'",
+          "start": 876,
+          "end": 877,
+          "text": "\""
+         },
+         {
+          "type": "string_content",
+          "start": 877,
+          "end": 883,
+          "field": "content",
+          "children": [
+           {
+            "type": "escape_sequence",
+            "start": 881,
+            "end": 883,
+            "text": "\\n"
+           }
+          ]
+         },
+         {
+          "type": "'",
+          "start": 883,
+          "end": 884,
+          "text": "\""
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 884,
+    "end": 885,
+    "text": ";"
+   },
+   {
+    "type": "eof_marker",
+    "start": 886,
+    "end": 893,
+    "text": "__END__"
+   },
+   {
+    "type": "data_section",
+    "start": 893,
+    "end": 928,
+    "text": "\nAnything after this line is data.\n"
+   }
+  ]
+ }
+}

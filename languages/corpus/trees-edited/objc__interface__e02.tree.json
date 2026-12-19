@@ -1,0 +1,312 @@
+{
+ "language": "objc",
+ "source_file": "corpus/src/objc/interface.m",
+ "source": "#import <Foundation/Foundation.h>\n#import \"Shape.h\"\n@import UIKit;\n\n@class Renderer;\n@protocol Drawable;\n\n/// A point in two dimensions.\n@interface Point2D : NSObject <NSCopying, Drawable>\n\n@property (nonatomic, assign) CGFloat x;\n@property (nonatomic, assign) CGFloat y;\n@property (nonatomic, copy, nullable) NSString *label;\n@property (nonatomic, weak) id<Drawable> delegate;\n@property (class, readonly) Point2D *origin;\n\n+ (instancetype)pointWithX:(CGFloat)x y:(CGFloat)y;\n- (instancetype)initWithX:(CGFloat)x y:(CGFloat)y NS_DESIGNATED_INITIALIZER;\n- GFloat)distanceTo:(Point2D *)other;\n- (void)moveBy:(CGFloat)dx :(CGFloat)dy;\n\n@end\n",
+ "base_source": "#import <Foundation/Foundation.h>\n#import \"Shape.h\"\n@import UIKit;\n\n@class Renderer;\n@protocol Drawable;\n\n/// A point in two dimensions.\n@interface Point2D : NSObject <NSCopying, Drawable>\n\n@property (nonatomic, assign) CGFloat x;\n@property (nonatomic, assign) CGFloat y;\n@property (nonatomic, copy, nullable) NSString *label;\n@property (nonatomic, weak) id<Drawable> delegate;\n@property (class, readonly) Point2D *origin;\n\n+ (instancetype)pointWithX:(CGFloat)x y:(CGFloat)y;\n- (instancetype)initWithX:(CGFloat)x y:(CGFloat)y NS_DESIGNATED_INITIALIZER;\n- (CGFloat)distanceTo:(Point2D *)other;\n- (void)moveBy:(CGFloat)dx :(CGFloat)dy;\n\n@end\n",
+ "edit": {"kind": "delete", "label": "delete 2B", "start": 555, "old_end": 557, "new_end": 555, "removed": "(C", "inserted": ""},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-objc==3.0.2",
+ "seed": 0,
+ "root":
+ {"type": "translation_unit", "start": 0, "end": 638, "children": [
+  {"type": "preproc_include", "start": 0, "end": 34, "children": [
+   {"type": "#import", "start": 0, "end": 7, "field": "directive", "text": "#import"},
+   {"type": "system_lib_string", "start": 8, "end": 33, "field": "path", "text": "<Foundation/Foundation.h>"}
+  ]},
+  {"type": "preproc_include", "start": 34, "end": 52, "children": [
+   {"type": "#import", "start": 34, "end": 41, "field": "directive", "text": "#import"},
+   {"type": "string_literal", "start": 42, "end": 51, "field": "path", "children": [
+    {"type": "\"", "start": 42, "end": 43, "text": "\""},
+    {"type": "string_content", "start": 43, "end": 50, "text": "Shape.h"},
+    {"type": "\"", "start": 50, "end": 51, "text": "\""}
+   ]}
+  ]},
+  {"type": "module_import", "start": 52, "end": 66, "children": [
+   {"type": "@import", "start": 52, "end": 59, "text": "@import"},
+   {"type": "identifier", "start": 60, "end": 65, "field": "path", "text": "UIKit"},
+   {"type": ";", "start": 65, "end": 66, "text": ";"}
+  ]},
+  {"type": "class_declaration", "start": 68, "end": 84, "children": [
+   {"type": "@", "start": 68, "end": 69, "text": "@"},
+   {"type": "class", "start": 69, "end": 74, "text": "class"},
+   {"type": "identifier", "start": 75, "end": 83, "text": "Renderer"},
+   {"type": ";", "start": 83, "end": 84, "text": ";"}
+  ]},
+  {"type": "protocol_forward_declaration", "start": 85, "end": 104, "children": [
+   {"type": "@protocol", "start": 85, "end": 94, "text": "@protocol"},
+   {"type": "identifier", "start": 95, "end": 103, "text": "Drawable"},
+   {"type": ";", "start": 103, "end": 104, "text": ";"}
+  ]},
+  {"type": "comment", "start": 106, "end": 136, "text": "/// A point in two dimensions."},
+  {"type": "class_interface", "start": 137, "end": 637, "children": [
+   {"type": "@interface", "start": 137, "end": 147, "text": "@interface"},
+   {"type": "identifier", "start": 148, "end": 155, "text": "Point2D"},
+   {"type": ":", "start": 156, "end": 157, "text": ":"},
+   {"type": "identifier", "start": 158, "end": 166, "field": "superclass", "text": "NSObject"},
+   {"type": "parameterized_arguments", "start": 167, "end": 188, "children": [
+    {"type": "<", "start": 167, "end": 168, "text": "<"},
+    {"type": "type_name", "start": 168, "end": 177, "children": [
+     {"type": "type_identifier", "start": 168, "end": 177, "text": "NSCopying"}
+    ]},
+    {"type": ",", "start": 177, "end": 178, "text": ","},
+    {"type": "type_name", "start": 179, "end": 187, "children": [
+     {"type": "type_identifier", "start": 179, "end": 187, "text": "Drawable"}
+    ]},
+    {"type": ">", "start": 187, "end": 188, "text": ">"}
+   ]},
+   {"type": "property_declaration", "start": 190, "end": 230, "children": [
+    {"type": "@property", "start": 190, "end": 199, "text": "@property"},
+    {"type": "property_attributes_declaration", "start": 200, "end": 219, "children": [
+     {"type": "(", "start": 200, "end": 201, "text": "("},
+     {"type": "property_attribute", "start": 201, "end": 210, "children": [
+      {"type": "identifier", "start": 201, "end": 210, "text": "nonatomic"}
+     ]},
+     {"type": ",", "start": 210, "end": 211, "text": ","},
+     {"type": "property_attribute", "start": 212, "end": 218, "children": [
+      {"type": "identifier", "start": 212, "end": 218, "text": "assign"}
+     ]},
+     {"type": ")", "start": 218, "end": 219, "text": ")"}
+    ]},
+    {"type": "struct_declaration", "start": 220, "end": 230, "children": [
+     {"type": "type_identifier", "start": 220, "end": 227, "text": "CGFloat"},
+     {"type": "struct_declarator", "start": 228, "end": 229, "children": [
+      {"type": "identifier", "start": 228, "end": 229, "text": "x"}
+     ]},
+     {"type": ";", "start": 229, "end": 230, "text": ";"}
+    ]}
+   ]},
+   {"type": "property_declaration", "start": 231, "end": 271, "children": [
+    {"type": "@property", "start": 231, "end": 240, "text": "@property"},
+    {"type": "property_attributes_declaration", "start": 241, "end": 260, "children": [
+     {"type": "(", "start": 241, "end": 242, "text": "("},
+     {"type": "property_attribute", "start": 242, "end": 251, "children": [
+      {"type": "identifier", "start": 242, "end": 251, "text": "nonatomic"}
+     ]},
+     {"type": ",", "start": 251, "end": 252, "text": ","},
+     {"type": "property_attribute", "start": 253, "end": 259, "children": [
+      {"type": "identifier", "start": 253, "end": 259, "text": "assign"}
+     ]},
+     {"type": ")", "start": 259, "end": 260, "text": ")"}
+    ]},
+    {"type": "struct_declaration", "start": 261, "end": 271, "children": [
+     {"type": "type_identifier", "start": 261, "end": 268, "text": "CGFloat"},
+     {"type": "struct_declarator", "start": 269, "end": 270, "children": [
+      {"type": "identifier", "start": 269, "end": 270, "text": "y"}
+     ]},
+     {"type": ";", "start": 270, "end": 271, "text": ";"}
+    ]}
+   ]},
+   {"type": "property_declaration", "start": 272, "end": 326, "children": [
+    {"type": "@property", "start": 272, "end": 281, "text": "@property"},
+    {"type": "property_attributes_declaration", "start": 282, "end": 309, "children": [
+     {"type": "(", "start": 282, "end": 283, "text": "("},
+     {"type": "property_attribute", "start": 283, "end": 292, "children": [
+      {"type": "identifier", "start": 283, "end": 292, "text": "nonatomic"}
+     ]},
+     {"type": ",", "start": 292, "end": 293, "text": ","},
+     {"type": "property_attribute", "start": 294, "end": 298, "children": [
+      {"type": "identifier", "start": 294, "end": 298, "text": "copy"}
+     ]},
+     {"type": ",", "start": 298, "end": 299, "text": ","},
+     {"type": "property_attribute", "start": 300, "end": 308, "children": [
+      {"type": "identifier", "start": 300, "end": 308, "text": "nullable"}
+     ]},
+     {"type": ")", "start": 308, "end": 309, "text": ")"}
+    ]},
+    {"type": "struct_declaration", "start": 310, "end": 326, "children": [
+     {"type": "type_identifier", "start": 310, "end": 318, "text": "NSString"},
+     {"type": "struct_declarator", "start": 319, "end": 325, "children": [
+      {"type": "pointer_declarator", "start": 319, "end": 325, "children": [
+       {"type": "*", "start": 319, "end": 320, "text": "*"},
+       {"type": "identifier", "start": 320, "end": 325, "field": "declarator", "text": "label"}
+      ]}
+     ]},
+     {"type": ";", "start": 325, "end": 326, "text": ";"}
+    ]}
+   ]},
+   {"type": "property_declaration", "start": 327, "end": 377, "children": [
+    {"type": "@property", "start": 327, "end": 336, "text": "@property"},
+    {"type": "property_attributes_declaration", "start": 337, "end": 354, "children": [
+     {"type": "(", "start": 337, "end": 338, "text": "("},
+     {"type": "property_attribute", "start": 338, "end": 347, "children": [
+      {"type": "identifier", "start": 338, "end": 347, "text": "nonatomic"}
+     ]},
+     {"type": ",", "start": 347, "end": 348, "text": ","},
+     {"type": "property_attribute", "start": 349, "end": 353, "children": [
+      {"type": "identifier", "start": 349, "end": 353, "text": "weak"}
+     ]},
+     {"type": ")", "start": 353, "end": 354, "text": ")"}
+    ]},
+    {"type": "struct_declaration", "start": 355, "end": 377, "children": [
+     {"type": "typedefed_specifier", "start": 355, "end": 367, "children": [
+      {"type": "id", "start": 355, "end": 357, "text": "id"},
+      {"type": "protocol_reference_list", "start": 357, "end": 367, "children": [
+       {"type": "<", "start": 357, "end": 358, "text": "<"},
+       {"type": "identifier", "start": 358, "end": 366, "text": "Drawable"},
+       {"type": ">", "start": 366, "end": 367, "text": ">"}
+      ]}
+     ]},
+     {"type": "struct_declarator", "start": 368, "end": 376, "children": [
+      {"type": "identifier", "start": 368, "end": 376, "text": "delegate"}
+     ]},
+     {"type": ";", "start": 376, "end": 377, "text": ";"}
+    ]}
+   ]},
+   {"type": "property_declaration", "start": 378, "end": 422, "children": [
+    {"type": "@property", "start": 378, "end": 387, "text": "@property"},
+    {"type": "property_attributes_declaration", "start": 388, "end": 405, "children": [
+     {"type": "(", "start": 388, "end": 389, "text": "("},
+     {"type": "property_attribute", "start": 389, "end": 394, "children": [
+      {"type": "identifier", "start": 389, "end": 394, "text": "class"}
+     ]},
+     {"type": ",", "start": 394, "end": 395, "text": ","},
+     {"type": "property_attribute", "start": 396, "end": 404, "children": [
+      {"type": "identifier", "start": 396, "end": 404, "text": "readonly"}
+     ]},
+     {"type": ")", "start": 404, "end": 405, "text": ")"}
+    ]},
+    {"type": "struct_declaration", "start": 406, "end": 422, "children": [
+     {"type": "type_identifier", "start": 406, "end": 413, "text": "Point2D"},
+     {"type": "struct_declarator", "start": 414, "end": 421, "children": [
+      {"type": "pointer_declarator", "start": 414, "end": 421, "children": [
+       {"type": "*", "start": 414, "end": 415, "text": "*"},
+       {"type": "identifier", "start": 415, "end": 421, "field": "declarator", "text": "origin"}
+      ]}
+     ]},
+     {"type": ";", "start": 421, "end": 422, "text": ";"}
+    ]}
+   ]},
+   {"type": "method_declaration", "start": 424, "end": 475, "children": [
+    {"type": "+", "start": 424, "end": 425, "text": "+"},
+    {"type": "method_type", "start": 426, "end": 440, "children": [
+     {"type": "(", "start": 426, "end": 427, "text": "("},
+     {"type": "type_name", "start": 427, "end": 439, "children": [
+      {"type": "type_identifier", "start": 427, "end": 439, "text": "instancetype"}
+     ]},
+     {"type": ")", "start": 439, "end": 440, "text": ")"}
+    ]},
+    {"type": "identifier", "start": 440, "end": 450, "text": "pointWithX"},
+    {"type": "method_parameter", "start": 450, "end": 461, "children": [
+     {"type": ":", "start": 450, "end": 451, "text": ":"},
+     {"type": "method_type", "start": 451, "end": 460, "children": [
+      {"type": "(", "start": 451, "end": 452, "text": "("},
+      {"type": "type_name", "start": 452, "end": 459, "children": [
+       {"type": "type_identifier", "start": 452, "end": 459, "text": "CGFloat"}
+      ]},
+      {"type": ")", "start": 459, "end": 460, "text": ")"}
+     ]},
+     {"type": "identifier", "start": 460, "end": 461, "text": "x"}
+    ]},
+    {"type": "identifier", "start": 462, "end": 463, "text": "y"},
+    {"type": "method_parameter", "start": 463, "end": 474, "children": [
+     {"type": ":", "start": 463, "end": 464, "text": ":"},
+     {"type": "method_type", "start": 464, "end": 473, "children": [
+      {"type": "(", "start": 464, "end": 465, "text": "("},
+      {"type": "type_name", "start": 465, "end": 472, "children": [
+       {"type": "type_identifier", "start": 465, "end": 472, "text": "CGFloat"}
+      ]},
+      {"type": ")", "start": 472, "end": 473, "text": ")"}
+     ]},
+     {"type": "identifier", "start": 473, "end": 474, "text": "y"}
+    ]},
+    {"type": ";", "start": 474, "end": 475, "text": ";"}
+   ]},
+   {"type": "method_declaration", "start": 476, "end": 552, "children": [
+    {"type": "-", "start": 476, "end": 477, "text": "-"},
+    {"type": "method_type", "start": 478, "end": 492, "children": [
+     {"type": "(", "start": 478, "end": 479, "text": "("},
+     {"type": "type_name", "start": 479, "end": 491, "children": [
+      {"type": "type_identifier", "start": 479, "end": 491, "text": "instancetype"}
+     ]},
+     {"type": ")", "start": 491, "end": 492, "text": ")"}
+    ]},
+    {"type": "identifier", "start": 492, "end": 501, "text": "initWithX"},
+    {"type": "method_parameter", "start": 501, "end": 512, "children": [
+     {"type": ":", "start": 501, "end": 502, "text": ":"},
+     {"type": "method_type", "start": 502, "end": 511, "children": [
+      {"type": "(", "start": 502, "end": 503, "text": "("},
+      {"type": "type_name", "start": 503, "end": 510, "children": [
+       {"type": "type_identifier", "start": 503, "end": 510, "text": "CGFloat"}
+      ]},
+      {"type": ")", "start": 510, "end": 511, "text": ")"}
+     ]},
+     {"type": "identifier", "start": 511, "end": 512, "text": "x"}
+    ]},
+    {"type": "identifier", "start": 513, "end": 514, "text": "y"},
+    {"type": "method_parameter", "start": 514, "end": 525, "children": [
+     {"type": ":", "start": 514, "end": 515, "text": ":"},
+     {"type": "method_type", "start": 515, "end": 524, "children": [
+      {"type": "(", "start": 515, "end": 516, "text": "("},
+      {"type": "type_name", "start": 516, "end": 523, "children": [
+       {"type": "type_identifier", "start": 516, "end": 523, "text": "CGFloat"}
+      ]},
+      {"type": ")", "start": 523, "end": 524, "text": ")"}
+     ]},
+     {"type": "identifier", "start": 524, "end": 525, "text": "y"}
+    ]},
+    {"type": "identifier", "start": 526, "end": 551, "text": "NS_DESIGNATED_INITIALIZER"},
+    {"type": ";", "start": 551, "end": 552, "text": ";"}
+   ]},
+   {"type": "method_declaration", "start": 553, "end": 590, "children": [
+    {"type": "-", "start": 553, "end": 554, "text": "-"},
+    {"type": "identifier", "start": 555, "end": 561, "text": "GFloat"},
+    {"type": "ERROR", "start": 561, "end": 562, "children": [
+     {"type": ")", "start": 561, "end": 562, "text": ")"}
+    ]},
+    {"type": "identifier", "start": 562, "end": 572, "text": "distanceTo"},
+    {"type": "method_parameter", "start": 572, "end": 589, "children": [
+     {"type": ":", "start": 572, "end": 573, "text": ":"},
+     {"type": "method_type", "start": 573, "end": 584, "children": [
+      {"type": "(", "start": 573, "end": 574, "text": "("},
+      {"type": "type_name", "start": 574, "end": 583, "children": [
+       {"type": "type_identifier", "start": 574, "end": 581, "text": "Point2D"},
+       {"type": "abstract_pointer_declarator", "start": 582, "end": 583, "children": [
+        {"type": "*", "start": 582, "end": 583, "text": "*"}
+       ]}
+      ]},
+      {"type": ")", "start": 583, "end": 584, "text": ")"}
+     ]},
+     {"type": "identifier", "start": 584, "end": 589, "text": "other"}
+    ]},
+    {"type": ";", "start": 589, "end": 590, "text": ";"}
+   ]},
+   {"type": "method_declaration", "start": 591, "end": 631, "children": [
+    {"type": "-", "start": 591, "end": 592, "text": "-"},
+    {"type": "method_type", "start": 593, "end": 599, "children": [
+     {"type": "(", "start": 593, "end": 594, "text": "("},
+     {"type": "type_name", "start": 594, "end": 598, "children": [
+      {"type": "primitive_type", "start": 594, "end": 598, "text": "void"}
+     ]},
+     {"type": ")", "start": 598, "end": 599, "text": ")"}
+    ]},
+    {"type": "identifier", "start": 599, "end": 605, "text": "moveBy"},
+    {"type": "method_parameter", "start": 605, "end": 617, "children": [
+     {"type": ":", "start": 605, "end": 606, "text": ":"},
+     {"type": "method_type", "start": 606, "end": 615, "children": [
+      {"type": "(", "start": 606, "end": 607, "text": "("},
+      {"type": "type_name", "start": 607, "end": 614, "children": [
+       {"type": "type_identifier", "start": 607, "end": 614, "text": "CGFloat"}
+      ]},
+      {"type": ")", "start": 614, "end": 615, "text": ")"}
+     ]},
+     {"type": "identifier", "start": 615, "end": 617, "text": "dx"}
+    ]},
+    {"type": "method_parameter", "start": 618, "end": 630, "children": [
+     {"type": ":", "start": 618, "end": 619, "text": ":"},
+     {"type": "method_type", "start": 619, "end": 628, "children": [
+      {"type": "(", "start": 619, "end": 620, "text": "("},
+      {"type": "type_name", "start": 620, "end": 627, "children": [
+       {"type": "type_identifier", "start": 620, "end": 627, "text": "CGFloat"}
+      ]},
+      {"type": ")", "start": 627, "end": 628, "text": ")"}
+     ]},
+     {"type": "identifier", "start": 628, "end": 630, "text": "dy"}
+    ]},
+    {"type": ";", "start": 630, "end": 631, "text": ";"}
+   ]},
+   {"type": "@end", "start": 633, "end": 637, "text": "@end"}
+  ]}
+ ]}
+}

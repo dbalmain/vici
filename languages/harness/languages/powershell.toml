@@ -1,0 +1,33 @@
+# PowerShell. Highlight only: no reference formatter is chosen.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "powershell"
+extensions = [".ps1", ".psm1", ".psd1"]
+
+# Live PyPI on 2026-11-28: distribution tree-sitter-powershell 0.26.4
+# (uploaded 2026-05-04), maintainer Airbus CERT. The only other release is
+# 0.26.3. Homepage https://github.com/airbus-cert/tree-sitter-powershell.
+# Imported as tree_sitter_powershell. The module exports only language(),
+# which returns a capsule Language() accepts. Checked by importing the
+# manylinux x86_64 wheel (cp310-abi3) under CPython 3.13 on linux x86_64.
+# The same release also publishes musllinux x86_64, so the wheel set covers
+# this machine.
+grammar = "tree-sitter-powershell==0.26.4"
+grammar_module = "tree_sitter_powershell"
+grammar_symbol = "language"
+
+# Markdown info strings. `powershell` is the language name (linguist uses the
+# lowercased name). `pwsh` is a linguist alias and a highlight.js alias.
+# `ps1` is a highlight.js alias and a fence people write; linguist does not
+# list it, but it is not another language's name. `ps` is highlight.js's
+# alias and PostScript's extension; linguist does not alias it to PowerShell
+# (PowerShell's aliases there are `posh` and `pwsh`), so it is left out.
+# `posh` is a linguist alias and is left out: it is not a fence spelling I
+# will vouch for. None of the three below collide with another manifest.
+injection_aliases = ["powershell", "pwsh", "ps1"]
+
+# `# ...` and `<# ... #>` are one `comment` token, and that token is an
+# extra, so comment_kinds stays empty. The highlight package paints it.
+# `#Requires` is that same comment; the grammar has no directive node.
+
+highlight_only = true
+highlight_only_reason = "PowerShell formatting is deferred until a style and a reference formatter are chosen; this manifest is the highlight corpus only"

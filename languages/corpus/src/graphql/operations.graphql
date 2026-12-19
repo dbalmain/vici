@@ -1,0 +1,61 @@
+# Operations against the widget service.
+query GetUser($id: ID!, $withPosts: Boolean = false, $first: Int = 5) {
+  user: node(id: $id) {
+    __typename
+    ... on User {
+      ...UserFields
+      posts(first: $first) @include(if: $withPosts) {
+        edges {
+          cursor
+          node { id title score }
+        }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+    ... @skip(if: $withPosts) {
+      id
+    }
+  }
+}
+
+fragment UserFields on User {
+  id
+  name(format: SHORT)
+  roles
+}
+
+mutation CreatePost($title: String!) {
+  createPost(input: {
+    title: $title,
+    body: "Line one, then é",
+    tags: ["a", "b"],
+  }) {
+    id
+  }
+}
+
+mutation {
+  first: deletePost(id: "1")
+  second: deletePost(id: 2)
+}
+
+query Literals {
+  search(text: """
+    A block string with "quotes" in it.
+  """, limit: -3) {
+    __typename
+  }
+  values(a: 1.5e3, b: -0.25, c: true, d: false, e: null, f: ADMIN, g: [1, [2, 3]], h: {x: {y: 1}})
+}
+
+subscription OnPost($authorId: ID) {
+  postAdded(authorId: $authorId) { id title }
+}
+
+{
+  me { id }
+}
+
+query Variables($filter: PostFilter = {tags: ["x"], minScore: 1}, $ids: [ID!]! = ["1"]) @auth {
+  me { id }
+}

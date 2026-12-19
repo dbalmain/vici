@@ -1,0 +1,154 @@
+{
+ "language": "make",
+ "source_file": "corpus/src/make/macros.mk",
+ "source": "define compile_rule\n$(1).o: $(1).c\n\t$$(CC) -c $$< -o $$@\nendef\n\nMODULES := alpha a\n$(foreach m,$(MODULES),$(eval $(call compile_rule,$(m))))\n\nreverse = $(2) $(1)\nSWAPPED := $(call reverse,a,b)\n\n$(info building $(MODULES))\n$(warning this is a warning)\nifeq ($(BAD),1)\n$(error stop here)\nendif\n",
+ "base_source": "define compile_rule\n$(1).o: $(1).c\n\t$$(CC) -c $$< -o $$@\nendef\n\nMODULES := alpha beta\n$(foreach m,$(MODULES),$(eval $(call compile_rule,$(m))))\n\nreverse = $(2) $(1)\nSWAPPED := $(call reverse,a,b)\n\n$(info building $(MODULES))\n$(warning this is a warning)\nifeq ($(BAD),1)\n$(error stop here)\nendif\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 81, "old_end": 84, "new_end": 81, "removed": "bet", "inserted": ""},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-make==1.1.1",
+ "seed": 0,
+ "root":
+ {"type": "makefile", "start": 0, "end": 292, "children": [
+  {"type": "define_directive", "start": 0, "end": 64, "children": [
+   {"type": "define", "start": 0, "end": 6, "text": "define"},
+   {"type": "word", "start": 7, "end": 19, "field": "name", "text": "compile_rule"},
+   {"type": "raw_text", "start": 20, "end": 57, "field": "value", "text": "$(1).o: $(1).c\n\t$$(CC) -c $$< -o $$@\n"},
+   {"type": "endef", "start": 57, "end": 62, "text": "endef"}
+  ]},
+  {"type": "variable_assignment", "start": 64, "end": 83, "children": [
+   {"type": "word", "start": 64, "end": 71, "field": "name", "text": "MODULES"},
+   {"type": ":=", "start": 72, "end": 74, "field": "operator", "text": ":="},
+   {"type": "text", "start": 75, "end": 82, "field": "value", "text": "alpha a"}
+  ]},
+  {"type": "function_call", "start": 83, "end": 140, "children": [
+   {"type": "$", "start": 83, "end": 84, "text": "$"},
+   {"type": "(", "start": 84, "end": 85, "text": "("},
+   {"type": "foreach", "start": 85, "end": 92, "field": "function", "text": "foreach"},
+   {"type": "arguments", "start": 93, "end": 139, "children": [
+    {"type": "text", "start": 93, "end": 105, "field": "argument", "children": [
+     {"type": "variable_reference", "start": 95, "end": 105, "children": [
+      {"type": "$", "start": 95, "end": 96, "text": "$"},
+      {"type": "(", "start": 96, "end": 97, "text": "("},
+      {"type": "word", "start": 97, "end": 104, "text": "MODULES"},
+      {"type": ")", "start": 104, "end": 105, "text": ")"}
+     ]}
+    ]},
+    {"type": ",", "start": 105, "end": 106, "text": ","},
+    {"type": "text", "start": 106, "end": 139, "field": "argument", "children": [
+     {"type": "function_call", "start": 106, "end": 139, "children": [
+      {"type": "$", "start": 106, "end": 107, "text": "$"},
+      {"type": "(", "start": 107, "end": 108, "text": "("},
+      {"type": "eval", "start": 108, "end": 112, "field": "function", "text": "eval"},
+      {"type": "arguments", "start": 113, "end": 138, "children": [
+       {"type": "text", "start": 113, "end": 138, "field": "argument", "children": [
+        {"type": "function_call", "start": 113, "end": 138, "children": [
+         {"type": "$", "start": 113, "end": 114, "text": "$"},
+         {"type": "(", "start": 114, "end": 115, "text": "("},
+         {"type": "call", "start": 115, "end": 119, "field": "function", "text": "call"},
+         {"type": "arguments", "start": 120, "end": 137, "children": [
+          {"type": "text", "start": 120, "end": 137, "field": "argument", "children": [
+           {"type": "variable_reference", "start": 133, "end": 137, "children": [
+            {"type": "$", "start": 133, "end": 134, "text": "$"},
+            {"type": "(", "start": 134, "end": 135, "text": "("},
+            {"type": "word", "start": 135, "end": 136, "text": "m"},
+            {"type": ")", "start": 136, "end": 137, "text": ")"}
+           ]}
+          ]}
+         ]},
+         {"type": ")", "start": 137, "end": 138, "text": ")"}
+        ]}
+       ]}
+      ]},
+      {"type": ")", "start": 138, "end": 139, "text": ")"}
+     ]}
+    ]}
+   ]},
+   {"type": ")", "start": 139, "end": 140, "text": ")"}
+  ]},
+  {"type": "variable_assignment", "start": 142, "end": 162, "children": [
+   {"type": "word", "start": 142, "end": 149, "field": "name", "text": "reverse"},
+   {"type": "=", "start": 150, "end": 151, "field": "operator", "text": "="},
+   {"type": "text", "start": 152, "end": 161, "field": "value", "children": [
+    {"type": "variable_reference", "start": 152, "end": 156, "children": [
+     {"type": "$", "start": 152, "end": 153, "text": "$"},
+     {"type": "(", "start": 153, "end": 154, "text": "("},
+     {"type": "word", "start": 154, "end": 155, "text": "2"},
+     {"type": ")", "start": 155, "end": 156, "text": ")"}
+    ]},
+    {"type": "variable_reference", "start": 157, "end": 161, "children": [
+     {"type": "$", "start": 157, "end": 158, "text": "$"},
+     {"type": "(", "start": 158, "end": 159, "text": "("},
+     {"type": "word", "start": 159, "end": 160, "text": "1"},
+     {"type": ")", "start": 160, "end": 161, "text": ")"}
+    ]}
+   ]}
+  ]},
+  {"type": "variable_assignment", "start": 162, "end": 194, "children": [
+   {"type": "word", "start": 162, "end": 169, "field": "name", "text": "SWAPPED"},
+   {"type": ":=", "start": 170, "end": 172, "field": "operator", "text": ":="},
+   {"type": "text", "start": 173, "end": 192, "field": "value", "children": [
+    {"type": "function_call", "start": 173, "end": 192, "children": [
+     {"type": "$", "start": 173, "end": 174, "text": "$"},
+     {"type": "(", "start": 174, "end": 175, "text": "("},
+     {"type": "call", "start": 175, "end": 179, "field": "function", "text": "call"},
+     {"type": "arguments", "start": 180, "end": 191, "children": [
+      {"type": "text", "start": 180, "end": 191, "field": "argument", "text": "reverse,a,b"}
+     ]},
+     {"type": ")", "start": 191, "end": 192, "text": ")"}
+    ]}
+   ]}
+  ]},
+  {"type": "function_call", "start": 194, "end": 221, "children": [
+   {"type": "$", "start": 194, "end": 195, "text": "$"},
+   {"type": "(", "start": 195, "end": 196, "text": "("},
+   {"type": "info", "start": 196, "end": 200, "field": "function", "text": "info"},
+   {"type": "arguments", "start": 201, "end": 220, "children": [
+    {"type": "text", "start": 201, "end": 220, "field": "argument", "children": [
+     {"type": "variable_reference", "start": 210, "end": 220, "children": [
+      {"type": "$", "start": 210, "end": 211, "text": "$"},
+      {"type": "(", "start": 211, "end": 212, "text": "("},
+      {"type": "word", "start": 212, "end": 219, "text": "MODULES"},
+      {"type": ")", "start": 219, "end": 220, "text": ")"}
+     ]}
+    ]}
+   ]},
+   {"type": ")", "start": 220, "end": 221, "text": ")"}
+  ]},
+  {"type": "function_call", "start": 222, "end": 250, "children": [
+   {"type": "$", "start": 222, "end": 223, "text": "$"},
+   {"type": "(", "start": 223, "end": 224, "text": "("},
+   {"type": "warning", "start": 224, "end": 231, "field": "function", "text": "warning"},
+   {"type": "arguments", "start": 232, "end": 249, "children": [
+    {"type": "text", "start": 232, "end": 249, "field": "argument", "text": "this is a warning"}
+   ]},
+   {"type": ")", "start": 249, "end": 250, "text": ")"}
+  ]},
+  {"type": "conditional", "start": 251, "end": 292, "children": [
+   {"type": "ifeq_directive", "start": 251, "end": 267, "field": "condition", "children": [
+    {"type": "ifeq", "start": 251, "end": 255, "text": "ifeq"},
+    {"type": "(", "start": 256, "end": 257, "text": "("},
+    {"type": "variable_reference", "start": 257, "end": 263, "field": "arg0", "children": [
+     {"type": "$", "start": 257, "end": 258, "text": "$"},
+     {"type": "(", "start": 258, "end": 259, "text": "("},
+     {"type": "word", "start": 259, "end": 262, "text": "BAD"},
+     {"type": ")", "start": 262, "end": 263, "text": ")"}
+    ]},
+    {"type": ",", "start": 263, "end": 264, "text": ","},
+    {"type": "word", "start": 264, "end": 265, "field": "arg1", "text": "1"},
+    {"type": ")", "start": 265, "end": 266, "text": ")"}
+   ]},
+   {"type": "function_call", "start": 267, "end": 285, "field": "consequence", "children": [
+    {"type": "$", "start": 267, "end": 268, "text": "$"},
+    {"type": "(", "start": 268, "end": 269, "text": "("},
+    {"type": "error", "start": 269, "end": 274, "field": "function", "text": "error"},
+    {"type": "arguments", "start": 275, "end": 284, "children": [
+     {"type": "text", "start": 275, "end": 284, "field": "argument", "text": "stop here"}
+    ]},
+    {"type": ")", "start": 284, "end": 285, "text": ")"}
+   ]},
+   {"type": "endif", "start": 286, "end": 291, "text": "endif"}
+  ]}
+ ]}
+}

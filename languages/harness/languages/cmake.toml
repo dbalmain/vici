@@ -1,0 +1,20 @@
+# CMake. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "cmake"
+extensions = [".cmake"]
+
+# Live PyPI on 2026-11-30: distribution tree-sitter-cmake 0.7.2.post1 is the
+# latest release. Imported as tree_sitter_cmake, exporting language(): ABI 14
+# with 96 node kinds. Checked by installing it under tree-sitter 0.26.0. The
+# sdist ships src/scanner.c. CMakeLists.txt is matched by name, not extension,
+# so it is not listed here.
+grammar = "tree-sitter-cmake==0.7.2.post1"
+grammar_module = "tree_sitter_cmake"
+grammar_symbol = "language"
+
+# Linguist names the language CMake, alias `cmake`; highlight.js adds
+# `cmake.in`. No other manifest claims `cmake`.
+injection_aliases = ["cmake"]
+
+highlight_only = true
+highlight_only_reason = "CMake formatting is deferred until a style and a reference formatter (cmake-format or gersemi) are chosen; this manifest is the highlight corpus only"

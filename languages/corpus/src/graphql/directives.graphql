@@ -1,0 +1,42 @@
+"Marks an operation or selection for tracing."
+directive @trace(
+  # Sampling rate between 0 and 1.
+  rate: Float = 1.0
+  label: String
+) repeatable on QUERY | MUTATION | SUBSCRIPTION | FIELD | FRAGMENT_DEFINITION | FRAGMENT_SPREAD | INLINE_FRAGMENT | VARIABLE_DEFINITION
+
+input Filter {
+  # Matched against the title.
+  text: String
+  range: Range = {from: 0, to: 10}
+}
+
+input Range {
+  from: Int!
+  to: Int!
+}
+
+type Query {
+  # Paged search.
+  search(filter: Filter, first: Int = 20): [Node!]!
+}
+
+interface Node {
+  id: ID!
+}
+
+query Search($filter: Filter = {text: "x"}, $verbose: Boolean = false) @trace(rate: 0.5) {
+  # Top-level selection comment.
+  search(filter: $filter) @trace(label: "search") {
+    id
+    ... on Node @trace {
+      # Inside an inline fragment.
+      id
+    }
+    ...NodeFields @include(if: $verbose)
+  }
+}
+
+fragment NodeFields on Node @trace {
+  id # trailing comment on a field
+}

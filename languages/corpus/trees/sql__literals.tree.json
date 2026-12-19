@@ -1,0 +1,950 @@
+{
+ "language": "sql",
+ "source_file": "corpus/src/sql/literals.sql",
+ "source": "-- mixed keyword case on purpose: highlighting must not depend on case\nSelect\n  id,\n  'o''brien' As escaped_name,\n  `Order` As quoted_name,\n  \"Order\" As ansi_quoted,\n  price_cents::INT As price,\n  CAST(quantity AS int) As qty,\n  COALESCE(discount, 0) As discount,\n  $1 As customer_id,\n  NULL As missing,\n  TRUE As active,\n  false As archived,\n  1.5 As weight,\n  10 As units,\n  .5 As fraction,\n  1e2 As scientific\nFrom catalog\nWhere sku <> $2\n  And name LIKE 'a%'\n  Or note IS NOT NULL\n/* trailing note */;\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 506,
+  "children": [
+   {
+    "type": "comment",
+    "start": 0,
+    "end": 70,
+    "text": "-- mixed keyword case on purpose: highlighting must not depend on case"
+   },
+   {
+    "type": "statement",
+    "start": 71,
+    "end": 484,
+    "children": [
+     {
+      "type": "select",
+      "start": 71,
+      "end": 412,
+      "children": [
+       {
+        "type": "keyword_select",
+        "start": 71,
+        "end": 77,
+        "text": "Select"
+       },
+       {
+        "type": "select_expression",
+        "start": 80,
+        "end": 412,
+        "children": [
+         {
+          "type": "term",
+          "start": 80,
+          "end": 82,
+          "children": [
+           {
+            "type": "field",
+            "start": 80,
+            "end": 82,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 80,
+              "end": 82,
+              "field": "name",
+              "text": "id"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 82,
+          "end": 83,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 86,
+          "end": 112,
+          "children": [
+           {
+            "type": "literal",
+            "start": 86,
+            "end": 96,
+            "field": "value",
+            "text": "'o''brien'"
+           },
+           {
+            "type": "keyword_as",
+            "start": 97,
+            "end": 99,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 100,
+            "end": 112,
+            "field": "alias",
+            "text": "escaped_name"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 112,
+          "end": 113,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 116,
+          "end": 138,
+          "children": [
+           {
+            "type": "field",
+            "start": 116,
+            "end": 123,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 116,
+              "end": 123,
+              "field": "name",
+              "children": [
+               {
+                "type": "`",
+                "start": 116,
+                "end": 117,
+                "text": "`"
+               },
+               {
+                "type": "`",
+                "start": 122,
+                "end": 123,
+                "text": "`"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 124,
+            "end": 126,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 127,
+            "end": 138,
+            "field": "alias",
+            "text": "quoted_name"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 138,
+          "end": 139,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 142,
+          "end": 164,
+          "children": [
+           {
+            "type": "literal",
+            "start": 142,
+            "end": 149,
+            "field": "value",
+            "text": "\"Order\""
+           },
+           {
+            "type": "keyword_as",
+            "start": 150,
+            "end": 152,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 153,
+            "end": 164,
+            "field": "alias",
+            "text": "ansi_quoted"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 164,
+          "end": 165,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 168,
+          "end": 193,
+          "children": [
+           {
+            "type": "cast",
+            "start": 168,
+            "end": 184,
+            "field": "value",
+            "children": [
+             {
+              "type": "field",
+              "start": 168,
+              "end": 179,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 168,
+                "end": 179,
+                "field": "name",
+                "text": "price_cents"
+               }
+              ]
+             },
+             {
+              "type": "::",
+              "start": 179,
+              "end": 181,
+              "text": "::"
+             },
+             {
+              "type": "int",
+              "start": 181,
+              "end": 184,
+              "children": [
+               {
+                "type": "keyword_int",
+                "start": 181,
+                "end": 184,
+                "text": "INT"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 185,
+            "end": 187,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 188,
+            "end": 193,
+            "field": "alias",
+            "text": "price"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 193,
+          "end": 194,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 197,
+          "end": 225,
+          "children": [
+           {
+            "type": "cast",
+            "start": 197,
+            "end": 218,
+            "field": "value",
+            "children": [
+             {
+              "type": "keyword_cast",
+              "start": 197,
+              "end": 201,
+              "field": "name",
+              "text": "CAST"
+             },
+             {
+              "type": "(",
+              "start": 201,
+              "end": 202,
+              "text": "("
+             },
+             {
+              "type": "field",
+              "start": 202,
+              "end": 210,
+              "field": "parameter",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 202,
+                "end": 210,
+                "field": "name",
+                "text": "quantity"
+               }
+              ]
+             },
+             {
+              "type": "keyword_as",
+              "start": 211,
+              "end": 213,
+              "text": "AS"
+             },
+             {
+              "type": "int",
+              "start": 214,
+              "end": 217,
+              "children": [
+               {
+                "type": "keyword_int",
+                "start": 214,
+                "end": 217,
+                "text": "int"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 217,
+              "end": 218,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 219,
+            "end": 221,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 222,
+            "end": 225,
+            "field": "alias",
+            "text": "qty"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 225,
+          "end": 226,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 229,
+          "end": 262,
+          "children": [
+           {
+            "type": "invocation",
+            "start": 229,
+            "end": 250,
+            "field": "value",
+            "children": [
+             {
+              "type": "object_reference",
+              "start": 229,
+              "end": 237,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 229,
+                "end": 237,
+                "field": "name",
+                "text": "COALESCE"
+               }
+              ]
+             },
+             {
+              "type": "(",
+              "start": 237,
+              "end": 238,
+              "text": "("
+             },
+             {
+              "type": "term",
+              "start": 238,
+              "end": 246,
+              "field": "parameter",
+              "children": [
+               {
+                "type": "field",
+                "start": 238,
+                "end": 246,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 238,
+                  "end": 246,
+                  "field": "name",
+                  "text": "discount"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 246,
+              "end": 247,
+              "text": ","
+             },
+             {
+              "type": "term",
+              "start": 248,
+              "end": 249,
+              "field": "parameter",
+              "children": [
+               {
+                "type": "literal",
+                "start": 248,
+                "end": 249,
+                "field": "value",
+                "text": "0"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 249,
+              "end": 250,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 251,
+            "end": 253,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 254,
+            "end": 262,
+            "field": "alias",
+            "text": "discount"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 262,
+          "end": 263,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 266,
+          "end": 283,
+          "children": [
+           {
+            "type": "parameter",
+            "start": 266,
+            "end": 268,
+            "field": "value",
+            "text": "$1"
+           },
+           {
+            "type": "keyword_as",
+            "start": 269,
+            "end": 271,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 272,
+            "end": 283,
+            "field": "alias",
+            "text": "customer_id"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 283,
+          "end": 284,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 287,
+          "end": 302,
+          "children": [
+           {
+            "type": "literal",
+            "start": 287,
+            "end": 291,
+            "field": "value",
+            "children": [
+             {
+              "type": "keyword_null",
+              "start": 287,
+              "end": 291,
+              "text": "NULL"
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 292,
+            "end": 294,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 295,
+            "end": 302,
+            "field": "alias",
+            "text": "missing"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 302,
+          "end": 303,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 306,
+          "end": 320,
+          "children": [
+           {
+            "type": "literal",
+            "start": 306,
+            "end": 310,
+            "field": "value",
+            "children": [
+             {
+              "type": "keyword_true",
+              "start": 306,
+              "end": 310,
+              "text": "TRUE"
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 311,
+            "end": 313,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 314,
+            "end": 320,
+            "field": "alias",
+            "text": "active"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 320,
+          "end": 321,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 324,
+          "end": 341,
+          "children": [
+           {
+            "type": "literal",
+            "start": 324,
+            "end": 329,
+            "field": "value",
+            "children": [
+             {
+              "type": "keyword_false",
+              "start": 324,
+              "end": 329,
+              "text": "false"
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 330,
+            "end": 332,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 333,
+            "end": 341,
+            "field": "alias",
+            "text": "archived"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 341,
+          "end": 342,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 345,
+          "end": 358,
+          "children": [
+           {
+            "type": "literal",
+            "start": 345,
+            "end": 348,
+            "field": "value",
+            "text": "1.5"
+           },
+           {
+            "type": "keyword_as",
+            "start": 349,
+            "end": 351,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 352,
+            "end": 358,
+            "field": "alias",
+            "text": "weight"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 358,
+          "end": 359,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 362,
+          "end": 373,
+          "children": [
+           {
+            "type": "literal",
+            "start": 362,
+            "end": 364,
+            "field": "value",
+            "text": "10"
+           },
+           {
+            "type": "keyword_as",
+            "start": 365,
+            "end": 367,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 368,
+            "end": 373,
+            "field": "alias",
+            "text": "units"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 373,
+          "end": 374,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 377,
+          "end": 391,
+          "children": [
+           {
+            "type": "literal",
+            "start": 377,
+            "end": 379,
+            "field": "value",
+            "text": ".5"
+           },
+           {
+            "type": "keyword_as",
+            "start": 380,
+            "end": 382,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 383,
+            "end": 391,
+            "field": "alias",
+            "text": "fraction"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 391,
+          "end": 392,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 395,
+          "end": 412,
+          "children": [
+           {
+            "type": "literal",
+            "start": 395,
+            "end": 398,
+            "field": "value",
+            "text": "1e2"
+           },
+           {
+            "type": "keyword_as",
+            "start": 399,
+            "end": 401,
+            "text": "As"
+           },
+           {
+            "type": "identifier",
+            "start": 402,
+            "end": 412,
+            "field": "alias",
+            "text": "scientific"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "from",
+      "start": 413,
+      "end": 484,
+      "children": [
+       {
+        "type": "keyword_from",
+        "start": 413,
+        "end": 417,
+        "text": "From"
+       },
+       {
+        "type": "relation",
+        "start": 418,
+        "end": 425,
+        "children": [
+         {
+          "type": "object_reference",
+          "start": 418,
+          "end": 425,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 418,
+            "end": 425,
+            "field": "name",
+            "text": "catalog"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "where",
+        "start": 426,
+        "end": 484,
+        "children": [
+         {
+          "type": "keyword_where",
+          "start": 426,
+          "end": 431,
+          "text": "Where"
+         },
+         {
+          "type": "binary_expression",
+          "start": 432,
+          "end": 484,
+          "field": "predicate",
+          "children": [
+           {
+            "type": "binary_expression",
+            "start": 432,
+            "end": 462,
+            "field": "left",
+            "children": [
+             {
+              "type": "binary_expression",
+              "start": 432,
+              "end": 441,
+              "field": "left",
+              "children": [
+               {
+                "type": "field",
+                "start": 432,
+                "end": 435,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 432,
+                  "end": 435,
+                  "field": "name",
+                  "text": "sku"
+                 }
+                ]
+               },
+               {
+                "type": "<>",
+                "start": 436,
+                "end": 438,
+                "field": "operator",
+                "text": "<>"
+               },
+               {
+                "type": "parameter",
+                "start": 439,
+                "end": 441,
+                "field": "right",
+                "text": "$2"
+               }
+              ]
+             },
+             {
+              "type": "keyword_and",
+              "start": 444,
+              "end": 447,
+              "field": "operator",
+              "text": "And"
+             },
+             {
+              "type": "binary_expression",
+              "start": 448,
+              "end": 462,
+              "field": "right",
+              "children": [
+               {
+                "type": "field",
+                "start": 448,
+                "end": 452,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 448,
+                  "end": 452,
+                  "field": "name",
+                  "text": "name"
+                 }
+                ]
+               },
+               {
+                "type": "keyword_like",
+                "start": 453,
+                "end": 457,
+                "field": "operator",
+                "text": "LIKE"
+               },
+               {
+                "type": "literal",
+                "start": 458,
+                "end": 462,
+                "field": "right",
+                "text": "'a%'"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "keyword_or",
+            "start": 465,
+            "end": 467,
+            "field": "operator",
+            "text": "Or"
+           },
+           {
+            "type": "binary_expression",
+            "start": 468,
+            "end": 484,
+            "field": "right",
+            "children": [
+             {
+              "type": "field",
+              "start": 468,
+              "end": 472,
+              "field": "left",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 468,
+                "end": 472,
+                "field": "name",
+                "text": "note"
+               }
+              ]
+             },
+             {
+              "type": "is_not",
+              "start": 473,
+              "end": 479,
+              "field": "operator",
+              "children": [
+               {
+                "type": "keyword_is",
+                "start": 473,
+                "end": 475,
+                "text": "IS"
+               },
+               {
+                "type": "keyword_not",
+                "start": 476,
+                "end": 479,
+                "text": "NOT"
+               }
+              ]
+             },
+             {
+              "type": "literal",
+              "start": 480,
+              "end": 484,
+              "field": "right",
+              "children": [
+               {
+                "type": "keyword_null",
+                "start": 480,
+                "end": 484,
+                "text": "NULL"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "marginalia",
+    "start": 485,
+    "end": 504,
+    "text": "/* trailing note */"
+   },
+   {
+    "type": ";",
+    "start": 504,
+    "end": 505,
+    "text": ";"
+   }
+  ]
+ }
+}

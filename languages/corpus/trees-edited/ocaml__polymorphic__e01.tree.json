@@ -1,0 +1,444 @@
+{
+ "language": "ocaml",
+ "source_file": "corpus/src/ocaml/polymorphic.ml",
+ "source": "type 'a box = { contents : 'a }\n\nlet map_box f { contents } = { contents = f contents }\n\nlet colors = [ `Red; `Green; `Rgb (1, 2, 3) ]\n\nX | `Y ]\n\nlet id : 'a -> 'a = fut name = function\n  | `Red -> \"red\"\n  | `Green -> \"green\"\n  | `Rgb (r, g, b) -> string_of_int (r + g + b)\n  | #other -> \"other\"\nand other_names = [ \"x\" ]\n\ntype other = [ `Blue | `Black ]\n\nlet open_variant (x : [> `A | `B ]) = x\nlet closed_variant (x : [< `A | `B ]) = match x with `A -> 1 | `B -> 2\n\ntype 'a constrained = 'a constraint 'a = [< `X | `Y ]\n\nlet id : 'a -> 'a = fun x -> x\nlet pair : 'a * 'b -> 'b * 'a = fun (a, b) -> (b, a)\nlet coerce x = (x :> [ `A | `B ])\n",
+ "base_source": "type 'a box = { contents : 'a }\n\nlet map_box f { contents } = { contents = f contents }\n\nlet colors = [ `Red; `Green; `Rgb (1, 2, 3) ]\n\nlet name = function\n  | `Red -> \"red\"\n  | `Green -> \"green\"\n  | `Rgb (r, g, b) -> string_of_int (r + g + b)\n  | #other -> \"other\"\nand other_names = [ \"x\" ]\n\ntype other = [ `Blue | `Black ]\n\nlet open_variant (x : [> `A | `B ]) = x\nlet closed_variant (x : [< `A | `B ]) = match x with `A -> 1 | `B -> 2\n\ntype 'a constrained = 'a constraint 'a = [< `X | `Y ]\n\nlet id : 'a -> 'a = fun x -> x\nlet pair : 'a * 'b -> 'b * 'a = fun (a, b) -> (b, a)\nlet coerce x = (x :> [ `A | `B ])\n",
+ "edit": {"kind": "replace", "label": "splice 483..515", "start": 136, "old_end": 138, "new_end": 168, "removed": "le", "inserted": "X | `Y ]\n\nlet id : 'a -> 'a = fu"},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-ocaml==0.26.0",
+ "seed": 0,
+ "root":
+ {"type": "compilation_unit", "start": 0, "end": 641, "children": [
+  {"type": "type_definition", "start": 0, "end": 31, "children": [
+   {"type": "type", "start": 0, "end": 4, "text": "type"},
+   {"type": "type_binding", "start": 5, "end": 31, "children": [
+    {"type": "type_variable", "start": 5, "end": 7, "text": "'a"},
+    {"type": "type_constructor", "start": 8, "end": 11, "field": "name", "text": "box"},
+    {"type": "=", "start": 12, "end": 13, "text": "="},
+    {"type": "record_declaration", "start": 14, "end": 31, "field": "body", "children": [
+     {"type": "{", "start": 14, "end": 15, "text": "{"},
+     {"type": "field_declaration", "start": 16, "end": 29, "children": [
+      {"type": "field_name", "start": 16, "end": 24, "text": "contents"},
+      {"type": ":", "start": 25, "end": 26, "text": ":"},
+      {"type": "type_variable", "start": 27, "end": 29, "field": "type", "text": "'a"}
+     ]},
+     {"type": "}", "start": 30, "end": 31, "text": "}"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 33, "end": 87, "children": [
+   {"type": "let", "start": 33, "end": 36, "text": "let"},
+   {"type": "let_binding", "start": 37, "end": 87, "children": [
+    {"type": "value_name", "start": 37, "end": 44, "field": "pattern", "text": "map_box"},
+    {"type": "parameter", "start": 45, "end": 46, "children": [
+     {"type": "value_pattern", "start": 45, "end": 46, "field": "pattern", "text": "f"}
+    ]},
+    {"type": "parameter", "start": 47, "end": 59, "children": [
+     {"type": "record_pattern", "start": 47, "end": 59, "field": "pattern", "children": [
+      {"type": "{", "start": 47, "end": 48, "text": "{"},
+      {"type": "field_pattern", "start": 49, "end": 57, "children": [
+       {"type": "field_path", "start": 49, "end": 57, "children": [
+        {"type": "field_name", "start": 49, "end": 57, "text": "contents"}
+       ]}
+      ]},
+      {"type": "}", "start": 58, "end": 59, "text": "}"}
+     ]}
+    ]},
+    {"type": "=", "start": 60, "end": 61, "text": "="},
+    {"type": "record_expression", "start": 62, "end": 87, "field": "body", "children": [
+     {"type": "{", "start": 62, "end": 63, "text": "{"},
+     {"type": "field_expression", "start": 64, "end": 85, "children": [
+      {"type": "field_path", "start": 64, "end": 72, "children": [
+       {"type": "field_name", "start": 64, "end": 72, "text": "contents"}
+      ]},
+      {"type": "=", "start": 73, "end": 74, "text": "="},
+      {"type": "application_expression", "start": 75, "end": 85, "field": "body", "children": [
+       {"type": "value_path", "start": 75, "end": 76, "field": "function", "children": [
+        {"type": "value_name", "start": 75, "end": 76, "text": "f"}
+       ]},
+       {"type": "value_path", "start": 77, "end": 85, "field": "argument", "children": [
+        {"type": "value_name", "start": 77, "end": 85, "text": "contents"}
+       ]}
+      ]}
+     ]},
+     {"type": "}", "start": 86, "end": 87, "text": "}"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 89, "end": 137, "children": [
+   {"type": "let", "start": 89, "end": 92, "text": "let"},
+   {"type": "let_binding", "start": 93, "end": 137, "children": [
+    {"type": "value_name", "start": 93, "end": 99, "field": "pattern", "text": "colors"},
+    {"type": "=", "start": 100, "end": 101, "text": "="},
+    {"type": "application_expression", "start": 102, "end": 137, "field": "body", "children": [
+     {"type": "list_expression", "start": 102, "end": 134, "field": "function", "children": [
+      {"type": "[", "start": 102, "end": 103, "text": "["},
+      {"type": "tag", "start": 104, "end": 108, "text": "`Red"},
+      {"type": ";", "start": 108, "end": 109, "text": ";"},
+      {"type": "tag", "start": 110, "end": 116, "text": "`Green"},
+      {"type": ";", "start": 116, "end": 117, "text": ";"},
+      {"type": "application_expression", "start": 118, "end": 132, "children": [
+       {"type": "tag", "start": 118, "end": 122, "field": "function", "text": "`Rgb"},
+       {"type": "parenthesized_expression", "start": 123, "end": 132, "field": "argument", "children": [
+        {"type": "(", "start": 123, "end": 124, "text": "("},
+        {"type": "tuple_expression", "start": 124, "end": 131, "field": "expression", "children": [
+         {"type": "number", "start": 124, "end": 125, "text": "1"},
+         {"type": ",", "start": 125, "end": 126, "text": ","},
+         {"type": "number", "start": 127, "end": 128, "text": "2"},
+         {"type": ",", "start": 128, "end": 129, "text": ","},
+         {"type": "number", "start": 130, "end": 131, "text": "3"}
+        ]},
+        {"type": ")", "start": 131, "end": 132, "text": ")"}
+       ]}
+      ]},
+      {"type": "]", "start": 133, "end": 134, "text": "]"}
+     ]},
+     {"type": "constructor_path", "start": 136, "end": 137, "field": "argument", "children": [
+      {"type": "constructor_name", "start": 136, "end": 137, "text": "X"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "ERROR", "start": 138, "end": 144, "children": [
+   {"type": "|", "start": 138, "end": 139, "text": "|"},
+   {"type": "]", "start": 143, "end": 144, "text": "]"}
+  ]},
+  {"type": "value_definition", "start": 146, "end": 321, "children": [
+   {"type": "let", "start": 146, "end": 149, "text": "let"},
+   {"type": "let_binding", "start": 150, "end": 295, "children": [
+    {"type": "value_name", "start": 150, "end": 152, "field": "pattern", "text": "id"},
+    {"type": ":", "start": 153, "end": 154, "text": ":"},
+    {"type": "function_type", "start": 155, "end": 163, "field": "type", "children": [
+     {"type": "type_variable", "start": 155, "end": 157, "field": "domain", "text": "'a"},
+     {"type": "->", "start": 158, "end": 160, "text": "->"},
+     {"type": "type_variable", "start": 161, "end": 163, "field": "codomain", "text": "'a"}
+    ]},
+    {"type": "=", "start": 164, "end": 165, "text": "="},
+    {"type": "infix_expression", "start": 166, "end": 295, "field": "body", "children": [
+     {"type": "application_expression", "start": 166, "end": 174, "field": "left", "children": [
+      {"type": "value_path", "start": 166, "end": 169, "field": "function", "children": [
+       {"type": "value_name", "start": 166, "end": 169, "text": "fut"}
+      ]},
+      {"type": "value_path", "start": 170, "end": 174, "field": "argument", "children": [
+       {"type": "value_name", "start": 170, "end": 174, "text": "name"}
+      ]}
+     ]},
+     {"type": "rel_operator", "start": 175, "end": 176, "field": "operator", "text": "="},
+     {"type": "function_expression", "start": 177, "end": 295, "field": "right", "children": [
+      {"type": "function", "start": 177, "end": 185, "text": "function"},
+      {"type": "|", "start": 188, "end": 189, "text": "|"},
+      {"type": "match_case", "start": 190, "end": 203, "children": [
+       {"type": "tag", "start": 190, "end": 194, "field": "pattern", "text": "`Red"},
+       {"type": "->", "start": 195, "end": 197, "text": "->"},
+       {"type": "string", "start": 198, "end": 203, "field": "body", "children": [
+        {"type": "\"", "start": 198, "end": 199, "text": "\""},
+        {"type": "string_content", "start": 199, "end": 202, "text": "red"},
+        {"type": "\"", "start": 202, "end": 203, "text": "\""}
+       ]}
+      ]},
+      {"type": "|", "start": 206, "end": 207, "text": "|"},
+      {"type": "match_case", "start": 208, "end": 225, "children": [
+       {"type": "tag", "start": 208, "end": 214, "field": "pattern", "text": "`Green"},
+       {"type": "->", "start": 215, "end": 217, "text": "->"},
+       {"type": "string", "start": 218, "end": 225, "field": "body", "children": [
+        {"type": "\"", "start": 218, "end": 219, "text": "\""},
+        {"type": "string_content", "start": 219, "end": 224, "text": "green"},
+        {"type": "\"", "start": 224, "end": 225, "text": "\""}
+       ]}
+      ]},
+      {"type": "|", "start": 228, "end": 229, "text": "|"},
+      {"type": "match_case", "start": 230, "end": 273, "children": [
+       {"type": "tag_pattern", "start": 230, "end": 244, "field": "pattern", "children": [
+        {"type": "tag", "start": 230, "end": 234, "text": "`Rgb"},
+        {"type": "parenthesized_pattern", "start": 235, "end": 244, "field": "pattern", "children": [
+         {"type": "(", "start": 235, "end": 236, "text": "("},
+         {"type": "tuple_pattern", "start": 236, "end": 243, "children": [
+          {"type": "value_pattern", "start": 236, "end": 237, "text": "r"},
+          {"type": ",", "start": 237, "end": 238, "text": ","},
+          {"type": "value_pattern", "start": 239, "end": 240, "text": "g"},
+          {"type": ",", "start": 240, "end": 241, "text": ","},
+          {"type": "value_pattern", "start": 242, "end": 243, "text": "b"}
+         ]},
+         {"type": ")", "start": 243, "end": 244, "text": ")"}
+        ]}
+       ]},
+       {"type": "->", "start": 245, "end": 247, "text": "->"},
+       {"type": "application_expression", "start": 248, "end": 273, "field": "body", "children": [
+        {"type": "value_path", "start": 248, "end": 261, "field": "function", "children": [
+         {"type": "value_name", "start": 248, "end": 261, "text": "string_of_int"}
+        ]},
+        {"type": "parenthesized_expression", "start": 262, "end": 273, "field": "argument", "children": [
+         {"type": "(", "start": 262, "end": 263, "text": "("},
+         {"type": "infix_expression", "start": 263, "end": 272, "field": "expression", "children": [
+          {"type": "infix_expression", "start": 263, "end": 268, "field": "left", "children": [
+           {"type": "value_path", "start": 263, "end": 264, "field": "left", "children": [
+            {"type": "value_name", "start": 263, "end": 264, "text": "r"}
+           ]},
+           {"type": "add_operator", "start": 265, "end": 266, "field": "operator", "text": "+"},
+           {"type": "value_path", "start": 267, "end": 268, "field": "right", "children": [
+            {"type": "value_name", "start": 267, "end": 268, "text": "g"}
+           ]}
+          ]},
+          {"type": "add_operator", "start": 269, "end": 270, "field": "operator", "text": "+"},
+          {"type": "value_path", "start": 271, "end": 272, "field": "right", "children": [
+           {"type": "value_name", "start": 271, "end": 272, "text": "b"}
+          ]}
+         ]},
+         {"type": ")", "start": 272, "end": 273, "text": ")"}
+        ]}
+       ]}
+      ]},
+      {"type": "|", "start": 276, "end": 277, "text": "|"},
+      {"type": "match_case", "start": 278, "end": 295, "children": [
+       {"type": "polymorphic_variant_pattern", "start": 278, "end": 284, "field": "pattern", "children": [
+        {"type": "#", "start": 278, "end": 279, "text": "#"},
+        {"type": "type_constructor_path", "start": 279, "end": 284, "children": [
+         {"type": "type_constructor", "start": 279, "end": 284, "text": "other"}
+        ]}
+       ]},
+       {"type": "->", "start": 285, "end": 287, "text": "->"},
+       {"type": "string", "start": 288, "end": 295, "field": "body", "children": [
+        {"type": "\"", "start": 288, "end": 289, "text": "\""},
+        {"type": "string_content", "start": 289, "end": 294, "text": "other"},
+        {"type": "\"", "start": 294, "end": 295, "text": "\""}
+       ]}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "and", "start": 296, "end": 299, "text": "and"},
+   {"type": "let_binding", "start": 300, "end": 321, "children": [
+    {"type": "value_name", "start": 300, "end": 311, "field": "pattern", "text": "other_names"},
+    {"type": "=", "start": 312, "end": 313, "text": "="},
+    {"type": "list_expression", "start": 314, "end": 321, "field": "body", "children": [
+     {"type": "[", "start": 314, "end": 315, "text": "["},
+     {"type": "string", "start": 316, "end": 319, "children": [
+      {"type": "\"", "start": 316, "end": 317, "text": "\""},
+      {"type": "string_content", "start": 317, "end": 318, "text": "x"},
+      {"type": "\"", "start": 318, "end": 319, "text": "\""}
+     ]},
+     {"type": "]", "start": 320, "end": 321, "text": "]"}
+    ]}
+   ]}
+  ]},
+  {"type": "type_definition", "start": 323, "end": 354, "children": [
+   {"type": "type", "start": 323, "end": 327, "text": "type"},
+   {"type": "type_binding", "start": 328, "end": 354, "children": [
+    {"type": "type_constructor", "start": 328, "end": 333, "field": "name", "text": "other"},
+    {"type": "=", "start": 334, "end": 335, "text": "="},
+    {"type": "polymorphic_variant_type", "start": 336, "end": 354, "field": "body", "children": [
+     {"type": "[", "start": 336, "end": 337, "text": "["},
+     {"type": "tag_specification", "start": 338, "end": 343, "children": [
+      {"type": "tag", "start": 338, "end": 343, "text": "`Blue"}
+     ]},
+     {"type": "|", "start": 344, "end": 345, "text": "|"},
+     {"type": "tag_specification", "start": 346, "end": 352, "children": [
+      {"type": "tag", "start": 346, "end": 352, "text": "`Black"}
+     ]},
+     {"type": "]", "start": 353, "end": 354, "text": "]"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 356, "end": 395, "children": [
+   {"type": "let", "start": 356, "end": 359, "text": "let"},
+   {"type": "let_binding", "start": 360, "end": 395, "children": [
+    {"type": "value_name", "start": 360, "end": 372, "field": "pattern", "text": "open_variant"},
+    {"type": "parameter", "start": 373, "end": 391, "children": [
+     {"type": "typed_pattern", "start": 373, "end": 391, "field": "pattern", "children": [
+      {"type": "(", "start": 373, "end": 374, "text": "("},
+      {"type": "value_pattern", "start": 374, "end": 375, "field": "pattern", "text": "x"},
+      {"type": ":", "start": 376, "end": 377, "text": ":"},
+      {"type": "polymorphic_variant_type", "start": 378, "end": 390, "field": "type", "children": [
+       {"type": "[>", "start": 378, "end": 380, "text": "[>"},
+       {"type": "tag_specification", "start": 381, "end": 383, "children": [
+        {"type": "tag", "start": 381, "end": 383, "text": "`A"}
+       ]},
+       {"type": "|", "start": 384, "end": 385, "text": "|"},
+       {"type": "tag_specification", "start": 386, "end": 388, "children": [
+        {"type": "tag", "start": 386, "end": 388, "text": "`B"}
+       ]},
+       {"type": "]", "start": 389, "end": 390, "text": "]"}
+      ]},
+      {"type": ")", "start": 390, "end": 391, "text": ")"}
+     ]}
+    ]},
+    {"type": "=", "start": 392, "end": 393, "text": "="},
+    {"type": "value_path", "start": 394, "end": 395, "field": "body", "children": [
+     {"type": "value_name", "start": 394, "end": 395, "text": "x"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 396, "end": 466, "children": [
+   {"type": "let", "start": 396, "end": 399, "text": "let"},
+   {"type": "let_binding", "start": 400, "end": 466, "children": [
+    {"type": "value_name", "start": 400, "end": 414, "field": "pattern", "text": "closed_variant"},
+    {"type": "parameter", "start": 415, "end": 433, "children": [
+     {"type": "typed_pattern", "start": 415, "end": 433, "field": "pattern", "children": [
+      {"type": "(", "start": 415, "end": 416, "text": "("},
+      {"type": "value_pattern", "start": 416, "end": 417, "field": "pattern", "text": "x"},
+      {"type": ":", "start": 418, "end": 419, "text": ":"},
+      {"type": "polymorphic_variant_type", "start": 420, "end": 432, "field": "type", "children": [
+       {"type": "[<", "start": 420, "end": 422, "text": "[<"},
+       {"type": "tag_specification", "start": 423, "end": 425, "children": [
+        {"type": "tag", "start": 423, "end": 425, "text": "`A"}
+       ]},
+       {"type": "|", "start": 426, "end": 427, "text": "|"},
+       {"type": "tag_specification", "start": 428, "end": 430, "children": [
+        {"type": "tag", "start": 428, "end": 430, "text": "`B"}
+       ]},
+       {"type": "]", "start": 431, "end": 432, "text": "]"}
+      ]},
+      {"type": ")", "start": 432, "end": 433, "text": ")"}
+     ]}
+    ]},
+    {"type": "=", "start": 434, "end": 435, "text": "="},
+    {"type": "match_expression", "start": 436, "end": 466, "field": "body", "children": [
+     {"type": "match", "start": 436, "end": 441, "text": "match"},
+     {"type": "value_path", "start": 442, "end": 443, "field": "expression", "children": [
+      {"type": "value_name", "start": 442, "end": 443, "text": "x"}
+     ]},
+     {"type": "with", "start": 444, "end": 448, "text": "with"},
+     {"type": "match_case", "start": 449, "end": 456, "children": [
+      {"type": "tag", "start": 449, "end": 451, "field": "pattern", "text": "`A"},
+      {"type": "->", "start": 452, "end": 454, "text": "->"},
+      {"type": "number", "start": 455, "end": 456, "field": "body", "text": "1"}
+     ]},
+     {"type": "|", "start": 457, "end": 458, "text": "|"},
+     {"type": "match_case", "start": 459, "end": 466, "children": [
+      {"type": "tag", "start": 459, "end": 461, "field": "pattern", "text": "`B"},
+      {"type": "->", "start": 462, "end": 464, "text": "->"},
+      {"type": "number", "start": 465, "end": 466, "field": "body", "text": "2"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "type_definition", "start": 468, "end": 521, "children": [
+   {"type": "type", "start": 468, "end": 472, "text": "type"},
+   {"type": "type_binding", "start": 473, "end": 521, "children": [
+    {"type": "type_variable", "start": 473, "end": 475, "text": "'a"},
+    {"type": "type_constructor", "start": 476, "end": 487, "field": "name", "text": "constrained"},
+    {"type": "=", "start": 488, "end": 489, "text": "="},
+    {"type": "type_variable", "start": 490, "end": 492, "field": "body", "text": "'a"},
+    {"type": "type_constraint", "start": 493, "end": 521, "children": [
+     {"type": "constraint", "start": 493, "end": 503, "text": "constraint"},
+     {"type": "type_variable", "start": 504, "end": 506, "field": "type", "text": "'a"},
+     {"type": "=", "start": 507, "end": 508, "text": "="},
+     {"type": "polymorphic_variant_type", "start": 509, "end": 521, "field": "constraint", "children": [
+      {"type": "[<", "start": 509, "end": 511, "text": "[<"},
+      {"type": "tag_specification", "start": 512, "end": 514, "children": [
+       {"type": "tag", "start": 512, "end": 514, "text": "`X"}
+      ]},
+      {"type": "|", "start": 515, "end": 516, "text": "|"},
+      {"type": "tag_specification", "start": 517, "end": 519, "children": [
+       {"type": "tag", "start": 517, "end": 519, "text": "`Y"}
+      ]},
+      {"type": "]", "start": 520, "end": 521, "text": "]"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 523, "end": 553, "children": [
+   {"type": "let", "start": 523, "end": 526, "text": "let"},
+   {"type": "let_binding", "start": 527, "end": 553, "children": [
+    {"type": "value_name", "start": 527, "end": 529, "field": "pattern", "text": "id"},
+    {"type": ":", "start": 530, "end": 531, "text": ":"},
+    {"type": "function_type", "start": 532, "end": 540, "field": "type", "children": [
+     {"type": "type_variable", "start": 532, "end": 534, "field": "domain", "text": "'a"},
+     {"type": "->", "start": 535, "end": 537, "text": "->"},
+     {"type": "type_variable", "start": 538, "end": 540, "field": "codomain", "text": "'a"}
+    ]},
+    {"type": "=", "start": 541, "end": 542, "text": "="},
+    {"type": "fun_expression", "start": 543, "end": 553, "field": "body", "children": [
+     {"type": "fun", "start": 543, "end": 546, "text": "fun"},
+     {"type": "parameter", "start": 547, "end": 548, "children": [
+      {"type": "value_pattern", "start": 547, "end": 548, "field": "pattern", "text": "x"}
+     ]},
+     {"type": "->", "start": 549, "end": 551, "text": "->"},
+     {"type": "value_path", "start": 552, "end": 553, "field": "body", "children": [
+      {"type": "value_name", "start": 552, "end": 553, "text": "x"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 554, "end": 606, "children": [
+   {"type": "let", "start": 554, "end": 557, "text": "let"},
+   {"type": "let_binding", "start": 558, "end": 606, "children": [
+    {"type": "value_name", "start": 558, "end": 562, "field": "pattern", "text": "pair"},
+    {"type": ":", "start": 563, "end": 564, "text": ":"},
+    {"type": "function_type", "start": 565, "end": 583, "field": "type", "children": [
+     {"type": "tuple_type", "start": 565, "end": 572, "field": "domain", "children": [
+      {"type": "type_variable", "start": 565, "end": 567, "text": "'a"},
+      {"type": "*", "start": 568, "end": 569, "text": "*"},
+      {"type": "type_variable", "start": 570, "end": 572, "text": "'b"}
+     ]},
+     {"type": "->", "start": 573, "end": 575, "text": "->"},
+     {"type": "tuple_type", "start": 576, "end": 583, "field": "codomain", "children": [
+      {"type": "type_variable", "start": 576, "end": 578, "text": "'b"},
+      {"type": "*", "start": 579, "end": 580, "text": "*"},
+      {"type": "type_variable", "start": 581, "end": 583, "text": "'a"}
+     ]}
+    ]},
+    {"type": "=", "start": 584, "end": 585, "text": "="},
+    {"type": "fun_expression", "start": 586, "end": 606, "field": "body", "children": [
+     {"type": "fun", "start": 586, "end": 589, "text": "fun"},
+     {"type": "parameter", "start": 590, "end": 596, "children": [
+      {"type": "parenthesized_pattern", "start": 590, "end": 596, "field": "pattern", "children": [
+       {"type": "(", "start": 590, "end": 591, "text": "("},
+       {"type": "tuple_pattern", "start": 591, "end": 595, "children": [
+        {"type": "value_pattern", "start": 591, "end": 592, "text": "a"},
+        {"type": ",", "start": 592, "end": 593, "text": ","},
+        {"type": "value_pattern", "start": 594, "end": 595, "text": "b"}
+       ]},
+       {"type": ")", "start": 595, "end": 596, "text": ")"}
+      ]}
+     ]},
+     {"type": "->", "start": 597, "end": 599, "text": "->"},
+     {"type": "parenthesized_expression", "start": 600, "end": 606, "field": "body", "children": [
+      {"type": "(", "start": 600, "end": 601, "text": "("},
+      {"type": "tuple_expression", "start": 601, "end": 605, "field": "expression", "children": [
+       {"type": "value_path", "start": 601, "end": 602, "children": [
+        {"type": "value_name", "start": 601, "end": 602, "text": "b"}
+       ]},
+       {"type": ",", "start": 602, "end": 603, "text": ","},
+       {"type": "value_path", "start": 604, "end": 605, "children": [
+        {"type": "value_name", "start": 604, "end": 605, "text": "a"}
+       ]}
+      ]},
+      {"type": ")", "start": 605, "end": 606, "text": ")"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 607, "end": 640, "children": [
+   {"type": "let", "start": 607, "end": 610, "text": "let"},
+   {"type": "let_binding", "start": 611, "end": 640, "children": [
+    {"type": "value_name", "start": 611, "end": 617, "field": "pattern", "text": "coerce"},
+    {"type": "parameter", "start": 618, "end": 619, "children": [
+     {"type": "value_pattern", "start": 618, "end": 619, "field": "pattern", "text": "x"}
+    ]},
+    {"type": "=", "start": 620, "end": 621, "text": "="},
+    {"type": "typed_expression", "start": 622, "end": 640, "field": "body", "children": [
+     {"type": "(", "start": 622, "end": 623, "text": "("},
+     {"type": "value_path", "start": 623, "end": 624, "field": "expression", "children": [
+      {"type": "value_name", "start": 623, "end": 624, "text": "x"}
+     ]},
+     {"type": ":>", "start": 625, "end": 627, "text": ":>"},
+     {"type": "polymorphic_variant_type", "start": 628, "end": 639, "field": "coercion", "children": [
+      {"type": "[", "start": 628, "end": 629, "text": "["},
+      {"type": "tag_specification", "start": 630, "end": 632, "children": [
+       {"type": "tag", "start": 630, "end": 632, "text": "`A"}
+      ]},
+      {"type": "|", "start": 633, "end": 634, "text": "|"},
+      {"type": "tag_specification", "start": 635, "end": 637, "children": [
+       {"type": "tag", "start": 635, "end": 637, "text": "`B"}
+      ]},
+      {"type": "]", "start": 638, "end": 639, "text": "]"}
+     ]},
+     {"type": ")", "start": 639, "end": 640, "text": ")"}
+    ]}
+   ]}
+  ]}
+ ]}
+}

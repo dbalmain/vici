@@ -1,0 +1,109 @@
+# The widget service schema.
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+"""
+A thing that has an identity.
+Block descriptions span lines.
+"""
+interface Node {
+  id: ID!
+}
+
+interface Entity implements Node {
+  id: ID!
+  createdAt: DateTime!
+}
+
+"A user of the service."
+type User implements Node & Entity @key(fields: "id") {
+  id: ID!
+  createdAt: DateTime!
+  "The display name, formatted on request."
+  name(format: NameFormat = FULL): String
+  email: String @deprecated(reason: "use contacts")
+  posts(first: Int = 10, after: String, filter: PostFilter = { tags: [], draft: false }): PostConnection!
+  roles: [Role!]!
+}
+
+type Post implements Node {
+  id: ID!
+  title: String!
+  body: String
+  score: Float
+  author: User!
+}
+
+type PostConnection {
+  edges: [PostEdge!]!
+  pageInfo: PageInfo!
+}
+
+type PostEdge { cursor: String! node: Post! }
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+enum NameFormat {
+  FULL
+  SHORT
+  "Initials only."
+  INITIALS @deprecated
+}
+
+enum Role { ADMIN EDITOR VIEWER }
+
+input PostFilter {
+  tags: [String!] = []
+  draft: Boolean = false
+  minScore: Float = 0.5
+}
+
+input PostInput {
+  title: String!
+  body: String
+  tags: [String!]
+}
+
+union SearchResult = User | Post
+union Media =
+  | Image
+  | Video
+
+scalar DateTime @specifiedBy(url: "https://scalars.graphql.org/andimarek/date-time")
+
+directive @key(fields: String!) repeatable on OBJECT | INTERFACE
+directive @auth(requires: Role = ADMIN) on FIELD_DEFINITION | OBJECT
+
+type Query {
+  me: User
+  node(id: ID!): Node
+  search(text: String!, limit: Int = 20): [SearchResult!]! @auth(requires: VIEWER)
+}
+
+type Mutation {
+  createPost(input: PostInput!): Post @auth
+  deletePost(id: ID!): Boolean
+}
+
+type Subscription {
+  postAdded(authorId: ID): Post
+}
+
+extend type User {
+  avatarUrl(size: Int = 64): String
+}
+
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3") {
+  query: Query
+}
+extend enum Role { GUEST }
+extend input PostFilter { authorId: ID }
+extend union SearchResult = Image
+extend interface Node @key(fields: "id")
+extend scalar DateTime @auth

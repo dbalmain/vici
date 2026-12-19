@@ -1,0 +1,1381 @@
+{
+ "language": "bash",
+ "source_file": "corpus/src/bash/loops.sh",
+ "source": "while IFS= read -r line; do\n    [[ -z $line || $line == \\#* ]] && continue\n    key=${line%%=*}\n    value=${line#*=}\n    echo \"$key -> $value\"\ndone < config.env\n\nfor dir in /usr/{bin,local/bin}; do\n    for exe in \"$dir\"/*; do\n        [[ -x $exe ]] || continue\n        echo \"${exe##*/}\"\n    done | head -3\ndone\n\nn=0\nwhile true; do\n    (( n++ >= 3 )) && break\ndone\n\nfor i in $(seq 1 3); do echo $i; done\nfor word in alpha beta; do echo \"$word\"; done; echo end\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 457,
+  "children": [
+   {
+    "type": "redirected_statement",
+    "start": 0,
+    "end": 159,
+    "children": [
+     {
+      "type": "while_statement",
+      "start": 0,
+      "end": 146,
+      "field": "body",
+      "children": [
+       {
+        "type": "while",
+        "start": 0,
+        "end": 5,
+        "text": "while"
+       },
+       {
+        "type": "command",
+        "start": 6,
+        "end": 23,
+        "field": "condition",
+        "children": [
+         {
+          "type": "variable_assignment",
+          "start": 6,
+          "end": 10,
+          "children": [
+           {
+            "type": "variable_name",
+            "start": 6,
+            "end": 9,
+            "field": "name",
+            "text": "IFS"
+           },
+           {
+            "type": "=",
+            "start": 9,
+            "end": 10,
+            "text": "="
+           }
+          ]
+         },
+         {
+          "type": "command_name",
+          "start": 11,
+          "end": 15,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 11,
+            "end": 15,
+            "text": "read"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 16,
+          "end": 18,
+          "field": "argument",
+          "text": "-r"
+         },
+         {
+          "type": "word",
+          "start": 19,
+          "end": 23,
+          "field": "argument",
+          "text": "line"
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 23,
+        "end": 24,
+        "field": "condition",
+        "text": ";"
+       },
+       {
+        "type": "do_group",
+        "start": 25,
+        "end": 146,
+        "field": "body",
+        "children": [
+         {
+          "type": "do",
+          "start": 25,
+          "end": 27,
+          "text": "do"
+         },
+         {
+          "type": "list",
+          "start": 32,
+          "end": 74,
+          "children": [
+           {
+            "type": "test_command",
+            "start": 32,
+            "end": 62,
+            "children": [
+             {
+              "type": "[[",
+              "start": 32,
+              "end": 34,
+              "text": "[["
+             },
+             {
+              "type": "binary_expression",
+              "start": 35,
+              "end": 59,
+              "children": [
+               {
+                "type": "unary_expression",
+                "start": 35,
+                "end": 43,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "test_operator",
+                  "start": 35,
+                  "end": 37,
+                  "field": "operator",
+                  "text": "-z"
+                 },
+                 {
+                  "type": "simple_expansion",
+                  "start": 38,
+                  "end": 43,
+                  "children": [
+                   {
+                    "type": "$",
+                    "start": 38,
+                    "end": 39,
+                    "text": "$"
+                   },
+                   {
+                    "type": "variable_name",
+                    "start": 39,
+                    "end": 43,
+                    "text": "line"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "||",
+                "start": 44,
+                "end": 46,
+                "field": "operator",
+                "text": "||"
+               },
+               {
+                "type": "binary_expression",
+                "start": 47,
+                "end": 59,
+                "field": "right",
+                "children": [
+                 {
+                  "type": "simple_expansion",
+                  "start": 47,
+                  "end": 52,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "$",
+                    "start": 47,
+                    "end": 48,
+                    "text": "$"
+                   },
+                   {
+                    "type": "variable_name",
+                    "start": 48,
+                    "end": 52,
+                    "text": "line"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "==",
+                  "start": 53,
+                  "end": 55,
+                  "field": "operator",
+                  "text": "=="
+                 },
+                 {
+                  "type": "word",
+                  "start": 56,
+                  "end": 59,
+                  "field": "right",
+                  "text": "\\#*"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "]]",
+              "start": 60,
+              "end": 62,
+              "text": "]]"
+             }
+            ]
+           },
+           {
+            "type": "&&",
+            "start": 63,
+            "end": 65,
+            "text": "&&"
+           },
+           {
+            "type": "command",
+            "start": 66,
+            "end": 74,
+            "children": [
+             {
+              "type": "command_name",
+              "start": 66,
+              "end": 74,
+              "field": "name",
+              "children": [
+               {
+                "type": "word",
+                "start": 66,
+                "end": 74,
+                "text": "continue"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "variable_assignment",
+          "start": 79,
+          "end": 94,
+          "children": [
+           {
+            "type": "variable_name",
+            "start": 79,
+            "end": 82,
+            "field": "name",
+            "text": "key"
+           },
+           {
+            "type": "=",
+            "start": 82,
+            "end": 83,
+            "text": "="
+           },
+           {
+            "type": "expansion",
+            "start": 83,
+            "end": 94,
+            "field": "value",
+            "children": [
+             {
+              "type": "${",
+              "start": 83,
+              "end": 85,
+              "text": "${"
+             },
+             {
+              "type": "variable_name",
+              "start": 85,
+              "end": 89,
+              "text": "line"
+             },
+             {
+              "type": "%%",
+              "start": 89,
+              "end": 91,
+              "field": "operator",
+              "text": "%%"
+             },
+             {
+              "type": "regex",
+              "start": 91,
+              "end": 93,
+              "text": "=*"
+             },
+             {
+              "type": "}",
+              "start": 93,
+              "end": 94,
+              "text": "}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "variable_assignment",
+          "start": 99,
+          "end": 115,
+          "children": [
+           {
+            "type": "variable_name",
+            "start": 99,
+            "end": 104,
+            "field": "name",
+            "text": "value"
+           },
+           {
+            "type": "=",
+            "start": 104,
+            "end": 105,
+            "text": "="
+           },
+           {
+            "type": "expansion",
+            "start": 105,
+            "end": 115,
+            "field": "value",
+            "children": [
+             {
+              "type": "${",
+              "start": 105,
+              "end": 107,
+              "text": "${"
+             },
+             {
+              "type": "variable_name",
+              "start": 107,
+              "end": 111,
+              "text": "line"
+             },
+             {
+              "type": "#",
+              "start": 111,
+              "end": 112,
+              "field": "operator",
+              "text": "#"
+             },
+             {
+              "type": "regex",
+              "start": 112,
+              "end": 114,
+              "text": "*="
+             },
+             {
+              "type": "}",
+              "start": 114,
+              "end": 115,
+              "text": "}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "command",
+          "start": 120,
+          "end": 141,
+          "children": [
+           {
+            "type": "command_name",
+            "start": 120,
+            "end": 124,
+            "field": "name",
+            "children": [
+             {
+              "type": "word",
+              "start": 120,
+              "end": 124,
+              "text": "echo"
+             }
+            ]
+           },
+           {
+            "type": "string",
+            "start": 125,
+            "end": 141,
+            "field": "argument",
+            "children": [
+             {
+              "type": "\"",
+              "start": 125,
+              "end": 126,
+              "text": "\""
+             },
+             {
+              "type": "simple_expansion",
+              "start": 126,
+              "end": 130,
+              "children": [
+               {
+                "type": "$",
+                "start": 126,
+                "end": 127,
+                "text": "$"
+               },
+               {
+                "type": "variable_name",
+                "start": 127,
+                "end": 130,
+                "text": "key"
+               }
+              ]
+             },
+             {
+              "type": "string_content",
+              "start": 130,
+              "end": 134,
+              "text": " -> "
+             },
+             {
+              "type": "simple_expansion",
+              "start": 134,
+              "end": 140,
+              "children": [
+               {
+                "type": "$",
+                "start": 134,
+                "end": 135,
+                "text": "$"
+               },
+               {
+                "type": "variable_name",
+                "start": 135,
+                "end": 140,
+                "text": "value"
+               }
+              ]
+             },
+             {
+              "type": "\"",
+              "start": 140,
+              "end": 141,
+              "text": "\""
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "done",
+          "start": 142,
+          "end": 146,
+          "text": "done"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "file_redirect",
+      "start": 147,
+      "end": 159,
+      "field": "redirect",
+      "children": [
+       {
+        "type": "<",
+        "start": 147,
+        "end": 148,
+        "text": "<"
+       },
+       {
+        "type": "word",
+        "start": 149,
+        "end": 159,
+        "field": "destination",
+        "text": "config.env"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "for_statement",
+    "start": 161,
+    "end": 308,
+    "children": [
+     {
+      "type": "for",
+      "start": 161,
+      "end": 164,
+      "text": "for"
+     },
+     {
+      "type": "variable_name",
+      "start": 165,
+      "end": 168,
+      "field": "variable",
+      "text": "dir"
+     },
+     {
+      "type": "in",
+      "start": 169,
+      "end": 171,
+      "text": "in"
+     },
+     {
+      "type": "concatenation",
+      "start": 172,
+      "end": 192,
+      "field": "value",
+      "children": [
+       {
+        "type": "word",
+        "start": 172,
+        "end": 177,
+        "text": "/usr/"
+       },
+       {
+        "type": "word",
+        "start": 177,
+        "end": 178,
+        "text": "{"
+       },
+       {
+        "type": "word",
+        "start": 178,
+        "end": 191,
+        "text": "bin,local/bin"
+       },
+       {
+        "type": "word",
+        "start": 191,
+        "end": 192,
+        "text": "}"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 192,
+      "end": 193,
+      "text": ";"
+     },
+     {
+      "type": "do_group",
+      "start": 194,
+      "end": 308,
+      "field": "body",
+      "children": [
+       {
+        "type": "do",
+        "start": 194,
+        "end": 196,
+        "text": "do"
+       },
+       {
+        "type": "pipeline",
+        "start": 201,
+        "end": 303,
+        "children": [
+         {
+          "type": "for_statement",
+          "start": 201,
+          "end": 293,
+          "children": [
+           {
+            "type": "for",
+            "start": 201,
+            "end": 204,
+            "text": "for"
+           },
+           {
+            "type": "variable_name",
+            "start": 205,
+            "end": 208,
+            "field": "variable",
+            "text": "exe"
+           },
+           {
+            "type": "in",
+            "start": 209,
+            "end": 211,
+            "text": "in"
+           },
+           {
+            "type": "concatenation",
+            "start": 212,
+            "end": 220,
+            "field": "value",
+            "children": [
+             {
+              "type": "string",
+              "start": 212,
+              "end": 218,
+              "children": [
+               {
+                "type": "\"",
+                "start": 212,
+                "end": 213,
+                "text": "\""
+               },
+               {
+                "type": "simple_expansion",
+                "start": 213,
+                "end": 217,
+                "children": [
+                 {
+                  "type": "$",
+                  "start": 213,
+                  "end": 214,
+                  "text": "$"
+                 },
+                 {
+                  "type": "variable_name",
+                  "start": 214,
+                  "end": 217,
+                  "text": "dir"
+                 }
+                ]
+               },
+               {
+                "type": "\"",
+                "start": 217,
+                "end": 218,
+                "text": "\""
+               }
+              ]
+             },
+             {
+              "type": "word",
+              "start": 218,
+              "end": 220,
+              "text": "/*"
+             }
+            ]
+           },
+           {
+            "type": ";",
+            "start": 220,
+            "end": 221,
+            "text": ";"
+           },
+           {
+            "type": "do_group",
+            "start": 222,
+            "end": 293,
+            "field": "body",
+            "children": [
+             {
+              "type": "do",
+              "start": 222,
+              "end": 224,
+              "text": "do"
+             },
+             {
+              "type": "list",
+              "start": 233,
+              "end": 258,
+              "children": [
+               {
+                "type": "test_command",
+                "start": 233,
+                "end": 246,
+                "children": [
+                 {
+                  "type": "[[",
+                  "start": 233,
+                  "end": 235,
+                  "text": "[["
+                 },
+                 {
+                  "type": "unary_expression",
+                  "start": 236,
+                  "end": 243,
+                  "children": [
+                   {
+                    "type": "test_operator",
+                    "start": 236,
+                    "end": 238,
+                    "field": "operator",
+                    "text": "-x"
+                   },
+                   {
+                    "type": "simple_expansion",
+                    "start": 239,
+                    "end": 243,
+                    "children": [
+                     {
+                      "type": "$",
+                      "start": 239,
+                      "end": 240,
+                      "text": "$"
+                     },
+                     {
+                      "type": "variable_name",
+                      "start": 240,
+                      "end": 243,
+                      "text": "exe"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "]]",
+                  "start": 244,
+                  "end": 246,
+                  "text": "]]"
+                 }
+                ]
+               },
+               {
+                "type": "||",
+                "start": 247,
+                "end": 249,
+                "text": "||"
+               },
+               {
+                "type": "command",
+                "start": 250,
+                "end": 258,
+                "children": [
+                 {
+                  "type": "command_name",
+                  "start": 250,
+                  "end": 258,
+                  "field": "name",
+                  "children": [
+                   {
+                    "type": "word",
+                    "start": 250,
+                    "end": 258,
+                    "text": "continue"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "command",
+              "start": 267,
+              "end": 284,
+              "children": [
+               {
+                "type": "command_name",
+                "start": 267,
+                "end": 271,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "word",
+                  "start": 267,
+                  "end": 271,
+                  "text": "echo"
+                 }
+                ]
+               },
+               {
+                "type": "string",
+                "start": 272,
+                "end": 284,
+                "field": "argument",
+                "children": [
+                 {
+                  "type": "\"",
+                  "start": 272,
+                  "end": 273,
+                  "text": "\""
+                 },
+                 {
+                  "type": "expansion",
+                  "start": 273,
+                  "end": 283,
+                  "children": [
+                   {
+                    "type": "${",
+                    "start": 273,
+                    "end": 275,
+                    "text": "${"
+                   },
+                   {
+                    "type": "variable_name",
+                    "start": 275,
+                    "end": 278,
+                    "text": "exe"
+                   },
+                   {
+                    "type": "##",
+                    "start": 278,
+                    "end": 280,
+                    "field": "operator",
+                    "text": "##"
+                   },
+                   {
+                    "type": "regex",
+                    "start": 280,
+                    "end": 282,
+                    "text": "*/"
+                   },
+                   {
+                    "type": "}",
+                    "start": 282,
+                    "end": 283,
+                    "text": "}"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "\"",
+                  "start": 283,
+                  "end": 284,
+                  "text": "\""
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "done",
+              "start": 289,
+              "end": 293,
+              "text": "done"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "|",
+          "start": 294,
+          "end": 295,
+          "text": "|"
+         },
+         {
+          "type": "command",
+          "start": 296,
+          "end": 303,
+          "children": [
+           {
+            "type": "command_name",
+            "start": 296,
+            "end": 300,
+            "field": "name",
+            "children": [
+             {
+              "type": "word",
+              "start": 296,
+              "end": 300,
+              "text": "head"
+             }
+            ]
+           },
+           {
+            "type": "number",
+            "start": 301,
+            "end": 303,
+            "field": "argument",
+            "text": "-3"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "done",
+        "start": 304,
+        "end": 308,
+        "text": "done"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 310,
+    "end": 313,
+    "children": [
+     {
+      "type": "variable_name",
+      "start": 310,
+      "end": 311,
+      "field": "name",
+      "text": "n"
+     },
+     {
+      "type": "=",
+      "start": 311,
+      "end": 312,
+      "text": "="
+     },
+     {
+      "type": "number",
+      "start": 312,
+      "end": 313,
+      "field": "value",
+      "text": "0"
+     }
+    ]
+   },
+   {
+    "type": "while_statement",
+    "start": 314,
+    "end": 361,
+    "children": [
+     {
+      "type": "while",
+      "start": 314,
+      "end": 319,
+      "text": "while"
+     },
+     {
+      "type": "command",
+      "start": 320,
+      "end": 324,
+      "field": "condition",
+      "children": [
+       {
+        "type": "command_name",
+        "start": 320,
+        "end": 324,
+        "field": "name",
+        "children": [
+         {
+          "type": "word",
+          "start": 320,
+          "end": 324,
+          "text": "true"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 324,
+      "end": 325,
+      "field": "condition",
+      "text": ";"
+     },
+     {
+      "type": "do_group",
+      "start": 326,
+      "end": 361,
+      "field": "body",
+      "children": [
+       {
+        "type": "do",
+        "start": 326,
+        "end": 328,
+        "text": "do"
+       },
+       {
+        "type": "list",
+        "start": 333,
+        "end": 356,
+        "children": [
+         {
+          "type": "compound_statement",
+          "start": 333,
+          "end": 347,
+          "children": [
+           {
+            "type": "((",
+            "start": 333,
+            "end": 335,
+            "text": "(("
+           },
+           {
+            "type": "binary_expression",
+            "start": 336,
+            "end": 344,
+            "children": [
+             {
+              "type": "postfix_expression",
+              "start": 336,
+              "end": 339,
+              "field": "left",
+              "children": [
+               {
+                "type": "variable_name",
+                "start": 336,
+                "end": 337,
+                "text": "n"
+               },
+               {
+                "type": "++",
+                "start": 337,
+                "end": 339,
+                "field": "operator",
+                "text": "++"
+               }
+              ]
+             },
+             {
+              "type": ">=",
+              "start": 340,
+              "end": 342,
+              "field": "operator",
+              "text": ">="
+             },
+             {
+              "type": "number",
+              "start": 343,
+              "end": 344,
+              "field": "right",
+              "text": "3"
+             }
+            ]
+           },
+           {
+            "type": "))",
+            "start": 345,
+            "end": 347,
+            "text": "))"
+           }
+          ]
+         },
+         {
+          "type": "&&",
+          "start": 348,
+          "end": 350,
+          "text": "&&"
+         },
+         {
+          "type": "command",
+          "start": 351,
+          "end": 356,
+          "children": [
+           {
+            "type": "command_name",
+            "start": 351,
+            "end": 356,
+            "field": "name",
+            "children": [
+             {
+              "type": "word",
+              "start": 351,
+              "end": 356,
+              "text": "break"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "done",
+        "start": 357,
+        "end": 361,
+        "text": "done"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "for_statement",
+    "start": 363,
+    "end": 400,
+    "children": [
+     {
+      "type": "for",
+      "start": 363,
+      "end": 366,
+      "text": "for"
+     },
+     {
+      "type": "variable_name",
+      "start": 367,
+      "end": 368,
+      "field": "variable",
+      "text": "i"
+     },
+     {
+      "type": "in",
+      "start": 369,
+      "end": 371,
+      "text": "in"
+     },
+     {
+      "type": "command_substitution",
+      "start": 372,
+      "end": 382,
+      "field": "value",
+      "children": [
+       {
+        "type": "$(",
+        "start": 372,
+        "end": 374,
+        "text": "$("
+       },
+       {
+        "type": "command",
+        "start": 374,
+        "end": 381,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 374,
+          "end": 377,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 374,
+            "end": 377,
+            "text": "seq"
+           }
+          ]
+         },
+         {
+          "type": "number",
+          "start": 378,
+          "end": 379,
+          "field": "argument",
+          "text": "1"
+         },
+         {
+          "type": "number",
+          "start": 380,
+          "end": 381,
+          "field": "argument",
+          "text": "3"
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 381,
+        "end": 382,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 382,
+      "end": 383,
+      "text": ";"
+     },
+     {
+      "type": "do_group",
+      "start": 384,
+      "end": 400,
+      "field": "body",
+      "children": [
+       {
+        "type": "do",
+        "start": 384,
+        "end": 386,
+        "text": "do"
+       },
+       {
+        "type": "command",
+        "start": 387,
+        "end": 394,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 387,
+          "end": 391,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 387,
+            "end": 391,
+            "text": "echo"
+           }
+          ]
+         },
+         {
+          "type": "simple_expansion",
+          "start": 392,
+          "end": 394,
+          "field": "argument",
+          "children": [
+           {
+            "type": "$",
+            "start": 392,
+            "end": 393,
+            "text": "$"
+           },
+           {
+            "type": "variable_name",
+            "start": 393,
+            "end": 394,
+            "text": "i"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 394,
+        "end": 395,
+        "text": ";"
+       },
+       {
+        "type": "done",
+        "start": 396,
+        "end": 400,
+        "text": "done"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "for_statement",
+    "start": 401,
+    "end": 446,
+    "children": [
+     {
+      "type": "for",
+      "start": 401,
+      "end": 404,
+      "text": "for"
+     },
+     {
+      "type": "variable_name",
+      "start": 405,
+      "end": 409,
+      "field": "variable",
+      "text": "word"
+     },
+     {
+      "type": "in",
+      "start": 410,
+      "end": 412,
+      "text": "in"
+     },
+     {
+      "type": "word",
+      "start": 413,
+      "end": 418,
+      "field": "value",
+      "text": "alpha"
+     },
+     {
+      "type": "word",
+      "start": 419,
+      "end": 423,
+      "field": "value",
+      "text": "beta"
+     },
+     {
+      "type": ";",
+      "start": 423,
+      "end": 424,
+      "text": ";"
+     },
+     {
+      "type": "do_group",
+      "start": 425,
+      "end": 446,
+      "field": "body",
+      "children": [
+       {
+        "type": "do",
+        "start": 425,
+        "end": 427,
+        "text": "do"
+       },
+       {
+        "type": "command",
+        "start": 428,
+        "end": 440,
+        "children": [
+         {
+          "type": "command_name",
+          "start": 428,
+          "end": 432,
+          "field": "name",
+          "children": [
+           {
+            "type": "word",
+            "start": 428,
+            "end": 432,
+            "text": "echo"
+           }
+          ]
+         },
+         {
+          "type": "string",
+          "start": 433,
+          "end": 440,
+          "field": "argument",
+          "children": [
+           {
+            "type": "\"",
+            "start": 433,
+            "end": 434,
+            "text": "\""
+           },
+           {
+            "type": "simple_expansion",
+            "start": 434,
+            "end": 439,
+            "children": [
+             {
+              "type": "$",
+              "start": 434,
+              "end": 435,
+              "text": "$"
+             },
+             {
+              "type": "variable_name",
+              "start": 435,
+              "end": 439,
+              "text": "word"
+             }
+            ]
+           },
+           {
+            "type": "\"",
+            "start": 439,
+            "end": 440,
+            "text": "\""
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 440,
+        "end": 441,
+        "text": ";"
+       },
+       {
+        "type": "done",
+        "start": 442,
+        "end": 446,
+        "text": "done"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 446,
+    "end": 447,
+    "text": ";"
+   },
+   {
+    "type": "command",
+    "start": 448,
+    "end": 456,
+    "children": [
+     {
+      "type": "command_name",
+      "start": 448,
+      "end": 452,
+      "field": "name",
+      "children": [
+       {
+        "type": "word",
+        "start": 448,
+        "end": 452,
+        "text": "echo"
+       }
+      ]
+     },
+     {
+      "type": "word",
+      "start": 453,
+      "end": 456,
+      "field": "argument",
+      "text": "end"
+     }
+    ]
+   }
+  ]
+ }
+}

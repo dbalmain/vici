@@ -1,0 +1,3142 @@
+{
+ "language": "lua",
+ "source_file": "corpus/src/lua/game.lua",
+ "source": "-- A LÖVE game loop.\nlocal player = { x = 400, y = 300, speed = 220, radius = 12 }\nlocal enemies = {}\n\nfunction love.load()\n  love.window.setTitle(\"Dodge\")\n  math.randomseed(os.time())\nend\n\nlocal function spawn()\n  enemies[#enemies + 1] = {\n    x = math.random(0, love.graphics.getWidth()),\n    y = -20,\n    vy = math.random(80, 160),\n  }\nend\n\nfunction love.update(dt)\n  if love.keyboard.isDown(\"left\") then player.x = player.x - player.speed * dt end\n  if love.keyboard.isDown(\"right\") then player.x = player.x + player.speed * dt end\n  if math.random() < dt * 2 then spawn() end\n  for i = #enemies, 1, -1 do\n    local e = enemies[i]\n    e.y = e.y + e.vy * dt\n    if e.y > love.graphics.getHeight() + 20 then table.remove(enemies, i) end\n  end\nend\n\nfunction love.draw()\n  love.graphics.circle(\"fill\", player.x, player.y, player.radius)\n  for _, e in ipairs(enemies) do\n    love.graphics.rectangle(\"line\", e.x - 8, e.y - 8, 16, 16)\n  end\nend\n",
+ "root": {
+  "type": "chunk",
+  "start": 0,
+  "end": 943,
+  "children": [
+   {
+    "type": "comment",
+    "start": 0,
+    "end": 21,
+    "children": [
+     {
+      "type": "--",
+      "start": 0,
+      "end": 2,
+      "field": "start",
+      "text": "--"
+     },
+     {
+      "type": "comment_content",
+      "start": 2,
+      "end": 21,
+      "field": "content",
+      "text": " A LÖVE game loop."
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 22,
+    "end": 83,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 22,
+      "end": 27,
+      "text": "local"
+     },
+     {
+      "type": "assignment_statement",
+      "start": 28,
+      "end": 83,
+      "children": [
+       {
+        "type": "variable_list",
+        "start": 28,
+        "end": 34,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 28,
+          "end": 34,
+          "field": "name",
+          "text": "player"
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 35,
+        "end": 36,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "expression_list",
+        "start": 37,
+        "end": 83,
+        "children": [
+         {
+          "type": "table_constructor",
+          "start": 37,
+          "end": 83,
+          "field": "value",
+          "children": [
+           {
+            "type": "{",
+            "start": 37,
+            "end": 38,
+            "text": "{"
+           },
+           {
+            "type": "field",
+            "start": 39,
+            "end": 46,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 39,
+              "end": 40,
+              "field": "name",
+              "text": "x"
+             },
+             {
+              "type": "=",
+              "start": 41,
+              "end": 42,
+              "text": "="
+             },
+             {
+              "type": "number",
+              "start": 43,
+              "end": 46,
+              "field": "value",
+              "text": "400"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 46,
+            "end": 47,
+            "text": ","
+           },
+           {
+            "type": "field",
+            "start": 48,
+            "end": 55,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 48,
+              "end": 49,
+              "field": "name",
+              "text": "y"
+             },
+             {
+              "type": "=",
+              "start": 50,
+              "end": 51,
+              "text": "="
+             },
+             {
+              "type": "number",
+              "start": 52,
+              "end": 55,
+              "field": "value",
+              "text": "300"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 55,
+            "end": 56,
+            "text": ","
+           },
+           {
+            "type": "field",
+            "start": 57,
+            "end": 68,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 57,
+              "end": 62,
+              "field": "name",
+              "text": "speed"
+             },
+             {
+              "type": "=",
+              "start": 63,
+              "end": 64,
+              "text": "="
+             },
+             {
+              "type": "number",
+              "start": 65,
+              "end": 68,
+              "field": "value",
+              "text": "220"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 68,
+            "end": 69,
+            "text": ","
+           },
+           {
+            "type": "field",
+            "start": 70,
+            "end": 81,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 70,
+              "end": 76,
+              "field": "name",
+              "text": "radius"
+             },
+             {
+              "type": "=",
+              "start": 77,
+              "end": 78,
+              "text": "="
+             },
+             {
+              "type": "number",
+              "start": 79,
+              "end": 81,
+              "field": "value",
+              "text": "12"
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 82,
+            "end": 83,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 84,
+    "end": 102,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 84,
+      "end": 89,
+      "text": "local"
+     },
+     {
+      "type": "assignment_statement",
+      "start": 90,
+      "end": 102,
+      "children": [
+       {
+        "type": "variable_list",
+        "start": 90,
+        "end": 97,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 90,
+          "end": 97,
+          "field": "name",
+          "text": "enemies"
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 98,
+        "end": 99,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "expression_list",
+        "start": 100,
+        "end": 102,
+        "children": [
+         {
+          "type": "table_constructor",
+          "start": 100,
+          "end": 102,
+          "field": "value",
+          "children": [
+           {
+            "type": "{",
+            "start": 100,
+            "end": 101,
+            "text": "{"
+           },
+           {
+            "type": "}",
+            "start": 101,
+            "end": 102,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 104,
+    "end": 189,
+    "children": [
+     {
+      "type": "function",
+      "start": 104,
+      "end": 112,
+      "text": "function"
+     },
+     {
+      "type": "dot_index_expression",
+      "start": 113,
+      "end": 122,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 113,
+        "end": 117,
+        "field": "table",
+        "text": "love"
+       },
+       {
+        "type": ".",
+        "start": 117,
+        "end": 118,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 118,
+        "end": 122,
+        "field": "field",
+        "text": "load"
+       }
+      ]
+     },
+     {
+      "type": "parameters",
+      "start": 122,
+      "end": 124,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 122,
+        "end": 123,
+        "text": "("
+       },
+       {
+        "type": ")",
+        "start": 123,
+        "end": 124,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 127,
+      "end": 185,
+      "field": "body",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 127,
+        "end": 156,
+        "children": [
+         {
+          "type": "dot_index_expression",
+          "start": 127,
+          "end": 147,
+          "field": "name",
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 127,
+            "end": 138,
+            "field": "table",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 127,
+              "end": 131,
+              "field": "table",
+              "text": "love"
+             },
+             {
+              "type": ".",
+              "start": 131,
+              "end": 132,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 132,
+              "end": 138,
+              "field": "field",
+              "text": "window"
+             }
+            ]
+           },
+           {
+            "type": ".",
+            "start": 138,
+            "end": 139,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 139,
+            "end": 147,
+            "field": "field",
+            "text": "setTitle"
+           }
+          ]
+         },
+         {
+          "type": "arguments",
+          "start": 147,
+          "end": 156,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "(",
+            "start": 147,
+            "end": 148,
+            "text": "("
+           },
+           {
+            "type": "string",
+            "start": 148,
+            "end": 155,
+            "children": [
+             {
+              "type": "\"",
+              "start": 148,
+              "end": 149,
+              "field": "start",
+              "text": "\""
+             },
+             {
+              "type": "string_content",
+              "start": 149,
+              "end": 154,
+              "field": "content",
+              "text": "Dodge"
+             },
+             {
+              "type": "\"",
+              "start": 154,
+              "end": 155,
+              "field": "end",
+              "text": "\""
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 155,
+            "end": 156,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "function_call",
+        "start": 159,
+        "end": 185,
+        "children": [
+         {
+          "type": "dot_index_expression",
+          "start": 159,
+          "end": 174,
+          "field": "name",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 159,
+            "end": 163,
+            "field": "table",
+            "text": "math"
+           },
+           {
+            "type": ".",
+            "start": 163,
+            "end": 164,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 164,
+            "end": 174,
+            "field": "field",
+            "text": "randomseed"
+           }
+          ]
+         },
+         {
+          "type": "arguments",
+          "start": 174,
+          "end": 185,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "(",
+            "start": 174,
+            "end": 175,
+            "text": "("
+           },
+           {
+            "type": "function_call",
+            "start": 175,
+            "end": 184,
+            "children": [
+             {
+              "type": "dot_index_expression",
+              "start": 175,
+              "end": 182,
+              "field": "name",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 175,
+                "end": 177,
+                "field": "table",
+                "text": "os"
+               },
+               {
+                "type": ".",
+                "start": 177,
+                "end": 178,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 178,
+                "end": 182,
+                "field": "field",
+                "text": "time"
+               }
+              ]
+             },
+             {
+              "type": "arguments",
+              "start": 182,
+              "end": 184,
+              "field": "arguments",
+              "children": [
+               {
+                "type": "(",
+                "start": 182,
+                "end": 183,
+                "text": "("
+               },
+               {
+                "type": ")",
+                "start": 183,
+                "end": 184,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 184,
+            "end": 185,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 186,
+      "end": 189,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 191,
+    "end": 343,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 191,
+      "end": 196,
+      "text": "local"
+     },
+     {
+      "type": "function",
+      "start": 197,
+      "end": 205,
+      "text": "function"
+     },
+     {
+      "type": "identifier",
+      "start": 206,
+      "end": 211,
+      "field": "name",
+      "text": "spawn"
+     },
+     {
+      "type": "parameters",
+      "start": 211,
+      "end": 213,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 211,
+        "end": 212,
+        "text": "("
+       },
+       {
+        "type": ")",
+        "start": 212,
+        "end": 213,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 216,
+      "end": 339,
+      "field": "body",
+      "children": [
+       {
+        "type": "assignment_statement",
+        "start": 216,
+        "end": 339,
+        "children": [
+         {
+          "type": "variable_list",
+          "start": 216,
+          "end": 237,
+          "children": [
+           {
+            "type": "bracket_index_expression",
+            "start": 216,
+            "end": 237,
+            "field": "name",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 216,
+              "end": 223,
+              "field": "table",
+              "text": "enemies"
+             },
+             {
+              "type": "[",
+              "start": 223,
+              "end": 224,
+              "text": "["
+             },
+             {
+              "type": "binary_expression",
+              "start": 224,
+              "end": 236,
+              "field": "field",
+              "children": [
+               {
+                "type": "unary_expression",
+                "start": 224,
+                "end": 232,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "#",
+                  "start": 224,
+                  "end": 225,
+                  "field": "operator",
+                  "text": "#"
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 225,
+                  "end": 232,
+                  "field": "operand",
+                  "text": "enemies"
+                 }
+                ]
+               },
+               {
+                "type": "+",
+                "start": 233,
+                "end": 234,
+                "field": "operator",
+                "text": "+"
+               },
+               {
+                "type": "number",
+                "start": 235,
+                "end": 236,
+                "field": "right",
+                "text": "1"
+               }
+              ]
+             },
+             {
+              "type": "]",
+              "start": 236,
+              "end": 237,
+              "text": "]"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 238,
+          "end": 239,
+          "field": "operator",
+          "text": "="
+         },
+         {
+          "type": "expression_list",
+          "start": 240,
+          "end": 339,
+          "children": [
+           {
+            "type": "table_constructor",
+            "start": 240,
+            "end": 339,
+            "field": "value",
+            "children": [
+             {
+              "type": "{",
+              "start": 240,
+              "end": 241,
+              "text": "{"
+             },
+             {
+              "type": "field",
+              "start": 246,
+              "end": 290,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 246,
+                "end": 247,
+                "field": "name",
+                "text": "x"
+               },
+               {
+                "type": "=",
+                "start": 248,
+                "end": 249,
+                "text": "="
+               },
+               {
+                "type": "function_call",
+                "start": 250,
+                "end": 290,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "dot_index_expression",
+                  "start": 250,
+                  "end": 261,
+                  "field": "name",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 250,
+                    "end": 254,
+                    "field": "table",
+                    "text": "math"
+                   },
+                   {
+                    "type": ".",
+                    "start": 254,
+                    "end": 255,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 255,
+                    "end": 261,
+                    "field": "field",
+                    "text": "random"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 261,
+                  "end": 290,
+                  "field": "arguments",
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 261,
+                    "end": 262,
+                    "text": "("
+                   },
+                   {
+                    "type": "number",
+                    "start": 262,
+                    "end": 263,
+                    "text": "0"
+                   },
+                   {
+                    "type": ",",
+                    "start": 263,
+                    "end": 264,
+                    "text": ","
+                   },
+                   {
+                    "type": "function_call",
+                    "start": 265,
+                    "end": 289,
+                    "children": [
+                     {
+                      "type": "dot_index_expression",
+                      "start": 265,
+                      "end": 287,
+                      "field": "name",
+                      "children": [
+                       {
+                        "type": "dot_index_expression",
+                        "start": 265,
+                        "end": 278,
+                        "field": "table",
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 265,
+                          "end": 269,
+                          "field": "table",
+                          "text": "love"
+                         },
+                         {
+                          "type": ".",
+                          "start": 269,
+                          "end": 270,
+                          "text": "."
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 270,
+                          "end": 278,
+                          "field": "field",
+                          "text": "graphics"
+                         }
+                        ]
+                       },
+                       {
+                        "type": ".",
+                        "start": 278,
+                        "end": 279,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 279,
+                        "end": 287,
+                        "field": "field",
+                        "text": "getWidth"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "arguments",
+                      "start": 287,
+                      "end": 289,
+                      "field": "arguments",
+                      "children": [
+                       {
+                        "type": "(",
+                        "start": 287,
+                        "end": 288,
+                        "text": "("
+                       },
+                       {
+                        "type": ")",
+                        "start": 288,
+                        "end": 289,
+                        "text": ")"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ")",
+                    "start": 289,
+                    "end": 290,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 290,
+              "end": 291,
+              "text": ","
+             },
+             {
+              "type": "field",
+              "start": 296,
+              "end": 303,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 296,
+                "end": 297,
+                "field": "name",
+                "text": "y"
+               },
+               {
+                "type": "=",
+                "start": 298,
+                "end": 299,
+                "text": "="
+               },
+               {
+                "type": "unary_expression",
+                "start": 300,
+                "end": 303,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "-",
+                  "start": 300,
+                  "end": 301,
+                  "field": "operator",
+                  "text": "-"
+                 },
+                 {
+                  "type": "number",
+                  "start": 301,
+                  "end": 303,
+                  "field": "operand",
+                  "text": "20"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 303,
+              "end": 304,
+              "text": ","
+             },
+             {
+              "type": "field",
+              "start": 309,
+              "end": 334,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 309,
+                "end": 311,
+                "field": "name",
+                "text": "vy"
+               },
+               {
+                "type": "=",
+                "start": 312,
+                "end": 313,
+                "text": "="
+               },
+               {
+                "type": "function_call",
+                "start": 314,
+                "end": 334,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "dot_index_expression",
+                  "start": 314,
+                  "end": 325,
+                  "field": "name",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 314,
+                    "end": 318,
+                    "field": "table",
+                    "text": "math"
+                   },
+                   {
+                    "type": ".",
+                    "start": 318,
+                    "end": 319,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 319,
+                    "end": 325,
+                    "field": "field",
+                    "text": "random"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 325,
+                  "end": 334,
+                  "field": "arguments",
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 325,
+                    "end": 326,
+                    "text": "("
+                   },
+                   {
+                    "type": "number",
+                    "start": 326,
+                    "end": 328,
+                    "text": "80"
+                   },
+                   {
+                    "type": ",",
+                    "start": 328,
+                    "end": 329,
+                    "text": ","
+                   },
+                   {
+                    "type": "number",
+                    "start": 330,
+                    "end": 333,
+                    "text": "160"
+                   },
+                   {
+                    "type": ")",
+                    "start": 333,
+                    "end": 334,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 334,
+              "end": 335,
+              "text": ","
+             },
+             {
+              "type": "}",
+              "start": 338,
+              "end": 339,
+              "text": "}"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 340,
+      "end": 343,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 345,
+    "end": 749,
+    "children": [
+     {
+      "type": "function",
+      "start": 345,
+      "end": 353,
+      "text": "function"
+     },
+     {
+      "type": "dot_index_expression",
+      "start": 354,
+      "end": 365,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 354,
+        "end": 358,
+        "field": "table",
+        "text": "love"
+       },
+       {
+        "type": ".",
+        "start": 358,
+        "end": 359,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 359,
+        "end": 365,
+        "field": "field",
+        "text": "update"
+       }
+      ]
+     },
+     {
+      "type": "parameters",
+      "start": 365,
+      "end": 369,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 365,
+        "end": 366,
+        "text": "("
+       },
+       {
+        "type": "identifier",
+        "start": 366,
+        "end": 368,
+        "field": "name",
+        "text": "dt"
+       },
+       {
+        "type": ")",
+        "start": 368,
+        "end": 369,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 372,
+      "end": 745,
+      "field": "body",
+      "children": [
+       {
+        "type": "if_statement",
+        "start": 372,
+        "end": 452,
+        "children": [
+         {
+          "type": "if",
+          "start": 372,
+          "end": 374,
+          "text": "if"
+         },
+         {
+          "type": "function_call",
+          "start": 375,
+          "end": 403,
+          "field": "condition",
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 375,
+            "end": 395,
+            "field": "name",
+            "children": [
+             {
+              "type": "dot_index_expression",
+              "start": 375,
+              "end": 388,
+              "field": "table",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 375,
+                "end": 379,
+                "field": "table",
+                "text": "love"
+               },
+               {
+                "type": ".",
+                "start": 379,
+                "end": 380,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 380,
+                "end": 388,
+                "field": "field",
+                "text": "keyboard"
+               }
+              ]
+             },
+             {
+              "type": ".",
+              "start": 388,
+              "end": 389,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 389,
+              "end": 395,
+              "field": "field",
+              "text": "isDown"
+             }
+            ]
+           },
+           {
+            "type": "arguments",
+            "start": 395,
+            "end": 403,
+            "field": "arguments",
+            "children": [
+             {
+              "type": "(",
+              "start": 395,
+              "end": 396,
+              "text": "("
+             },
+             {
+              "type": "string",
+              "start": 396,
+              "end": 402,
+              "children": [
+               {
+                "type": "\"",
+                "start": 396,
+                "end": 397,
+                "field": "start",
+                "text": "\""
+               },
+               {
+                "type": "string_content",
+                "start": 397,
+                "end": 401,
+                "field": "content",
+                "text": "left"
+               },
+               {
+                "type": "\"",
+                "start": 401,
+                "end": 402,
+                "field": "end",
+                "text": "\""
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 402,
+              "end": 403,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "then",
+          "start": 404,
+          "end": 408,
+          "text": "then"
+         },
+         {
+          "type": "block",
+          "start": 409,
+          "end": 448,
+          "field": "consequence",
+          "children": [
+           {
+            "type": "assignment_statement",
+            "start": 409,
+            "end": 448,
+            "children": [
+             {
+              "type": "variable_list",
+              "start": 409,
+              "end": 417,
+              "children": [
+               {
+                "type": "dot_index_expression",
+                "start": 409,
+                "end": 417,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 409,
+                  "end": 415,
+                  "field": "table",
+                  "text": "player"
+                 },
+                 {
+                  "type": ".",
+                  "start": 415,
+                  "end": 416,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 416,
+                  "end": 417,
+                  "field": "field",
+                  "text": "x"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "=",
+              "start": 418,
+              "end": 419,
+              "field": "operator",
+              "text": "="
+             },
+             {
+              "type": "expression_list",
+              "start": 420,
+              "end": 448,
+              "children": [
+               {
+                "type": "binary_expression",
+                "start": 420,
+                "end": 448,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "dot_index_expression",
+                  "start": 420,
+                  "end": 428,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 420,
+                    "end": 426,
+                    "field": "table",
+                    "text": "player"
+                   },
+                   {
+                    "type": ".",
+                    "start": 426,
+                    "end": 427,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 427,
+                    "end": 428,
+                    "field": "field",
+                    "text": "x"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "-",
+                  "start": 429,
+                  "end": 430,
+                  "field": "operator",
+                  "text": "-"
+                 },
+                 {
+                  "type": "binary_expression",
+                  "start": 431,
+                  "end": 448,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "dot_index_expression",
+                    "start": 431,
+                    "end": 443,
+                    "field": "left",
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 431,
+                      "end": 437,
+                      "field": "table",
+                      "text": "player"
+                     },
+                     {
+                      "type": ".",
+                      "start": 437,
+                      "end": 438,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 438,
+                      "end": 443,
+                      "field": "field",
+                      "text": "speed"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "*",
+                    "start": 444,
+                    "end": 445,
+                    "field": "operator",
+                    "text": "*"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 446,
+                    "end": 448,
+                    "field": "right",
+                    "text": "dt"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "end",
+          "start": 449,
+          "end": 452,
+          "text": "end"
+         }
+        ]
+       },
+       {
+        "type": "if_statement",
+        "start": 455,
+        "end": 536,
+        "children": [
+         {
+          "type": "if",
+          "start": 455,
+          "end": 457,
+          "text": "if"
+         },
+         {
+          "type": "function_call",
+          "start": 458,
+          "end": 487,
+          "field": "condition",
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 458,
+            "end": 478,
+            "field": "name",
+            "children": [
+             {
+              "type": "dot_index_expression",
+              "start": 458,
+              "end": 471,
+              "field": "table",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 458,
+                "end": 462,
+                "field": "table",
+                "text": "love"
+               },
+               {
+                "type": ".",
+                "start": 462,
+                "end": 463,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 463,
+                "end": 471,
+                "field": "field",
+                "text": "keyboard"
+               }
+              ]
+             },
+             {
+              "type": ".",
+              "start": 471,
+              "end": 472,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 472,
+              "end": 478,
+              "field": "field",
+              "text": "isDown"
+             }
+            ]
+           },
+           {
+            "type": "arguments",
+            "start": 478,
+            "end": 487,
+            "field": "arguments",
+            "children": [
+             {
+              "type": "(",
+              "start": 478,
+              "end": 479,
+              "text": "("
+             },
+             {
+              "type": "string",
+              "start": 479,
+              "end": 486,
+              "children": [
+               {
+                "type": "\"",
+                "start": 479,
+                "end": 480,
+                "field": "start",
+                "text": "\""
+               },
+               {
+                "type": "string_content",
+                "start": 480,
+                "end": 485,
+                "field": "content",
+                "text": "right"
+               },
+               {
+                "type": "\"",
+                "start": 485,
+                "end": 486,
+                "field": "end",
+                "text": "\""
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 486,
+              "end": 487,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "then",
+          "start": 488,
+          "end": 492,
+          "text": "then"
+         },
+         {
+          "type": "block",
+          "start": 493,
+          "end": 532,
+          "field": "consequence",
+          "children": [
+           {
+            "type": "assignment_statement",
+            "start": 493,
+            "end": 532,
+            "children": [
+             {
+              "type": "variable_list",
+              "start": 493,
+              "end": 501,
+              "children": [
+               {
+                "type": "dot_index_expression",
+                "start": 493,
+                "end": 501,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 493,
+                  "end": 499,
+                  "field": "table",
+                  "text": "player"
+                 },
+                 {
+                  "type": ".",
+                  "start": 499,
+                  "end": 500,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 500,
+                  "end": 501,
+                  "field": "field",
+                  "text": "x"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "=",
+              "start": 502,
+              "end": 503,
+              "field": "operator",
+              "text": "="
+             },
+             {
+              "type": "expression_list",
+              "start": 504,
+              "end": 532,
+              "children": [
+               {
+                "type": "binary_expression",
+                "start": 504,
+                "end": 532,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "dot_index_expression",
+                  "start": 504,
+                  "end": 512,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 504,
+                    "end": 510,
+                    "field": "table",
+                    "text": "player"
+                   },
+                   {
+                    "type": ".",
+                    "start": 510,
+                    "end": 511,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 511,
+                    "end": 512,
+                    "field": "field",
+                    "text": "x"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "+",
+                  "start": 513,
+                  "end": 514,
+                  "field": "operator",
+                  "text": "+"
+                 },
+                 {
+                  "type": "binary_expression",
+                  "start": 515,
+                  "end": 532,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "dot_index_expression",
+                    "start": 515,
+                    "end": 527,
+                    "field": "left",
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 515,
+                      "end": 521,
+                      "field": "table",
+                      "text": "player"
+                     },
+                     {
+                      "type": ".",
+                      "start": 521,
+                      "end": 522,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 522,
+                      "end": 527,
+                      "field": "field",
+                      "text": "speed"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "*",
+                    "start": 528,
+                    "end": 529,
+                    "field": "operator",
+                    "text": "*"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 530,
+                    "end": 532,
+                    "field": "right",
+                    "text": "dt"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "end",
+          "start": 533,
+          "end": 536,
+          "text": "end"
+         }
+        ]
+       },
+       {
+        "type": "if_statement",
+        "start": 539,
+        "end": 581,
+        "children": [
+         {
+          "type": "if",
+          "start": 539,
+          "end": 541,
+          "text": "if"
+         },
+         {
+          "type": "binary_expression",
+          "start": 542,
+          "end": 564,
+          "field": "condition",
+          "children": [
+           {
+            "type": "function_call",
+            "start": 542,
+            "end": 555,
+            "field": "left",
+            "children": [
+             {
+              "type": "dot_index_expression",
+              "start": 542,
+              "end": 553,
+              "field": "name",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 542,
+                "end": 546,
+                "field": "table",
+                "text": "math"
+               },
+               {
+                "type": ".",
+                "start": 546,
+                "end": 547,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 547,
+                "end": 553,
+                "field": "field",
+                "text": "random"
+               }
+              ]
+             },
+             {
+              "type": "arguments",
+              "start": 553,
+              "end": 555,
+              "field": "arguments",
+              "children": [
+               {
+                "type": "(",
+                "start": 553,
+                "end": 554,
+                "text": "("
+               },
+               {
+                "type": ")",
+                "start": 554,
+                "end": 555,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "<",
+            "start": 556,
+            "end": 557,
+            "field": "operator",
+            "text": "<"
+           },
+           {
+            "type": "binary_expression",
+            "start": 558,
+            "end": 564,
+            "field": "right",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 558,
+              "end": 560,
+              "field": "left",
+              "text": "dt"
+             },
+             {
+              "type": "*",
+              "start": 561,
+              "end": 562,
+              "field": "operator",
+              "text": "*"
+             },
+             {
+              "type": "number",
+              "start": 563,
+              "end": 564,
+              "field": "right",
+              "text": "2"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "then",
+          "start": 565,
+          "end": 569,
+          "text": "then"
+         },
+         {
+          "type": "block",
+          "start": 570,
+          "end": 577,
+          "field": "consequence",
+          "children": [
+           {
+            "type": "function_call",
+            "start": 570,
+            "end": 577,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 570,
+              "end": 575,
+              "field": "name",
+              "text": "spawn"
+             },
+             {
+              "type": "arguments",
+              "start": 575,
+              "end": 577,
+              "field": "arguments",
+              "children": [
+               {
+                "type": "(",
+                "start": 575,
+                "end": 576,
+                "text": "("
+               },
+               {
+                "type": ")",
+                "start": 576,
+                "end": 577,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "end",
+          "start": 578,
+          "end": 581,
+          "text": "end"
+         }
+        ]
+       },
+       {
+        "type": "for_statement",
+        "start": 584,
+        "end": 745,
+        "children": [
+         {
+          "type": "for",
+          "start": 584,
+          "end": 587,
+          "text": "for"
+         },
+         {
+          "type": "for_numeric_clause",
+          "start": 588,
+          "end": 607,
+          "field": "clause",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 588,
+            "end": 589,
+            "field": "name",
+            "text": "i"
+           },
+           {
+            "type": "=",
+            "start": 590,
+            "end": 591,
+            "field": "operator",
+            "text": "="
+           },
+           {
+            "type": "unary_expression",
+            "start": 592,
+            "end": 600,
+            "field": "start",
+            "children": [
+             {
+              "type": "#",
+              "start": 592,
+              "end": 593,
+              "field": "operator",
+              "text": "#"
+             },
+             {
+              "type": "identifier",
+              "start": 593,
+              "end": 600,
+              "field": "operand",
+              "text": "enemies"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 600,
+            "end": 601,
+            "text": ","
+           },
+           {
+            "type": "number",
+            "start": 602,
+            "end": 603,
+            "field": "end",
+            "text": "1"
+           },
+           {
+            "type": ",",
+            "start": 603,
+            "end": 604,
+            "text": ","
+           },
+           {
+            "type": "unary_expression",
+            "start": 605,
+            "end": 607,
+            "field": "step",
+            "children": [
+             {
+              "type": "-",
+              "start": 605,
+              "end": 606,
+              "field": "operator",
+              "text": "-"
+             },
+             {
+              "type": "number",
+              "start": 606,
+              "end": 607,
+              "field": "operand",
+              "text": "1"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "do",
+          "start": 608,
+          "end": 610,
+          "text": "do"
+         },
+         {
+          "type": "block",
+          "start": 615,
+          "end": 739,
+          "field": "body",
+          "children": [
+           {
+            "type": "variable_declaration",
+            "start": 615,
+            "end": 635,
+            "field": "local_declaration",
+            "children": [
+             {
+              "type": "local",
+              "start": 615,
+              "end": 620,
+              "text": "local"
+             },
+             {
+              "type": "assignment_statement",
+              "start": 621,
+              "end": 635,
+              "children": [
+               {
+                "type": "variable_list",
+                "start": 621,
+                "end": 622,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 621,
+                  "end": 622,
+                  "field": "name",
+                  "text": "e"
+                 }
+                ]
+               },
+               {
+                "type": "=",
+                "start": 623,
+                "end": 624,
+                "field": "operator",
+                "text": "="
+               },
+               {
+                "type": "expression_list",
+                "start": 625,
+                "end": 635,
+                "children": [
+                 {
+                  "type": "bracket_index_expression",
+                  "start": 625,
+                  "end": 635,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 625,
+                    "end": 632,
+                    "field": "table",
+                    "text": "enemies"
+                   },
+                   {
+                    "type": "[",
+                    "start": 632,
+                    "end": 633,
+                    "text": "["
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 633,
+                    "end": 634,
+                    "field": "field",
+                    "text": "i"
+                   },
+                   {
+                    "type": "]",
+                    "start": 634,
+                    "end": 635,
+                    "text": "]"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "assignment_statement",
+            "start": 640,
+            "end": 661,
+            "children": [
+             {
+              "type": "variable_list",
+              "start": 640,
+              "end": 643,
+              "children": [
+               {
+                "type": "dot_index_expression",
+                "start": 640,
+                "end": 643,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 640,
+                  "end": 641,
+                  "field": "table",
+                  "text": "e"
+                 },
+                 {
+                  "type": ".",
+                  "start": 641,
+                  "end": 642,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 642,
+                  "end": 643,
+                  "field": "field",
+                  "text": "y"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "=",
+              "start": 644,
+              "end": 645,
+              "field": "operator",
+              "text": "="
+             },
+             {
+              "type": "expression_list",
+              "start": 646,
+              "end": 661,
+              "children": [
+               {
+                "type": "binary_expression",
+                "start": 646,
+                "end": 661,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "dot_index_expression",
+                  "start": 646,
+                  "end": 649,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 646,
+                    "end": 647,
+                    "field": "table",
+                    "text": "e"
+                   },
+                   {
+                    "type": ".",
+                    "start": 647,
+                    "end": 648,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 648,
+                    "end": 649,
+                    "field": "field",
+                    "text": "y"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "+",
+                  "start": 650,
+                  "end": 651,
+                  "field": "operator",
+                  "text": "+"
+                 },
+                 {
+                  "type": "binary_expression",
+                  "start": 652,
+                  "end": 661,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "dot_index_expression",
+                    "start": 652,
+                    "end": 656,
+                    "field": "left",
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 652,
+                      "end": 653,
+                      "field": "table",
+                      "text": "e"
+                     },
+                     {
+                      "type": ".",
+                      "start": 653,
+                      "end": 654,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 654,
+                      "end": 656,
+                      "field": "field",
+                      "text": "vy"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "*",
+                    "start": 657,
+                    "end": 658,
+                    "field": "operator",
+                    "text": "*"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 659,
+                    "end": 661,
+                    "field": "right",
+                    "text": "dt"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "if_statement",
+            "start": 666,
+            "end": 739,
+            "children": [
+             {
+              "type": "if",
+              "start": 666,
+              "end": 668,
+              "text": "if"
+             },
+             {
+              "type": "binary_expression",
+              "start": 669,
+              "end": 705,
+              "field": "condition",
+              "children": [
+               {
+                "type": "dot_index_expression",
+                "start": 669,
+                "end": 672,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 669,
+                  "end": 670,
+                  "field": "table",
+                  "text": "e"
+                 },
+                 {
+                  "type": ".",
+                  "start": 670,
+                  "end": 671,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 671,
+                  "end": 672,
+                  "field": "field",
+                  "text": "y"
+                 }
+                ]
+               },
+               {
+                "type": ">",
+                "start": 673,
+                "end": 674,
+                "field": "operator",
+                "text": ">"
+               },
+               {
+                "type": "binary_expression",
+                "start": 675,
+                "end": 705,
+                "field": "right",
+                "children": [
+                 {
+                  "type": "function_call",
+                  "start": 675,
+                  "end": 700,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "dot_index_expression",
+                    "start": 675,
+                    "end": 698,
+                    "field": "name",
+                    "children": [
+                     {
+                      "type": "dot_index_expression",
+                      "start": 675,
+                      "end": 688,
+                      "field": "table",
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 675,
+                        "end": 679,
+                        "field": "table",
+                        "text": "love"
+                       },
+                       {
+                        "type": ".",
+                        "start": 679,
+                        "end": 680,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 680,
+                        "end": 688,
+                        "field": "field",
+                        "text": "graphics"
+                       }
+                      ]
+                     },
+                     {
+                      "type": ".",
+                      "start": 688,
+                      "end": 689,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 689,
+                      "end": 698,
+                      "field": "field",
+                      "text": "getHeight"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "arguments",
+                    "start": 698,
+                    "end": 700,
+                    "field": "arguments",
+                    "children": [
+                     {
+                      "type": "(",
+                      "start": 698,
+                      "end": 699,
+                      "text": "("
+                     },
+                     {
+                      "type": ")",
+                      "start": 699,
+                      "end": 700,
+                      "text": ")"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "+",
+                  "start": 701,
+                  "end": 702,
+                  "field": "operator",
+                  "text": "+"
+                 },
+                 {
+                  "type": "number",
+                  "start": 703,
+                  "end": 705,
+                  "field": "right",
+                  "text": "20"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "then",
+              "start": 706,
+              "end": 710,
+              "text": "then"
+             },
+             {
+              "type": "block",
+              "start": 711,
+              "end": 735,
+              "field": "consequence",
+              "children": [
+               {
+                "type": "function_call",
+                "start": 711,
+                "end": 735,
+                "children": [
+                 {
+                  "type": "dot_index_expression",
+                  "start": 711,
+                  "end": 723,
+                  "field": "name",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 711,
+                    "end": 716,
+                    "field": "table",
+                    "text": "table"
+                   },
+                   {
+                    "type": ".",
+                    "start": 716,
+                    "end": 717,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 717,
+                    "end": 723,
+                    "field": "field",
+                    "text": "remove"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 723,
+                  "end": 735,
+                  "field": "arguments",
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 723,
+                    "end": 724,
+                    "text": "("
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 724,
+                    "end": 731,
+                    "text": "enemies"
+                   },
+                   {
+                    "type": ",",
+                    "start": 731,
+                    "end": 732,
+                    "text": ","
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 733,
+                    "end": 734,
+                    "text": "i"
+                   },
+                   {
+                    "type": ")",
+                    "start": 734,
+                    "end": 735,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "end",
+              "start": 736,
+              "end": 739,
+              "text": "end"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "end",
+          "start": 742,
+          "end": 745,
+          "text": "end"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 746,
+      "end": 749,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 751,
+    "end": 942,
+    "children": [
+     {
+      "type": "function",
+      "start": 751,
+      "end": 759,
+      "text": "function"
+     },
+     {
+      "type": "dot_index_expression",
+      "start": 760,
+      "end": 769,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 760,
+        "end": 764,
+        "field": "table",
+        "text": "love"
+       },
+       {
+        "type": ".",
+        "start": 764,
+        "end": 765,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 765,
+        "end": 769,
+        "field": "field",
+        "text": "draw"
+       }
+      ]
+     },
+     {
+      "type": "parameters",
+      "start": 769,
+      "end": 771,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 769,
+        "end": 770,
+        "text": "("
+       },
+       {
+        "type": ")",
+        "start": 770,
+        "end": 771,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 774,
+      "end": 938,
+      "field": "body",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 774,
+        "end": 837,
+        "children": [
+         {
+          "type": "dot_index_expression",
+          "start": 774,
+          "end": 794,
+          "field": "name",
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 774,
+            "end": 787,
+            "field": "table",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 774,
+              "end": 778,
+              "field": "table",
+              "text": "love"
+             },
+             {
+              "type": ".",
+              "start": 778,
+              "end": 779,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 779,
+              "end": 787,
+              "field": "field",
+              "text": "graphics"
+             }
+            ]
+           },
+           {
+            "type": ".",
+            "start": 787,
+            "end": 788,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 788,
+            "end": 794,
+            "field": "field",
+            "text": "circle"
+           }
+          ]
+         },
+         {
+          "type": "arguments",
+          "start": 794,
+          "end": 837,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "(",
+            "start": 794,
+            "end": 795,
+            "text": "("
+           },
+           {
+            "type": "string",
+            "start": 795,
+            "end": 801,
+            "children": [
+             {
+              "type": "\"",
+              "start": 795,
+              "end": 796,
+              "field": "start",
+              "text": "\""
+             },
+             {
+              "type": "string_content",
+              "start": 796,
+              "end": 800,
+              "field": "content",
+              "text": "fill"
+             },
+             {
+              "type": "\"",
+              "start": 800,
+              "end": 801,
+              "field": "end",
+              "text": "\""
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 801,
+            "end": 802,
+            "text": ","
+           },
+           {
+            "type": "dot_index_expression",
+            "start": 803,
+            "end": 811,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 803,
+              "end": 809,
+              "field": "table",
+              "text": "player"
+             },
+             {
+              "type": ".",
+              "start": 809,
+              "end": 810,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 810,
+              "end": 811,
+              "field": "field",
+              "text": "x"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 811,
+            "end": 812,
+            "text": ","
+           },
+           {
+            "type": "dot_index_expression",
+            "start": 813,
+            "end": 821,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 813,
+              "end": 819,
+              "field": "table",
+              "text": "player"
+             },
+             {
+              "type": ".",
+              "start": 819,
+              "end": 820,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 820,
+              "end": 821,
+              "field": "field",
+              "text": "y"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 821,
+            "end": 822,
+            "text": ","
+           },
+           {
+            "type": "dot_index_expression",
+            "start": 823,
+            "end": 836,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 823,
+              "end": 829,
+              "field": "table",
+              "text": "player"
+             },
+             {
+              "type": ".",
+              "start": 829,
+              "end": 830,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 830,
+              "end": 836,
+              "field": "field",
+              "text": "radius"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 836,
+            "end": 837,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "for_statement",
+        "start": 840,
+        "end": 938,
+        "children": [
+         {
+          "type": "for",
+          "start": 840,
+          "end": 843,
+          "text": "for"
+         },
+         {
+          "type": "for_generic_clause",
+          "start": 844,
+          "end": 867,
+          "field": "clause",
+          "children": [
+           {
+            "type": "variable_list",
+            "start": 844,
+            "end": 848,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 844,
+              "end": 845,
+              "field": "name",
+              "text": "_"
+             },
+             {
+              "type": ",",
+              "start": 845,
+              "end": 846,
+              "text": ","
+             },
+             {
+              "type": "identifier",
+              "start": 847,
+              "end": 848,
+              "field": "name",
+              "text": "e"
+             }
+            ]
+           },
+           {
+            "type": "in",
+            "start": 849,
+            "end": 851,
+            "text": "in"
+           },
+           {
+            "type": "expression_list",
+            "start": 852,
+            "end": 867,
+            "children": [
+             {
+              "type": "function_call",
+              "start": 852,
+              "end": 867,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 852,
+                "end": 858,
+                "field": "name",
+                "text": "ipairs"
+               },
+               {
+                "type": "arguments",
+                "start": 858,
+                "end": 867,
+                "field": "arguments",
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 858,
+                  "end": 859,
+                  "text": "("
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 859,
+                  "end": 866,
+                  "text": "enemies"
+                 },
+                 {
+                  "type": ")",
+                  "start": 866,
+                  "end": 867,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "do",
+          "start": 868,
+          "end": 870,
+          "text": "do"
+         },
+         {
+          "type": "block",
+          "start": 875,
+          "end": 932,
+          "field": "body",
+          "children": [
+           {
+            "type": "function_call",
+            "start": 875,
+            "end": 932,
+            "children": [
+             {
+              "type": "dot_index_expression",
+              "start": 875,
+              "end": 898,
+              "field": "name",
+              "children": [
+               {
+                "type": "dot_index_expression",
+                "start": 875,
+                "end": 888,
+                "field": "table",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 875,
+                  "end": 879,
+                  "field": "table",
+                  "text": "love"
+                 },
+                 {
+                  "type": ".",
+                  "start": 879,
+                  "end": 880,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 880,
+                  "end": 888,
+                  "field": "field",
+                  "text": "graphics"
+                 }
+                ]
+               },
+               {
+                "type": ".",
+                "start": 888,
+                "end": 889,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 889,
+                "end": 898,
+                "field": "field",
+                "text": "rectangle"
+               }
+              ]
+             },
+             {
+              "type": "arguments",
+              "start": 898,
+              "end": 932,
+              "field": "arguments",
+              "children": [
+               {
+                "type": "(",
+                "start": 898,
+                "end": 899,
+                "text": "("
+               },
+               {
+                "type": "string",
+                "start": 899,
+                "end": 905,
+                "children": [
+                 {
+                  "type": "\"",
+                  "start": 899,
+                  "end": 900,
+                  "field": "start",
+                  "text": "\""
+                 },
+                 {
+                  "type": "string_content",
+                  "start": 900,
+                  "end": 904,
+                  "field": "content",
+                  "text": "line"
+                 },
+                 {
+                  "type": "\"",
+                  "start": 904,
+                  "end": 905,
+                  "field": "end",
+                  "text": "\""
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 905,
+                "end": 906,
+                "text": ","
+               },
+               {
+                "type": "binary_expression",
+                "start": 907,
+                "end": 914,
+                "children": [
+                 {
+                  "type": "dot_index_expression",
+                  "start": 907,
+                  "end": 910,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 907,
+                    "end": 908,
+                    "field": "table",
+                    "text": "e"
+                   },
+                   {
+                    "type": ".",
+                    "start": 908,
+                    "end": 909,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 909,
+                    "end": 910,
+                    "field": "field",
+                    "text": "x"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "-",
+                  "start": 911,
+                  "end": 912,
+                  "field": "operator",
+                  "text": "-"
+                 },
+                 {
+                  "type": "number",
+                  "start": 913,
+                  "end": 914,
+                  "field": "right",
+                  "text": "8"
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 914,
+                "end": 915,
+                "text": ","
+               },
+               {
+                "type": "binary_expression",
+                "start": 916,
+                "end": 923,
+                "children": [
+                 {
+                  "type": "dot_index_expression",
+                  "start": 916,
+                  "end": 919,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 916,
+                    "end": 917,
+                    "field": "table",
+                    "text": "e"
+                   },
+                   {
+                    "type": ".",
+                    "start": 917,
+                    "end": 918,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 918,
+                    "end": 919,
+                    "field": "field",
+                    "text": "y"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "-",
+                  "start": 920,
+                  "end": 921,
+                  "field": "operator",
+                  "text": "-"
+                 },
+                 {
+                  "type": "number",
+                  "start": 922,
+                  "end": 923,
+                  "field": "right",
+                  "text": "8"
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 923,
+                "end": 924,
+                "text": ","
+               },
+               {
+                "type": "number",
+                "start": 925,
+                "end": 927,
+                "text": "16"
+               },
+               {
+                "type": ",",
+                "start": 927,
+                "end": 928,
+                "text": ","
+               },
+               {
+                "type": "number",
+                "start": 929,
+                "end": 931,
+                "text": "16"
+               },
+               {
+                "type": ")",
+                "start": 931,
+                "end": 932,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "end",
+          "start": 935,
+          "end": 938,
+          "text": "end"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 939,
+      "end": 942,
+      "text": "end"
+     }
+    ]
+   }
+  ]
+ }
+}

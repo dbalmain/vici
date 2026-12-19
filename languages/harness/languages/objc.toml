@@ -1,0 +1,30 @@
+# Objective-C. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "objc"
+extensions = [".m"]
+
+# Live PyPI on 2026-11-29: distribution tree-sitter-objc 3.0.2 is the latest
+# release (tree-sitter-grammars, Amaan Qureshi). Wheels include cp39-abi3
+# manylinux x86_64. Imported as tree_sitter_objc; the module exports
+# language() and HIGHLIGHTS_QUERY. language() returns an ABI 14 capsule.
+# The sdist's src/ holds parser.c only: no external scanner, so no scanner
+# port. Checked by installing 3.0.2 and calling language() under
+# tree-sitter 0.26.0. The grammar extends tree-sitter-c's.
+#
+# `.h` stays C's (see c.toml); `.mm` is Objective-C++, which this grammar
+# does not parse.
+grammar = "tree-sitter-objc==3.0.2"
+grammar_module = "tree_sitter_objc"
+grammar_symbol = "language"
+
+# Linguist names the language Objective-C, aliases `obj-c`, `objc`,
+# `objectivec`. highlight.js uses `objectivec`, `mm`, `objc`, `obj-c`. `mm`
+# is Objective-C++ and is not claimed. No other manifest claims these, and no
+# markdown corpus fence uses them.
+injection_aliases = ["objc", "objectivec", "obj-c"]
+
+# `//` and `/* */` are one `comment` extra, as in C; comment_kinds stays
+# empty.
+
+highlight_only = true
+highlight_only_reason = "Objective-C formatting is deferred; this manifest is the highlight corpus only"

@@ -1,0 +1,324 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-zig"
+  },
+  "notes": [
+    "Types are not marked in this grammar: a user type is an identifier wherever it appears. Fielded type positions (a parameter's, a return, a variable's, a container field's, and the operands of pointer, slice, optional and error-union types) paint type. Elsewhere, an identifier starting with an upper-case letter paints type through `first`, following Zig's naming convention (`const Point = struct {...}`, `std.mem.Allocator`, `Point.init`), so an upper-case constant such as `MAX` paints type too. A member access cannot tell an error value from a type either, so `ParseError.Empty` paints Empty type, and so does an upper-case enum literal or field (`callconv(.C)`, `.{ .X = 1 }`, `p.X`): the upper-case row sits ahead of the member row because `std.mem.Allocator` is the commoner shape.",
+    "A variable_declaration's name and a bare identifier value (`const a = b;`) are both unfielded children, so both paint variable unless upper-case.",
+    "Error set members (`error{Overflow}`) and error values (`error.Overflow`) paint constant. Capture payloads (`|item|`) paint parameter. Labels (`blk:`, `break :blk`) paint keyword. A test's bare name (`test addition`) paints function.",
+    "Builtin type names (u8, usize, anytype, type) paint type: a sized integer is a builtin_type leaf, and the fixed names are anonymous tokens under builtin_type, listed as leaves. Builtins called with @ paint function.",
+    "pointer_type takes only the next operand, so `*std.Build` parses as a field_expression whose object is `*std`. A lower-case pointer_type in field_expression's object paints its identifier variable, like `std` in `std.mem.Allocator`; an upper-case one (`*Self.Node`) paints type, like `Self` in `Self.Node`. A pointer's `align(a)` operand is an unfielded identifier under pointer_type like the pointee, so `a` paints type. A slice's sentinel (`[:nul]u8`) is fielded and paints variable. array_type has no fields, so `[n]T` cannot tell the length from the element type, and neither gets a row: a lower-case element type paints variable. Fixed-width float and C types (`f80`, `c_char`) are plain identifiers in 1.1.2, not builtin_type tokens, so they paint type in fielded type positions and variable elsewhere."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "addrspace",
+    "align",
+    "allowzero",
+    "and",
+    "asm",
+    "async",
+    "await",
+    "break",
+    "callconv",
+    "catch",
+    "comptime",
+    "const",
+    "continue",
+    "defer",
+    "else",
+    "enum",
+    "errdefer",
+    "error",
+    "export",
+    "extern",
+    "fn",
+    "for",
+    "if",
+    "inline",
+    "linksection",
+    "noalias",
+    "noinline",
+    "nosuspend",
+    "opaque",
+    "or",
+    "orelse",
+    "packed",
+    "pub",
+    "resume",
+    "return",
+    "struct",
+    "suspend",
+    "switch",
+    "test",
+    "threadlocal",
+    "try",
+    "union",
+    "usingnamespace",
+    "var",
+    "volatile",
+    "while"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "%",
+    "%=",
+    "&",
+    "&=",
+    "*",
+    "*%",
+    "*%=",
+    "**",
+    "*=",
+    "*|",
+    "*|=",
+    "+",
+    "+%",
+    "+%=",
+    "++",
+    "+=",
+    "+|",
+    "+|=",
+    "-",
+    "-%",
+    "-%=",
+    "-=",
+    "-|",
+    "-|=",
+    ".*",
+    ".?",
+    "/",
+    "/=",
+    "<",
+    "<<",
+    "<<=",
+    "<<|",
+    "<<|=",
+    "<=",
+    "=",
+    "==",
+    "=>",
+    ">",
+    ">=",
+    ">>",
+    ">>=",
+    "?",
+    "^",
+    "^=",
+    "|",
+    "|=",
+    "||",
+    "~",
+    "..",
+    "...",
+    "->"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    ":",
+    ";"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "builtin_identifier": "function",
+    "comment": "comment",
+    "string_content": "string",
+    "escape_sequence": "string.escape",
+    "integer": "number",
+    "float": "number",
+    "true": "constant",
+    "false": "constant",
+    "null": "constant",
+    "undefined": "constant",
+    "unreachable": "constant",
+    "\"": "string",
+    "@": "function",
+    "anyerror": "type",
+    "anyframe": "type",
+    "anyopaque": "type",
+    "anytype": "type",
+    "bool": "type",
+    "c_int": "type",
+    "c_long": "type",
+    "c_longdouble": "type",
+    "c_longlong": "type",
+    "c_short": "type",
+    "c_uint": "type",
+    "c_ulong": "type",
+    "c_ulonglong": "type",
+    "c_ushort": "type",
+    "comptime_float": "type",
+    "comptime_int": "type",
+    "f128": "type",
+    "f16": "type",
+    "f32": "type",
+    "f64": "type",
+    "isize": "type",
+    "noreturn": "type",
+    "type": "type",
+    "usize": "type",
+    "void": "type",
+    "'": "string",
+    "character_content": "string"
+  },
+  "background": {
+    "builtin_type": "type",
+    "character": "string",
+    "multiline_string": "string",
+    "string": "string"
+  },
+  "context": [
+    {
+      "parent": "function_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "call_expression",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "field_expression",
+      "parent_field": "function",
+      "field": "member",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "test_declaration",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "payload",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "parameter",
+      "field": "type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "function_declaration",
+      "field": "type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "variable_declaration",
+      "field": "type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "container_field",
+      "field": "type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "pointer_type",
+      "parent_field": "object",
+      "type": "identifier",
+      "scope": "variable",
+      "first": "abcdefghijklmnopqrstuvwxyz_"
+    },
+    {
+      "parent": "pointer_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "slice_type",
+      "field": "sentinel",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "parent": "slice_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "nullable_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "error_union_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "error_set_declaration",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "error_type",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "block_label",
+      "type": "identifier",
+      "scope": "keyword"
+    },
+    {
+      "parent": "break_label",
+      "type": "identifier",
+      "scope": "keyword"
+    },
+    {
+      "parent": "container_field",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "type": "identifier",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "type"
+    },
+    {
+      "parent": "field_expression",
+      "field": "member",
+      "type": "identifier",
+      "scope": "property"
+    }
+  ]
+}

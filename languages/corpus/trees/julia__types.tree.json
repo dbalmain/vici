@@ -1,0 +1,1951 @@
+{
+ "language": "julia",
+ "source_file": "corpus/src/julia/types.jl",
+ "source": "abstract type Shape end\n\nstruct Point{T<:Real}\n    x::T\n    y::T\nend\n\nmutable struct Circle <: Shape\n    center::Point{Float64}\n    radius::Float64\nend\n\nstruct Square <: Shape\n    side::Float64\n    Square(side) = side < 0 ? error(\"negative side\") : new(side)\nend\n\nprimitive type Flag8 8 end\n\nconst IntOrNothing = Union{Int, Nothing}\n\narea(c::Circle) = π * c.radius^2\narea(s::Square) = s.side^2\n\nfunction Base.show(io::IO, p::Point)\n    print(io, \"Point(\", p.x, \", \", p.y, \")\")\nend\n\nPoint(x::T) where {T} = Point{T}(x, zero(T))\n\nshapes = Shape[Circle(Point(0.0, 0.0), 1.0), Square(2.0)]\ntotal = sum(area, shapes)\n\nstruct Square\n    side::Float64\n    Square(sd::Float64) = new(sd)\nend\n\nstruct Box\n    value\nend\n",
+ "root": {
+  "type": "source_file",
+  "start": 0,
+  "end": 710,
+  "children": [
+   {
+    "type": "abstract_definition",
+    "start": 0,
+    "end": 23,
+    "children": [
+     {
+      "type": "abstract",
+      "start": 0,
+      "end": 8,
+      "text": "abstract"
+     },
+     {
+      "type": "type",
+      "start": 9,
+      "end": 13,
+      "text": "type"
+     },
+     {
+      "type": "type_head",
+      "start": 14,
+      "end": 19,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 14,
+        "end": 19,
+        "text": "Shape"
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 20,
+      "end": 23,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "struct_definition",
+    "start": 25,
+    "end": 68,
+    "children": [
+     {
+      "type": "struct",
+      "start": 25,
+      "end": 31,
+      "text": "struct"
+     },
+     {
+      "type": "type_head",
+      "start": 32,
+      "end": 46,
+      "children": [
+       {
+        "type": "parametrized_type_expression",
+        "start": 32,
+        "end": 46,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 32,
+          "end": 37,
+          "text": "Point"
+         },
+         {
+          "type": "curly_expression",
+          "start": 37,
+          "end": 46,
+          "children": [
+           {
+            "type": "{",
+            "start": 37,
+            "end": 38,
+            "text": "{"
+           },
+           {
+            "type": "binary_expression",
+            "start": 38,
+            "end": 45,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 38,
+              "end": 39,
+              "text": "T"
+             },
+             {
+              "type": "operator",
+              "start": 39,
+              "end": 41,
+              "text": "<:"
+             },
+             {
+              "type": "identifier",
+              "start": 41,
+              "end": 45,
+              "text": "Real"
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 45,
+            "end": 46,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "typed_expression",
+      "start": 51,
+      "end": 55,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 51,
+        "end": 52,
+        "text": "x"
+       },
+       {
+        "type": "::",
+        "start": 52,
+        "end": 54,
+        "text": "::"
+       },
+       {
+        "type": "identifier",
+        "start": 54,
+        "end": 55,
+        "text": "T"
+       }
+      ]
+     },
+     {
+      "type": "typed_expression",
+      "start": 60,
+      "end": 64,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 60,
+        "end": 61,
+        "text": "y"
+       },
+       {
+        "type": "::",
+        "start": 61,
+        "end": 63,
+        "text": "::"
+       },
+       {
+        "type": "identifier",
+        "start": 63,
+        "end": 64,
+        "text": "T"
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 65,
+      "end": 68,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "struct_definition",
+    "start": 70,
+    "end": 151,
+    "children": [
+     {
+      "type": "mutable",
+      "start": 70,
+      "end": 77,
+      "text": "mutable"
+     },
+     {
+      "type": "struct",
+      "start": 78,
+      "end": 84,
+      "text": "struct"
+     },
+     {
+      "type": "type_head",
+      "start": 85,
+      "end": 100,
+      "children": [
+       {
+        "type": "binary_expression",
+        "start": 85,
+        "end": 100,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 85,
+          "end": 91,
+          "text": "Circle"
+         },
+         {
+          "type": "operator",
+          "start": 92,
+          "end": 94,
+          "text": "<:"
+         },
+         {
+          "type": "identifier",
+          "start": 95,
+          "end": 100,
+          "text": "Shape"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "typed_expression",
+      "start": 105,
+      "end": 127,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 105,
+        "end": 111,
+        "text": "center"
+       },
+       {
+        "type": "::",
+        "start": 111,
+        "end": 113,
+        "text": "::"
+       },
+       {
+        "type": "parametrized_type_expression",
+        "start": 113,
+        "end": 127,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 113,
+          "end": 118,
+          "text": "Point"
+         },
+         {
+          "type": "curly_expression",
+          "start": 118,
+          "end": 127,
+          "children": [
+           {
+            "type": "{",
+            "start": 118,
+            "end": 119,
+            "text": "{"
+           },
+           {
+            "type": "identifier",
+            "start": 119,
+            "end": 126,
+            "text": "Float64"
+           },
+           {
+            "type": "}",
+            "start": 126,
+            "end": 127,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "typed_expression",
+      "start": 132,
+      "end": 147,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 132,
+        "end": 138,
+        "text": "radius"
+       },
+       {
+        "type": "::",
+        "start": 138,
+        "end": 140,
+        "text": "::"
+       },
+       {
+        "type": "identifier",
+        "start": 140,
+        "end": 147,
+        "text": "Float64"
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 148,
+      "end": 151,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "struct_definition",
+    "start": 153,
+    "end": 262,
+    "children": [
+     {
+      "type": "struct",
+      "start": 153,
+      "end": 159,
+      "text": "struct"
+     },
+     {
+      "type": "type_head",
+      "start": 160,
+      "end": 175,
+      "children": [
+       {
+        "type": "binary_expression",
+        "start": 160,
+        "end": 175,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 160,
+          "end": 166,
+          "text": "Square"
+         },
+         {
+          "type": "operator",
+          "start": 167,
+          "end": 169,
+          "text": "<:"
+         },
+         {
+          "type": "identifier",
+          "start": 170,
+          "end": 175,
+          "text": "Shape"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "typed_expression",
+      "start": 180,
+      "end": 193,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 180,
+        "end": 184,
+        "text": "side"
+       },
+       {
+        "type": "::",
+        "start": 184,
+        "end": 186,
+        "text": "::"
+       },
+       {
+        "type": "identifier",
+        "start": 186,
+        "end": 193,
+        "text": "Float64"
+       }
+      ]
+     },
+     {
+      "type": "assignment",
+      "start": 198,
+      "end": 258,
+      "children": [
+       {
+        "type": "call_expression",
+        "start": 198,
+        "end": 210,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 198,
+          "end": 204,
+          "text": "Square"
+         },
+         {
+          "type": "argument_list",
+          "start": 204,
+          "end": 210,
+          "children": [
+           {
+            "type": "(",
+            "start": 204,
+            "end": 205,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 205,
+            "end": 209,
+            "text": "side"
+           },
+           {
+            "type": ")",
+            "start": 209,
+            "end": 210,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "operator",
+        "start": 211,
+        "end": 212,
+        "text": "="
+       },
+       {
+        "type": "ternary_expression",
+        "start": 213,
+        "end": 258,
+        "children": [
+         {
+          "type": "binary_expression",
+          "start": 213,
+          "end": 221,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 213,
+            "end": 217,
+            "text": "side"
+           },
+           {
+            "type": "operator",
+            "start": 218,
+            "end": 219,
+            "text": "<"
+           },
+           {
+            "type": "integer_literal",
+            "start": 220,
+            "end": 221,
+            "text": "0"
+           }
+          ]
+         },
+         {
+          "type": "?",
+          "start": 222,
+          "end": 223,
+          "text": "?"
+         },
+         {
+          "type": "call_expression",
+          "start": 224,
+          "end": 246,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 224,
+            "end": 229,
+            "text": "error"
+           },
+           {
+            "type": "argument_list",
+            "start": 229,
+            "end": 246,
+            "children": [
+             {
+              "type": "(",
+              "start": 229,
+              "end": 230,
+              "text": "("
+             },
+             {
+              "type": "string_literal",
+              "start": 230,
+              "end": 245,
+              "children": [
+               {
+                "type": "\"",
+                "start": 230,
+                "end": 231,
+                "text": "\""
+               },
+               {
+                "type": "content",
+                "start": 231,
+                "end": 244,
+                "text": "negative side"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 245,
+              "end": 246,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ":",
+          "start": 247,
+          "end": 248,
+          "text": ":"
+         },
+         {
+          "type": "call_expression",
+          "start": 249,
+          "end": 258,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 249,
+            "end": 252,
+            "text": "new"
+           },
+           {
+            "type": "argument_list",
+            "start": 252,
+            "end": 258,
+            "children": [
+             {
+              "type": "(",
+              "start": 252,
+              "end": 253,
+              "text": "("
+             },
+             {
+              "type": "identifier",
+              "start": 253,
+              "end": 257,
+              "text": "side"
+             },
+             {
+              "type": ")",
+              "start": 257,
+              "end": 258,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 259,
+      "end": 262,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "primitive_definition",
+    "start": 264,
+    "end": 290,
+    "children": [
+     {
+      "type": "primitive",
+      "start": 264,
+      "end": 273,
+      "text": "primitive"
+     },
+     {
+      "type": "type",
+      "start": 274,
+      "end": 278,
+      "text": "type"
+     },
+     {
+      "type": "type_head",
+      "start": 279,
+      "end": 284,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 279,
+        "end": 284,
+        "text": "Flag8"
+       }
+      ]
+     },
+     {
+      "type": "integer_literal",
+      "start": 285,
+      "end": 286,
+      "text": "8"
+     },
+     {
+      "type": "end",
+      "start": 287,
+      "end": 290,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "const_statement",
+    "start": 292,
+    "end": 332,
+    "children": [
+     {
+      "type": "const",
+      "start": 292,
+      "end": 297,
+      "text": "const"
+     },
+     {
+      "type": "assignment",
+      "start": 298,
+      "end": 332,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 298,
+        "end": 310,
+        "text": "IntOrNothing"
+       },
+       {
+        "type": "operator",
+        "start": 311,
+        "end": 312,
+        "text": "="
+       },
+       {
+        "type": "parametrized_type_expression",
+        "start": 313,
+        "end": 332,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 313,
+          "end": 318,
+          "text": "Union"
+         },
+         {
+          "type": "curly_expression",
+          "start": 318,
+          "end": 332,
+          "children": [
+           {
+            "type": "{",
+            "start": 318,
+            "end": 319,
+            "text": "{"
+           },
+           {
+            "type": "identifier",
+            "start": 319,
+            "end": 322,
+            "text": "Int"
+           },
+           {
+            "type": ",",
+            "start": 322,
+            "end": 323,
+            "text": ","
+           },
+           {
+            "type": "identifier",
+            "start": 324,
+            "end": 331,
+            "text": "Nothing"
+           },
+           {
+            "type": "}",
+            "start": 331,
+            "end": 332,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "assignment",
+    "start": 334,
+    "end": 367,
+    "children": [
+     {
+      "type": "call_expression",
+      "start": 334,
+      "end": 349,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 334,
+        "end": 338,
+        "text": "area"
+       },
+       {
+        "type": "argument_list",
+        "start": 338,
+        "end": 349,
+        "children": [
+         {
+          "type": "(",
+          "start": 338,
+          "end": 339,
+          "text": "("
+         },
+         {
+          "type": "typed_expression",
+          "start": 339,
+          "end": 348,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 339,
+            "end": 340,
+            "text": "c"
+           },
+           {
+            "type": "::",
+            "start": 340,
+            "end": 342,
+            "text": "::"
+           },
+           {
+            "type": "identifier",
+            "start": 342,
+            "end": 348,
+            "text": "Circle"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 348,
+          "end": 349,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "operator",
+      "start": 350,
+      "end": 351,
+      "text": "="
+     },
+     {
+      "type": "binary_expression",
+      "start": 352,
+      "end": 367,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 352,
+        "end": 354,
+        "text": "π"
+       },
+       {
+        "type": "operator",
+        "start": 355,
+        "end": 356,
+        "text": "*"
+       },
+       {
+        "type": "binary_expression",
+        "start": 357,
+        "end": 367,
+        "children": [
+         {
+          "type": "field_expression",
+          "start": 357,
+          "end": 365,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 357,
+            "end": 358,
+            "field": "value",
+            "text": "c"
+           },
+           {
+            "type": ".",
+            "start": 358,
+            "end": 359,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 359,
+            "end": 365,
+            "text": "radius"
+           }
+          ]
+         },
+         {
+          "type": "operator",
+          "start": 365,
+          "end": 366,
+          "text": "^"
+         },
+         {
+          "type": "integer_literal",
+          "start": 366,
+          "end": 367,
+          "text": "2"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "assignment",
+    "start": 368,
+    "end": 394,
+    "children": [
+     {
+      "type": "call_expression",
+      "start": 368,
+      "end": 383,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 368,
+        "end": 372,
+        "text": "area"
+       },
+       {
+        "type": "argument_list",
+        "start": 372,
+        "end": 383,
+        "children": [
+         {
+          "type": "(",
+          "start": 372,
+          "end": 373,
+          "text": "("
+         },
+         {
+          "type": "typed_expression",
+          "start": 373,
+          "end": 382,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 373,
+            "end": 374,
+            "text": "s"
+           },
+           {
+            "type": "::",
+            "start": 374,
+            "end": 376,
+            "text": "::"
+           },
+           {
+            "type": "identifier",
+            "start": 376,
+            "end": 382,
+            "text": "Square"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 382,
+          "end": 383,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "operator",
+      "start": 384,
+      "end": 385,
+      "text": "="
+     },
+     {
+      "type": "binary_expression",
+      "start": 386,
+      "end": 394,
+      "children": [
+       {
+        "type": "field_expression",
+        "start": 386,
+        "end": 392,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 386,
+          "end": 387,
+          "field": "value",
+          "text": "s"
+         },
+         {
+          "type": ".",
+          "start": 387,
+          "end": 388,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 388,
+          "end": 392,
+          "text": "side"
+         }
+        ]
+       },
+       {
+        "type": "operator",
+        "start": 392,
+        "end": 393,
+        "text": "^"
+       },
+       {
+        "type": "integer_literal",
+        "start": 393,
+        "end": 394,
+        "text": "2"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_definition",
+    "start": 396,
+    "end": 481,
+    "children": [
+     {
+      "type": "function",
+      "start": 396,
+      "end": 404,
+      "text": "function"
+     },
+     {
+      "type": "signature",
+      "start": 405,
+      "end": 432,
+      "children": [
+       {
+        "type": "call_expression",
+        "start": 405,
+        "end": 432,
+        "children": [
+         {
+          "type": "field_expression",
+          "start": 405,
+          "end": 414,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 405,
+            "end": 409,
+            "field": "value",
+            "text": "Base"
+           },
+           {
+            "type": ".",
+            "start": 409,
+            "end": 410,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 410,
+            "end": 414,
+            "text": "show"
+           }
+          ]
+         },
+         {
+          "type": "argument_list",
+          "start": 414,
+          "end": 432,
+          "children": [
+           {
+            "type": "(",
+            "start": 414,
+            "end": 415,
+            "text": "("
+           },
+           {
+            "type": "typed_expression",
+            "start": 415,
+            "end": 421,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 415,
+              "end": 417,
+              "text": "io"
+             },
+             {
+              "type": "::",
+              "start": 417,
+              "end": 419,
+              "text": "::"
+             },
+             {
+              "type": "identifier",
+              "start": 419,
+              "end": 421,
+              "text": "IO"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 421,
+            "end": 422,
+            "text": ","
+           },
+           {
+            "type": "typed_expression",
+            "start": 423,
+            "end": 431,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 423,
+              "end": 424,
+              "text": "p"
+             },
+             {
+              "type": "::",
+              "start": 424,
+              "end": 426,
+              "text": "::"
+             },
+             {
+              "type": "identifier",
+              "start": 426,
+              "end": 431,
+              "text": "Point"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 431,
+            "end": 432,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "call_expression",
+      "start": 437,
+      "end": 477,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 437,
+        "end": 442,
+        "text": "print"
+       },
+       {
+        "type": "argument_list",
+        "start": 442,
+        "end": 477,
+        "children": [
+         {
+          "type": "(",
+          "start": 442,
+          "end": 443,
+          "text": "("
+         },
+         {
+          "type": "identifier",
+          "start": 443,
+          "end": 445,
+          "text": "io"
+         },
+         {
+          "type": ",",
+          "start": 445,
+          "end": 446,
+          "text": ","
+         },
+         {
+          "type": "string_literal",
+          "start": 447,
+          "end": 455,
+          "children": [
+           {
+            "type": "\"",
+            "start": 447,
+            "end": 448,
+            "text": "\""
+           },
+           {
+            "type": "content",
+            "start": 448,
+            "end": 454,
+            "text": "Point("
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 455,
+          "end": 456,
+          "text": ","
+         },
+         {
+          "type": "field_expression",
+          "start": 457,
+          "end": 460,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 457,
+            "end": 458,
+            "field": "value",
+            "text": "p"
+           },
+           {
+            "type": ".",
+            "start": 458,
+            "end": 459,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 459,
+            "end": 460,
+            "text": "x"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 460,
+          "end": 461,
+          "text": ","
+         },
+         {
+          "type": "string_literal",
+          "start": 462,
+          "end": 466,
+          "children": [
+           {
+            "type": "\"",
+            "start": 462,
+            "end": 463,
+            "text": "\""
+           },
+           {
+            "type": "content",
+            "start": 463,
+            "end": 465,
+            "text": ", "
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 466,
+          "end": 467,
+          "text": ","
+         },
+         {
+          "type": "field_expression",
+          "start": 468,
+          "end": 471,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 468,
+            "end": 469,
+            "field": "value",
+            "text": "p"
+           },
+           {
+            "type": ".",
+            "start": 469,
+            "end": 470,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 470,
+            "end": 471,
+            "text": "y"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 471,
+          "end": 472,
+          "text": ","
+         },
+         {
+          "type": "string_literal",
+          "start": 473,
+          "end": 476,
+          "children": [
+           {
+            "type": "\"",
+            "start": 473,
+            "end": 474,
+            "text": "\""
+           },
+           {
+            "type": "content",
+            "start": 474,
+            "end": 475,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 476,
+          "end": 477,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 478,
+      "end": 481,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "assignment",
+    "start": 483,
+    "end": 527,
+    "children": [
+     {
+      "type": "where_expression",
+      "start": 483,
+      "end": 504,
+      "children": [
+       {
+        "type": "call_expression",
+        "start": 483,
+        "end": 494,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 483,
+          "end": 488,
+          "text": "Point"
+         },
+         {
+          "type": "argument_list",
+          "start": 488,
+          "end": 494,
+          "children": [
+           {
+            "type": "(",
+            "start": 488,
+            "end": 489,
+            "text": "("
+           },
+           {
+            "type": "typed_expression",
+            "start": 489,
+            "end": 493,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 489,
+              "end": 490,
+              "text": "x"
+             },
+             {
+              "type": "::",
+              "start": 490,
+              "end": 492,
+              "text": "::"
+             },
+             {
+              "type": "identifier",
+              "start": 492,
+              "end": 493,
+              "text": "T"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 493,
+            "end": 494,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "where",
+        "start": 495,
+        "end": 500,
+        "text": "where"
+       },
+       {
+        "type": "curly_expression",
+        "start": 501,
+        "end": 504,
+        "children": [
+         {
+          "type": "{",
+          "start": 501,
+          "end": 502,
+          "text": "{"
+         },
+         {
+          "type": "identifier",
+          "start": 502,
+          "end": 503,
+          "text": "T"
+         },
+         {
+          "type": "}",
+          "start": 503,
+          "end": 504,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "operator",
+      "start": 505,
+      "end": 506,
+      "text": "="
+     },
+     {
+      "type": "call_expression",
+      "start": 507,
+      "end": 527,
+      "children": [
+       {
+        "type": "parametrized_type_expression",
+        "start": 507,
+        "end": 515,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 507,
+          "end": 512,
+          "text": "Point"
+         },
+         {
+          "type": "curly_expression",
+          "start": 512,
+          "end": 515,
+          "children": [
+           {
+            "type": "{",
+            "start": 512,
+            "end": 513,
+            "text": "{"
+           },
+           {
+            "type": "identifier",
+            "start": 513,
+            "end": 514,
+            "text": "T"
+           },
+           {
+            "type": "}",
+            "start": 514,
+            "end": 515,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "argument_list",
+        "start": 515,
+        "end": 527,
+        "children": [
+         {
+          "type": "(",
+          "start": 515,
+          "end": 516,
+          "text": "("
+         },
+         {
+          "type": "identifier",
+          "start": 516,
+          "end": 517,
+          "text": "x"
+         },
+         {
+          "type": ",",
+          "start": 517,
+          "end": 518,
+          "text": ","
+         },
+         {
+          "type": "call_expression",
+          "start": 519,
+          "end": 526,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 519,
+            "end": 523,
+            "text": "zero"
+           },
+           {
+            "type": "argument_list",
+            "start": 523,
+            "end": 526,
+            "children": [
+             {
+              "type": "(",
+              "start": 523,
+              "end": 524,
+              "text": "("
+             },
+             {
+              "type": "identifier",
+              "start": 524,
+              "end": 525,
+              "text": "T"
+             },
+             {
+              "type": ")",
+              "start": 525,
+              "end": 526,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 526,
+          "end": 527,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "assignment",
+    "start": 529,
+    "end": 586,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 529,
+      "end": 535,
+      "text": "shapes"
+     },
+     {
+      "type": "operator",
+      "start": 536,
+      "end": 537,
+      "text": "="
+     },
+     {
+      "type": "index_expression",
+      "start": 538,
+      "end": 586,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 538,
+        "end": 543,
+        "text": "Shape"
+       },
+       {
+        "type": "vector_expression",
+        "start": 543,
+        "end": 586,
+        "children": [
+         {
+          "type": "[",
+          "start": 543,
+          "end": 544,
+          "text": "["
+         },
+         {
+          "type": "call_expression",
+          "start": 544,
+          "end": 572,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 544,
+            "end": 550,
+            "text": "Circle"
+           },
+           {
+            "type": "argument_list",
+            "start": 550,
+            "end": 572,
+            "children": [
+             {
+              "type": "(",
+              "start": 550,
+              "end": 551,
+              "text": "("
+             },
+             {
+              "type": "call_expression",
+              "start": 551,
+              "end": 566,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 551,
+                "end": 556,
+                "text": "Point"
+               },
+               {
+                "type": "argument_list",
+                "start": 556,
+                "end": 566,
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 556,
+                  "end": 557,
+                  "text": "("
+                 },
+                 {
+                  "type": "float_literal",
+                  "start": 557,
+                  "end": 560,
+                  "text": "0.0"
+                 },
+                 {
+                  "type": ",",
+                  "start": 560,
+                  "end": 561,
+                  "text": ","
+                 },
+                 {
+                  "type": "float_literal",
+                  "start": 562,
+                  "end": 565,
+                  "text": "0.0"
+                 },
+                 {
+                  "type": ")",
+                  "start": 565,
+                  "end": 566,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 566,
+              "end": 567,
+              "text": ","
+             },
+             {
+              "type": "float_literal",
+              "start": 568,
+              "end": 571,
+              "text": "1.0"
+             },
+             {
+              "type": ")",
+              "start": 571,
+              "end": 572,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 572,
+          "end": 573,
+          "text": ","
+         },
+         {
+          "type": "call_expression",
+          "start": 574,
+          "end": 585,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 574,
+            "end": 580,
+            "text": "Square"
+           },
+           {
+            "type": "argument_list",
+            "start": 580,
+            "end": 585,
+            "children": [
+             {
+              "type": "(",
+              "start": 580,
+              "end": 581,
+              "text": "("
+             },
+             {
+              "type": "float_literal",
+              "start": 581,
+              "end": 584,
+              "text": "2.0"
+             },
+             {
+              "type": ")",
+              "start": 584,
+              "end": 585,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "]",
+          "start": 585,
+          "end": 586,
+          "text": "]"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "assignment",
+    "start": 587,
+    "end": 612,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 587,
+      "end": 592,
+      "text": "total"
+     },
+     {
+      "type": "operator",
+      "start": 593,
+      "end": 594,
+      "text": "="
+     },
+     {
+      "type": "call_expression",
+      "start": 595,
+      "end": 612,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 595,
+        "end": 598,
+        "text": "sum"
+       },
+       {
+        "type": "argument_list",
+        "start": 598,
+        "end": 612,
+        "children": [
+         {
+          "type": "(",
+          "start": 598,
+          "end": 599,
+          "text": "("
+         },
+         {
+          "type": "identifier",
+          "start": 599,
+          "end": 603,
+          "text": "area"
+         },
+         {
+          "type": ",",
+          "start": 603,
+          "end": 604,
+          "text": ","
+         },
+         {
+          "type": "identifier",
+          "start": 605,
+          "end": 611,
+          "text": "shapes"
+         },
+         {
+          "type": ")",
+          "start": 611,
+          "end": 612,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "struct_definition",
+    "start": 614,
+    "end": 683,
+    "children": [
+     {
+      "type": "struct",
+      "start": 614,
+      "end": 620,
+      "text": "struct"
+     },
+     {
+      "type": "type_head",
+      "start": 621,
+      "end": 627,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 621,
+        "end": 627,
+        "text": "Square"
+       }
+      ]
+     },
+     {
+      "type": "typed_expression",
+      "start": 632,
+      "end": 645,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 632,
+        "end": 636,
+        "text": "side"
+       },
+       {
+        "type": "::",
+        "start": 636,
+        "end": 638,
+        "text": "::"
+       },
+       {
+        "type": "identifier",
+        "start": 638,
+        "end": 645,
+        "text": "Float64"
+       }
+      ]
+     },
+     {
+      "type": "assignment",
+      "start": 650,
+      "end": 679,
+      "children": [
+       {
+        "type": "call_expression",
+        "start": 650,
+        "end": 669,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 650,
+          "end": 656,
+          "text": "Square"
+         },
+         {
+          "type": "argument_list",
+          "start": 656,
+          "end": 669,
+          "children": [
+           {
+            "type": "(",
+            "start": 656,
+            "end": 657,
+            "text": "("
+           },
+           {
+            "type": "typed_expression",
+            "start": 657,
+            "end": 668,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 657,
+              "end": 659,
+              "text": "sd"
+             },
+             {
+              "type": "::",
+              "start": 659,
+              "end": 661,
+              "text": "::"
+             },
+             {
+              "type": "identifier",
+              "start": 661,
+              "end": 668,
+              "text": "Float64"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 668,
+            "end": 669,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "operator",
+        "start": 670,
+        "end": 671,
+        "text": "="
+       },
+       {
+        "type": "call_expression",
+        "start": 672,
+        "end": 679,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 672,
+          "end": 675,
+          "text": "new"
+         },
+         {
+          "type": "argument_list",
+          "start": 675,
+          "end": 679,
+          "children": [
+           {
+            "type": "(",
+            "start": 675,
+            "end": 676,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 676,
+            "end": 678,
+            "text": "sd"
+           },
+           {
+            "type": ")",
+            "start": 678,
+            "end": 679,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 680,
+      "end": 683,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "struct_definition",
+    "start": 685,
+    "end": 709,
+    "children": [
+     {
+      "type": "struct",
+      "start": 685,
+      "end": 691,
+      "text": "struct"
+     },
+     {
+      "type": "type_head",
+      "start": 692,
+      "end": 695,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 692,
+        "end": 695,
+        "text": "Box"
+       }
+      ]
+     },
+     {
+      "type": "identifier",
+      "start": 700,
+      "end": 705,
+      "text": "value"
+     },
+     {
+      "type": "end",
+      "start": 706,
+      "end": 709,
+      "text": "end"
+     }
+    ]
+   }
+  ]
+ }
+}

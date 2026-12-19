@@ -1,0 +1,183 @@
+{
+ "language": "c",
+ "source_file": "corpus/src/c/storage.c",
+ "source": "extnt counter;\nstatic int cached;\nauto int legacy;\nregister int fast;\nthread_local int scratch;\nvolatile int flag;\n_Atomic int seq;\nconst int limit = 3;\nint *restrict dest;\n\n__attribute__((unused)) static int quiet;\n\n[[maybe_unused]] static int quieter;\n\n_Noreturn void die(void);\n\nnoreturn void die_too(void);\n\ninline int answer(void) {\n    return 42;\n}\n",
+ "base_source": "extern int counter;\nstatic int cached;\nauto int legacy;\nregister int fast;\nthread_local int scratch;\nvolatile int flag;\n_Atomic int seq;\nconst int limit = 3;\nint *restrict dest;\n\n__attribute__((unused)) static int quiet;\n\n[[maybe_unused]] static int quieter;\n\n_Noreturn void die(void);\n\nnoreturn void die_too(void);\n\ninline int answer(void) {\n    return 42;\n}\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 3, "old_end": 8, "new_end": 3, "removed": "ern i", "inserted": ""},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "en_AU.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-c==0.24.2",
+ "seed": 0,
+ "root":
+ {"type": "translation_unit", "start": 0, "end": 355, "children": [
+  {"type": "declaration", "start": 0, "end": 14, "children": [
+   {"type": "type_identifier", "start": 0, "end": 5, "field": "type", "text": "extnt"},
+   {"type": "identifier", "start": 6, "end": 13, "field": "declarator", "text": "counter"},
+   {"type": ";", "start": 13, "end": 14, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 15, "end": 33, "children": [
+   {"type": "storage_class_specifier", "start": 15, "end": 21, "children": [
+    {"type": "static", "start": 15, "end": 21, "text": "static"}
+   ]},
+   {"type": "primitive_type", "start": 22, "end": 25, "field": "type", "text": "int"},
+   {"type": "identifier", "start": 26, "end": 32, "field": "declarator", "text": "cached"},
+   {"type": ";", "start": 32, "end": 33, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 34, "end": 50, "children": [
+   {"type": "storage_class_specifier", "start": 34, "end": 38, "children": [
+    {"type": "auto", "start": 34, "end": 38, "text": "auto"}
+   ]},
+   {"type": "primitive_type", "start": 39, "end": 42, "field": "type", "text": "int"},
+   {"type": "identifier", "start": 43, "end": 49, "field": "declarator", "text": "legacy"},
+   {"type": ";", "start": 49, "end": 50, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 51, "end": 69, "children": [
+   {"type": "storage_class_specifier", "start": 51, "end": 59, "children": [
+    {"type": "register", "start": 51, "end": 59, "text": "register"}
+   ]},
+   {"type": "primitive_type", "start": 60, "end": 63, "field": "type", "text": "int"},
+   {"type": "identifier", "start": 64, "end": 68, "field": "declarator", "text": "fast"},
+   {"type": ";", "start": 68, "end": 69, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 70, "end": 95, "children": [
+   {"type": "storage_class_specifier", "start": 70, "end": 82, "children": [
+    {"type": "thread_local", "start": 70, "end": 82, "text": "thread_local"}
+   ]},
+   {"type": "primitive_type", "start": 83, "end": 86, "field": "type", "text": "int"},
+   {"type": "identifier", "start": 87, "end": 94, "field": "declarator", "text": "scratch"},
+   {"type": ";", "start": 94, "end": 95, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 96, "end": 114, "children": [
+   {"type": "type_qualifier", "start": 96, "end": 104, "children": [
+    {"type": "volatile", "start": 96, "end": 104, "text": "volatile"}
+   ]},
+   {"type": "primitive_type", "start": 105, "end": 108, "field": "type", "text": "int"},
+   {"type": "identifier", "start": 109, "end": 113, "field": "declarator", "text": "flag"},
+   {"type": ";", "start": 113, "end": 114, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 115, "end": 131, "children": [
+   {"type": "type_qualifier", "start": 115, "end": 122, "children": [
+    {"type": "_Atomic", "start": 115, "end": 122, "text": "_Atomic"}
+   ]},
+   {"type": "primitive_type", "start": 123, "end": 126, "field": "type", "text": "int"},
+   {"type": "identifier", "start": 127, "end": 130, "field": "declarator", "text": "seq"},
+   {"type": ";", "start": 130, "end": 131, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 132, "end": 152, "children": [
+   {"type": "type_qualifier", "start": 132, "end": 137, "children": [
+    {"type": "const", "start": 132, "end": 137, "text": "const"}
+   ]},
+   {"type": "primitive_type", "start": 138, "end": 141, "field": "type", "text": "int"},
+   {"type": "init_declarator", "start": 142, "end": 151, "field": "declarator", "children": [
+    {"type": "identifier", "start": 142, "end": 147, "field": "declarator", "text": "limit"},
+    {"type": "=", "start": 148, "end": 149, "text": "="},
+    {"type": "number_literal", "start": 150, "end": 151, "field": "value", "text": "3"}
+   ]},
+   {"type": ";", "start": 151, "end": 152, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 153, "end": 172, "children": [
+   {"type": "primitive_type", "start": 153, "end": 156, "field": "type", "text": "int"},
+   {"type": "pointer_declarator", "start": 157, "end": 171, "field": "declarator", "children": [
+    {"type": "*", "start": 157, "end": 158, "text": "*"},
+    {"type": "type_qualifier", "start": 158, "end": 166, "children": [
+     {"type": "restrict", "start": 158, "end": 166, "text": "restrict"}
+    ]},
+    {"type": "identifier", "start": 167, "end": 171, "field": "declarator", "text": "dest"}
+   ]},
+   {"type": ";", "start": 171, "end": 172, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 174, "end": 215, "children": [
+   {"type": "attribute_specifier", "start": 174, "end": 197, "children": [
+    {"type": "__attribute__", "start": 174, "end": 187, "text": "__attribute__"},
+    {"type": "(", "start": 187, "end": 188, "text": "("},
+    {"type": "argument_list", "start": 188, "end": 196, "children": [
+     {"type": "(", "start": 188, "end": 189, "text": "("},
+     {"type": "identifier", "start": 189, "end": 195, "text": "unused"},
+     {"type": ")", "start": 195, "end": 196, "text": ")"}
+    ]},
+    {"type": ")", "start": 196, "end": 197, "text": ")"}
+   ]},
+   {"type": "storage_class_specifier", "start": 198, "end": 204, "children": [
+    {"type": "static", "start": 198, "end": 204, "text": "static"}
+   ]},
+   {"type": "primitive_type", "start": 205, "end": 208, "field": "type", "text": "int"},
+   {"type": "identifier", "start": 209, "end": 214, "field": "declarator", "text": "quiet"},
+   {"type": ";", "start": 214, "end": 215, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 217, "end": 253, "children": [
+   {"type": "attribute_declaration", "start": 217, "end": 233, "children": [
+    {"type": "[[", "start": 217, "end": 219, "text": "[["},
+    {"type": "attribute", "start": 219, "end": 231, "children": [
+     {"type": "identifier", "start": 219, "end": 231, "field": "name", "text": "maybe_unused"}
+    ]},
+    {"type": "]]", "start": 231, "end": 233, "text": "]]"}
+   ]},
+   {"type": "storage_class_specifier", "start": 234, "end": 240, "children": [
+    {"type": "static", "start": 234, "end": 240, "text": "static"}
+   ]},
+   {"type": "primitive_type", "start": 241, "end": 244, "field": "type", "text": "int"},
+   {"type": "identifier", "start": 245, "end": 252, "field": "declarator", "text": "quieter"},
+   {"type": ";", "start": 252, "end": 253, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 255, "end": 280, "children": [
+   {"type": "type_qualifier", "start": 255, "end": 264, "children": [
+    {"type": "_Noreturn", "start": 255, "end": 264, "text": "_Noreturn"}
+   ]},
+   {"type": "primitive_type", "start": 265, "end": 269, "field": "type", "text": "void"},
+   {"type": "function_declarator", "start": 270, "end": 279, "field": "declarator", "children": [
+    {"type": "identifier", "start": 270, "end": 273, "field": "declarator", "text": "die"},
+    {"type": "parameter_list", "start": 273, "end": 279, "field": "parameters", "children": [
+     {"type": "(", "start": 273, "end": 274, "text": "("},
+     {"type": "parameter_declaration", "start": 274, "end": 278, "children": [
+      {"type": "primitive_type", "start": 274, "end": 278, "field": "type", "text": "void"}
+     ]},
+     {"type": ")", "start": 278, "end": 279, "text": ")"}
+    ]}
+   ]},
+   {"type": ";", "start": 279, "end": 280, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 282, "end": 310, "children": [
+   {"type": "type_qualifier", "start": 282, "end": 290, "children": [
+    {"type": "noreturn", "start": 282, "end": 290, "text": "noreturn"}
+   ]},
+   {"type": "primitive_type", "start": 291, "end": 295, "field": "type", "text": "void"},
+   {"type": "function_declarator", "start": 296, "end": 309, "field": "declarator", "children": [
+    {"type": "identifier", "start": 296, "end": 303, "field": "declarator", "text": "die_too"},
+    {"type": "parameter_list", "start": 303, "end": 309, "field": "parameters", "children": [
+     {"type": "(", "start": 303, "end": 304, "text": "("},
+     {"type": "parameter_declaration", "start": 304, "end": 308, "children": [
+      {"type": "primitive_type", "start": 304, "end": 308, "field": "type", "text": "void"}
+     ]},
+     {"type": ")", "start": 308, "end": 309, "text": ")"}
+    ]}
+   ]},
+   {"type": ";", "start": 309, "end": 310, "text": ";"}
+  ]},
+  {"type": "function_definition", "start": 312, "end": 354, "children": [
+   {"type": "storage_class_specifier", "start": 312, "end": 318, "children": [
+    {"type": "inline", "start": 312, "end": 318, "text": "inline"}
+   ]},
+   {"type": "primitive_type", "start": 319, "end": 322, "field": "type", "text": "int"},
+   {"type": "function_declarator", "start": 323, "end": 335, "field": "declarator", "children": [
+    {"type": "identifier", "start": 323, "end": 329, "field": "declarator", "text": "answer"},
+    {"type": "parameter_list", "start": 329, "end": 335, "field": "parameters", "children": [
+     {"type": "(", "start": 329, "end": 330, "text": "("},
+     {"type": "parameter_declaration", "start": 330, "end": 334, "children": [
+      {"type": "primitive_type", "start": 330, "end": 334, "field": "type", "text": "void"}
+     ]},
+     {"type": ")", "start": 334, "end": 335, "text": ")"}
+    ]}
+   ]},
+   {"type": "compound_statement", "start": 336, "end": 354, "field": "body", "children": [
+    {"type": "{", "start": 336, "end": 337, "text": "{"},
+    {"type": "return_statement", "start": 342, "end": 352, "children": [
+     {"type": "return", "start": 342, "end": 348, "text": "return"},
+     {"type": "number_literal", "start": 349, "end": 351, "text": "42"},
+     {"type": ";", "start": 351, "end": 352, "text": ";"}
+    ]},
+    {"type": "}", "start": 353, "end": 354, "text": "}"}
+   ]}
+  ]}
+ ]}
+}

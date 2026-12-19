@@ -1,0 +1,85 @@
+{
+ "language": "make",
+ "source_file": "corpus/src/make/recipes.mk",
+ "source": "test:\n\t@for f in $(TEST; do \\\n\t  ./$$f || exit 1; \\\n\tdone\n\t-rm -f *.tmp\n\t+$(MAKE) -C sub\n\techo \"quoted $$HOME\" 'single'\n\nlong: \\\n  dep1 \\\n  dep2\n\t@echo $^\n",
+ "base_source": "test:\n\t@for f in $(TESTS); do \\\n\t  ./$$f || exit 1; \\\n\tdone\n\t-rm -f *.tmp\n\t+$(MAKE) -C sub\n\techo \"quoted $$HOME\" 'single'\n\nlong: \\\n  dep1 \\\n  dep2\n\t@echo $^\n",
+ "edit": {"kind": "delete", "label": "delete 2B", "start": 23, "old_end": 25, "new_end": 23, "removed": "S)", "inserted": ""},
+ "problems": {"error": 4, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-make==1.1.1",
+ "seed": 0,
+ "root":
+ {"type": "makefile", "start": 0, "end": 155, "children": [
+  {"type": "rule", "start": 0, "end": 6, "children": [
+   {"type": "targets", "start": 0, "end": 4, "children": [
+    {"type": "word", "start": 0, "end": 4, "text": "test"}
+   ]},
+   {"type": ":", "start": 4, "end": 5, "text": ":"}
+  ]},
+  {"type": "ERROR", "start": 6, "end": 154, "children": [
+   {"type": "\t", "start": 6, "end": 7, "text": "\t"},
+   {"type": "@", "start": 7, "end": 8, "text": "@"},
+   {"type": "$", "start": 17, "end": 18, "text": "$"},
+   {"type": "(", "start": 18, "end": 19, "text": "("},
+   {"type": "concatenation", "start": 19, "end": 125, "children": [
+    {"type": "word", "start": 19, "end": 23, "text": "TEST"},
+    {"type": "ERROR", "start": 23, "end": 24, "children": [
+     {"type": ";", "start": 23, "end": 24, "text": ";"}
+    ]},
+    {"type": "word", "start": 25, "end": 27, "text": "do"},
+    {"type": "word", "start": 33, "end": 35, "text": "./"},
+    {"type": "variable_reference", "start": 35, "end": 38, "children": [
+     {"type": "$$", "start": 35, "end": 37, "text": "$$"},
+     {"type": "word", "start": 37, "end": 38, "text": "f"}
+    ]},
+    {"type": "ERROR", "start": 39, "end": 41, "children": [
+     {"type": "|", "start": 39, "end": 40, "text": "|"},
+     {"type": "|", "start": 40, "end": 41, "text": "|"}
+    ]},
+    {"type": "word", "start": 42, "end": 46, "text": "exit"},
+    {"type": "word", "start": 47, "end": 48, "text": "1"},
+    {"type": "ERROR", "start": 48, "end": 49, "children": [
+     {"type": ";", "start": 48, "end": 49, "text": ";"}
+    ]},
+    {"type": "word", "start": 53, "end": 57, "text": "done"},
+    {"type": "word", "start": 59, "end": 62, "text": "-rm"},
+    {"type": "word", "start": 63, "end": 65, "text": "-f"},
+    {"type": "word", "start": 66, "end": 71, "text": "*.tmp"},
+    {"type": "word", "start": 73, "end": 74, "text": "+"},
+    {"type": "variable_reference", "start": 74, "end": 81, "children": [
+     {"type": "$", "start": 74, "end": 75, "text": "$"},
+     {"type": "(", "start": 75, "end": 76, "text": "("},
+     {"type": "word", "start": 76, "end": 80, "text": "MAKE"},
+     {"type": ")", "start": 80, "end": 81, "text": ")"}
+    ]},
+    {"type": "word", "start": 82, "end": 84, "text": "-C"},
+    {"type": "word", "start": 85, "end": 88, "text": "sub"},
+    {"type": "word", "start": 90, "end": 94, "text": "echo"},
+    {"type": "string", "start": 95, "end": 110, "children": [
+     {"type": "\"", "start": 95, "end": 96, "field": "string", "text": "\""},
+     {"type": "variable_reference", "start": 103, "end": 106, "field": "string", "children": [
+      {"type": "$$", "start": 103, "end": 105, "text": "$$"},
+      {"type": "word", "start": 105, "end": 106, "text": "H"}
+     ]},
+     {"type": "\"", "start": 109, "end": 110, "field": "string", "text": "\""}
+    ]},
+    {"type": "string", "start": 111, "end": 119, "children": [
+     {"type": "'", "start": 111, "end": 112, "field": "string", "text": "'"},
+     {"type": "'", "start": 118, "end": 119, "field": "string", "text": "'"}
+    ]},
+    {"type": "word", "start": 121, "end": 125, "text": "long"}
+   ]},
+   {"type": ":", "start": 125, "end": 126, "text": ":"},
+   {"type": "concatenation", "start": 131, "end": 154, "children": [
+    {"type": "word", "start": 131, "end": 135, "text": "dep1"},
+    {"type": "word", "start": 140, "end": 144, "text": "dep2"},
+    {"type": "word", "start": 146, "end": 151, "text": "@echo"},
+    {"type": "automatic_variable", "start": 152, "end": 154, "children": [
+     {"type": "$", "start": 152, "end": 153, "text": "$"},
+     {"type": "^", "start": 153, "end": 154, "text": "^"}
+    ]}
+   ]}
+  ]}
+ ]}
+}

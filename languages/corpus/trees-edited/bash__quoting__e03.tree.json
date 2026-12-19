@@ -1,0 +1,181 @@
+{
+ "language": "bash",
+ "source_file": "corpus/src/bash/quoting.sh",
+ "source": "echo 'single quotes keep $HOME and \\n literally'\necho \"double quotes expand $HOME and \\\"escape\\\" quotes\"\necho $'ANSI-C quoting: tab\\there\\nnewline \\x41'\necho $\"locale string\"\necho \"nested $(echo \"inner $(echo deepest)\") done\"\necho \"arithmetic $((1 + 2)) insid\"multi\nline string\"\nmsg=\"tab\tinecho \"it's\" 'say \"hi\"' \"mixed\"'concat'\necho plain\\ word\\ with\\ escaped\\ spaces\necho \"multi\nline string\"\nmsg=\"tab\tinside\"\nprintf '%-10s|%5d\\n' \"$msg\" 42\n",
+ "base_source": "echo 'single quotes keep $HOME and \\n literally'\necho \"double quotes expand $HOME and \\\"escape\\\" quotes\"\necho $'ANSI-C quoting: tab\\there\\nnewline \\x41'\necho $\"locale string\"\necho \"nested $(echo \"inner $(echo deepest)\") done\"\necho \"arithmetic $((1 + 2)) inside\"\necho \"it's\" 'say \"hi\"' \"mixed\"'concat'\necho plain\\ word\\ with\\ escaped\\ spaces\necho \"multi\nline string\"\nmsg=\"tab\tinside\"\nprintf '%-10s|%5d\\n' \"$msg\" 42\n",
+ "edit": {"kind": "replace", "label": "splice 346..377", "start": 259, "old_end": 262, "new_end": 290, "removed": "e\"\n", "inserted": "\"multi\nline string\"\nmsg=\"tab\tin"},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-bash==0.25.1",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 442, "children": [
+  {"type": "command", "start": 0, "end": 48, "children": [
+   {"type": "command_name", "start": 0, "end": 4, "field": "name", "children": [
+    {"type": "word", "start": 0, "end": 4, "text": "echo"}
+   ]},
+   {"type": "raw_string", "start": 5, "end": 48, "field": "argument", "text": "'single quotes keep $HOME and \\n literally'"}
+  ]},
+  {"type": "command", "start": 49, "end": 104, "children": [
+   {"type": "command_name", "start": 49, "end": 53, "field": "name", "children": [
+    {"type": "word", "start": 49, "end": 53, "text": "echo"}
+   ]},
+   {"type": "string", "start": 54, "end": 104, "field": "argument", "children": [
+    {"type": "\"", "start": 54, "end": 55, "text": "\""},
+    {"type": "string_content", "start": 55, "end": 76, "text": "double quotes expand "},
+    {"type": "simple_expansion", "start": 76, "end": 81, "children": [
+     {"type": "$", "start": 76, "end": 77, "text": "$"},
+     {"type": "variable_name", "start": 77, "end": 81, "text": "HOME"}
+    ]},
+    {"type": "string_content", "start": 81, "end": 103, "text": " and \\\"escape\\\" quotes"},
+    {"type": "\"", "start": 103, "end": 104, "text": "\""}
+   ]}
+  ]},
+  {"type": "command", "start": 105, "end": 152, "children": [
+   {"type": "command_name", "start": 105, "end": 109, "field": "name", "children": [
+    {"type": "word", "start": 105, "end": 109, "text": "echo"}
+   ]},
+   {"type": "ansi_c_string", "start": 110, "end": 152, "field": "argument", "text": "$'ANSI-C quoting: tab\\there\\nnewline \\x41'"}
+  ]},
+  {"type": "command", "start": 153, "end": 174, "children": [
+   {"type": "command_name", "start": 153, "end": 157, "field": "name", "children": [
+    {"type": "word", "start": 153, "end": 157, "text": "echo"}
+   ]},
+   {"type": "$", "start": 158, "end": 159, "field": "argument", "text": "$"},
+   {"type": "string", "start": 159, "end": 174, "field": "argument", "children": [
+    {"type": "\"", "start": 159, "end": 160, "text": "\""},
+    {"type": "string_content", "start": 160, "end": 173, "text": "locale string"},
+    {"type": "\"", "start": 173, "end": 174, "text": "\""}
+   ]}
+  ]},
+  {"type": "command", "start": 175, "end": 225, "children": [
+   {"type": "command_name", "start": 175, "end": 179, "field": "name", "children": [
+    {"type": "word", "start": 175, "end": 179, "text": "echo"}
+   ]},
+   {"type": "string", "start": 180, "end": 225, "field": "argument", "children": [
+    {"type": "\"", "start": 180, "end": 181, "text": "\""},
+    {"type": "string_content", "start": 181, "end": 188, "text": "nested "},
+    {"type": "command_substitution", "start": 188, "end": 219, "children": [
+     {"type": "$(", "start": 188, "end": 190, "text": "$("},
+     {"type": "command", "start": 190, "end": 218, "children": [
+      {"type": "command_name", "start": 190, "end": 194, "field": "name", "children": [
+       {"type": "word", "start": 190, "end": 194, "text": "echo"}
+      ]},
+      {"type": "string", "start": 195, "end": 218, "field": "argument", "children": [
+       {"type": "\"", "start": 195, "end": 196, "text": "\""},
+       {"type": "string_content", "start": 196, "end": 202, "text": "inner "},
+       {"type": "command_substitution", "start": 202, "end": 217, "children": [
+        {"type": "$(", "start": 202, "end": 204, "text": "$("},
+        {"type": "command", "start": 204, "end": 216, "children": [
+         {"type": "command_name", "start": 204, "end": 208, "field": "name", "children": [
+          {"type": "word", "start": 204, "end": 208, "text": "echo"}
+         ]},
+         {"type": "word", "start": 209, "end": 216, "field": "argument", "text": "deepest"}
+        ]},
+        {"type": ")", "start": 216, "end": 217, "text": ")"}
+       ]},
+       {"type": "\"", "start": 217, "end": 218, "text": "\""}
+      ]}
+     ]},
+     {"type": ")", "start": 218, "end": 219, "text": ")"}
+    ]},
+    {"type": "string_content", "start": 219, "end": 224, "text": " done"},
+    {"type": "\"", "start": 224, "end": 225, "text": "\""}
+   ]}
+  ]},
+  {"type": "command", "start": 226, "end": 265, "children": [
+   {"type": "command_name", "start": 226, "end": 230, "field": "name", "children": [
+    {"type": "word", "start": 226, "end": 230, "text": "echo"}
+   ]},
+   {"type": "concatenation", "start": 231, "end": 265, "field": "argument", "children": [
+    {"type": "string", "start": 231, "end": 260, "children": [
+     {"type": "\"", "start": 231, "end": 232, "text": "\""},
+     {"type": "string_content", "start": 232, "end": 243, "text": "arithmetic "},
+     {"type": "arithmetic_expansion", "start": 243, "end": 253, "children": [
+      {"type": "$((", "start": 243, "end": 246, "text": "$(("},
+      {"type": "binary_expression", "start": 246, "end": 251, "children": [
+       {"type": "number", "start": 246, "end": 247, "field": "left", "text": "1"},
+       {"type": "+", "start": 248, "end": 249, "field": "operator", "text": "+"},
+       {"type": "number", "start": 250, "end": 251, "field": "right", "text": "2"}
+      ]},
+      {"type": "))", "start": 251, "end": 253, "text": "))"}
+     ]},
+     {"type": "string_content", "start": 253, "end": 259, "text": " insid"},
+     {"type": "\"", "start": 259, "end": 260, "text": "\""}
+    ]},
+    {"type": "word", "start": 260, "end": 265, "text": "multi"}
+   ]}
+  ]},
+  {"type": "command", "start": 266, "end": 328, "children": [
+   {"type": "command_name", "start": 266, "end": 270, "field": "name", "children": [
+    {"type": "word", "start": 266, "end": 270, "text": "line"}
+   ]},
+   {"type": "concatenation", "start": 271, "end": 287, "field": "argument", "children": [
+    {"type": "word", "start": 271, "end": 277, "text": "string"},
+    {"type": "string", "start": 277, "end": 284, "children": [
+     {"type": "\"", "start": 277, "end": 278, "text": "\""},
+     {"type": "string_content", "start": 279, "end": 283, "text": "msg="},
+     {"type": "\"", "start": 283, "end": 284, "text": "\""}
+    ]},
+    {"type": "word", "start": 284, "end": 287, "text": "tab"}
+   ]},
+   {"type": "word", "start": 288, "end": 294, "field": "argument", "text": "inecho"},
+   {"type": "string", "start": 295, "end": 301, "field": "argument", "children": [
+    {"type": "\"", "start": 295, "end": 296, "text": "\""},
+    {"type": "string_content", "start": 296, "end": 300, "text": "it's"},
+    {"type": "\"", "start": 300, "end": 301, "text": "\""}
+   ]},
+   {"type": "raw_string", "start": 302, "end": 312, "field": "argument", "text": "'say \"hi\"'"},
+   {"type": "concatenation", "start": 313, "end": 328, "field": "argument", "children": [
+    {"type": "string", "start": 313, "end": 320, "children": [
+     {"type": "\"", "start": 313, "end": 314, "text": "\""},
+     {"type": "string_content", "start": 314, "end": 319, "text": "mixed"},
+     {"type": "\"", "start": 319, "end": 320, "text": "\""}
+    ]},
+    {"type": "raw_string", "start": 320, "end": 328, "text": "'concat'"}
+   ]}
+  ]},
+  {"type": "command", "start": 329, "end": 368, "children": [
+   {"type": "command_name", "start": 329, "end": 333, "field": "name", "children": [
+    {"type": "word", "start": 329, "end": 333, "text": "echo"}
+   ]},
+   {"type": "word", "start": 334, "end": 368, "field": "argument", "text": "plain\\ word\\ with\\ escaped\\ spaces"}
+  ]},
+  {"type": "command", "start": 369, "end": 393, "children": [
+   {"type": "command_name", "start": 369, "end": 373, "field": "name", "children": [
+    {"type": "word", "start": 369, "end": 373, "text": "echo"}
+   ]},
+   {"type": "string", "start": 374, "end": 393, "field": "argument", "children": [
+    {"type": "\"", "start": 374, "end": 375, "text": "\""},
+    {"type": "string_content", "start": 375, "end": 380, "text": "multi"},
+    {"type": "string_content", "start": 381, "end": 392, "text": "line string"},
+    {"type": "\"", "start": 392, "end": 393, "text": "\""}
+   ]}
+  ]},
+  {"type": "variable_assignment", "start": 394, "end": 410, "children": [
+   {"type": "variable_name", "start": 394, "end": 397, "field": "name", "text": "msg"},
+   {"type": "=", "start": 397, "end": 398, "text": "="},
+   {"type": "string", "start": 398, "end": 410, "field": "value", "children": [
+    {"type": "\"", "start": 398, "end": 399, "text": "\""},
+    {"type": "string_content", "start": 399, "end": 409, "text": "tab\tinside"},
+    {"type": "\"", "start": 409, "end": 410, "text": "\""}
+   ]}
+  ]},
+  {"type": "command", "start": 411, "end": 441, "children": [
+   {"type": "command_name", "start": 411, "end": 417, "field": "name", "children": [
+    {"type": "word", "start": 411, "end": 417, "text": "printf"}
+   ]},
+   {"type": "raw_string", "start": 418, "end": 431, "field": "argument", "text": "'%-10s|%5d\\n'"},
+   {"type": "string", "start": 432, "end": 438, "field": "argument", "children": [
+    {"type": "\"", "start": 432, "end": 433, "text": "\""},
+    {"type": "simple_expansion", "start": 433, "end": 437, "children": [
+     {"type": "$", "start": 433, "end": 434, "text": "$"},
+     {"type": "variable_name", "start": 434, "end": 437, "text": "msg"}
+    ]},
+    {"type": "\"", "start": 437, "end": 438, "text": "\""}
+   ]},
+   {"type": "number", "start": 439, "end": 441, "field": "argument", "text": "42"}
+  ]}
+ ]}
+}

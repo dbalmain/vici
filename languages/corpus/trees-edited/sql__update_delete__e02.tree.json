@@ -1,0 +1,94 @@
+{
+ "language": "sql",
+ "source_file": "corpus/src/sql/update_delete.sql",
+ "source": "UPDATE orders\nSET status = 'paid', total_cents = total_cents + 100\nWHERE id = 42;\n\nDELETE FROM orders\nWHERE status = /*'abandoned'\n  AND placed_at < '2024-01-01';\n",
+ "base_source": "UPDATE orders\nSET status = 'paid', total_cents = total_cents + 100\nWHERE id = 42;\n\nDELETE FROM orders\nWHERE status = 'abandoned'\n  AND placed_at < '2024-01-01';\n",
+ "edit": {"kind": "insert", "label": "insert '/*'", "start": 117, "old_end": 117, "new_end": 119, "removed": "", "inserted": "/*"},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-sql==0.3.11",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 163, "children": [
+  {"type": "statement", "start": 0, "end": 80, "children": [
+   {"type": "update", "start": 0, "end": 80, "children": [
+    {"type": "keyword_update", "start": 0, "end": 6, "text": "UPDATE"},
+    {"type": "relation", "start": 7, "end": 13, "children": [
+     {"type": "object_reference", "start": 7, "end": 13, "children": [
+      {"type": "identifier", "start": 7, "end": 13, "field": "name", "text": "orders"}
+     ]}
+    ]},
+    {"type": "keyword_set", "start": 14, "end": 17, "text": "SET"},
+    {"type": "assignment", "start": 18, "end": 33, "children": [
+     {"type": "field", "start": 18, "end": 24, "field": "left", "children": [
+      {"type": "identifier", "start": 18, "end": 24, "field": "name", "text": "status"}
+     ]},
+     {"type": "=", "start": 25, "end": 26, "text": "="},
+     {"type": "literal", "start": 27, "end": 33, "field": "right", "text": "'paid'"}
+    ]},
+    {"type": ",", "start": 33, "end": 34, "text": ","},
+    {"type": "assignment", "start": 35, "end": 66, "children": [
+     {"type": "field", "start": 35, "end": 46, "field": "left", "children": [
+      {"type": "identifier", "start": 35, "end": 46, "field": "name", "text": "total_cents"}
+     ]},
+     {"type": "=", "start": 47, "end": 48, "text": "="},
+     {"type": "binary_expression", "start": 49, "end": 66, "field": "right", "children": [
+      {"type": "field", "start": 49, "end": 60, "field": "left", "children": [
+       {"type": "identifier", "start": 49, "end": 60, "field": "name", "text": "total_cents"}
+      ]},
+      {"type": "+", "start": 61, "end": 62, "field": "operator", "text": "+"},
+      {"type": "literal", "start": 63, "end": 66, "field": "right", "text": "100"}
+     ]}
+    ]},
+    {"type": "where", "start": 67, "end": 80, "children": [
+     {"type": "keyword_where", "start": 67, "end": 72, "text": "WHERE"},
+     {"type": "binary_expression", "start": 73, "end": 80, "field": "predicate", "children": [
+      {"type": "field", "start": 73, "end": 75, "field": "left", "children": [
+       {"type": "identifier", "start": 73, "end": 75, "field": "name", "text": "id"}
+      ]},
+      {"type": "=", "start": 76, "end": 77, "field": "operator", "text": "="},
+      {"type": "literal", "start": 78, "end": 80, "field": "right", "text": "42"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": ";", "start": 80, "end": 81, "text": ";"},
+  {"type": "statement", "start": 83, "end": 161, "children": [
+   {"type": "delete", "start": 83, "end": 89, "children": [
+    {"type": "keyword_delete", "start": 83, "end": 89, "text": "DELETE"}
+   ]},
+   {"type": "from", "start": 90, "end": 161, "children": [
+    {"type": "keyword_from", "start": 90, "end": 94, "text": "FROM"},
+    {"type": "object_reference", "start": 95, "end": 101, "children": [
+     {"type": "identifier", "start": 95, "end": 101, "field": "name", "text": "orders"}
+    ]},
+    {"type": "where", "start": 102, "end": 161, "children": [
+     {"type": "keyword_where", "start": 102, "end": 107, "text": "WHERE"},
+     {"type": "binary_expression", "start": 108, "end": 161, "field": "predicate", "children": [
+      {"type": "binary_expression", "start": 108, "end": 130, "field": "left", "children": [
+       {"type": "field", "start": 108, "end": 114, "field": "left", "children": [
+        {"type": "identifier", "start": 108, "end": 114, "field": "name", "text": "status"}
+       ]},
+       {"type": "=", "start": 115, "end": 116, "field": "operator", "text": "="},
+       {"type": "ERROR", "start": 117, "end": 119, "children": [
+        {"type": "/", "start": 117, "end": 118, "text": "/"},
+        {"type": "*", "start": 118, "end": 119, "text": "*"}
+       ]},
+       {"type": "literal", "start": 119, "end": 130, "field": "right", "text": "'abandoned'"}
+      ]},
+      {"type": "keyword_and", "start": 133, "end": 136, "field": "operator", "text": "AND"},
+      {"type": "binary_expression", "start": 137, "end": 161, "field": "right", "children": [
+       {"type": "field", "start": 137, "end": 146, "field": "left", "children": [
+        {"type": "identifier", "start": 137, "end": 146, "field": "name", "text": "placed_at"}
+       ]},
+       {"type": "<", "start": 147, "end": 148, "field": "operator", "text": "<"},
+       {"type": "literal", "start": 149, "end": 161, "field": "right", "text": "'2024-01-01'"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": ";", "start": 161, "end": 162, "text": ";"}
+ ]}
+}

@@ -1,0 +1,1974 @@
+{
+ "language": "hcl",
+ "source_file": "corpus/src/hcl/network.tf",
+ "source": "locals {\n  common_tags = {\n    Project     = \"acme\"\n    Environment = terraform.workspace\n    ManagedBy   = \"terraform\"\n  }\n  public_subnets = { for name, s in var.subnets : name => s if s.public }\n  az_names       = [for s in values(var.subnets) : s.az]\n}\n\nresource \"aws_vpc\" \"main\" {\n  cidr_block           = \"10.0.0.0/16\"\n  enable_dns_hostnames = true\n\n  tags = merge(local.common_tags, {\n    Name = \"${local.common_tags.Project}-vpc\"\n  })\n}\n\nresource \"aws_subnet\" \"this\" {\n  for_each = var.subnets\n\n  vpc_id                  = aws_vpc.main.id\n  cidr_block              = each.value.cidr\n  availability_zone       = each.value.az\n  map_public_ip_on_launch = each.value.public\n\n  tags = {\n    Name = \"subnet-${each.key}\"\n  }\n}\n",
+ "root": {
+  "type": "config_file",
+  "start": 0,
+  "end": 729,
+  "children": [
+   {
+    "type": "body",
+    "start": 0,
+    "end": 728,
+    "children": [
+     {
+      "type": "block",
+      "start": 0,
+      "end": 256,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 0,
+        "end": 6,
+        "text": "locals"
+       },
+       {
+        "type": "block_start",
+        "start": 7,
+        "end": 8,
+        "children": [
+         {
+          "type": "{",
+          "start": 7,
+          "end": 8,
+          "text": "{"
+         }
+        ]
+       },
+       {
+        "type": "body",
+        "start": 11,
+        "end": 254,
+        "children": [
+         {
+          "type": "attribute",
+          "start": 11,
+          "end": 123,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 11,
+            "end": 22,
+            "text": "common_tags"
+           },
+           {
+            "type": "=",
+            "start": 23,
+            "end": 24,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 25,
+            "end": 123,
+            "children": [
+             {
+              "type": "collection_value",
+              "start": 25,
+              "end": 123,
+              "children": [
+               {
+                "type": "object",
+                "start": 25,
+                "end": 123,
+                "children": [
+                 {
+                  "type": "object_start",
+                  "start": 25,
+                  "end": 26,
+                  "children": [
+                   {
+                    "type": "{",
+                    "start": 25,
+                    "end": 26,
+                    "text": "{"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "object_elem",
+                  "start": 31,
+                  "end": 51,
+                  "children": [
+                   {
+                    "type": "expression",
+                    "start": 31,
+                    "end": 38,
+                    "field": "key",
+                    "children": [
+                     {
+                      "type": "variable_expr",
+                      "start": 31,
+                      "end": 38,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 31,
+                        "end": 38,
+                        "text": "Project"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "=",
+                    "start": 43,
+                    "end": 44,
+                    "text": "="
+                   },
+                   {
+                    "type": "expression",
+                    "start": 45,
+                    "end": 51,
+                    "field": "val",
+                    "children": [
+                     {
+                      "type": "literal_value",
+                      "start": 45,
+                      "end": 51,
+                      "children": [
+                       {
+                        "type": "string_lit",
+                        "start": 45,
+                        "end": 51,
+                        "children": [
+                         {
+                          "type": "quoted_template_start",
+                          "start": 45,
+                          "end": 46,
+                          "text": "\""
+                         },
+                         {
+                          "type": "template_literal",
+                          "start": 46,
+                          "end": 50,
+                          "text": "acme"
+                         },
+                         {
+                          "type": "quoted_template_end",
+                          "start": 50,
+                          "end": 51,
+                          "text": "\""
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "object_elem",
+                  "start": 56,
+                  "end": 89,
+                  "children": [
+                   {
+                    "type": "expression",
+                    "start": 56,
+                    "end": 67,
+                    "field": "key",
+                    "children": [
+                     {
+                      "type": "variable_expr",
+                      "start": 56,
+                      "end": 67,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 56,
+                        "end": 67,
+                        "text": "Environment"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "=",
+                    "start": 68,
+                    "end": 69,
+                    "text": "="
+                   },
+                   {
+                    "type": "expression",
+                    "start": 70,
+                    "end": 89,
+                    "field": "val",
+                    "children": [
+                     {
+                      "type": "variable_expr",
+                      "start": 70,
+                      "end": 79,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 70,
+                        "end": 79,
+                        "text": "terraform"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "get_attr",
+                      "start": 79,
+                      "end": 89,
+                      "children": [
+                       {
+                        "type": ".",
+                        "start": 79,
+                        "end": 80,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 80,
+                        "end": 89,
+                        "text": "workspace"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "object_elem",
+                  "start": 94,
+                  "end": 119,
+                  "children": [
+                   {
+                    "type": "expression",
+                    "start": 94,
+                    "end": 103,
+                    "field": "key",
+                    "children": [
+                     {
+                      "type": "variable_expr",
+                      "start": 94,
+                      "end": 103,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 94,
+                        "end": 103,
+                        "text": "ManagedBy"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "=",
+                    "start": 106,
+                    "end": 107,
+                    "text": "="
+                   },
+                   {
+                    "type": "expression",
+                    "start": 108,
+                    "end": 119,
+                    "field": "val",
+                    "children": [
+                     {
+                      "type": "literal_value",
+                      "start": 108,
+                      "end": 119,
+                      "children": [
+                       {
+                        "type": "string_lit",
+                        "start": 108,
+                        "end": 119,
+                        "children": [
+                         {
+                          "type": "quoted_template_start",
+                          "start": 108,
+                          "end": 109,
+                          "text": "\""
+                         },
+                         {
+                          "type": "template_literal",
+                          "start": 109,
+                          "end": 118,
+                          "text": "terraform"
+                         },
+                         {
+                          "type": "quoted_template_end",
+                          "start": 118,
+                          "end": 119,
+                          "text": "\""
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "object_end",
+                  "start": 122,
+                  "end": 123,
+                  "children": [
+                   {
+                    "type": "}",
+                    "start": 122,
+                    "end": 123,
+                    "text": "}"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 126,
+          "end": 197,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 126,
+            "end": 140,
+            "text": "public_subnets"
+           },
+           {
+            "type": "=",
+            "start": 141,
+            "end": 142,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 143,
+            "end": 197,
+            "children": [
+             {
+              "type": "for_expr",
+              "start": 143,
+              "end": 197,
+              "children": [
+               {
+                "type": "for_object_expr",
+                "start": 143,
+                "end": 197,
+                "children": [
+                 {
+                  "type": "object_start",
+                  "start": 143,
+                  "end": 144,
+                  "children": [
+                   {
+                    "type": "{",
+                    "start": 143,
+                    "end": 144,
+                    "text": "{"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "for_intro",
+                  "start": 145,
+                  "end": 173,
+                  "children": [
+                   {
+                    "type": "for",
+                    "start": 145,
+                    "end": 148,
+                    "text": "for"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 149,
+                    "end": 153,
+                    "text": "name"
+                   },
+                   {
+                    "type": ",",
+                    "start": 153,
+                    "end": 154,
+                    "text": ","
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 155,
+                    "end": 156,
+                    "text": "s"
+                   },
+                   {
+                    "type": "in",
+                    "start": 157,
+                    "end": 159,
+                    "text": "in"
+                   },
+                   {
+                    "type": "expression",
+                    "start": 160,
+                    "end": 171,
+                    "children": [
+                     {
+                      "type": "variable_expr",
+                      "start": 160,
+                      "end": 163,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 160,
+                        "end": 163,
+                        "text": "var"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "get_attr",
+                      "start": 163,
+                      "end": 171,
+                      "children": [
+                       {
+                        "type": ".",
+                        "start": 163,
+                        "end": 164,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 164,
+                        "end": 171,
+                        "text": "subnets"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ":",
+                    "start": 172,
+                    "end": 173,
+                    "text": ":"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "expression",
+                  "start": 174,
+                  "end": 178,
+                  "children": [
+                   {
+                    "type": "variable_expr",
+                    "start": 174,
+                    "end": 178,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 174,
+                      "end": 178,
+                      "text": "name"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "=>",
+                  "start": 179,
+                  "end": 181,
+                  "text": "=>"
+                 },
+                 {
+                  "type": "expression",
+                  "start": 182,
+                  "end": 183,
+                  "children": [
+                   {
+                    "type": "variable_expr",
+                    "start": 182,
+                    "end": 183,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 182,
+                      "end": 183,
+                      "text": "s"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "for_cond",
+                  "start": 184,
+                  "end": 195,
+                  "children": [
+                   {
+                    "type": "if",
+                    "start": 184,
+                    "end": 186,
+                    "text": "if"
+                   },
+                   {
+                    "type": "expression",
+                    "start": 187,
+                    "end": 195,
+                    "children": [
+                     {
+                      "type": "variable_expr",
+                      "start": 187,
+                      "end": 188,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 187,
+                        "end": 188,
+                        "text": "s"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "get_attr",
+                      "start": 188,
+                      "end": 195,
+                      "children": [
+                       {
+                        "type": ".",
+                        "start": 188,
+                        "end": 189,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 189,
+                        "end": 195,
+                        "text": "public"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "object_end",
+                  "start": 196,
+                  "end": 197,
+                  "children": [
+                   {
+                    "type": "}",
+                    "start": 196,
+                    "end": 197,
+                    "text": "}"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 200,
+          "end": 254,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 200,
+            "end": 208,
+            "text": "az_names"
+           },
+           {
+            "type": "=",
+            "start": 215,
+            "end": 216,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 217,
+            "end": 254,
+            "children": [
+             {
+              "type": "for_expr",
+              "start": 217,
+              "end": 254,
+              "children": [
+               {
+                "type": "for_tuple_expr",
+                "start": 217,
+                "end": 254,
+                "children": [
+                 {
+                  "type": "tuple_start",
+                  "start": 217,
+                  "end": 218,
+                  "children": [
+                   {
+                    "type": "[",
+                    "start": 217,
+                    "end": 218,
+                    "text": "["
+                   }
+                  ]
+                 },
+                 {
+                  "type": "for_intro",
+                  "start": 218,
+                  "end": 248,
+                  "children": [
+                   {
+                    "type": "for",
+                    "start": 218,
+                    "end": 221,
+                    "text": "for"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 222,
+                    "end": 223,
+                    "text": "s"
+                   },
+                   {
+                    "type": "in",
+                    "start": 224,
+                    "end": 226,
+                    "text": "in"
+                   },
+                   {
+                    "type": "expression",
+                    "start": 227,
+                    "end": 246,
+                    "children": [
+                     {
+                      "type": "function_call",
+                      "start": 227,
+                      "end": 246,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 227,
+                        "end": 233,
+                        "text": "values"
+                       },
+                       {
+                        "type": "(",
+                        "start": 233,
+                        "end": 234,
+                        "text": "("
+                       },
+                       {
+                        "type": "function_arguments",
+                        "start": 234,
+                        "end": 245,
+                        "children": [
+                         {
+                          "type": "expression",
+                          "start": 234,
+                          "end": 245,
+                          "children": [
+                           {
+                            "type": "variable_expr",
+                            "start": 234,
+                            "end": 237,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 234,
+                              "end": 237,
+                              "text": "var"
+                             }
+                            ]
+                           },
+                           {
+                            "type": "get_attr",
+                            "start": 237,
+                            "end": 245,
+                            "children": [
+                             {
+                              "type": ".",
+                              "start": 237,
+                              "end": 238,
+                              "text": "."
+                             },
+                             {
+                              "type": "identifier",
+                              "start": 238,
+                              "end": 245,
+                              "text": "subnets"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "type": ")",
+                        "start": 245,
+                        "end": 246,
+                        "text": ")"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ":",
+                    "start": 247,
+                    "end": 248,
+                    "text": ":"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "expression",
+                  "start": 249,
+                  "end": 253,
+                  "children": [
+                   {
+                    "type": "variable_expr",
+                    "start": 249,
+                    "end": 250,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 249,
+                      "end": 250,
+                      "text": "s"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "get_attr",
+                    "start": 250,
+                    "end": 253,
+                    "children": [
+                     {
+                      "type": ".",
+                      "start": 250,
+                      "end": 251,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 251,
+                      "end": 253,
+                      "text": "az"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "tuple_end",
+                  "start": 253,
+                  "end": 254,
+                  "children": [
+                   {
+                    "type": "]",
+                    "start": 253,
+                    "end": 254,
+                    "text": "]"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "block_end",
+        "start": 255,
+        "end": 256,
+        "children": [
+         {
+          "type": "}",
+          "start": 255,
+          "end": 256,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 258,
+      "end": 444,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 258,
+        "end": 266,
+        "text": "resource"
+       },
+       {
+        "type": "string_lit",
+        "start": 267,
+        "end": 276,
+        "children": [
+         {
+          "type": "quoted_template_start",
+          "start": 267,
+          "end": 268,
+          "text": "\""
+         },
+         {
+          "type": "template_literal",
+          "start": 268,
+          "end": 275,
+          "text": "aws_vpc"
+         },
+         {
+          "type": "quoted_template_end",
+          "start": 275,
+          "end": 276,
+          "text": "\""
+         }
+        ]
+       },
+       {
+        "type": "string_lit",
+        "start": 277,
+        "end": 283,
+        "children": [
+         {
+          "type": "quoted_template_start",
+          "start": 277,
+          "end": 278,
+          "text": "\""
+         },
+         {
+          "type": "template_literal",
+          "start": 278,
+          "end": 282,
+          "text": "main"
+         },
+         {
+          "type": "quoted_template_end",
+          "start": 282,
+          "end": 283,
+          "text": "\""
+         }
+        ]
+       },
+       {
+        "type": "block_start",
+        "start": 284,
+        "end": 285,
+        "children": [
+         {
+          "type": "{",
+          "start": 284,
+          "end": 285,
+          "text": "{"
+         }
+        ]
+       },
+       {
+        "type": "body",
+        "start": 288,
+        "end": 442,
+        "children": [
+         {
+          "type": "attribute",
+          "start": 288,
+          "end": 324,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 288,
+            "end": 298,
+            "text": "cidr_block"
+           },
+           {
+            "type": "=",
+            "start": 309,
+            "end": 310,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 311,
+            "end": 324,
+            "children": [
+             {
+              "type": "literal_value",
+              "start": 311,
+              "end": 324,
+              "children": [
+               {
+                "type": "string_lit",
+                "start": 311,
+                "end": 324,
+                "children": [
+                 {
+                  "type": "quoted_template_start",
+                  "start": 311,
+                  "end": 312,
+                  "text": "\""
+                 },
+                 {
+                  "type": "template_literal",
+                  "start": 312,
+                  "end": 323,
+                  "text": "10.0.0.0/16"
+                 },
+                 {
+                  "type": "quoted_template_end",
+                  "start": 323,
+                  "end": 324,
+                  "text": "\""
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 327,
+          "end": 354,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 327,
+            "end": 347,
+            "text": "enable_dns_hostnames"
+           },
+           {
+            "type": "=",
+            "start": 348,
+            "end": 349,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 350,
+            "end": 354,
+            "children": [
+             {
+              "type": "literal_value",
+              "start": 350,
+              "end": 354,
+              "children": [
+               {
+                "type": "bool_lit",
+                "start": 350,
+                "end": 354,
+                "children": [
+                 {
+                  "type": "true",
+                  "start": 350,
+                  "end": 354,
+                  "text": "true"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 358,
+          "end": 442,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 358,
+            "end": 362,
+            "text": "tags"
+           },
+           {
+            "type": "=",
+            "start": 363,
+            "end": 364,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 365,
+            "end": 442,
+            "children": [
+             {
+              "type": "function_call",
+              "start": 365,
+              "end": 442,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 365,
+                "end": 370,
+                "text": "merge"
+               },
+               {
+                "type": "(",
+                "start": 370,
+                "end": 371,
+                "text": "("
+               },
+               {
+                "type": "function_arguments",
+                "start": 371,
+                "end": 441,
+                "children": [
+                 {
+                  "type": "expression",
+                  "start": 371,
+                  "end": 388,
+                  "children": [
+                   {
+                    "type": "variable_expr",
+                    "start": 371,
+                    "end": 376,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 371,
+                      "end": 376,
+                      "text": "local"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "get_attr",
+                    "start": 376,
+                    "end": 388,
+                    "children": [
+                     {
+                      "type": ".",
+                      "start": 376,
+                      "end": 377,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 377,
+                      "end": 388,
+                      "text": "common_tags"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ",",
+                  "start": 388,
+                  "end": 389,
+                  "text": ","
+                 },
+                 {
+                  "type": "expression",
+                  "start": 390,
+                  "end": 441,
+                  "children": [
+                   {
+                    "type": "collection_value",
+                    "start": 390,
+                    "end": 441,
+                    "children": [
+                     {
+                      "type": "object",
+                      "start": 390,
+                      "end": 441,
+                      "children": [
+                       {
+                        "type": "object_start",
+                        "start": 390,
+                        "end": 391,
+                        "children": [
+                         {
+                          "type": "{",
+                          "start": 390,
+                          "end": 391,
+                          "text": "{"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "object_elem",
+                        "start": 396,
+                        "end": 437,
+                        "children": [
+                         {
+                          "type": "expression",
+                          "start": 396,
+                          "end": 400,
+                          "field": "key",
+                          "children": [
+                           {
+                            "type": "variable_expr",
+                            "start": 396,
+                            "end": 400,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 396,
+                              "end": 400,
+                              "text": "Name"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": "=",
+                          "start": 401,
+                          "end": 402,
+                          "text": "="
+                         },
+                         {
+                          "type": "expression",
+                          "start": 403,
+                          "end": 437,
+                          "field": "val",
+                          "children": [
+                           {
+                            "type": "template_expr",
+                            "start": 403,
+                            "end": 437,
+                            "children": [
+                             {
+                              "type": "quoted_template",
+                              "start": 403,
+                              "end": 437,
+                              "children": [
+                               {
+                                "type": "quoted_template_start",
+                                "start": 403,
+                                "end": 404,
+                                "text": "\""
+                               },
+                               {
+                                "type": "template_interpolation",
+                                "start": 404,
+                                "end": 432,
+                                "children": [
+                                 {
+                                  "type": "template_interpolation_start",
+                                  "start": 404,
+                                  "end": 406,
+                                  "text": "${"
+                                 },
+                                 {
+                                  "type": "expression",
+                                  "start": 406,
+                                  "end": 431,
+                                  "children": [
+                                   {
+                                    "type": "variable_expr",
+                                    "start": 406,
+                                    "end": 411,
+                                    "children": [
+                                     {
+                                      "type": "identifier",
+                                      "start": 406,
+                                      "end": 411,
+                                      "text": "local"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "type": "get_attr",
+                                    "start": 411,
+                                    "end": 423,
+                                    "children": [
+                                     {
+                                      "type": ".",
+                                      "start": 411,
+                                      "end": 412,
+                                      "text": "."
+                                     },
+                                     {
+                                      "type": "identifier",
+                                      "start": 412,
+                                      "end": 423,
+                                      "text": "common_tags"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "type": "get_attr",
+                                    "start": 423,
+                                    "end": 431,
+                                    "children": [
+                                     {
+                                      "type": ".",
+                                      "start": 423,
+                                      "end": 424,
+                                      "text": "."
+                                     },
+                                     {
+                                      "type": "identifier",
+                                      "start": 424,
+                                      "end": 431,
+                                      "text": "Project"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 },
+                                 {
+                                  "type": "template_interpolation_end",
+                                  "start": 431,
+                                  "end": 432,
+                                  "text": "}"
+                                 }
+                                ]
+                               },
+                               {
+                                "type": "template_literal",
+                                "start": 432,
+                                "end": 436,
+                                "text": "-vpc"
+                               },
+                               {
+                                "type": "quoted_template_end",
+                                "start": 436,
+                                "end": 437,
+                                "text": "\""
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "type": "object_end",
+                        "start": 440,
+                        "end": 441,
+                        "children": [
+                         {
+                          "type": "}",
+                          "start": 440,
+                          "end": 441,
+                          "text": "}"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 441,
+                "end": 442,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "block_end",
+        "start": 443,
+        "end": 444,
+        "children": [
+         {
+          "type": "}",
+          "start": 443,
+          "end": 444,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 446,
+      "end": 728,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 446,
+        "end": 454,
+        "text": "resource"
+       },
+       {
+        "type": "string_lit",
+        "start": 455,
+        "end": 467,
+        "children": [
+         {
+          "type": "quoted_template_start",
+          "start": 455,
+          "end": 456,
+          "text": "\""
+         },
+         {
+          "type": "template_literal",
+          "start": 456,
+          "end": 466,
+          "text": "aws_subnet"
+         },
+         {
+          "type": "quoted_template_end",
+          "start": 466,
+          "end": 467,
+          "text": "\""
+         }
+        ]
+       },
+       {
+        "type": "string_lit",
+        "start": 468,
+        "end": 474,
+        "children": [
+         {
+          "type": "quoted_template_start",
+          "start": 468,
+          "end": 469,
+          "text": "\""
+         },
+         {
+          "type": "template_literal",
+          "start": 469,
+          "end": 473,
+          "text": "this"
+         },
+         {
+          "type": "quoted_template_end",
+          "start": 473,
+          "end": 474,
+          "text": "\""
+         }
+        ]
+       },
+       {
+        "type": "block_start",
+        "start": 475,
+        "end": 476,
+        "children": [
+         {
+          "type": "{",
+          "start": 475,
+          "end": 476,
+          "text": "{"
+         }
+        ]
+       },
+       {
+        "type": "body",
+        "start": 479,
+        "end": 726,
+        "children": [
+         {
+          "type": "attribute",
+          "start": 479,
+          "end": 501,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 479,
+            "end": 487,
+            "text": "for_each"
+           },
+           {
+            "type": "=",
+            "start": 488,
+            "end": 489,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 490,
+            "end": 501,
+            "children": [
+             {
+              "type": "variable_expr",
+              "start": 490,
+              "end": 493,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 490,
+                "end": 493,
+                "text": "var"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 493,
+              "end": 501,
+              "children": [
+               {
+                "type": ".",
+                "start": 493,
+                "end": 494,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 494,
+                "end": 501,
+                "text": "subnets"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 505,
+          "end": 546,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 505,
+            "end": 511,
+            "text": "vpc_id"
+           },
+           {
+            "type": "=",
+            "start": 529,
+            "end": 530,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 531,
+            "end": 546,
+            "children": [
+             {
+              "type": "variable_expr",
+              "start": 531,
+              "end": 538,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 531,
+                "end": 538,
+                "text": "aws_vpc"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 538,
+              "end": 543,
+              "children": [
+               {
+                "type": ".",
+                "start": 538,
+                "end": 539,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 539,
+                "end": 543,
+                "text": "main"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 543,
+              "end": 546,
+              "children": [
+               {
+                "type": ".",
+                "start": 543,
+                "end": 544,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 544,
+                "end": 546,
+                "text": "id"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 549,
+          "end": 590,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 549,
+            "end": 559,
+            "text": "cidr_block"
+           },
+           {
+            "type": "=",
+            "start": 573,
+            "end": 574,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 575,
+            "end": 590,
+            "children": [
+             {
+              "type": "variable_expr",
+              "start": 575,
+              "end": 579,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 575,
+                "end": 579,
+                "text": "each"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 579,
+              "end": 585,
+              "children": [
+               {
+                "type": ".",
+                "start": 579,
+                "end": 580,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 580,
+                "end": 585,
+                "text": "value"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 585,
+              "end": 590,
+              "children": [
+               {
+                "type": ".",
+                "start": 585,
+                "end": 586,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 586,
+                "end": 590,
+                "text": "cidr"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 593,
+          "end": 632,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 593,
+            "end": 610,
+            "text": "availability_zone"
+           },
+           {
+            "type": "=",
+            "start": 617,
+            "end": 618,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 619,
+            "end": 632,
+            "children": [
+             {
+              "type": "variable_expr",
+              "start": 619,
+              "end": 623,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 619,
+                "end": 623,
+                "text": "each"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 623,
+              "end": 629,
+              "children": [
+               {
+                "type": ".",
+                "start": 623,
+                "end": 624,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 624,
+                "end": 629,
+                "text": "value"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 629,
+              "end": 632,
+              "children": [
+               {
+                "type": ".",
+                "start": 629,
+                "end": 630,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 630,
+                "end": 632,
+                "text": "az"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 635,
+          "end": 678,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 635,
+            "end": 658,
+            "text": "map_public_ip_on_launch"
+           },
+           {
+            "type": "=",
+            "start": 659,
+            "end": 660,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 661,
+            "end": 678,
+            "children": [
+             {
+              "type": "variable_expr",
+              "start": 661,
+              "end": 665,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 661,
+                "end": 665,
+                "text": "each"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 665,
+              "end": 671,
+              "children": [
+               {
+                "type": ".",
+                "start": 665,
+                "end": 666,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 666,
+                "end": 671,
+                "text": "value"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 671,
+              "end": 678,
+              "children": [
+               {
+                "type": ".",
+                "start": 671,
+                "end": 672,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 672,
+                "end": 678,
+                "text": "public"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 682,
+          "end": 726,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 682,
+            "end": 686,
+            "text": "tags"
+           },
+           {
+            "type": "=",
+            "start": 687,
+            "end": 688,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 689,
+            "end": 726,
+            "children": [
+             {
+              "type": "collection_value",
+              "start": 689,
+              "end": 726,
+              "children": [
+               {
+                "type": "object",
+                "start": 689,
+                "end": 726,
+                "children": [
+                 {
+                  "type": "object_start",
+                  "start": 689,
+                  "end": 690,
+                  "children": [
+                   {
+                    "type": "{",
+                    "start": 689,
+                    "end": 690,
+                    "text": "{"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "object_elem",
+                  "start": 695,
+                  "end": 722,
+                  "children": [
+                   {
+                    "type": "expression",
+                    "start": 695,
+                    "end": 699,
+                    "field": "key",
+                    "children": [
+                     {
+                      "type": "variable_expr",
+                      "start": 695,
+                      "end": 699,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 695,
+                        "end": 699,
+                        "text": "Name"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "=",
+                    "start": 700,
+                    "end": 701,
+                    "text": "="
+                   },
+                   {
+                    "type": "expression",
+                    "start": 702,
+                    "end": 722,
+                    "field": "val",
+                    "children": [
+                     {
+                      "type": "template_expr",
+                      "start": 702,
+                      "end": 722,
+                      "children": [
+                       {
+                        "type": "quoted_template",
+                        "start": 702,
+                        "end": 722,
+                        "children": [
+                         {
+                          "type": "quoted_template_start",
+                          "start": 702,
+                          "end": 703,
+                          "text": "\""
+                         },
+                         {
+                          "type": "template_literal",
+                          "start": 703,
+                          "end": 710,
+                          "text": "subnet-"
+                         },
+                         {
+                          "type": "template_interpolation",
+                          "start": 710,
+                          "end": 721,
+                          "children": [
+                           {
+                            "type": "template_interpolation_start",
+                            "start": 710,
+                            "end": 712,
+                            "text": "${"
+                           },
+                           {
+                            "type": "expression",
+                            "start": 712,
+                            "end": 720,
+                            "children": [
+                             {
+                              "type": "variable_expr",
+                              "start": 712,
+                              "end": 716,
+                              "children": [
+                               {
+                                "type": "identifier",
+                                "start": 712,
+                                "end": 716,
+                                "text": "each"
+                               }
+                              ]
+                             },
+                             {
+                              "type": "get_attr",
+                              "start": 716,
+                              "end": 720,
+                              "children": [
+                               {
+                                "type": ".",
+                                "start": 716,
+                                "end": 717,
+                                "text": "."
+                               },
+                               {
+                                "type": "identifier",
+                                "start": 717,
+                                "end": 720,
+                                "text": "key"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": "template_interpolation_end",
+                            "start": 720,
+                            "end": 721,
+                            "text": "}"
+                           }
+                          ]
+                         },
+                         {
+                          "type": "quoted_template_end",
+                          "start": 721,
+                          "end": 722,
+                          "text": "\""
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "object_end",
+                  "start": 725,
+                  "end": 726,
+                  "children": [
+                   {
+                    "type": "}",
+                    "start": 725,
+                    "end": 726,
+                    "text": "}"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "block_end",
+        "start": 727,
+        "end": 728,
+        "children": [
+         {
+          "type": "}",
+          "start": 727,
+          "end": 728,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,203 @@
+{
+  "format": "et-highlight/1",
+  "grammar": {
+    "name": "tree-sitter-make"
+  },
+  "notes": [
+    "A rule's targets paint function, as the names a reader invokes; prerequisites stay plain. A variable's name and every reference to it paint variable, including the automatic variables ($@, $<, $(@D)). Special targets (.PHONY, .SUFFIXES) are targets in the tree and paint function too.",
+    "Built-in function names (wildcard, patsubst, if, foreach, call, shell, error) are anonymous tokens and paint function. `if`, `or` and `and` are functions in make, not directives, so they paint function too; the directives (ifeq, else, endif, define, include, export) paint keyword. The `word` function shares its node type with every plain word, so it paints through the call's `function` field rather than the leaf table.",
+    "An assignment's value, a function's arguments and a define body are text, which paints string around any references inside it. A recipe line is shell the grammar does not parse, so it stays plain apart from the references and functions in it.",
+    "$$ is make's escaped dollar and paints string.escape."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "variable",
+    "punctuation"
+  ],
+  "keyword": [
+    "define",
+    "else",
+    "endef",
+    "endif",
+    "export",
+    "ifdef",
+    "ifeq",
+    "ifndef",
+    "ifneq",
+    "include",
+    "-include",
+    "sinclude",
+    "override",
+    "private",
+    "undefine",
+    "unexport",
+    "vpath"
+  ],
+  "operator": [
+    "=",
+    ":=",
+    "::=",
+    "?=",
+    "+=",
+    "!="
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "{",
+    "}",
+    ":",
+    "::",
+    "&:",
+    "|",
+    ";",
+    ",",
+    "$",
+    "\\"
+  ],
+  "leaf": {
+    "comment": "comment",
+    "escape": "string.escape",
+    "$$": "string.escape",
+    "\"": "string",
+    "'": "string",
+    "VPATH": "constant",
+    ".RECIPEPREFIX": "constant",
+    "abspath": "function",
+    "addprefix": "function",
+    "addsuffix": "function",
+    "and": "function",
+    "basename": "function",
+    "call": "function",
+    "dir": "function",
+    "error": "function",
+    "eval": "function",
+    "file": "function",
+    "filter": "function",
+    "filter-out": "function",
+    "findstring": "function",
+    "firstword": "function",
+    "flavor": "function",
+    "foreach": "function",
+    "if": "function",
+    "info": "function",
+    "join": "function",
+    "lastword": "function",
+    "notdir": "function",
+    "or": "function",
+    "origin": "function",
+    "patsubst": "function",
+    "realpath": "function",
+    "shell": "function",
+    "sort": "function",
+    "strip": "function",
+    "subst": "function",
+    "suffix": "function",
+    "value": "function",
+    "warning": "function",
+    "wildcard": "function",
+    "wordlist": "function",
+    "words": "function"
+  },
+  "background": {
+    "text": "string",
+    "raw_text": "string",
+    "string": "string"
+  },
+  "context": [
+    {
+      "parent": "function_call",
+      "field": "function",
+      "type": "word",
+      "scope": "function"
+    },
+    {
+      "parent": "automatic_variable",
+      "scope": "variable"
+    },
+    {
+      "parent": "variable_reference",
+      "type": "word",
+      "scope": "variable"
+    },
+    {
+      "parent": "variable_assignment",
+      "field": "name",
+      "type": "word",
+      "scope": "variable"
+    },
+    {
+      "parent": "shell_assignment",
+      "field": "name",
+      "type": "word",
+      "scope": "variable"
+    },
+    {
+      "parent": "substitution_reference",
+      "field": "text",
+      "type": "word",
+      "scope": "variable"
+    },
+    {
+      "parent": "substitution_reference",
+      "type": "word",
+      "scope": "string"
+    },
+    {
+      "parent": "ifdef_directive",
+      "field": "variable",
+      "type": "word",
+      "scope": "variable"
+    },
+    {
+      "parent": "ifndef_directive",
+      "field": "variable",
+      "type": "word",
+      "scope": "variable"
+    },
+    {
+      "parent": "undefine_directive",
+      "field": "variable",
+      "type": "word",
+      "scope": "variable"
+    },
+    {
+      "parent": "list",
+      "parent_field": "variables",
+      "type": "word",
+      "scope": "variable"
+    },
+    {
+      "parent": "define_directive",
+      "field": "name",
+      "type": "word",
+      "scope": "function"
+    },
+    {
+      "ancestor": "targets",
+      "type": "word",
+      "scope": "function"
+    },
+    {
+      "parent": "recipe_line",
+      "type": "@",
+      "scope": "operator"
+    },
+    {
+      "parent": "recipe_line",
+      "type": "-",
+      "scope": "operator"
+    },
+    {
+      "parent": "recipe_line",
+      "type": "+",
+      "scope": "operator"
+    }
+  ]
+}

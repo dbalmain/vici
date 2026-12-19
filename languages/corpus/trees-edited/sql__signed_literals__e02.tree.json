@@ -1,0 +1,70 @@
+{
+ "language": "sql",
+ "source_file": "corpus/src/sql/signed_literals.sql",
+ "source": "select -1, -.5, +2, DATE '2024-01-01', E'line\\n';\nselect e/*'line\\n';\n",
+ "base_source": "select -1, -.5, +2, DATE '2024-01-01', E'line\\n';\nselect e'line\\n';\n",
+ "edit": {"kind": "insert", "label": "insert '/*'", "start": 58, "old_end": 58, "new_end": 60, "removed": "", "inserted": "/*"},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-sql==0.3.11",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 70, "children": [
+  {"type": "statement", "start": 0, "end": 48, "children": [
+   {"type": "select", "start": 0, "end": 48, "children": [
+    {"type": "keyword_select", "start": 0, "end": 6, "text": "select"},
+    {"type": "select_expression", "start": 7, "end": 48, "children": [
+     {"type": "term", "start": 7, "end": 9, "children": [
+      {"type": "literal", "start": 7, "end": 9, "field": "value", "children": [
+       {"type": "-", "start": 7, "end": 8, "text": "-"}
+      ]}
+     ]},
+     {"type": ",", "start": 9, "end": 10, "text": ","},
+     {"type": "term", "start": 11, "end": 14, "children": [
+      {"type": "literal", "start": 11, "end": 14, "field": "value", "children": [
+       {"type": "-", "start": 11, "end": 12, "text": "-"}
+      ]}
+     ]},
+     {"type": ",", "start": 14, "end": 15, "text": ","},
+     {"type": "term", "start": 16, "end": 18, "children": [
+      {"type": "literal", "start": 16, "end": 18, "field": "value", "children": [
+       {"type": "+", "start": 16, "end": 17, "text": "+"}
+      ]}
+     ]},
+     {"type": ",", "start": 18, "end": 19, "text": ","},
+     {"type": "term", "start": 20, "end": 37, "children": [
+      {"type": "literal", "start": 20, "end": 37, "field": "value", "children": [
+       {"type": "identifier", "start": 20, "end": 24, "text": "DATE"}
+      ]}
+     ]},
+     {"type": ",", "start": 37, "end": 38, "text": ","},
+     {"type": "term", "start": 39, "end": 48, "children": [
+      {"type": "literal", "start": 39, "end": 48, "field": "value", "text": "E'line\\n'"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": ";", "start": 48, "end": 49, "text": ";"},
+  {"type": "statement", "start": 50, "end": 68, "children": [
+   {"type": "select", "start": 50, "end": 68, "children": [
+    {"type": "keyword_select", "start": 50, "end": 56, "text": "select"},
+    {"type": "select_expression", "start": 57, "end": 68, "children": [
+     {"type": "term", "start": 57, "end": 68, "children": [
+      {"type": "binary_expression", "start": 57, "end": 68, "field": "value", "children": [
+       {"type": "field", "start": 57, "end": 58, "field": "left", "children": [
+        {"type": "identifier", "start": 57, "end": 58, "field": "name", "text": "e"}
+       ]},
+       {"type": "/", "start": 58, "end": 59, "field": "operator", "text": "/"},
+       {"type": "ERROR", "start": 59, "end": 60, "children": [
+        {"type": "*", "start": 59, "end": 60, "text": "*"}
+       ]},
+       {"type": "literal", "start": 60, "end": 68, "field": "right", "text": "'line\\n'"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": ";", "start": 68, "end": 69, "text": ";"}
+ ]}
+}

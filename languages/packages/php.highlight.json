@@ -1,0 +1,446 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-php" },
+  "notes": [
+    "class_constant_access_expression stores the qualifier and the member as two fieldless name children. Status::Pending and Order::MAX paint both constant. self::Pending has one name, the member; self is a relative_scope keyword. Order::find() is a scoped_call_expression, so Order is type and find is function.",
+    "A use clause stores a class, a function, and a const import as the same name. use function strlen and use const TAX_RATE paint type, as does the last component of use App\\Auth\\User. The function or const keyword is a sibling, and a row cannot see it. Namespace segments under namespace_name stay namespace.",
+    "/** */, //, and # are one comment token, an extra, so a doc block is not its own scope. property_promotion_parameter paints parameter. A default on that parameter is not field name, so the default stays variable. null and float are childless literals, so those spellings are not keywords; a primitive_type child paints type instead. $n instanceof Box stays variable: the class is binary_expression field right, the same shape as a constant operand."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "namespace",
+    "error"
+  ],
+  "keyword": [
+    "abstract",
+    "array",
+    "as",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "clone",
+    "const",
+    "continue",
+    "declare",
+    "default",
+    "do",
+    "echo",
+    "else",
+    "elseif",
+    "encoding",
+    "enddeclare",
+    "endfor",
+    "endforeach",
+    "endif",
+    "endswitch",
+    "endwhile",
+    "enum",
+    "exit",
+    "extends",
+    "final",
+    "finally",
+    "fn",
+    "for",
+    "foreach",
+    "function",
+    "global",
+    "goto",
+    "if",
+    "implements",
+    "include",
+    "include_once",
+    "insteadof",
+    "interface",
+    "list",
+    "match",
+    "namespace",
+    "new",
+    "parent",
+    "print",
+    "private",
+    "protected",
+    "public",
+    "readonly",
+    "require",
+    "require_once",
+    "return",
+    "self",
+    "static",
+    "strict_types",
+    "switch",
+    "throw",
+    "ticks",
+    "trait",
+    "try",
+    "unset",
+    "use",
+    "while",
+    "yield",
+    "yield from"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "!==",
+    "%",
+    "%=",
+    "&",
+    "&&",
+    "&=",
+    "*",
+    "**",
+    "**=",
+    "*=",
+    "+",
+    "++",
+    "+=",
+    "-",
+    "--",
+    "-=",
+    ".",
+    ".=",
+    "/",
+    "/=",
+    "<",
+    "<<",
+    "<<=",
+    "<=",
+    "<=>",
+    "<>",
+    "=",
+    "==",
+    "===",
+    ">",
+    ">=",
+    ">>",
+    ">>=",
+    "?->",
+    "??",
+    "??=",
+    "@",
+    "^",
+    "^=",
+    "|",
+    "|=",
+    "||",
+    "|>",
+    "->",
+    "::",
+    "=>",
+    "~",
+    "and",
+    "instanceof",
+    "or",
+    "xor"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ";",
+    ":",
+    "?",
+    "...",
+    "#[",
+    "\\"
+  ],
+  "leaf": {
+    "name": "variable",
+    "comment": "comment",
+    "string_content": "string",
+    "escape_sequence": "string.escape",
+    "nowdoc_string": "string",
+    "heredoc_start": "string",
+    "heredoc_end": "string",
+    "integer": "number",
+    "float": "number",
+    "boolean": "constant",
+    "null": "constant",
+    "cast_type": "type",
+    "bottom_type": "type",
+    "php_tag": "keyword",
+    "php_end_tag": "keyword",
+    "\"": "string",
+    "'": "string",
+    "<<<": "string",
+    "`": "string",
+    "$": "variable",
+    "primitive_type": "type",
+    "var_modifier": "keyword"
+  },
+  "background": {
+    "string": "string",
+    "encapsed_string": "string",
+    "heredoc": "string",
+    "heredoc_body": "string",
+    "nowdoc": "string",
+    "nowdoc_body": "string",
+    "shell_command_expression": "string"
+  },
+  "context": [
+    {
+      "parent": "property_hook",
+      "field": "body",
+      "type": "name",
+      "scope": "variable"
+    },
+    {
+      "parent": "property_hook",
+      "type": "name",
+      "scope": "keyword"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "property_element",
+      "scope": "property"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "member_access_expression",
+      "scope": "property"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "nullsafe_member_access_expression",
+      "scope": "property"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "scoped_property_access_expression",
+      "scope": "property"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "simple_parameter",
+      "scope": "parameter"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "property_promotion_parameter",
+      "scope": "parameter"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "variadic_parameter",
+      "scope": "parameter"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "static_variable_declaration",
+      "scope": "variable"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "catch_clause",
+      "scope": "parameter"
+    },
+    {
+      "parent": "function_definition",
+      "field": "name",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "method_declaration",
+      "field": "name",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "function_call_expression",
+      "field": "function",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "qualified_name",
+      "parent_field": "function",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "member_call_expression",
+      "field": "name",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "nullsafe_member_call_expression",
+      "field": "name",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "scoped_call_expression",
+      "field": "name",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "member_access_expression",
+      "field": "name",
+      "type": "name",
+      "scope": "property"
+    },
+    {
+      "parent": "nullsafe_member_access_expression",
+      "field": "name",
+      "type": "name",
+      "scope": "property"
+    },
+    {
+      "parent": "class_declaration",
+      "field": "name",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "interface_declaration",
+      "field": "name",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "trait_declaration",
+      "field": "name",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_declaration",
+      "field": "name",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "named_type",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "base_clause",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "class_interface_clause",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "type_list",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "object_creation_expression",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "attribute",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "use_declaration",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "namespace_use_clause",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "qualified_name",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "relative_name",
+      "parent_field": "function",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "relative_name",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "scoped_call_expression",
+      "field": "scope",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "scoped_property_access_expression",
+      "field": "scope",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "scope": "type"
+    },
+    {
+      "parent": "const_element",
+      "type": "name",
+      "scope": "constant"
+    },
+    {
+      "parent": "enum_case",
+      "field": "name",
+      "type": "name",
+      "scope": "constant"
+    },
+    {
+      "parent": "class_constant_access_expression",
+      "type": "name",
+      "scope": "constant"
+    },
+    {
+      "parent": "namespace_name",
+      "type": "name",
+      "scope": "namespace"
+    },
+    {
+      "parent": "argument",
+      "field": "name",
+      "type": "name",
+      "scope": "parameter"
+    },
+    {
+      "parent": "visibility_modifier",
+      "type": "operation",
+      "scope": "keyword"
+    }
+  ]
+}

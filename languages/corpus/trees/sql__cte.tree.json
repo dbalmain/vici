@@ -1,0 +1,1269 @@
+{
+ "language": "sql",
+ "source_file": "corpus/src/sql/cte.sql",
+ "source": "with paid as (\n  select customer_id, sum(total_cents) as spend\n  from orders\n  where status = 'paid'\n  group by customer_id\n)\nselect customer_id, spend\nfrom paid\nwhere spend > 0;\n\nwith recursive chain as (\n  select id, parent_id, 1 as depth\n  from categories\n  where parent_id is null\n  union all\n  select child.id, child.parent_id, chain.depth + 1\n  from categories as child\n  join chain on chain.id = child.parent_id\n  where chain.depth < 8\n)\nselect id, depth\nfrom chain;\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 474,
+  "children": [
+   {
+    "type": "statement",
+    "start": 0,
+    "end": 177,
+    "children": [
+     {
+      "type": "keyword_with",
+      "start": 0,
+      "end": 4,
+      "text": "with"
+     },
+     {
+      "type": "cte",
+      "start": 5,
+      "end": 125,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 5,
+        "end": 9,
+        "text": "paid"
+       },
+       {
+        "type": "keyword_as",
+        "start": 10,
+        "end": 12,
+        "text": "as"
+       },
+       {
+        "type": "(",
+        "start": 13,
+        "end": 14,
+        "text": "("
+       },
+       {
+        "type": "statement",
+        "start": 17,
+        "end": 123,
+        "children": [
+         {
+          "type": "select",
+          "start": 17,
+          "end": 62,
+          "children": [
+           {
+            "type": "keyword_select",
+            "start": 17,
+            "end": 23,
+            "text": "select"
+           },
+           {
+            "type": "select_expression",
+            "start": 24,
+            "end": 62,
+            "children": [
+             {
+              "type": "term",
+              "start": 24,
+              "end": 35,
+              "children": [
+               {
+                "type": "field",
+                "start": 24,
+                "end": 35,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 24,
+                  "end": 35,
+                  "field": "name",
+                  "text": "customer_id"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 35,
+              "end": 36,
+              "text": ","
+             },
+             {
+              "type": "term",
+              "start": 37,
+              "end": 62,
+              "children": [
+               {
+                "type": "invocation",
+                "start": 37,
+                "end": 53,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "object_reference",
+                  "start": 37,
+                  "end": 40,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 37,
+                    "end": 40,
+                    "field": "name",
+                    "text": "sum"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "(",
+                  "start": 40,
+                  "end": 41,
+                  "text": "("
+                 },
+                 {
+                  "type": "term",
+                  "start": 41,
+                  "end": 52,
+                  "field": "parameter",
+                  "children": [
+                   {
+                    "type": "field",
+                    "start": 41,
+                    "end": 52,
+                    "field": "value",
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 41,
+                      "end": 52,
+                      "field": "name",
+                      "text": "total_cents"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 52,
+                  "end": 53,
+                  "text": ")"
+                 }
+                ]
+               },
+               {
+                "type": "keyword_as",
+                "start": 54,
+                "end": 56,
+                "text": "as"
+               },
+               {
+                "type": "identifier",
+                "start": 57,
+                "end": 62,
+                "field": "alias",
+                "text": "spend"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "from",
+          "start": 65,
+          "end": 123,
+          "children": [
+           {
+            "type": "keyword_from",
+            "start": 65,
+            "end": 69,
+            "text": "from"
+           },
+           {
+            "type": "relation",
+            "start": 70,
+            "end": 76,
+            "children": [
+             {
+              "type": "object_reference",
+              "start": 70,
+              "end": 76,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 70,
+                "end": 76,
+                "field": "name",
+                "text": "orders"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "where",
+            "start": 79,
+            "end": 100,
+            "children": [
+             {
+              "type": "keyword_where",
+              "start": 79,
+              "end": 84,
+              "text": "where"
+             },
+             {
+              "type": "binary_expression",
+              "start": 85,
+              "end": 100,
+              "field": "predicate",
+              "children": [
+               {
+                "type": "field",
+                "start": 85,
+                "end": 91,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 85,
+                  "end": 91,
+                  "field": "name",
+                  "text": "status"
+                 }
+                ]
+               },
+               {
+                "type": "=",
+                "start": 92,
+                "end": 93,
+                "field": "operator",
+                "text": "="
+               },
+               {
+                "type": "literal",
+                "start": 94,
+                "end": 100,
+                "field": "right",
+                "text": "'paid'"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "group_by",
+            "start": 103,
+            "end": 123,
+            "children": [
+             {
+              "type": "keyword_group",
+              "start": 103,
+              "end": 108,
+              "text": "group"
+             },
+             {
+              "type": "keyword_by",
+              "start": 109,
+              "end": 111,
+              "text": "by"
+             },
+             {
+              "type": "field",
+              "start": 112,
+              "end": 123,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 112,
+                "end": 123,
+                "field": "name",
+                "text": "customer_id"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 124,
+        "end": 125,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "select",
+      "start": 126,
+      "end": 151,
+      "children": [
+       {
+        "type": "keyword_select",
+        "start": 126,
+        "end": 132,
+        "text": "select"
+       },
+       {
+        "type": "select_expression",
+        "start": 133,
+        "end": 151,
+        "children": [
+         {
+          "type": "term",
+          "start": 133,
+          "end": 144,
+          "children": [
+           {
+            "type": "field",
+            "start": 133,
+            "end": 144,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 133,
+              "end": 144,
+              "field": "name",
+              "text": "customer_id"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 144,
+          "end": 145,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 146,
+          "end": 151,
+          "children": [
+           {
+            "type": "field",
+            "start": 146,
+            "end": 151,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 146,
+              "end": 151,
+              "field": "name",
+              "text": "spend"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "from",
+      "start": 152,
+      "end": 177,
+      "children": [
+       {
+        "type": "keyword_from",
+        "start": 152,
+        "end": 156,
+        "text": "from"
+       },
+       {
+        "type": "relation",
+        "start": 157,
+        "end": 161,
+        "children": [
+         {
+          "type": "object_reference",
+          "start": 157,
+          "end": 161,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 157,
+            "end": 161,
+            "field": "name",
+            "text": "paid"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "where",
+        "start": 162,
+        "end": 177,
+        "children": [
+         {
+          "type": "keyword_where",
+          "start": 162,
+          "end": 167,
+          "text": "where"
+         },
+         {
+          "type": "binary_expression",
+          "start": 168,
+          "end": 177,
+          "field": "predicate",
+          "children": [
+           {
+            "type": "field",
+            "start": 168,
+            "end": 173,
+            "field": "left",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 168,
+              "end": 173,
+              "field": "name",
+              "text": "spend"
+             }
+            ]
+           },
+           {
+            "type": ">",
+            "start": 174,
+            "end": 175,
+            "field": "operator",
+            "text": ">"
+           },
+           {
+            "type": "literal",
+            "start": 176,
+            "end": 177,
+            "field": "right",
+            "text": "0"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 177,
+    "end": 178,
+    "text": ";"
+   },
+   {
+    "type": "statement",
+    "start": 180,
+    "end": 472,
+    "children": [
+     {
+      "type": "keyword_with",
+      "start": 180,
+      "end": 184,
+      "text": "with"
+     },
+     {
+      "type": "keyword_recursive",
+      "start": 185,
+      "end": 194,
+      "text": "recursive"
+     },
+     {
+      "type": "cte",
+      "start": 195,
+      "end": 444,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 195,
+        "end": 200,
+        "text": "chain"
+       },
+       {
+        "type": "keyword_as",
+        "start": 201,
+        "end": 203,
+        "text": "as"
+       },
+       {
+        "type": "(",
+        "start": 204,
+        "end": 205,
+        "text": "("
+       },
+       {
+        "type": "statement",
+        "start": 208,
+        "end": 442,
+        "children": [
+         {
+          "type": "set_operation",
+          "start": 208,
+          "end": 442,
+          "children": [
+           {
+            "type": "select",
+            "start": 208,
+            "end": 240,
+            "children": [
+             {
+              "type": "keyword_select",
+              "start": 208,
+              "end": 214,
+              "text": "select"
+             },
+             {
+              "type": "select_expression",
+              "start": 215,
+              "end": 240,
+              "children": [
+               {
+                "type": "term",
+                "start": 215,
+                "end": 217,
+                "children": [
+                 {
+                  "type": "field",
+                  "start": 215,
+                  "end": 217,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 215,
+                    "end": 217,
+                    "field": "name",
+                    "text": "id"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 217,
+                "end": 218,
+                "text": ","
+               },
+               {
+                "type": "term",
+                "start": 219,
+                "end": 228,
+                "children": [
+                 {
+                  "type": "field",
+                  "start": 219,
+                  "end": 228,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 219,
+                    "end": 228,
+                    "field": "name",
+                    "text": "parent_id"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 228,
+                "end": 229,
+                "text": ","
+               },
+               {
+                "type": "term",
+                "start": 230,
+                "end": 240,
+                "children": [
+                 {
+                  "type": "literal",
+                  "start": 230,
+                  "end": 231,
+                  "field": "value",
+                  "text": "1"
+                 },
+                 {
+                  "type": "keyword_as",
+                  "start": 232,
+                  "end": 234,
+                  "text": "as"
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 235,
+                  "end": 240,
+                  "field": "alias",
+                  "text": "depth"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "from",
+            "start": 243,
+            "end": 284,
+            "children": [
+             {
+              "type": "keyword_from",
+              "start": 243,
+              "end": 247,
+              "text": "from"
+             },
+             {
+              "type": "relation",
+              "start": 248,
+              "end": 258,
+              "children": [
+               {
+                "type": "object_reference",
+                "start": 248,
+                "end": 258,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 248,
+                  "end": 258,
+                  "field": "name",
+                  "text": "categories"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "where",
+              "start": 261,
+              "end": 284,
+              "children": [
+               {
+                "type": "keyword_where",
+                "start": 261,
+                "end": 266,
+                "text": "where"
+               },
+               {
+                "type": "binary_expression",
+                "start": 267,
+                "end": 284,
+                "field": "predicate",
+                "children": [
+                 {
+                  "type": "field",
+                  "start": 267,
+                  "end": 276,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 267,
+                    "end": 276,
+                    "field": "name",
+                    "text": "parent_id"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "keyword_is",
+                  "start": 277,
+                  "end": 279,
+                  "field": "operator",
+                  "text": "is"
+                 },
+                 {
+                  "type": "literal",
+                  "start": 280,
+                  "end": 284,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "keyword_null",
+                    "start": 280,
+                    "end": 284,
+                    "text": "null"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "keyword_union",
+            "start": 287,
+            "end": 292,
+            "field": "operation",
+            "text": "union"
+           },
+           {
+            "type": "keyword_all",
+            "start": 293,
+            "end": 296,
+            "field": "operation",
+            "text": "all"
+           },
+           {
+            "type": "select",
+            "start": 299,
+            "end": 348,
+            "children": [
+             {
+              "type": "keyword_select",
+              "start": 299,
+              "end": 305,
+              "text": "select"
+             },
+             {
+              "type": "select_expression",
+              "start": 306,
+              "end": 348,
+              "children": [
+               {
+                "type": "term",
+                "start": 306,
+                "end": 314,
+                "children": [
+                 {
+                  "type": "field",
+                  "start": 306,
+                  "end": 314,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "object_reference",
+                    "start": 306,
+                    "end": 311,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 306,
+                      "end": 311,
+                      "field": "name",
+                      "text": "child"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ".",
+                    "start": 311,
+                    "end": 312,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 312,
+                    "end": 314,
+                    "field": "name",
+                    "text": "id"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 314,
+                "end": 315,
+                "text": ","
+               },
+               {
+                "type": "term",
+                "start": 316,
+                "end": 331,
+                "children": [
+                 {
+                  "type": "field",
+                  "start": 316,
+                  "end": 331,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "object_reference",
+                    "start": 316,
+                    "end": 321,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 316,
+                      "end": 321,
+                      "field": "name",
+                      "text": "child"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ".",
+                    "start": 321,
+                    "end": 322,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 322,
+                    "end": 331,
+                    "field": "name",
+                    "text": "parent_id"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 331,
+                "end": 332,
+                "text": ","
+               },
+               {
+                "type": "term",
+                "start": 333,
+                "end": 348,
+                "children": [
+                 {
+                  "type": "binary_expression",
+                  "start": 333,
+                  "end": 348,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "field",
+                    "start": 333,
+                    "end": 344,
+                    "field": "left",
+                    "children": [
+                     {
+                      "type": "object_reference",
+                      "start": 333,
+                      "end": 338,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 333,
+                        "end": 338,
+                        "field": "name",
+                        "text": "chain"
+                       }
+                      ]
+                     },
+                     {
+                      "type": ".",
+                      "start": 338,
+                      "end": 339,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 339,
+                      "end": 344,
+                      "field": "name",
+                      "text": "depth"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "+",
+                    "start": 345,
+                    "end": 346,
+                    "field": "operator",
+                    "text": "+"
+                   },
+                   {
+                    "type": "literal",
+                    "start": 347,
+                    "end": 348,
+                    "field": "right",
+                    "text": "1"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "from",
+            "start": 351,
+            "end": 442,
+            "children": [
+             {
+              "type": "keyword_from",
+              "start": 351,
+              "end": 355,
+              "text": "from"
+             },
+             {
+              "type": "relation",
+              "start": 356,
+              "end": 375,
+              "children": [
+               {
+                "type": "object_reference",
+                "start": 356,
+                "end": 366,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 356,
+                  "end": 366,
+                  "field": "name",
+                  "text": "categories"
+                 }
+                ]
+               },
+               {
+                "type": "keyword_as",
+                "start": 367,
+                "end": 369,
+                "text": "as"
+               },
+               {
+                "type": "identifier",
+                "start": 370,
+                "end": 375,
+                "field": "alias",
+                "text": "child"
+               }
+              ]
+             },
+             {
+              "type": "join",
+              "start": 378,
+              "end": 418,
+              "children": [
+               {
+                "type": "keyword_join",
+                "start": 378,
+                "end": 382,
+                "text": "join"
+               },
+               {
+                "type": "relation",
+                "start": 383,
+                "end": 388,
+                "children": [
+                 {
+                  "type": "object_reference",
+                  "start": 383,
+                  "end": 388,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 383,
+                    "end": 388,
+                    "field": "name",
+                    "text": "chain"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "keyword_on",
+                "start": 389,
+                "end": 391,
+                "text": "on"
+               },
+               {
+                "type": "binary_expression",
+                "start": 392,
+                "end": 418,
+                "field": "predicate",
+                "children": [
+                 {
+                  "type": "field",
+                  "start": 392,
+                  "end": 400,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "object_reference",
+                    "start": 392,
+                    "end": 397,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 392,
+                      "end": 397,
+                      "field": "name",
+                      "text": "chain"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ".",
+                    "start": 397,
+                    "end": 398,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 398,
+                    "end": 400,
+                    "field": "name",
+                    "text": "id"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "=",
+                  "start": 401,
+                  "end": 402,
+                  "field": "operator",
+                  "text": "="
+                 },
+                 {
+                  "type": "field",
+                  "start": 403,
+                  "end": 418,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "object_reference",
+                    "start": 403,
+                    "end": 408,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 403,
+                      "end": 408,
+                      "field": "name",
+                      "text": "child"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ".",
+                    "start": 408,
+                    "end": 409,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 409,
+                    "end": 418,
+                    "field": "name",
+                    "text": "parent_id"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "where",
+              "start": 421,
+              "end": 442,
+              "children": [
+               {
+                "type": "keyword_where",
+                "start": 421,
+                "end": 426,
+                "text": "where"
+               },
+               {
+                "type": "binary_expression",
+                "start": 427,
+                "end": 442,
+                "field": "predicate",
+                "children": [
+                 {
+                  "type": "field",
+                  "start": 427,
+                  "end": 438,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "object_reference",
+                    "start": 427,
+                    "end": 432,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 427,
+                      "end": 432,
+                      "field": "name",
+                      "text": "chain"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ".",
+                    "start": 432,
+                    "end": 433,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 433,
+                    "end": 438,
+                    "field": "name",
+                    "text": "depth"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "<",
+                  "start": 439,
+                  "end": 440,
+                  "field": "operator",
+                  "text": "<"
+                 },
+                 {
+                  "type": "literal",
+                  "start": 441,
+                  "end": 442,
+                  "field": "right",
+                  "text": "8"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 443,
+        "end": 444,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "select",
+      "start": 445,
+      "end": 461,
+      "children": [
+       {
+        "type": "keyword_select",
+        "start": 445,
+        "end": 451,
+        "text": "select"
+       },
+       {
+        "type": "select_expression",
+        "start": 452,
+        "end": 461,
+        "children": [
+         {
+          "type": "term",
+          "start": 452,
+          "end": 454,
+          "children": [
+           {
+            "type": "field",
+            "start": 452,
+            "end": 454,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 452,
+              "end": 454,
+              "field": "name",
+              "text": "id"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 454,
+          "end": 455,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 456,
+          "end": 461,
+          "children": [
+           {
+            "type": "field",
+            "start": 456,
+            "end": 461,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 456,
+              "end": 461,
+              "field": "name",
+              "text": "depth"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "from",
+      "start": 462,
+      "end": 472,
+      "children": [
+       {
+        "type": "keyword_from",
+        "start": 462,
+        "end": 466,
+        "text": "from"
+       },
+       {
+        "type": "relation",
+        "start": 467,
+        "end": 472,
+        "children": [
+         {
+          "type": "object_reference",
+          "start": 467,
+          "end": 472,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 467,
+            "end": 472,
+            "field": "name",
+            "text": "chain"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 472,
+    "end": 473,
+    "text": ";"
+   }
+  ]
+ }
+}

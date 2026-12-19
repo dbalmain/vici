@@ -1,0 +1,84 @@
+{
+ "language": "bash",
+ "source_file": "corpus/src/bash/heredocs.sh",
+ "source": "cat <<EOF2\nHello, $USER\nToday is $(date +%A).\nEOF2\n\ncat <<'RAW'\nNo $expansion here, nor $(commands).\nRAW\n\ncat <<-INDENTED\n\ttabs are stripped\n\tfrom each line\n\tINDENTED\n\npython3 - <<\"PY\"\nprint(\"quoted delimiter\")\nPéY\n\nmysql -u root <<SQL | grep -v Warning\nSELECT * FROM users WHERE name = '${name}';\nSQL\n\nread -r first rest <<< \"one two three\"\nwc -c <<< \"$first\"\n",
+ "base_source": "cat <<EOF2\nHello, $USER\nToday is $(date +%A).\nEOF2\n\ncat <<'RAW'\nNo $expansion here, nor $(commands).\nRAW\n\ncat <<-INDENTED\n\ttabs are stripped\n\tfrom each line\n\tINDENTED\n\npython3 - <<\"PY\"\nprint(\"quoted delimiter\")\nPY\n\nmysql -u root <<SQL | grep -v Warning\nSELECT * FROM users WHERE name = '${name}';\nSQL\n\nread -r first rest <<< \"one two three\"\nwc -c <<< \"$first\"\n",
+ "edit": {"kind": "insert", "label": "insert 'é'", "start": 212, "old_end": 212, "new_end": 214, "removed": "", "inserted": "é"},
+ "problems": {"error": 0, "missing": 1},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-bash==0.25.1",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 362, "children": [
+  {"type": "redirected_statement", "start": 0, "end": 50, "children": [
+   {"type": "command", "start": 0, "end": 3, "field": "body", "children": [
+    {"type": "command_name", "start": 0, "end": 3, "field": "name", "children": [
+     {"type": "word", "start": 0, "end": 3, "text": "cat"}
+    ]}
+   ]},
+   {"type": "heredoc_redirect", "start": 4, "end": 50, "field": "redirect", "children": [
+    {"type": "<<", "start": 4, "end": 6, "text": "<<"},
+    {"type": "heredoc_start", "start": 6, "end": 10, "text": "EOF2"},
+    {"type": "heredoc_body", "start": 11, "end": 46, "children": [
+     {"type": "simple_expansion", "start": 18, "end": 23, "children": [
+      {"type": "$", "start": 18, "end": 19, "text": "$"},
+      {"type": "variable_name", "start": 19, "end": 23, "text": "USER"}
+     ]},
+     {"type": "heredoc_content", "start": 24, "end": 33, "text": "Today is "},
+     {"type": "command_substitution", "start": 33, "end": 44, "children": [
+      {"type": "$(", "start": 33, "end": 35, "text": "$("},
+      {"type": "command", "start": 35, "end": 43, "children": [
+       {"type": "command_name", "start": 35, "end": 39, "field": "name", "children": [
+        {"type": "word", "start": 35, "end": 39, "text": "date"}
+       ]},
+       {"type": "word", "start": 40, "end": 43, "field": "argument", "text": "+%A"}
+      ]},
+      {"type": ")", "start": 43, "end": 44, "text": ")"}
+     ]},
+     {"type": "heredoc_content", "start": 44, "end": 46, "text": ".\n"}
+    ]},
+    {"type": "heredoc_end", "start": 46, "end": 50, "text": "EOF2"}
+   ]}
+  ]},
+  {"type": "redirected_statement", "start": 52, "end": 104, "children": [
+   {"type": "command", "start": 52, "end": 55, "field": "body", "children": [
+    {"type": "command_name", "start": 52, "end": 55, "field": "name", "children": [
+     {"type": "word", "start": 52, "end": 55, "text": "cat"}
+    ]}
+   ]},
+   {"type": "heredoc_redirect", "start": 56, "end": 104, "field": "redirect", "children": [
+    {"type": "<<", "start": 56, "end": 58, "text": "<<"},
+    {"type": "heredoc_start", "start": 58, "end": 63, "text": "'RAW'"},
+    {"type": "heredoc_body", "start": 64, "end": 101, "text": "No $expansion here, nor $(commands).\n"},
+    {"type": "heredoc_end", "start": 101, "end": 104, "text": "RAW"}
+   ]}
+  ]},
+  {"type": "redirected_statement", "start": 106, "end": 166, "children": [
+   {"type": "command", "start": 106, "end": 109, "field": "body", "children": [
+    {"type": "command_name", "start": 106, "end": 109, "field": "name", "children": [
+     {"type": "word", "start": 106, "end": 109, "text": "cat"}
+    ]}
+   ]},
+   {"type": "heredoc_redirect", "start": 110, "end": 166, "field": "redirect", "children": [
+    {"type": "<<-", "start": 110, "end": 113, "text": "<<-"},
+    {"type": "heredoc_start", "start": 113, "end": 121, "text": "INDENTED"},
+    {"type": "heredoc_body", "start": 123, "end": 158, "text": "tabs are stripped\n\tfrom each line\n\t"},
+    {"type": "heredoc_end", "start": 158, "end": 166, "text": "INDENTED"}
+   ]}
+  ]},
+  {"type": "redirected_statement", "start": 168, "end": 362, "children": [
+   {"type": "command", "start": 168, "end": 175, "field": "body", "children": [
+    {"type": "command_name", "start": 168, "end": 175, "field": "name", "children": [
+     {"type": "word", "start": 168, "end": 175, "text": "python3"}
+    ]}
+   ]},
+   {"type": "heredoc_redirect", "start": 178, "end": 362, "field": "redirect", "children": [
+    {"type": "<<", "start": 178, "end": 180, "text": "<<"},
+    {"type": "heredoc_start", "start": 180, "end": 184, "text": "\"PY\""},
+    {"type": "heredoc_body", "start": 185, "end": 362, "text": "print(\"quoted delimiter\")\nPéY\n\nmysql -u root <<SQL | grep -v Warning\nSELECT * FROM users WHERE name = '${name}';\nSQL\n\nread -r first rest <<< \"one two three\"\nwc -c <<< \"$first\"\n"},
+    {"type": "heredoc_end", "start": 362, "end": 362, "text": "", "missing": true}
+   ]}
+  ]}
+ ]}
+}

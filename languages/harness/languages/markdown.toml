@@ -1,0 +1,151 @@
+# Markdown. Schema: docs/onboarding/WORKFLOW.md, "Stage 0".
+name = "markdown"
+extensions = [".md"]
+
+# PyPI name matches the orchestrator's tree_sitter_markdown guess after the
+# hyphen-to-underscore swap. 0.5.1 is the latest release (confirmed against the
+# live index); the injection fixture already pinned this version. Imported as
+# tree_sitter_markdown. The module exports language() (block) and
+# inline_language() (inline). Fences, info_string and code_fence_content live
+# in the block tree, so the host selects language() — the same choice
+# docs/injection.md recorded, and the one gen_trees.py's region splice needs.
+# inline_language() is a separately loaded grammar below. It parses contiguous
+# `inline` slices and retains a parallel CST; it never replaces this block CST.
+grammar = "tree-sitter-markdown==0.5.1"
+grammar_module = "tree_sitter_markdown"
+grammar_symbol = "language"
+
+# `markdown` is canonical. `md` is the conventional fence spelling (GitHub
+# linguist, prettier's own support-info aliases). `pandoc` is a different
+# dialect and is not vouched for. `mdx` is prettier's MDX parser, not this
+# grammar.
+injection_aliases = ["markdown", "md"]
+
+# prettier infers the parser from the filename, so stdin needs a fake one
+# (verified: without --stdin-filepath and without --parser it errors
+# "No parser and no file path given"). --parser markdown is an alternative,
+# not an extra flag: parser-only, filepath-only, and x.md vs x.markdown are
+# byte-identical on dirty input, so --parser is omitted. --no-config is
+# load-bearing (below). --print-width honours {width}: established by diffing
+# 80 vs 40 on a 27-item JSON fence, not by reading --help. The original
+# onboarding reference used proseWrap=preserve. The prose projection and gate 3
+# narrowing now make `always` the live consumer policy. Paragraphs inside list
+# items and block quotes remain outside the top-level projection; their residual
+# differences are recorded against container-prefix ownership below.
+#
+# embeddedLanguageFormatting = "auto" remains the unnamed default that formats
+# fence interiors. Prose wrapping is independent of that guest-formatting policy.
+reference = "npx --yes prettier@3.9.6 --no-config --stdin-filepath x.md --print-width {width} --prose-wrap always"
+reference_version = "3.9.6"
+reference_width = "flag"
+
+# 80 is prettier's own default, established three ways: `prettier --help` says
+# 80; unprompted output matches `--print-width 80` on every probe; and a
+# 26-ones JSON array in a fence (78 chars) stays flat unprompted while a
+# 27-ones array (81 chars) breaks unprompted and at 80, and stays flat at 81.
+# 40 is the narrow width: it is the first round number at which a JSON fence,
+# a JS fence, and the same fence nested in a list or blockquote actually
+# split. 60 still leaves the 27-ones array flat.
+widths = [80, 40]
+
+# The generic default is selected deliberately. Markdown has no data-model
+# loader that would preserve fence bodies, emphasis delimiters, list markers
+# or table-cell spelling, and the block grammar's named tree already sees
+# those. Leave wrappers/equivalences empty until the gate names a kind —
+# markdown has no parenthesised-expression node, and parentheses in links
+# are structural.
+gate3 = "default"
+
+transparent_wrappers = []
+equivalent_kinds = []
+
+# Pipe-table cells are padded to a computed column width and the ruler row's
+# dashes are drawn to that same width, so both are layout rather than content
+# and gate 3 compares them by meaning. Without this the gate rejects prettier's
+# own output on `tables.md` -- the same failure black's added parentheses
+# produced, and the same remedy: declare the narrowing, per language, by kind.
+layout_leaves = ["pipe_table_cell", "pipe_table_delimiter_cell"]
+
+# The block grammar wraps a leading blank run in a leaf section. Prettier
+# removes it; only a section with no children and only ASCII layout whitespace
+# may disappear. Meaningful sections still participate in the full tree check.
+whitespace_nodes = ["section"]
+
+# The package projects eligible `inline` ranges into source-backed
+# prose partitions. Gate 3 may therefore compare space/newline choices inside
+# this kind as layout while continuing to compare every word and inline token.
+prose_nodes = ["inline"]
+prose_prefix_nodes = ["block_continuation"]
+
+# Anonymous tokens are compared by default (gate3.py, `_generic`). GFM makes a
+# pipe table's leading and trailing pipes optional, and prettier writes both
+# where the source may have written neither -- the same redraw `table`, the
+# third sanctioned mutation, performs on the ruler row. Declared here so the
+# gate compares the cells and their count, which it still does exactly, rather
+# than the row's outer punctuation.
+
+optional_tokens = ["|"]
+
+# The block grammar has no extras. HTML comments are `html_block` nodes; they
+# remain structurally checked and also feed gate 3's universal comment layer.
+comment_kinds = ["html_block"]
+
+# With proseWrap=always, both eligible prose and formatted guest code make the
+# Markdown reference width-sensitive. The floor is updated from the regenerated
+# reference corpus rather than retaining the old five-fence preserve baseline.
+[corpus_thresholds.width_sensitive]
+minimum_files = 18
+reason = "prettier's pinned proseWrap=always policy makes top-level prose and guest code in fences width-sensitive"
+
+# Measurement exclusions forced by the linearity invariant. prettier rewrites
+# that no package may match, so each lives in its own file:
+#   - `*em*` -> `_em_` (emphasis delimiter)
+#   - `*` / `+` list markers -> `-`
+#   - `***` / `___` / `* * *` thematic breaks -> `---`
+# Quote-style link titles (`'title'` -> `"title"`) are omitted from the
+# corpus rather than excluded: they are the same anonymous-token rewrite as
+# JS quotes, and the corpus writes double quotes. Ordered `1)` -> `1.` and
+# `__strong__` -> `**strong**` are the same class; the corpus writes the
+# canonical form.
+[incomparable]
+"blockquotes.md" = "prettier starts a continuation line with an inline HTML comment at width 40; the pinned grammar reparses it as html_block, interrupting the paragraph; width 80 now agrees"
+"comments.md" = "prettier moves inline HTML comments to line starts at width 40; the pinned grammar reparses them as html_block and swallows following paragraph words"
+"emphasis.md" = "prettier rewrites *emphasis* to _emphasis_ (delimiter token)"
+"lists.md" = "prettier starts an indented continuation with an inline HTML comment at width 40; the pinned grammar reparses it as html_block inside the item"
+"list_markers.md" = "prettier respells unordered-list markers: * becomes -, and + becomes * so the second list stays a second list"
+"thematic.md" = "prettier rewrites ***, ___ and * * * thematic breaks to ---"
+"fence_delimiters.md" = "prettier rewrites ~~~ fence delimiters to ```, dropping the author's choice of character and count"
+
+# Host shape. Keep array tables after every root key: TOML keys below
+# [[injections]] would belong to that entry, not to the manifest root.
+[[injections]]
+node = "fenced_code_block"
+info = "info_string"
+content = "code_fence_content"
+
+# Structure without layout. An `html_block` is spliced with tree-sitter-html so
+# the highlighter and an editor can see real HTML structure inside it, but
+# `format = false` keeps the region's bytes the host's: the formatter emits the
+# original source, byte for byte.
+#
+# It ships off because turning it on is not safe yet, for two measured reasons.
+# prettier does not format html blocks in markdown at all (`<div    class="x">`
+# passes through untouched at width 80), so laying them out could only lose
+# agreement against the pinned reference. And an unbalanced open tag -- the
+# `<div>`/blank line/`</div>` idiom -- parses as a *complete* element under
+# tree-sitter-html 0.23.2 whenever it carries an attribute (`<div class="x">`
+# is clean; bare `<div>` is an ERROR and refuses), so the ERROR guard in
+# harness/injection.py does not catch fragment splitting. Flipping this to
+# `true` is the `format_html_blocks` opt-in, and it waits on that answer.
+[[injections]]
+node = "html_block"
+guest = "html"
+format = false
+
+# Parallel syntax, not an injection: each block `inline` node is a contiguous
+# range parsed by a separately loadable asset. Keep array tables after root
+# keys; TOML assigns later keys to the most recent table.
+[[secondary_grammars]]
+name = "markdown_inline"
+grammar_symbol = "inline_language"
+within = "inline"

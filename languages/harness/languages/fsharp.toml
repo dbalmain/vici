@@ -1,0 +1,28 @@
+# F#. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "fsharp"
+extensions = [".fs", ".fsx"]
+
+# Live PyPI on 2026-11-29: distribution tree-sitter-fsharp 0.3.13 is the
+# latest release (uploaded 2026-11-18). requires-python >=3.10. Wheels include
+# cp310-abi3 manylinux x86_64 and musllinux x86_64, and there is an sdist.
+# Imported as tree_sitter_fsharp; the module exports language() (ABI 15, 550
+# node kinds) for implementation files and language_signature() (403 kinds)
+# for .fsi signature files. Only the first is pinned: .fsi stays unclaimed
+# until a signature corpus exists. Checked by installing 0.3.13 under
+# tree-sitter 0.26.0 and loading both symbols.
+grammar = "tree-sitter-fsharp==0.3.13"
+grammar_module = "tree_sitter_fsharp"
+grammar_symbol = "language"
+
+# Markdown info strings that select this grammar for a fenced region.
+# Linguist names the language F# with aliases `fsharp` and `f#`; highlight.js
+# lists `fsharp`, `fs` and `f#`. `fs` is also the file extension. None
+# collides with another manifest.
+injection_aliases = ["fsharp", "fs", "f#"]
+
+# `//` line comments and `(* *)` block comments are both extras, so
+# comment_kinds stays empty.
+
+highlight_only = true
+highlight_only_reason = "F# formatting is deferred until a style and a reference formatter (Fantomas) are chosen; this manifest is the highlight corpus only"

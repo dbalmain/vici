@@ -1,0 +1,1577 @@
+{
+ "language": "make",
+ "source_file": "corpus/src/make/functions.mk",
+ "source": "SRCS := main.c util.c io.c\nOBJS := $(patsubst %.c,%.o,$(SRCS))\nDEPS := $(SRCS:%.c=build/%.d)\nHEADERS := $(addprefix include/,$(notdir $(wildcard src/*.h)))\nFIRST := $(firstword $(SRCS))\nCOUNT := $(words $(SRCS))\nUPPER := $(subst a,A,$(FIRST))\nFILTERED := $(filter-out io.c,$(SRCS))\nSORTED := $(sort $(SRCS) main.c)\nDIRS := $(sort $(dir $(OBJS)))\nBASE := $(basename $(SRCS))\nFOUND := $(findstring util,$(SRCS))\nJOINED := $(join a b,1 2)\nABS := $(abspath ./build)\nKIND := $(origin CC) $(flavor CC)\n",
+ "root": {
+  "type": "makefile",
+  "start": 0,
+  "end": 496,
+  "children": [
+   {
+    "type": "variable_assignment",
+    "start": 0,
+    "end": 27,
+    "children": [
+     {
+      "type": "word",
+      "start": 0,
+      "end": 4,
+      "field": "name",
+      "text": "SRCS"
+     },
+     {
+      "type": ":=",
+      "start": 5,
+      "end": 7,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 8,
+      "end": 26,
+      "field": "value",
+      "text": "main.c util.c io.c"
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 27,
+    "end": 63,
+    "children": [
+     {
+      "type": "word",
+      "start": 27,
+      "end": 31,
+      "field": "name",
+      "text": "OBJS"
+     },
+     {
+      "type": ":=",
+      "start": 32,
+      "end": 34,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 35,
+      "end": 62,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 35,
+        "end": 62,
+        "children": [
+         {
+          "type": "$",
+          "start": 35,
+          "end": 36,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 36,
+          "end": 37,
+          "text": "("
+         },
+         {
+          "type": "patsubst",
+          "start": 37,
+          "end": 45,
+          "field": "function",
+          "text": "patsubst"
+         },
+         {
+          "type": "arguments",
+          "start": 46,
+          "end": 61,
+          "children": [
+           {
+            "type": "text",
+            "start": 46,
+            "end": 61,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 54,
+              "end": 61,
+              "children": [
+               {
+                "type": "$",
+                "start": 54,
+                "end": 55,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 55,
+                "end": 56,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 56,
+                "end": 60,
+                "text": "SRCS"
+               },
+               {
+                "type": ")",
+                "start": 60,
+                "end": 61,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 61,
+          "end": 62,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 63,
+    "end": 93,
+    "children": [
+     {
+      "type": "word",
+      "start": 63,
+      "end": 67,
+      "field": "name",
+      "text": "DEPS"
+     },
+     {
+      "type": ":=",
+      "start": 68,
+      "end": 70,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 71,
+      "end": 92,
+      "field": "value",
+      "children": [
+       {
+        "type": "substitution_reference",
+        "start": 71,
+        "end": 92,
+        "children": [
+         {
+          "type": "$",
+          "start": 71,
+          "end": 72,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 72,
+          "end": 73,
+          "text": "("
+         },
+         {
+          "type": "word",
+          "start": 73,
+          "end": 77,
+          "field": "text",
+          "text": "SRCS"
+         },
+         {
+          "type": ":",
+          "start": 77,
+          "end": 78,
+          "text": ":"
+         },
+         {
+          "type": "word",
+          "start": 78,
+          "end": 81,
+          "field": "pattern",
+          "text": "%.c"
+         },
+         {
+          "type": "=",
+          "start": 81,
+          "end": 82,
+          "text": "="
+         },
+         {
+          "type": "word",
+          "start": 82,
+          "end": 91,
+          "field": "replacement",
+          "text": "build/%.d"
+         },
+         {
+          "type": ")",
+          "start": 91,
+          "end": 92,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 93,
+    "end": 156,
+    "children": [
+     {
+      "type": "word",
+      "start": 93,
+      "end": 100,
+      "field": "name",
+      "text": "HEADERS"
+     },
+     {
+      "type": ":=",
+      "start": 101,
+      "end": 103,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 104,
+      "end": 155,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 104,
+        "end": 155,
+        "children": [
+         {
+          "type": "$",
+          "start": 104,
+          "end": 105,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 105,
+          "end": 106,
+          "text": "("
+         },
+         {
+          "type": "addprefix",
+          "start": 106,
+          "end": 115,
+          "field": "function",
+          "text": "addprefix"
+         },
+         {
+          "type": "arguments",
+          "start": 116,
+          "end": 154,
+          "children": [
+           {
+            "type": "text",
+            "start": 116,
+            "end": 154,
+            "field": "argument",
+            "children": [
+             {
+              "type": "function_call",
+              "start": 125,
+              "end": 154,
+              "children": [
+               {
+                "type": "$",
+                "start": 125,
+                "end": 126,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 126,
+                "end": 127,
+                "text": "("
+               },
+               {
+                "type": "notdir",
+                "start": 127,
+                "end": 133,
+                "field": "function",
+                "text": "notdir"
+               },
+               {
+                "type": "arguments",
+                "start": 134,
+                "end": 153,
+                "children": [
+                 {
+                  "type": "text",
+                  "start": 134,
+                  "end": 153,
+                  "field": "argument",
+                  "children": [
+                   {
+                    "type": "function_call",
+                    "start": 134,
+                    "end": 153,
+                    "children": [
+                     {
+                      "type": "$",
+                      "start": 134,
+                      "end": 135,
+                      "text": "$"
+                     },
+                     {
+                      "type": "(",
+                      "start": 135,
+                      "end": 136,
+                      "text": "("
+                     },
+                     {
+                      "type": "wildcard",
+                      "start": 136,
+                      "end": 144,
+                      "field": "function",
+                      "text": "wildcard"
+                     },
+                     {
+                      "type": "arguments",
+                      "start": 145,
+                      "end": 152,
+                      "children": [
+                       {
+                        "type": "text",
+                        "start": 145,
+                        "end": 152,
+                        "field": "argument",
+                        "text": "src/*.h"
+                       }
+                      ]
+                     },
+                     {
+                      "type": ")",
+                      "start": 152,
+                      "end": 153,
+                      "text": ")"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 153,
+                "end": 154,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 154,
+          "end": 155,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 156,
+    "end": 186,
+    "children": [
+     {
+      "type": "word",
+      "start": 156,
+      "end": 161,
+      "field": "name",
+      "text": "FIRST"
+     },
+     {
+      "type": ":=",
+      "start": 162,
+      "end": 164,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 165,
+      "end": 185,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 165,
+        "end": 185,
+        "children": [
+         {
+          "type": "$",
+          "start": 165,
+          "end": 166,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 166,
+          "end": 167,
+          "text": "("
+         },
+         {
+          "type": "firstword",
+          "start": 167,
+          "end": 176,
+          "field": "function",
+          "text": "firstword"
+         },
+         {
+          "type": "arguments",
+          "start": 177,
+          "end": 184,
+          "children": [
+           {
+            "type": "text",
+            "start": 177,
+            "end": 184,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 177,
+              "end": 184,
+              "children": [
+               {
+                "type": "$",
+                "start": 177,
+                "end": 178,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 178,
+                "end": 179,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 179,
+                "end": 183,
+                "text": "SRCS"
+               },
+               {
+                "type": ")",
+                "start": 183,
+                "end": 184,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 184,
+          "end": 185,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 186,
+    "end": 212,
+    "children": [
+     {
+      "type": "word",
+      "start": 186,
+      "end": 191,
+      "field": "name",
+      "text": "COUNT"
+     },
+     {
+      "type": ":=",
+      "start": 192,
+      "end": 194,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 195,
+      "end": 211,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 195,
+        "end": 211,
+        "children": [
+         {
+          "type": "$",
+          "start": 195,
+          "end": 196,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 196,
+          "end": 197,
+          "text": "("
+         },
+         {
+          "type": "words",
+          "start": 197,
+          "end": 202,
+          "field": "function",
+          "text": "words"
+         },
+         {
+          "type": "arguments",
+          "start": 203,
+          "end": 210,
+          "children": [
+           {
+            "type": "text",
+            "start": 203,
+            "end": 210,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 203,
+              "end": 210,
+              "children": [
+               {
+                "type": "$",
+                "start": 203,
+                "end": 204,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 204,
+                "end": 205,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 205,
+                "end": 209,
+                "text": "SRCS"
+               },
+               {
+                "type": ")",
+                "start": 209,
+                "end": 210,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 210,
+          "end": 211,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 212,
+    "end": 243,
+    "children": [
+     {
+      "type": "word",
+      "start": 212,
+      "end": 217,
+      "field": "name",
+      "text": "UPPER"
+     },
+     {
+      "type": ":=",
+      "start": 218,
+      "end": 220,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 221,
+      "end": 242,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 221,
+        "end": 242,
+        "children": [
+         {
+          "type": "$",
+          "start": 221,
+          "end": 222,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 222,
+          "end": 223,
+          "text": "("
+         },
+         {
+          "type": "subst",
+          "start": 223,
+          "end": 228,
+          "field": "function",
+          "text": "subst"
+         },
+         {
+          "type": "arguments",
+          "start": 229,
+          "end": 241,
+          "children": [
+           {
+            "type": "text",
+            "start": 229,
+            "end": 241,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 233,
+              "end": 241,
+              "children": [
+               {
+                "type": "$",
+                "start": 233,
+                "end": 234,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 234,
+                "end": 235,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 235,
+                "end": 240,
+                "text": "FIRST"
+               },
+               {
+                "type": ")",
+                "start": 240,
+                "end": 241,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 241,
+          "end": 242,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 243,
+    "end": 282,
+    "children": [
+     {
+      "type": "word",
+      "start": 243,
+      "end": 251,
+      "field": "name",
+      "text": "FILTERED"
+     },
+     {
+      "type": ":=",
+      "start": 252,
+      "end": 254,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 255,
+      "end": 281,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 255,
+        "end": 281,
+        "children": [
+         {
+          "type": "$",
+          "start": 255,
+          "end": 256,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 256,
+          "end": 257,
+          "text": "("
+         },
+         {
+          "type": "filter-out",
+          "start": 257,
+          "end": 267,
+          "field": "function",
+          "text": "filter-out"
+         },
+         {
+          "type": "arguments",
+          "start": 268,
+          "end": 280,
+          "children": [
+           {
+            "type": "text",
+            "start": 268,
+            "end": 280,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 273,
+              "end": 280,
+              "children": [
+               {
+                "type": "$",
+                "start": 273,
+                "end": 274,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 274,
+                "end": 275,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 275,
+                "end": 279,
+                "text": "SRCS"
+               },
+               {
+                "type": ")",
+                "start": 279,
+                "end": 280,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 280,
+          "end": 281,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 282,
+    "end": 315,
+    "children": [
+     {
+      "type": "word",
+      "start": 282,
+      "end": 288,
+      "field": "name",
+      "text": "SORTED"
+     },
+     {
+      "type": ":=",
+      "start": 289,
+      "end": 291,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 292,
+      "end": 314,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 292,
+        "end": 314,
+        "children": [
+         {
+          "type": "$",
+          "start": 292,
+          "end": 293,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 293,
+          "end": 294,
+          "text": "("
+         },
+         {
+          "type": "sort",
+          "start": 294,
+          "end": 298,
+          "field": "function",
+          "text": "sort"
+         },
+         {
+          "type": "arguments",
+          "start": 299,
+          "end": 313,
+          "children": [
+           {
+            "type": "text",
+            "start": 299,
+            "end": 313,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 299,
+              "end": 306,
+              "children": [
+               {
+                "type": "$",
+                "start": 299,
+                "end": 300,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 300,
+                "end": 301,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 301,
+                "end": 305,
+                "text": "SRCS"
+               },
+               {
+                "type": ")",
+                "start": 305,
+                "end": 306,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 313,
+          "end": 314,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 315,
+    "end": 346,
+    "children": [
+     {
+      "type": "word",
+      "start": 315,
+      "end": 319,
+      "field": "name",
+      "text": "DIRS"
+     },
+     {
+      "type": ":=",
+      "start": 320,
+      "end": 322,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 323,
+      "end": 345,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 323,
+        "end": 345,
+        "children": [
+         {
+          "type": "$",
+          "start": 323,
+          "end": 324,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 324,
+          "end": 325,
+          "text": "("
+         },
+         {
+          "type": "sort",
+          "start": 325,
+          "end": 329,
+          "field": "function",
+          "text": "sort"
+         },
+         {
+          "type": "arguments",
+          "start": 330,
+          "end": 344,
+          "children": [
+           {
+            "type": "text",
+            "start": 330,
+            "end": 344,
+            "field": "argument",
+            "children": [
+             {
+              "type": "function_call",
+              "start": 330,
+              "end": 344,
+              "children": [
+               {
+                "type": "$",
+                "start": 330,
+                "end": 331,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 331,
+                "end": 332,
+                "text": "("
+               },
+               {
+                "type": "dir",
+                "start": 332,
+                "end": 335,
+                "field": "function",
+                "text": "dir"
+               },
+               {
+                "type": "arguments",
+                "start": 336,
+                "end": 343,
+                "children": [
+                 {
+                  "type": "text",
+                  "start": 336,
+                  "end": 343,
+                  "field": "argument",
+                  "children": [
+                   {
+                    "type": "variable_reference",
+                    "start": 336,
+                    "end": 343,
+                    "children": [
+                     {
+                      "type": "$",
+                      "start": 336,
+                      "end": 337,
+                      "text": "$"
+                     },
+                     {
+                      "type": "(",
+                      "start": 337,
+                      "end": 338,
+                      "text": "("
+                     },
+                     {
+                      "type": "word",
+                      "start": 338,
+                      "end": 342,
+                      "text": "OBJS"
+                     },
+                     {
+                      "type": ")",
+                      "start": 342,
+                      "end": 343,
+                      "text": ")"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 343,
+                "end": 344,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 344,
+          "end": 345,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 346,
+    "end": 374,
+    "children": [
+     {
+      "type": "word",
+      "start": 346,
+      "end": 350,
+      "field": "name",
+      "text": "BASE"
+     },
+     {
+      "type": ":=",
+      "start": 351,
+      "end": 353,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 354,
+      "end": 373,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 354,
+        "end": 373,
+        "children": [
+         {
+          "type": "$",
+          "start": 354,
+          "end": 355,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 355,
+          "end": 356,
+          "text": "("
+         },
+         {
+          "type": "basename",
+          "start": 356,
+          "end": 364,
+          "field": "function",
+          "text": "basename"
+         },
+         {
+          "type": "arguments",
+          "start": 365,
+          "end": 372,
+          "children": [
+           {
+            "type": "text",
+            "start": 365,
+            "end": 372,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 365,
+              "end": 372,
+              "children": [
+               {
+                "type": "$",
+                "start": 365,
+                "end": 366,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 366,
+                "end": 367,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 367,
+                "end": 371,
+                "text": "SRCS"
+               },
+               {
+                "type": ")",
+                "start": 371,
+                "end": 372,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 372,
+          "end": 373,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 374,
+    "end": 410,
+    "children": [
+     {
+      "type": "word",
+      "start": 374,
+      "end": 379,
+      "field": "name",
+      "text": "FOUND"
+     },
+     {
+      "type": ":=",
+      "start": 380,
+      "end": 382,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 383,
+      "end": 409,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 383,
+        "end": 409,
+        "children": [
+         {
+          "type": "$",
+          "start": 383,
+          "end": 384,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 384,
+          "end": 385,
+          "text": "("
+         },
+         {
+          "type": "findstring",
+          "start": 385,
+          "end": 395,
+          "field": "function",
+          "text": "findstring"
+         },
+         {
+          "type": "arguments",
+          "start": 396,
+          "end": 408,
+          "children": [
+           {
+            "type": "text",
+            "start": 396,
+            "end": 408,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 401,
+              "end": 408,
+              "children": [
+               {
+                "type": "$",
+                "start": 401,
+                "end": 402,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 402,
+                "end": 403,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 403,
+                "end": 407,
+                "text": "SRCS"
+               },
+               {
+                "type": ")",
+                "start": 407,
+                "end": 408,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 408,
+          "end": 409,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 410,
+    "end": 436,
+    "children": [
+     {
+      "type": "word",
+      "start": 410,
+      "end": 416,
+      "field": "name",
+      "text": "JOINED"
+     },
+     {
+      "type": ":=",
+      "start": 417,
+      "end": 419,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 420,
+      "end": 435,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 420,
+        "end": 435,
+        "children": [
+         {
+          "type": "$",
+          "start": 420,
+          "end": 421,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 421,
+          "end": 422,
+          "text": "("
+         },
+         {
+          "type": "join",
+          "start": 422,
+          "end": 426,
+          "field": "function",
+          "text": "join"
+         },
+         {
+          "type": "arguments",
+          "start": 427,
+          "end": 434,
+          "children": [
+           {
+            "type": "text",
+            "start": 427,
+            "end": 434,
+            "field": "argument",
+            "text": "a b,1 2"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 434,
+          "end": 435,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 436,
+    "end": 462,
+    "children": [
+     {
+      "type": "word",
+      "start": 436,
+      "end": 439,
+      "field": "name",
+      "text": "ABS"
+     },
+     {
+      "type": ":=",
+      "start": 440,
+      "end": 442,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 443,
+      "end": 461,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 443,
+        "end": 461,
+        "children": [
+         {
+          "type": "$",
+          "start": 443,
+          "end": 444,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 444,
+          "end": 445,
+          "text": "("
+         },
+         {
+          "type": "abspath",
+          "start": 445,
+          "end": 452,
+          "field": "function",
+          "text": "abspath"
+         },
+         {
+          "type": "arguments",
+          "start": 453,
+          "end": 460,
+          "children": [
+           {
+            "type": "text",
+            "start": 453,
+            "end": 460,
+            "field": "argument",
+            "text": "./build"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 460,
+          "end": 461,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 462,
+    "end": 496,
+    "children": [
+     {
+      "type": "word",
+      "start": 462,
+      "end": 466,
+      "field": "name",
+      "text": "KIND"
+     },
+     {
+      "type": ":=",
+      "start": 467,
+      "end": 469,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 470,
+      "end": 495,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 470,
+        "end": 482,
+        "children": [
+         {
+          "type": "$",
+          "start": 470,
+          "end": 471,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 471,
+          "end": 472,
+          "text": "("
+         },
+         {
+          "type": "origin",
+          "start": 472,
+          "end": 478,
+          "field": "function",
+          "text": "origin"
+         },
+         {
+          "type": "arguments",
+          "start": 479,
+          "end": 481,
+          "children": [
+           {
+            "type": "text",
+            "start": 479,
+            "end": 481,
+            "field": "argument",
+            "text": "CC"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 481,
+          "end": 482,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "function_call",
+        "start": 483,
+        "end": 495,
+        "children": [
+         {
+          "type": "$",
+          "start": 483,
+          "end": 484,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 484,
+          "end": 485,
+          "text": "("
+         },
+         {
+          "type": "flavor",
+          "start": 485,
+          "end": 491,
+          "field": "function",
+          "text": "flavor"
+         },
+         {
+          "type": "arguments",
+          "start": 492,
+          "end": 494,
+          "children": [
+           {
+            "type": "text",
+            "start": 492,
+            "end": 494,
+            "field": "argument",
+            "text": "CC"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 494,
+          "end": 495,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

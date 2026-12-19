@@ -1,0 +1,89 @@
+{
+  "format": "et-highlight/2",
+  "grammar": { "name": "tree-sitter-css" },
+  "notes": [
+    "A childless plain_value under arguments whose first byte is '-' is a variable. That is the custom-property name in var(--fg) and in var(--a, var(--b)).",
+    "The callee is a sibling function_name, so the row cannot require the call to be var. Any dash-leading argument of any function takes the same scope.",
+    "display: -ms-grid is a plain_value under declaration. The same token in @supports (display: -ms-grid) is under feature_query. Both stay keyword.",
+    "A vendor-prefixed argument under arguments would paint variable. The corpus has no such argument. The set is one byte, so the row cannot require the second hyphen of '--'."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "property",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "@charset",
+    "@import",
+    "@keyframes",
+    "@media",
+    "@namespace",
+    "@supports",
+    "from",
+    "to"
+  ],
+  "operator": [
+    "+",
+    "-",
+    "*",
+    "/",
+    ">",
+    "~",
+    "=",
+    "^=",
+    "|=",
+    "~=",
+    "$=",
+    "*=",
+    "and",
+    "or",
+    "not",
+    "only"
+  ],
+  "punctuation": ["(", ")", "[", "]", "{", "}", ",", ":", ";", ".", "#", "::"],
+  "leaf": {
+    "comment": "comment",
+    "string_content": "string",
+    "escape_sequence": "string.escape",
+    "\"": "string",
+    "'": "string",
+    "identifier": "property",
+    "class_name": "property",
+    "id_name": "property",
+    "property_name": "property",
+    "feature_name": "property",
+    "attribute_name": "property",
+    "keyframes_name": "variable",
+    "tag_name": "type",
+    "nesting_selector": "keyword",
+    "function_name": "function",
+    "plain_value": "keyword",
+    "keyword_query": "keyword",
+    "at_keyword": "keyword",
+    "important": "keyword",
+    "unit": "number"
+  },
+  "background": {
+    "integer_value": "number",
+    "float_value": "number",
+    "color_value": "string"
+  },
+  "context": [
+    { "parent": "color_value", "type": "#", "scope": "string" },
+    {
+      "parent": "arguments",
+      "type": "plain_value",
+      "first": "-",
+      "scope": "variable"
+    }
+  ]
+}

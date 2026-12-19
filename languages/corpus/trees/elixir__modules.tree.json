@@ -1,0 +1,3044 @@
+{
+ "language": "elixir",
+ "source_file": "corpus/src/elixir/modules.ex",
+ "source": "defmodule Geometry.Shape do\n  @moduledoc \"\"\"\n  Shapes and their areas.\n  \"\"\"\n  @type t :: %__MODULE__{name: String.t(), sides: non_neg_integer()}\n  defstruct name: \"\", sides: 0\n\n  @doc \"Area of a circle.\"\n  @spec area({:circle, number()}) :: float()\n  def area({:circle, r}), do: :math.pi() * r * r\n  def area({:square, s}) when is_number(s), do: s * s\n\n  defp helper(x), do: x\n\n  defmacro twice(expr) do\n    quote do\n      unquote(expr)\n      unquote(expr)\n    end\n  end\nend\n\ndefprotocol Describe do\n  def describe(value)\nend\n\ndefimpl Describe, for: Geometry.Shape do\n  def describe(%{name: name}), do: \"shape #{name}\"\nend\n\nalias Geometry.Shape, as: S\nimport Enum, only: [map: 2]\nrequire Logger\nuse GenServer\n\ndefmodule Guards do\n  @moduledoc false\n  @doc false\n  defguard is_even(n) when is_integer(n) and rem(n, 2) == 0\n  defguard present(x) when not is_nil(x)\n\n  def area(shape) do\n    case shape do\n      %Geometry.Shape{name: name} -> name\n      %{kind: :circle, r: r} -> 3.14 * r * r\n      _ -> nil\n    end\n  end\n\n  def name(map), do: map.key\nend\n",
+ "root": {
+  "type": "source",
+  "start": 0,
+  "end": 1054,
+  "children": [
+   {
+    "type": "call",
+    "start": 0,
+    "end": 475,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 0,
+      "end": 9,
+      "field": "target",
+      "text": "defmodule"
+     },
+     {
+      "type": "arguments",
+      "start": 10,
+      "end": 24,
+      "children": [
+       {
+        "type": "alias",
+        "start": 10,
+        "end": 24,
+        "text": "Geometry.Shape"
+       }
+      ]
+     },
+     {
+      "type": "do_block",
+      "start": 25,
+      "end": 475,
+      "children": [
+       {
+        "type": "do",
+        "start": 25,
+        "end": 27,
+        "text": "do"
+       },
+       {
+        "type": "unary_operator",
+        "start": 30,
+        "end": 76,
+        "children": [
+         {
+          "type": "@",
+          "start": 30,
+          "end": 31,
+          "field": "operator",
+          "text": "@"
+         },
+         {
+          "type": "call",
+          "start": 31,
+          "end": 76,
+          "field": "operand",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 31,
+            "end": 40,
+            "field": "target",
+            "text": "moduledoc"
+           },
+           {
+            "type": "arguments",
+            "start": 41,
+            "end": 76,
+            "children": [
+             {
+              "type": "string",
+              "start": 41,
+              "end": 76,
+              "children": [
+               {
+                "type": "\"\"\"",
+                "start": 41,
+                "end": 44,
+                "field": "quoted_start",
+                "text": "\"\"\""
+               },
+               {
+                "type": "quoted_content",
+                "start": 44,
+                "end": 73,
+                "text": "\n  Shapes and their areas.\n  "
+               },
+               {
+                "type": "\"\"\"",
+                "start": 73,
+                "end": 76,
+                "field": "quoted_end",
+                "text": "\"\"\""
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "unary_operator",
+        "start": 79,
+        "end": 145,
+        "children": [
+         {
+          "type": "@",
+          "start": 79,
+          "end": 80,
+          "field": "operator",
+          "text": "@"
+         },
+         {
+          "type": "call",
+          "start": 80,
+          "end": 145,
+          "field": "operand",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 80,
+            "end": 84,
+            "field": "target",
+            "text": "type"
+           },
+           {
+            "type": "arguments",
+            "start": 85,
+            "end": 145,
+            "children": [
+             {
+              "type": "binary_operator",
+              "start": 85,
+              "end": 145,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 85,
+                "end": 86,
+                "field": "left",
+                "text": "t"
+               },
+               {
+                "type": "::",
+                "start": 87,
+                "end": 89,
+                "field": "operator",
+                "text": "::"
+               },
+               {
+                "type": "map",
+                "start": 90,
+                "end": 145,
+                "field": "right",
+                "children": [
+                 {
+                  "type": "%",
+                  "start": 90,
+                  "end": 91,
+                  "text": "%"
+                 },
+                 {
+                  "type": "struct",
+                  "start": 91,
+                  "end": 101,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 91,
+                    "end": 101,
+                    "text": "__MODULE__"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "{",
+                  "start": 101,
+                  "end": 102,
+                  "text": "{"
+                 },
+                 {
+                  "type": "map_content",
+                  "start": 102,
+                  "end": 144,
+                  "children": [
+                   {
+                    "type": "keywords",
+                    "start": 102,
+                    "end": 144,
+                    "children": [
+                     {
+                      "type": "pair",
+                      "start": 102,
+                      "end": 118,
+                      "children": [
+                       {
+                        "type": "keyword",
+                        "start": 102,
+                        "end": 108,
+                        "field": "key",
+                        "text": "name: "
+                       },
+                       {
+                        "type": "call",
+                        "start": 108,
+                        "end": 118,
+                        "field": "value",
+                        "children": [
+                         {
+                          "type": "dot",
+                          "start": 108,
+                          "end": 116,
+                          "field": "target",
+                          "children": [
+                           {
+                            "type": "alias",
+                            "start": 108,
+                            "end": 114,
+                            "field": "left",
+                            "text": "String"
+                           },
+                           {
+                            "type": ".",
+                            "start": 114,
+                            "end": 115,
+                            "field": "operator",
+                            "text": "."
+                           },
+                           {
+                            "type": "identifier",
+                            "start": 115,
+                            "end": 116,
+                            "field": "right",
+                            "text": "t"
+                           }
+                          ]
+                         },
+                         {
+                          "type": "arguments",
+                          "start": 116,
+                          "end": 118,
+                          "children": [
+                           {
+                            "type": "(",
+                            "start": 116,
+                            "end": 117,
+                            "text": "("
+                           },
+                           {
+                            "type": ")",
+                            "start": 117,
+                            "end": 118,
+                            "text": ")"
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": ",",
+                      "start": 118,
+                      "end": 119,
+                      "text": ","
+                     },
+                     {
+                      "type": "pair",
+                      "start": 120,
+                      "end": 144,
+                      "children": [
+                       {
+                        "type": "keyword",
+                        "start": 120,
+                        "end": 127,
+                        "field": "key",
+                        "text": "sides: "
+                       },
+                       {
+                        "type": "call",
+                        "start": 127,
+                        "end": 144,
+                        "field": "value",
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 127,
+                          "end": 142,
+                          "field": "target",
+                          "text": "non_neg_integer"
+                         },
+                         {
+                          "type": "arguments",
+                          "start": 142,
+                          "end": 144,
+                          "children": [
+                           {
+                            "type": "(",
+                            "start": 142,
+                            "end": 143,
+                            "text": "("
+                           },
+                           {
+                            "type": ")",
+                            "start": 143,
+                            "end": 144,
+                            "text": ")"
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "}",
+                  "start": 144,
+                  "end": 145,
+                  "text": "}"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "call",
+        "start": 148,
+        "end": 176,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 148,
+          "end": 157,
+          "field": "target",
+          "text": "defstruct"
+         },
+         {
+          "type": "arguments",
+          "start": 158,
+          "end": 176,
+          "children": [
+           {
+            "type": "keywords",
+            "start": 158,
+            "end": 176,
+            "children": [
+             {
+              "type": "pair",
+              "start": 158,
+              "end": 166,
+              "children": [
+               {
+                "type": "keyword",
+                "start": 158,
+                "end": 164,
+                "field": "key",
+                "text": "name: "
+               },
+               {
+                "type": "string",
+                "start": 164,
+                "end": 166,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "\"",
+                  "start": 164,
+                  "end": 165,
+                  "field": "quoted_start",
+                  "text": "\""
+                 },
+                 {
+                  "type": "\"",
+                  "start": 165,
+                  "end": 166,
+                  "field": "quoted_end",
+                  "text": "\""
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 166,
+              "end": 167,
+              "text": ","
+             },
+             {
+              "type": "pair",
+              "start": 168,
+              "end": 176,
+              "children": [
+               {
+                "type": "keyword",
+                "start": 168,
+                "end": 175,
+                "field": "key",
+                "text": "sides: "
+               },
+               {
+                "type": "integer",
+                "start": 175,
+                "end": 176,
+                "field": "value",
+                "text": "0"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "unary_operator",
+        "start": 180,
+        "end": 204,
+        "children": [
+         {
+          "type": "@",
+          "start": 180,
+          "end": 181,
+          "field": "operator",
+          "text": "@"
+         },
+         {
+          "type": "call",
+          "start": 181,
+          "end": 204,
+          "field": "operand",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 181,
+            "end": 184,
+            "field": "target",
+            "text": "doc"
+           },
+           {
+            "type": "arguments",
+            "start": 185,
+            "end": 204,
+            "children": [
+             {
+              "type": "string",
+              "start": 185,
+              "end": 204,
+              "children": [
+               {
+                "type": "\"",
+                "start": 185,
+                "end": 186,
+                "field": "quoted_start",
+                "text": "\""
+               },
+               {
+                "type": "quoted_content",
+                "start": 186,
+                "end": 203,
+                "text": "Area of a circle."
+               },
+               {
+                "type": "\"",
+                "start": 203,
+                "end": 204,
+                "field": "quoted_end",
+                "text": "\""
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "unary_operator",
+        "start": 207,
+        "end": 249,
+        "children": [
+         {
+          "type": "@",
+          "start": 207,
+          "end": 208,
+          "field": "operator",
+          "text": "@"
+         },
+         {
+          "type": "call",
+          "start": 208,
+          "end": 249,
+          "field": "operand",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 208,
+            "end": 212,
+            "field": "target",
+            "text": "spec"
+           },
+           {
+            "type": "arguments",
+            "start": 213,
+            "end": 249,
+            "children": [
+             {
+              "type": "binary_operator",
+              "start": 213,
+              "end": 249,
+              "children": [
+               {
+                "type": "call",
+                "start": 213,
+                "end": 238,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 213,
+                  "end": 217,
+                  "field": "target",
+                  "text": "area"
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 217,
+                  "end": 238,
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 217,
+                    "end": 218,
+                    "text": "("
+                   },
+                   {
+                    "type": "tuple",
+                    "start": 218,
+                    "end": 237,
+                    "children": [
+                     {
+                      "type": "{",
+                      "start": 218,
+                      "end": 219,
+                      "text": "{"
+                     },
+                     {
+                      "type": "atom",
+                      "start": 219,
+                      "end": 226,
+                      "text": ":circle"
+                     },
+                     {
+                      "type": ",",
+                      "start": 226,
+                      "end": 227,
+                      "text": ","
+                     },
+                     {
+                      "type": "call",
+                      "start": 228,
+                      "end": 236,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 228,
+                        "end": 234,
+                        "field": "target",
+                        "text": "number"
+                       },
+                       {
+                        "type": "arguments",
+                        "start": 234,
+                        "end": 236,
+                        "children": [
+                         {
+                          "type": "(",
+                          "start": 234,
+                          "end": 235,
+                          "text": "("
+                         },
+                         {
+                          "type": ")",
+                          "start": 235,
+                          "end": 236,
+                          "text": ")"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "}",
+                      "start": 236,
+                      "end": 237,
+                      "text": "}"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ")",
+                    "start": 237,
+                    "end": 238,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "::",
+                "start": 239,
+                "end": 241,
+                "field": "operator",
+                "text": "::"
+               },
+               {
+                "type": "call",
+                "start": 242,
+                "end": 249,
+                "field": "right",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 242,
+                  "end": 247,
+                  "field": "target",
+                  "text": "float"
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 247,
+                  "end": 249,
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 247,
+                    "end": 248,
+                    "text": "("
+                   },
+                   {
+                    "type": ")",
+                    "start": 248,
+                    "end": 249,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "call",
+        "start": 252,
+        "end": 298,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 252,
+          "end": 255,
+          "field": "target",
+          "text": "def"
+         },
+         {
+          "type": "arguments",
+          "start": 256,
+          "end": 298,
+          "children": [
+           {
+            "type": "call",
+            "start": 256,
+            "end": 274,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 256,
+              "end": 260,
+              "field": "target",
+              "text": "area"
+             },
+             {
+              "type": "arguments",
+              "start": 260,
+              "end": 274,
+              "children": [
+               {
+                "type": "(",
+                "start": 260,
+                "end": 261,
+                "text": "("
+               },
+               {
+                "type": "tuple",
+                "start": 261,
+                "end": 273,
+                "children": [
+                 {
+                  "type": "{",
+                  "start": 261,
+                  "end": 262,
+                  "text": "{"
+                 },
+                 {
+                  "type": "atom",
+                  "start": 262,
+                  "end": 269,
+                  "text": ":circle"
+                 },
+                 {
+                  "type": ",",
+                  "start": 269,
+                  "end": 270,
+                  "text": ","
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 271,
+                  "end": 272,
+                  "text": "r"
+                 },
+                 {
+                  "type": "}",
+                  "start": 272,
+                  "end": 273,
+                  "text": "}"
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 273,
+                "end": 274,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 274,
+            "end": 275,
+            "text": ","
+           },
+           {
+            "type": "keywords",
+            "start": 276,
+            "end": 298,
+            "children": [
+             {
+              "type": "pair",
+              "start": 276,
+              "end": 298,
+              "children": [
+               {
+                "type": "keyword",
+                "start": 276,
+                "end": 280,
+                "field": "key",
+                "text": "do: "
+               },
+               {
+                "type": "binary_operator",
+                "start": 280,
+                "end": 298,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "binary_operator",
+                  "start": 280,
+                  "end": 294,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "call",
+                    "start": 280,
+                    "end": 290,
+                    "field": "left",
+                    "children": [
+                     {
+                      "type": "dot",
+                      "start": 280,
+                      "end": 288,
+                      "field": "target",
+                      "children": [
+                       {
+                        "type": "atom",
+                        "start": 280,
+                        "end": 285,
+                        "field": "left",
+                        "text": ":math"
+                       },
+                       {
+                        "type": ".",
+                        "start": 285,
+                        "end": 286,
+                        "field": "operator",
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 286,
+                        "end": 288,
+                        "field": "right",
+                        "text": "pi"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "arguments",
+                      "start": 288,
+                      "end": 290,
+                      "children": [
+                       {
+                        "type": "(",
+                        "start": 288,
+                        "end": 289,
+                        "text": "("
+                       },
+                       {
+                        "type": ")",
+                        "start": 289,
+                        "end": 290,
+                        "text": ")"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "*",
+                    "start": 291,
+                    "end": 292,
+                    "field": "operator",
+                    "text": "*"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 293,
+                    "end": 294,
+                    "field": "right",
+                    "text": "r"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "*",
+                  "start": 295,
+                  "end": 296,
+                  "field": "operator",
+                  "text": "*"
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 297,
+                  "end": 298,
+                  "field": "right",
+                  "text": "r"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "call",
+        "start": 301,
+        "end": 352,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 301,
+          "end": 304,
+          "field": "target",
+          "text": "def"
+         },
+         {
+          "type": "arguments",
+          "start": 305,
+          "end": 352,
+          "children": [
+           {
+            "type": "binary_operator",
+            "start": 305,
+            "end": 341,
+            "children": [
+             {
+              "type": "call",
+              "start": 305,
+              "end": 323,
+              "field": "left",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 305,
+                "end": 309,
+                "field": "target",
+                "text": "area"
+               },
+               {
+                "type": "arguments",
+                "start": 309,
+                "end": 323,
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 309,
+                  "end": 310,
+                  "text": "("
+                 },
+                 {
+                  "type": "tuple",
+                  "start": 310,
+                  "end": 322,
+                  "children": [
+                   {
+                    "type": "{",
+                    "start": 310,
+                    "end": 311,
+                    "text": "{"
+                   },
+                   {
+                    "type": "atom",
+                    "start": 311,
+                    "end": 318,
+                    "text": ":square"
+                   },
+                   {
+                    "type": ",",
+                    "start": 318,
+                    "end": 319,
+                    "text": ","
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 320,
+                    "end": 321,
+                    "text": "s"
+                   },
+                   {
+                    "type": "}",
+                    "start": 321,
+                    "end": 322,
+                    "text": "}"
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 322,
+                  "end": 323,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "when",
+              "start": 324,
+              "end": 328,
+              "field": "operator",
+              "text": "when"
+             },
+             {
+              "type": "call",
+              "start": 329,
+              "end": 341,
+              "field": "right",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 329,
+                "end": 338,
+                "field": "target",
+                "text": "is_number"
+               },
+               {
+                "type": "arguments",
+                "start": 338,
+                "end": 341,
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 338,
+                  "end": 339,
+                  "text": "("
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 339,
+                  "end": 340,
+                  "text": "s"
+                 },
+                 {
+                  "type": ")",
+                  "start": 340,
+                  "end": 341,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 341,
+            "end": 342,
+            "text": ","
+           },
+           {
+            "type": "keywords",
+            "start": 343,
+            "end": 352,
+            "children": [
+             {
+              "type": "pair",
+              "start": 343,
+              "end": 352,
+              "children": [
+               {
+                "type": "keyword",
+                "start": 343,
+                "end": 347,
+                "field": "key",
+                "text": "do: "
+               },
+               {
+                "type": "binary_operator",
+                "start": 347,
+                "end": 352,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 347,
+                  "end": 348,
+                  "field": "left",
+                  "text": "s"
+                 },
+                 {
+                  "type": "*",
+                  "start": 349,
+                  "end": 350,
+                  "field": "operator",
+                  "text": "*"
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 351,
+                  "end": 352,
+                  "field": "right",
+                  "text": "s"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "call",
+        "start": 356,
+        "end": 377,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 356,
+          "end": 360,
+          "field": "target",
+          "text": "defp"
+         },
+         {
+          "type": "arguments",
+          "start": 361,
+          "end": 377,
+          "children": [
+           {
+            "type": "call",
+            "start": 361,
+            "end": 370,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 361,
+              "end": 367,
+              "field": "target",
+              "text": "helper"
+             },
+             {
+              "type": "arguments",
+              "start": 367,
+              "end": 370,
+              "children": [
+               {
+                "type": "(",
+                "start": 367,
+                "end": 368,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 368,
+                "end": 369,
+                "text": "x"
+               },
+               {
+                "type": ")",
+                "start": 369,
+                "end": 370,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 370,
+            "end": 371,
+            "text": ","
+           },
+           {
+            "type": "keywords",
+            "start": 372,
+            "end": 377,
+            "children": [
+             {
+              "type": "pair",
+              "start": 372,
+              "end": 377,
+              "children": [
+               {
+                "type": "keyword",
+                "start": 372,
+                "end": 376,
+                "field": "key",
+                "text": "do: "
+               },
+               {
+                "type": "identifier",
+                "start": 376,
+                "end": 377,
+                "field": "value",
+                "text": "x"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "call",
+        "start": 381,
+        "end": 471,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 381,
+          "end": 389,
+          "field": "target",
+          "text": "defmacro"
+         },
+         {
+          "type": "arguments",
+          "start": 390,
+          "end": 401,
+          "children": [
+           {
+            "type": "call",
+            "start": 390,
+            "end": 401,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 390,
+              "end": 395,
+              "field": "target",
+              "text": "twice"
+             },
+             {
+              "type": "arguments",
+              "start": 395,
+              "end": 401,
+              "children": [
+               {
+                "type": "(",
+                "start": 395,
+                "end": 396,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 396,
+                "end": 400,
+                "text": "expr"
+               },
+               {
+                "type": ")",
+                "start": 400,
+                "end": 401,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "do_block",
+          "start": 402,
+          "end": 471,
+          "children": [
+           {
+            "type": "do",
+            "start": 402,
+            "end": 404,
+            "text": "do"
+           },
+           {
+            "type": "call",
+            "start": 409,
+            "end": 465,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 409,
+              "end": 414,
+              "field": "target",
+              "text": "quote"
+             },
+             {
+              "type": "do_block",
+              "start": 415,
+              "end": 465,
+              "children": [
+               {
+                "type": "do",
+                "start": 415,
+                "end": 417,
+                "text": "do"
+               },
+               {
+                "type": "call",
+                "start": 424,
+                "end": 437,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 424,
+                  "end": 431,
+                  "field": "target",
+                  "text": "unquote"
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 431,
+                  "end": 437,
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 431,
+                    "end": 432,
+                    "text": "("
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 432,
+                    "end": 436,
+                    "text": "expr"
+                   },
+                   {
+                    "type": ")",
+                    "start": 436,
+                    "end": 437,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "call",
+                "start": 444,
+                "end": 457,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 444,
+                  "end": 451,
+                  "field": "target",
+                  "text": "unquote"
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 451,
+                  "end": 457,
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 451,
+                    "end": 452,
+                    "text": "("
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 452,
+                    "end": 456,
+                    "text": "expr"
+                   },
+                   {
+                    "type": ")",
+                    "start": 456,
+                    "end": 457,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "end",
+                "start": 462,
+                "end": 465,
+                "text": "end"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "end",
+            "start": 468,
+            "end": 471,
+            "text": "end"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "end",
+        "start": 472,
+        "end": 475,
+        "text": "end"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "call",
+    "start": 477,
+    "end": 526,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 477,
+      "end": 488,
+      "field": "target",
+      "text": "defprotocol"
+     },
+     {
+      "type": "arguments",
+      "start": 489,
+      "end": 497,
+      "children": [
+       {
+        "type": "alias",
+        "start": 489,
+        "end": 497,
+        "text": "Describe"
+       }
+      ]
+     },
+     {
+      "type": "do_block",
+      "start": 498,
+      "end": 526,
+      "children": [
+       {
+        "type": "do",
+        "start": 498,
+        "end": 500,
+        "text": "do"
+       },
+       {
+        "type": "call",
+        "start": 503,
+        "end": 522,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 503,
+          "end": 506,
+          "field": "target",
+          "text": "def"
+         },
+         {
+          "type": "arguments",
+          "start": 507,
+          "end": 522,
+          "children": [
+           {
+            "type": "call",
+            "start": 507,
+            "end": 522,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 507,
+              "end": 515,
+              "field": "target",
+              "text": "describe"
+             },
+             {
+              "type": "arguments",
+              "start": 515,
+              "end": 522,
+              "children": [
+               {
+                "type": "(",
+                "start": 515,
+                "end": 516,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 516,
+                "end": 521,
+                "text": "value"
+               },
+               {
+                "type": ")",
+                "start": 521,
+                "end": 522,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "end",
+        "start": 523,
+        "end": 526,
+        "text": "end"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "call",
+    "start": 528,
+    "end": 623,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 528,
+      "end": 535,
+      "field": "target",
+      "text": "defimpl"
+     },
+     {
+      "type": "arguments",
+      "start": 536,
+      "end": 565,
+      "children": [
+       {
+        "type": "alias",
+        "start": 536,
+        "end": 544,
+        "text": "Describe"
+       },
+       {
+        "type": ",",
+        "start": 544,
+        "end": 545,
+        "text": ","
+       },
+       {
+        "type": "keywords",
+        "start": 546,
+        "end": 565,
+        "children": [
+         {
+          "type": "pair",
+          "start": 546,
+          "end": 565,
+          "children": [
+           {
+            "type": "keyword",
+            "start": 546,
+            "end": 551,
+            "field": "key",
+            "text": "for: "
+           },
+           {
+            "type": "alias",
+            "start": 551,
+            "end": 565,
+            "field": "value",
+            "text": "Geometry.Shape"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "do_block",
+      "start": 566,
+      "end": 623,
+      "children": [
+       {
+        "type": "do",
+        "start": 566,
+        "end": 568,
+        "text": "do"
+       },
+       {
+        "type": "call",
+        "start": 571,
+        "end": 619,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 571,
+          "end": 574,
+          "field": "target",
+          "text": "def"
+         },
+         {
+          "type": "arguments",
+          "start": 575,
+          "end": 619,
+          "children": [
+           {
+            "type": "call",
+            "start": 575,
+            "end": 598,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 575,
+              "end": 583,
+              "field": "target",
+              "text": "describe"
+             },
+             {
+              "type": "arguments",
+              "start": 583,
+              "end": 598,
+              "children": [
+               {
+                "type": "(",
+                "start": 583,
+                "end": 584,
+                "text": "("
+               },
+               {
+                "type": "map",
+                "start": 584,
+                "end": 597,
+                "children": [
+                 {
+                  "type": "%",
+                  "start": 584,
+                  "end": 585,
+                  "text": "%"
+                 },
+                 {
+                  "type": "{",
+                  "start": 585,
+                  "end": 586,
+                  "text": "{"
+                 },
+                 {
+                  "type": "map_content",
+                  "start": 586,
+                  "end": 596,
+                  "children": [
+                   {
+                    "type": "keywords",
+                    "start": 586,
+                    "end": 596,
+                    "children": [
+                     {
+                      "type": "pair",
+                      "start": 586,
+                      "end": 596,
+                      "children": [
+                       {
+                        "type": "keyword",
+                        "start": 586,
+                        "end": 592,
+                        "field": "key",
+                        "text": "name: "
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 592,
+                        "end": 596,
+                        "field": "value",
+                        "text": "name"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "}",
+                  "start": 596,
+                  "end": 597,
+                  "text": "}"
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 597,
+                "end": 598,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 598,
+            "end": 599,
+            "text": ","
+           },
+           {
+            "type": "keywords",
+            "start": 600,
+            "end": 619,
+            "children": [
+             {
+              "type": "pair",
+              "start": 600,
+              "end": 619,
+              "children": [
+               {
+                "type": "keyword",
+                "start": 600,
+                "end": 604,
+                "field": "key",
+                "text": "do: "
+               },
+               {
+                "type": "string",
+                "start": 604,
+                "end": 619,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "\"",
+                  "start": 604,
+                  "end": 605,
+                  "field": "quoted_start",
+                  "text": "\""
+                 },
+                 {
+                  "type": "quoted_content",
+                  "start": 605,
+                  "end": 611,
+                  "text": "shape "
+                 },
+                 {
+                  "type": "interpolation",
+                  "start": 611,
+                  "end": 618,
+                  "children": [
+                   {
+                    "type": "#{",
+                    "start": 611,
+                    "end": 613,
+                    "text": "#{"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 613,
+                    "end": 617,
+                    "text": "name"
+                   },
+                   {
+                    "type": "}",
+                    "start": 617,
+                    "end": 618,
+                    "text": "}"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "\"",
+                  "start": 618,
+                  "end": 619,
+                  "field": "quoted_end",
+                  "text": "\""
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "end",
+        "start": 620,
+        "end": 623,
+        "text": "end"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "call",
+    "start": 625,
+    "end": 652,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 625,
+      "end": 630,
+      "field": "target",
+      "text": "alias"
+     },
+     {
+      "type": "arguments",
+      "start": 631,
+      "end": 652,
+      "children": [
+       {
+        "type": "alias",
+        "start": 631,
+        "end": 645,
+        "text": "Geometry.Shape"
+       },
+       {
+        "type": ",",
+        "start": 645,
+        "end": 646,
+        "text": ","
+       },
+       {
+        "type": "keywords",
+        "start": 647,
+        "end": 652,
+        "children": [
+         {
+          "type": "pair",
+          "start": 647,
+          "end": 652,
+          "children": [
+           {
+            "type": "keyword",
+            "start": 647,
+            "end": 651,
+            "field": "key",
+            "text": "as: "
+           },
+           {
+            "type": "alias",
+            "start": 651,
+            "end": 652,
+            "field": "value",
+            "text": "S"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "call",
+    "start": 653,
+    "end": 680,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 653,
+      "end": 659,
+      "field": "target",
+      "text": "import"
+     },
+     {
+      "type": "arguments",
+      "start": 660,
+      "end": 680,
+      "children": [
+       {
+        "type": "alias",
+        "start": 660,
+        "end": 664,
+        "text": "Enum"
+       },
+       {
+        "type": ",",
+        "start": 664,
+        "end": 665,
+        "text": ","
+       },
+       {
+        "type": "keywords",
+        "start": 666,
+        "end": 680,
+        "children": [
+         {
+          "type": "pair",
+          "start": 666,
+          "end": 680,
+          "children": [
+           {
+            "type": "keyword",
+            "start": 666,
+            "end": 672,
+            "field": "key",
+            "text": "only: "
+           },
+           {
+            "type": "list",
+            "start": 672,
+            "end": 680,
+            "field": "value",
+            "children": [
+             {
+              "type": "[",
+              "start": 672,
+              "end": 673,
+              "text": "["
+             },
+             {
+              "type": "keywords",
+              "start": 673,
+              "end": 679,
+              "children": [
+               {
+                "type": "pair",
+                "start": 673,
+                "end": 679,
+                "children": [
+                 {
+                  "type": "keyword",
+                  "start": 673,
+                  "end": 678,
+                  "field": "key",
+                  "text": "map: "
+                 },
+                 {
+                  "type": "integer",
+                  "start": 678,
+                  "end": 679,
+                  "field": "value",
+                  "text": "2"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "]",
+              "start": 679,
+              "end": 680,
+              "text": "]"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "call",
+    "start": 681,
+    "end": 695,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 681,
+      "end": 688,
+      "field": "target",
+      "text": "require"
+     },
+     {
+      "type": "arguments",
+      "start": 689,
+      "end": 695,
+      "children": [
+       {
+        "type": "alias",
+        "start": 689,
+        "end": 695,
+        "text": "Logger"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "call",
+    "start": 696,
+    "end": 709,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 696,
+      "end": 699,
+      "field": "target",
+      "text": "use"
+     },
+     {
+      "type": "arguments",
+      "start": 700,
+      "end": 709,
+      "children": [
+       {
+        "type": "alias",
+        "start": 700,
+        "end": 709,
+        "text": "GenServer"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "call",
+    "start": 711,
+    "end": 1053,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 711,
+      "end": 720,
+      "field": "target",
+      "text": "defmodule"
+     },
+     {
+      "type": "arguments",
+      "start": 721,
+      "end": 727,
+      "children": [
+       {
+        "type": "alias",
+        "start": 721,
+        "end": 727,
+        "text": "Guards"
+       }
+      ]
+     },
+     {
+      "type": "do_block",
+      "start": 728,
+      "end": 1053,
+      "children": [
+       {
+        "type": "do",
+        "start": 728,
+        "end": 730,
+        "text": "do"
+       },
+       {
+        "type": "unary_operator",
+        "start": 733,
+        "end": 749,
+        "children": [
+         {
+          "type": "@",
+          "start": 733,
+          "end": 734,
+          "field": "operator",
+          "text": "@"
+         },
+         {
+          "type": "call",
+          "start": 734,
+          "end": 749,
+          "field": "operand",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 734,
+            "end": 743,
+            "field": "target",
+            "text": "moduledoc"
+           },
+           {
+            "type": "arguments",
+            "start": 744,
+            "end": 749,
+            "children": [
+             {
+              "type": "boolean",
+              "start": 744,
+              "end": 749,
+              "children": [
+               {
+                "type": "false",
+                "start": 744,
+                "end": 749,
+                "text": "false"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "unary_operator",
+        "start": 752,
+        "end": 762,
+        "children": [
+         {
+          "type": "@",
+          "start": 752,
+          "end": 753,
+          "field": "operator",
+          "text": "@"
+         },
+         {
+          "type": "call",
+          "start": 753,
+          "end": 762,
+          "field": "operand",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 753,
+            "end": 756,
+            "field": "target",
+            "text": "doc"
+           },
+           {
+            "type": "arguments",
+            "start": 757,
+            "end": 762,
+            "children": [
+             {
+              "type": "boolean",
+              "start": 757,
+              "end": 762,
+              "children": [
+               {
+                "type": "false",
+                "start": 757,
+                "end": 762,
+                "text": "false"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "call",
+        "start": 765,
+        "end": 822,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 765,
+          "end": 773,
+          "field": "target",
+          "text": "defguard"
+         },
+         {
+          "type": "arguments",
+          "start": 774,
+          "end": 822,
+          "children": [
+           {
+            "type": "binary_operator",
+            "start": 774,
+            "end": 822,
+            "children": [
+             {
+              "type": "call",
+              "start": 774,
+              "end": 784,
+              "field": "left",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 774,
+                "end": 781,
+                "field": "target",
+                "text": "is_even"
+               },
+               {
+                "type": "arguments",
+                "start": 781,
+                "end": 784,
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 781,
+                  "end": 782,
+                  "text": "("
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 782,
+                  "end": 783,
+                  "text": "n"
+                 },
+                 {
+                  "type": ")",
+                  "start": 783,
+                  "end": 784,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "when",
+              "start": 785,
+              "end": 789,
+              "field": "operator",
+              "text": "when"
+             },
+             {
+              "type": "binary_operator",
+              "start": 790,
+              "end": 822,
+              "field": "right",
+              "children": [
+               {
+                "type": "call",
+                "start": 790,
+                "end": 803,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 790,
+                  "end": 800,
+                  "field": "target",
+                  "text": "is_integer"
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 800,
+                  "end": 803,
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 800,
+                    "end": 801,
+                    "text": "("
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 801,
+                    "end": 802,
+                    "text": "n"
+                   },
+                   {
+                    "type": ")",
+                    "start": 802,
+                    "end": 803,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "and",
+                "start": 804,
+                "end": 807,
+                "field": "operator",
+                "text": "and"
+               },
+               {
+                "type": "binary_operator",
+                "start": 808,
+                "end": 822,
+                "field": "right",
+                "children": [
+                 {
+                  "type": "call",
+                  "start": 808,
+                  "end": 817,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 808,
+                    "end": 811,
+                    "field": "target",
+                    "text": "rem"
+                   },
+                   {
+                    "type": "arguments",
+                    "start": 811,
+                    "end": 817,
+                    "children": [
+                     {
+                      "type": "(",
+                      "start": 811,
+                      "end": 812,
+                      "text": "("
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 812,
+                      "end": 813,
+                      "text": "n"
+                     },
+                     {
+                      "type": ",",
+                      "start": 813,
+                      "end": 814,
+                      "text": ","
+                     },
+                     {
+                      "type": "integer",
+                      "start": 815,
+                      "end": 816,
+                      "text": "2"
+                     },
+                     {
+                      "type": ")",
+                      "start": 816,
+                      "end": 817,
+                      "text": ")"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "==",
+                  "start": 818,
+                  "end": 820,
+                  "field": "operator",
+                  "text": "=="
+                 },
+                 {
+                  "type": "integer",
+                  "start": 821,
+                  "end": 822,
+                  "field": "right",
+                  "text": "0"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "call",
+        "start": 825,
+        "end": 863,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 825,
+          "end": 833,
+          "field": "target",
+          "text": "defguard"
+         },
+         {
+          "type": "arguments",
+          "start": 834,
+          "end": 863,
+          "children": [
+           {
+            "type": "binary_operator",
+            "start": 834,
+            "end": 863,
+            "children": [
+             {
+              "type": "call",
+              "start": 834,
+              "end": 844,
+              "field": "left",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 834,
+                "end": 841,
+                "field": "target",
+                "text": "present"
+               },
+               {
+                "type": "arguments",
+                "start": 841,
+                "end": 844,
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 841,
+                  "end": 842,
+                  "text": "("
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 842,
+                  "end": 843,
+                  "text": "x"
+                 },
+                 {
+                  "type": ")",
+                  "start": 843,
+                  "end": 844,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "when",
+              "start": 845,
+              "end": 849,
+              "field": "operator",
+              "text": "when"
+             },
+             {
+              "type": "unary_operator",
+              "start": 850,
+              "end": 863,
+              "field": "right",
+              "children": [
+               {
+                "type": "not",
+                "start": 850,
+                "end": 853,
+                "field": "operator",
+                "text": "not"
+               },
+               {
+                "type": "call",
+                "start": 854,
+                "end": 863,
+                "field": "operand",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 854,
+                  "end": 860,
+                  "field": "target",
+                  "text": "is_nil"
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 860,
+                  "end": 863,
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 860,
+                    "end": 861,
+                    "text": "("
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 861,
+                    "end": 862,
+                    "text": "x"
+                   },
+                   {
+                    "type": ")",
+                    "start": 862,
+                    "end": 863,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "call",
+        "start": 867,
+        "end": 1019,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 867,
+          "end": 870,
+          "field": "target",
+          "text": "def"
+         },
+         {
+          "type": "arguments",
+          "start": 871,
+          "end": 882,
+          "children": [
+           {
+            "type": "call",
+            "start": 871,
+            "end": 882,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 871,
+              "end": 875,
+              "field": "target",
+              "text": "area"
+             },
+             {
+              "type": "arguments",
+              "start": 875,
+              "end": 882,
+              "children": [
+               {
+                "type": "(",
+                "start": 875,
+                "end": 876,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 876,
+                "end": 881,
+                "text": "shape"
+               },
+               {
+                "type": ")",
+                "start": 881,
+                "end": 882,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "do_block",
+          "start": 883,
+          "end": 1019,
+          "children": [
+           {
+            "type": "do",
+            "start": 883,
+            "end": 885,
+            "text": "do"
+           },
+           {
+            "type": "call",
+            "start": 890,
+            "end": 1013,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 890,
+              "end": 894,
+              "field": "target",
+              "text": "case"
+             },
+             {
+              "type": "arguments",
+              "start": 895,
+              "end": 900,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 895,
+                "end": 900,
+                "text": "shape"
+               }
+              ]
+             },
+             {
+              "type": "do_block",
+              "start": 901,
+              "end": 1013,
+              "children": [
+               {
+                "type": "do",
+                "start": 901,
+                "end": 903,
+                "text": "do"
+               },
+               {
+                "type": "stab_clause",
+                "start": 910,
+                "end": 945,
+                "children": [
+                 {
+                  "type": "arguments",
+                  "start": 910,
+                  "end": 937,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "map",
+                    "start": 910,
+                    "end": 937,
+                    "children": [
+                     {
+                      "type": "%",
+                      "start": 910,
+                      "end": 911,
+                      "text": "%"
+                     },
+                     {
+                      "type": "struct",
+                      "start": 911,
+                      "end": 925,
+                      "children": [
+                       {
+                        "type": "alias",
+                        "start": 911,
+                        "end": 925,
+                        "text": "Geometry.Shape"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "{",
+                      "start": 925,
+                      "end": 926,
+                      "text": "{"
+                     },
+                     {
+                      "type": "map_content",
+                      "start": 926,
+                      "end": 936,
+                      "children": [
+                       {
+                        "type": "keywords",
+                        "start": 926,
+                        "end": 936,
+                        "children": [
+                         {
+                          "type": "pair",
+                          "start": 926,
+                          "end": 936,
+                          "children": [
+                           {
+                            "type": "keyword",
+                            "start": 926,
+                            "end": 932,
+                            "field": "key",
+                            "text": "name: "
+                           },
+                           {
+                            "type": "identifier",
+                            "start": 932,
+                            "end": 936,
+                            "field": "value",
+                            "text": "name"
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "}",
+                      "start": 936,
+                      "end": 937,
+                      "text": "}"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "->",
+                  "start": 938,
+                  "end": 940,
+                  "field": "operator",
+                  "text": "->"
+                 },
+                 {
+                  "type": "body",
+                  "start": 941,
+                  "end": 945,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 941,
+                    "end": 945,
+                    "text": "name"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "stab_clause",
+                "start": 952,
+                "end": 990,
+                "children": [
+                 {
+                  "type": "arguments",
+                  "start": 952,
+                  "end": 974,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "map",
+                    "start": 952,
+                    "end": 974,
+                    "children": [
+                     {
+                      "type": "%",
+                      "start": 952,
+                      "end": 953,
+                      "text": "%"
+                     },
+                     {
+                      "type": "{",
+                      "start": 953,
+                      "end": 954,
+                      "text": "{"
+                     },
+                     {
+                      "type": "map_content",
+                      "start": 954,
+                      "end": 973,
+                      "children": [
+                       {
+                        "type": "keywords",
+                        "start": 954,
+                        "end": 973,
+                        "children": [
+                         {
+                          "type": "pair",
+                          "start": 954,
+                          "end": 967,
+                          "children": [
+                           {
+                            "type": "keyword",
+                            "start": 954,
+                            "end": 960,
+                            "field": "key",
+                            "text": "kind: "
+                           },
+                           {
+                            "type": "atom",
+                            "start": 960,
+                            "end": 967,
+                            "field": "value",
+                            "text": ":circle"
+                           }
+                          ]
+                         },
+                         {
+                          "type": ",",
+                          "start": 967,
+                          "end": 968,
+                          "text": ","
+                         },
+                         {
+                          "type": "pair",
+                          "start": 969,
+                          "end": 973,
+                          "children": [
+                           {
+                            "type": "keyword",
+                            "start": 969,
+                            "end": 972,
+                            "field": "key",
+                            "text": "r: "
+                           },
+                           {
+                            "type": "identifier",
+                            "start": 972,
+                            "end": 973,
+                            "field": "value",
+                            "text": "r"
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "}",
+                      "start": 973,
+                      "end": 974,
+                      "text": "}"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "->",
+                  "start": 975,
+                  "end": 977,
+                  "field": "operator",
+                  "text": "->"
+                 },
+                 {
+                  "type": "body",
+                  "start": 978,
+                  "end": 990,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "binary_operator",
+                    "start": 978,
+                    "end": 990,
+                    "children": [
+                     {
+                      "type": "binary_operator",
+                      "start": 978,
+                      "end": 986,
+                      "field": "left",
+                      "children": [
+                       {
+                        "type": "float",
+                        "start": 978,
+                        "end": 982,
+                        "field": "left",
+                        "text": "3.14"
+                       },
+                       {
+                        "type": "*",
+                        "start": 983,
+                        "end": 984,
+                        "field": "operator",
+                        "text": "*"
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 985,
+                        "end": 986,
+                        "field": "right",
+                        "text": "r"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "*",
+                      "start": 987,
+                      "end": 988,
+                      "field": "operator",
+                      "text": "*"
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 989,
+                      "end": 990,
+                      "field": "right",
+                      "text": "r"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "stab_clause",
+                "start": 997,
+                "end": 1006,
+                "children": [
+                 {
+                  "type": "arguments",
+                  "start": 997,
+                  "end": 998,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 997,
+                    "end": 998,
+                    "text": "_"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "->",
+                  "start": 999,
+                  "end": 1001,
+                  "field": "operator",
+                  "text": "->"
+                 },
+                 {
+                  "type": "body",
+                  "start": 1002,
+                  "end": 1006,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "nil",
+                    "start": 1002,
+                    "end": 1005,
+                    "children": [
+                     {
+                      "type": "nil",
+                      "start": 1002,
+                      "end": 1005,
+                      "text": "nil"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "end",
+                "start": 1010,
+                "end": 1013,
+                "text": "end"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "end",
+            "start": 1016,
+            "end": 1019,
+            "text": "end"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "call",
+        "start": 1023,
+        "end": 1049,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 1023,
+          "end": 1026,
+          "field": "target",
+          "text": "def"
+         },
+         {
+          "type": "arguments",
+          "start": 1027,
+          "end": 1049,
+          "children": [
+           {
+            "type": "call",
+            "start": 1027,
+            "end": 1036,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 1027,
+              "end": 1031,
+              "field": "target",
+              "text": "name"
+             },
+             {
+              "type": "arguments",
+              "start": 1031,
+              "end": 1036,
+              "children": [
+               {
+                "type": "(",
+                "start": 1031,
+                "end": 1032,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 1032,
+                "end": 1035,
+                "text": "map"
+               },
+               {
+                "type": ")",
+                "start": 1035,
+                "end": 1036,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 1036,
+            "end": 1037,
+            "text": ","
+           },
+           {
+            "type": "keywords",
+            "start": 1038,
+            "end": 1049,
+            "children": [
+             {
+              "type": "pair",
+              "start": 1038,
+              "end": 1049,
+              "children": [
+               {
+                "type": "keyword",
+                "start": 1038,
+                "end": 1042,
+                "field": "key",
+                "text": "do: "
+               },
+               {
+                "type": "call",
+                "start": 1042,
+                "end": 1049,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "dot",
+                  "start": 1042,
+                  "end": 1049,
+                  "field": "target",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 1042,
+                    "end": 1045,
+                    "field": "left",
+                    "text": "map"
+                   },
+                   {
+                    "type": ".",
+                    "start": 1045,
+                    "end": 1046,
+                    "field": "operator",
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 1046,
+                    "end": 1049,
+                    "field": "right",
+                    "text": "key"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "end",
+        "start": 1050,
+        "end": 1053,
+        "text": "end"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

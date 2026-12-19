@@ -1,0 +1,23 @@
+# Perl. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "perl"
+extensions = [".pl", ".pm", ".t"]
+
+# PyPI distribution tree-sitter-perl 2.1.2, imported as tree_sitter_perl,
+# exporting language(). The build fetches its 2.1.2 sdist and grafts the
+# headers the sdist omits from the grammar's `release` branch at commit
+# 42f05ca7d82fddc9ef3fb58b4d287bda46bebc96 (`ts_grammars.SOURCE_COMMITS`).
+grammar = "tree-sitter-perl==2.1.2"
+grammar_module = "tree_sitter_perl"
+grammar_symbol = "language"
+
+# Linguist names the language Perl, alias `perl`. No other manifest claims it.
+injection_aliases = ["perl"]
+
+highlight_only = true
+highlight_only_reason = "Perl formatting is deferred until a style and a reference formatter (perltidy) are chosen; this manifest is the highlight corpus only"
+
+# Perl's external scanner (heredocs, quote-like operators, POD) is not
+# ported to the scanner VM, so the web build and `ts_check_all.py` skip it
+# and say why. Porting it is an open decision.
+scanner_unported_reason = "the external scanner is not ported to the scanner VM yet; porting it is an open decision"

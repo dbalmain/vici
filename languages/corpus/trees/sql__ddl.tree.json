@@ -1,0 +1,808 @@
+{
+ "language": "sql",
+ "source_file": "corpus/src/sql/ddl.sql",
+ "source": "CREATE TABLE orders (\n  id INT PRIMARY KEY,\n  customer_id INT NOT NULL,\n  status VARCHAR(16) NOT NULL UNIQUE,\n  total_cents INT,\n  parent_id INT REFERENCES categories(id),\n  CONSTRAINT spend_nonneg CHECK (total_cents >= 0)\n);\n\nCREATE UNIQUE INDEX orders_customer_status ON orders (customer_id, status DESC);\n\nALTER TABLE orders ADD COLUMN placed_at TIMESTAMP;\n\nALTER TABLE orders DROP COLUMN notes;\n\nALTER TABLE orders RENAME COLUMN status TO order_status;\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 457,
+  "children": [
+   {
+    "type": "statement",
+    "start": 0,
+    "end": 224,
+    "children": [
+     {
+      "type": "create_table",
+      "start": 0,
+      "end": 224,
+      "children": [
+       {
+        "type": "keyword_create",
+        "start": 0,
+        "end": 6,
+        "text": "CREATE"
+       },
+       {
+        "type": "keyword_table",
+        "start": 7,
+        "end": 12,
+        "text": "TABLE"
+       },
+       {
+        "type": "object_reference",
+        "start": 13,
+        "end": 19,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 13,
+          "end": 19,
+          "field": "name",
+          "text": "orders"
+         }
+        ]
+       },
+       {
+        "type": "column_definitions",
+        "start": 20,
+        "end": 224,
+        "children": [
+         {
+          "type": "(",
+          "start": 20,
+          "end": 21,
+          "text": "("
+         },
+         {
+          "type": "column_definition",
+          "start": 24,
+          "end": 42,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 24,
+            "end": 26,
+            "field": "name",
+            "text": "id"
+           },
+           {
+            "type": "int",
+            "start": 27,
+            "end": 30,
+            "field": "type",
+            "children": [
+             {
+              "type": "keyword_int",
+              "start": 27,
+              "end": 30,
+              "text": "INT"
+             }
+            ]
+           },
+           {
+            "type": "keyword_primary",
+            "start": 31,
+            "end": 38,
+            "text": "PRIMARY"
+           },
+           {
+            "type": "keyword_key",
+            "start": 39,
+            "end": 42,
+            "text": "KEY"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 42,
+          "end": 43,
+          "text": ","
+         },
+         {
+          "type": "column_definition",
+          "start": 46,
+          "end": 70,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 46,
+            "end": 57,
+            "field": "name",
+            "text": "customer_id"
+           },
+           {
+            "type": "int",
+            "start": 58,
+            "end": 61,
+            "field": "type",
+            "children": [
+             {
+              "type": "keyword_int",
+              "start": 58,
+              "end": 61,
+              "text": "INT"
+             }
+            ]
+           },
+           {
+            "type": "keyword_not",
+            "start": 62,
+            "end": 65,
+            "text": "NOT"
+           },
+           {
+            "type": "keyword_null",
+            "start": 66,
+            "end": 70,
+            "text": "NULL"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 70,
+          "end": 71,
+          "text": ","
+         },
+         {
+          "type": "column_definition",
+          "start": 74,
+          "end": 108,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 74,
+            "end": 80,
+            "field": "name",
+            "text": "status"
+           },
+           {
+            "type": "varchar",
+            "start": 81,
+            "end": 92,
+            "field": "type",
+            "children": [
+             {
+              "type": "keyword_varchar",
+              "start": 81,
+              "end": 88,
+              "text": "VARCHAR"
+             },
+             {
+              "type": "(",
+              "start": 88,
+              "end": 89,
+              "text": "("
+             },
+             {
+              "type": "literal",
+              "start": 89,
+              "end": 91,
+              "field": "size",
+              "text": "16"
+             },
+             {
+              "type": ")",
+              "start": 91,
+              "end": 92,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": "keyword_not",
+            "start": 93,
+            "end": 96,
+            "text": "NOT"
+           },
+           {
+            "type": "keyword_null",
+            "start": 97,
+            "end": 101,
+            "text": "NULL"
+           },
+           {
+            "type": "keyword_unique",
+            "start": 102,
+            "end": 108,
+            "text": "UNIQUE"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 108,
+          "end": 109,
+          "text": ","
+         },
+         {
+          "type": "column_definition",
+          "start": 112,
+          "end": 127,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 112,
+            "end": 123,
+            "field": "name",
+            "text": "total_cents"
+           },
+           {
+            "type": "int",
+            "start": 124,
+            "end": 127,
+            "field": "type",
+            "children": [
+             {
+              "type": "keyword_int",
+              "start": 124,
+              "end": 127,
+              "text": "INT"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 127,
+          "end": 128,
+          "text": ","
+         },
+         {
+          "type": "column_definition",
+          "start": 131,
+          "end": 170,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 131,
+            "end": 140,
+            "field": "name",
+            "text": "parent_id"
+           },
+           {
+            "type": "int",
+            "start": 141,
+            "end": 144,
+            "field": "type",
+            "children": [
+             {
+              "type": "keyword_int",
+              "start": 141,
+              "end": 144,
+              "text": "INT"
+             }
+            ]
+           },
+           {
+            "type": "keyword_references",
+            "start": 145,
+            "end": 155,
+            "text": "REFERENCES"
+           },
+           {
+            "type": "object_reference",
+            "start": 156,
+            "end": 166,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 156,
+              "end": 166,
+              "field": "name",
+              "text": "categories"
+             }
+            ]
+           },
+           {
+            "type": "(",
+            "start": 166,
+            "end": 167,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 167,
+            "end": 169,
+            "text": "id"
+           },
+           {
+            "type": ")",
+            "start": 169,
+            "end": 170,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "constraints",
+          "start": 170,
+          "end": 222,
+          "children": [
+           {
+            "type": ",",
+            "start": 170,
+            "end": 171,
+            "text": ","
+           },
+           {
+            "type": "constraint",
+            "start": 174,
+            "end": 222,
+            "children": [
+             {
+              "type": "keyword_constraint",
+              "start": 174,
+              "end": 184,
+              "text": "CONSTRAINT"
+             },
+             {
+              "type": "identifier",
+              "start": 185,
+              "end": 197,
+              "field": "name",
+              "text": "spend_nonneg"
+             },
+             {
+              "type": "keyword_check",
+              "start": 198,
+              "end": 203,
+              "text": "CHECK"
+             },
+             {
+              "type": "(",
+              "start": 204,
+              "end": 205,
+              "text": "("
+             },
+             {
+              "type": "binary_expression",
+              "start": 205,
+              "end": 221,
+              "children": [
+               {
+                "type": "field",
+                "start": 205,
+                "end": 216,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 205,
+                  "end": 216,
+                  "field": "name",
+                  "text": "total_cents"
+                 }
+                ]
+               },
+               {
+                "type": ">=",
+                "start": 217,
+                "end": 219,
+                "field": "operator",
+                "text": ">="
+               },
+               {
+                "type": "literal",
+                "start": 220,
+                "end": 221,
+                "field": "right",
+                "text": "0"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 221,
+              "end": 222,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 223,
+          "end": 224,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 224,
+    "end": 225,
+    "text": ";"
+   },
+   {
+    "type": "statement",
+    "start": 227,
+    "end": 306,
+    "children": [
+     {
+      "type": "create_index",
+      "start": 227,
+      "end": 306,
+      "children": [
+       {
+        "type": "keyword_create",
+        "start": 227,
+        "end": 233,
+        "text": "CREATE"
+       },
+       {
+        "type": "keyword_unique",
+        "start": 234,
+        "end": 240,
+        "text": "UNIQUE"
+       },
+       {
+        "type": "keyword_index",
+        "start": 241,
+        "end": 246,
+        "text": "INDEX"
+       },
+       {
+        "type": "identifier",
+        "start": 247,
+        "end": 269,
+        "field": "column",
+        "text": "orders_customer_status"
+       },
+       {
+        "type": "keyword_on",
+        "start": 270,
+        "end": 272,
+        "text": "ON"
+       },
+       {
+        "type": "object_reference",
+        "start": 273,
+        "end": 279,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 273,
+          "end": 279,
+          "field": "name",
+          "text": "orders"
+         }
+        ]
+       },
+       {
+        "type": "index_fields",
+        "start": 280,
+        "end": 306,
+        "children": [
+         {
+          "type": "(",
+          "start": 280,
+          "end": 281,
+          "text": "("
+         },
+         {
+          "type": "field",
+          "start": 281,
+          "end": 292,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 281,
+            "end": 292,
+            "field": "column",
+            "text": "customer_id"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 292,
+          "end": 293,
+          "text": ","
+         },
+         {
+          "type": "field",
+          "start": 294,
+          "end": 305,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 294,
+            "end": 300,
+            "field": "column",
+            "text": "status"
+           },
+           {
+            "type": "direction",
+            "start": 301,
+            "end": 305,
+            "children": [
+             {
+              "type": "keyword_desc",
+              "start": 301,
+              "end": 305,
+              "text": "DESC"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 305,
+          "end": 306,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 306,
+    "end": 307,
+    "text": ";"
+   },
+   {
+    "type": "statement",
+    "start": 309,
+    "end": 358,
+    "children": [
+     {
+      "type": "alter_table",
+      "start": 309,
+      "end": 358,
+      "children": [
+       {
+        "type": "keyword_alter",
+        "start": 309,
+        "end": 314,
+        "text": "ALTER"
+       },
+       {
+        "type": "keyword_table",
+        "start": 315,
+        "end": 320,
+        "text": "TABLE"
+       },
+       {
+        "type": "object_reference",
+        "start": 321,
+        "end": 327,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 321,
+          "end": 327,
+          "field": "name",
+          "text": "orders"
+         }
+        ]
+       },
+       {
+        "type": "add_column",
+        "start": 328,
+        "end": 358,
+        "children": [
+         {
+          "type": "keyword_add",
+          "start": 328,
+          "end": 331,
+          "text": "ADD"
+         },
+         {
+          "type": "keyword_column",
+          "start": 332,
+          "end": 338,
+          "text": "COLUMN"
+         },
+         {
+          "type": "column_definition",
+          "start": 339,
+          "end": 358,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 339,
+            "end": 348,
+            "field": "name",
+            "text": "placed_at"
+           },
+           {
+            "type": "timestamp",
+            "start": 349,
+            "end": 358,
+            "field": "type",
+            "children": [
+             {
+              "type": "keyword_timestamp",
+              "start": 349,
+              "end": 358,
+              "text": "TIMESTAMP"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 358,
+    "end": 359,
+    "text": ";"
+   },
+   {
+    "type": "statement",
+    "start": 361,
+    "end": 397,
+    "children": [
+     {
+      "type": "alter_table",
+      "start": 361,
+      "end": 397,
+      "children": [
+       {
+        "type": "keyword_alter",
+        "start": 361,
+        "end": 366,
+        "text": "ALTER"
+       },
+       {
+        "type": "keyword_table",
+        "start": 367,
+        "end": 372,
+        "text": "TABLE"
+       },
+       {
+        "type": "object_reference",
+        "start": 373,
+        "end": 379,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 373,
+          "end": 379,
+          "field": "name",
+          "text": "orders"
+         }
+        ]
+       },
+       {
+        "type": "drop_column",
+        "start": 380,
+        "end": 397,
+        "children": [
+         {
+          "type": "keyword_drop",
+          "start": 380,
+          "end": 384,
+          "text": "DROP"
+         },
+         {
+          "type": "keyword_column",
+          "start": 385,
+          "end": 391,
+          "text": "COLUMN"
+         },
+         {
+          "type": "identifier",
+          "start": 392,
+          "end": 397,
+          "field": "name",
+          "text": "notes"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 397,
+    "end": 398,
+    "text": ";"
+   },
+   {
+    "type": "statement",
+    "start": 400,
+    "end": 455,
+    "children": [
+     {
+      "type": "alter_table",
+      "start": 400,
+      "end": 455,
+      "children": [
+       {
+        "type": "keyword_alter",
+        "start": 400,
+        "end": 405,
+        "text": "ALTER"
+       },
+       {
+        "type": "keyword_table",
+        "start": 406,
+        "end": 411,
+        "text": "TABLE"
+       },
+       {
+        "type": "object_reference",
+        "start": 412,
+        "end": 418,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 412,
+          "end": 418,
+          "field": "name",
+          "text": "orders"
+         }
+        ]
+       },
+       {
+        "type": "rename_column",
+        "start": 419,
+        "end": 455,
+        "children": [
+         {
+          "type": "keyword_rename",
+          "start": 419,
+          "end": 425,
+          "text": "RENAME"
+         },
+         {
+          "type": "keyword_column",
+          "start": 426,
+          "end": 432,
+          "text": "COLUMN"
+         },
+         {
+          "type": "identifier",
+          "start": 433,
+          "end": 439,
+          "field": "old_name",
+          "text": "status"
+         },
+         {
+          "type": "keyword_to",
+          "start": 440,
+          "end": 442,
+          "text": "TO"
+         },
+         {
+          "type": "identifier",
+          "start": 443,
+          "end": 455,
+          "field": "new_name",
+          "text": "order_status"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 455,
+    "end": 456,
+    "text": ";"
+   }
+  ]
+ }
+}

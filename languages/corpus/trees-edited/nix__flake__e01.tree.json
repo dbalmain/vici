@@ -1,0 +1,121 @@
+{
+ "language": "nix",
+ "source_file": "corpus/src/nix/flake.nix",
+ "source": "{\n  description = \"Widgets flake\";\n\n  inputs.nixpkgs.url = \"github:NixOS/nixpkgs/nixos-unstable\n\n  outputs = { self, nixpkgs, ... }@inputs:\n    let\n      system = \"x86_64-linux\";\n      pkgs = import nixpkgs { inherit system; };\n    in {\n      packages.${system}.default = pkgs.callPackage ./package.nix { };\n      devShells.${system}.default = pkgs.mkShell {\n        packages = with pkgs; [ cmake ninja ];\n        shellHook = ''\n          echo \"entering ${system} shell\"\n          export PATH=$PWD/bin:$PATH\n        '';\n      };\n    };\n}\n",
+ "base_source": "{\n  description = \"Widgets flake\";\n\n  inputs.nixpkgs.url = \"github:NixOS/nixpkgs/nixos-unstable\";\n\n  outputs = { self, nixpkgs, ... }@inputs:\n    let\n      system = \"x86_64-linux\";\n      pkgs = import nixpkgs { inherit system; };\n    in {\n      packages.${system}.default = pkgs.callPackage ./package.nix { };\n      devShells.${system}.default = pkgs.mkShell {\n        packages = with pkgs; [ cmake ninja ];\n        shellHook = ''\n          echo \"entering ${system} shell\"\n          export PATH=$PWD/bin:$PATH\n        '';\n      };\n    };\n}\n",
+ "edit": {"kind": "delete", "label": "delete 2B", "start": 95, "old_end": 97, "new_end": 95, "removed": "\";", "inserted": ""},
+ "problems": {"error": 5, "missing": 1},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-nix==0.1.0",
+ "seed": 0,
+ "root":
+ {"type": "source_code", "start": 0, "end": 538, "children": [
+  {"type": "attrset_expression", "start": 0, "end": 527, "field": "expression", "children": [
+   {"type": "{", "start": 0, "end": 1, "text": "{"},
+   {"type": "binding_set", "start": 4, "end": 519, "children": [
+    {"type": "binding", "start": 4, "end": 34, "field": "binding", "children": [
+     {"type": "attrpath", "start": 4, "end": 15, "field": "attrpath", "children": [
+      {"type": "identifier", "start": 4, "end": 15, "field": "attr", "text": "description"}
+     ]},
+     {"type": "=", "start": 16, "end": 17, "text": "="},
+     {"type": "string_expression", "start": 18, "end": 33, "field": "expression", "children": [
+      {"type": "\"", "start": 18, "end": 19, "text": "\""},
+      {"type": "string_fragment", "start": 19, "end": 32, "text": "Widgets flake"},
+      {"type": "\"", "start": 32, "end": 33, "text": "\""}
+     ]},
+     {"type": ";", "start": 33, "end": 34, "text": ";"}
+    ]},
+    {"type": "binding", "start": 38, "end": 453, "field": "binding", "children": [
+     {"type": "attrpath", "start": 38, "end": 56, "field": "attrpath", "children": [
+      {"type": "identifier", "start": 38, "end": 44, "field": "attr", "text": "inputs"},
+      {"type": ".", "start": 44, "end": 45, "text": "."},
+      {"type": "identifier", "start": 45, "end": 52, "field": "attr", "text": "nixpkgs"},
+      {"type": ".", "start": 52, "end": 53, "text": "."},
+      {"type": "identifier", "start": 53, "end": 56, "field": "attr", "text": "url"}
+     ]},
+     {"type": "=", "start": 57, "end": 58, "text": "="},
+     {"type": "apply_expression", "start": 59, "end": 453, "field": "expression", "children": [
+      {"type": "apply_expression", "start": 59, "end": 445, "field": "function", "children": [
+       {"type": "apply_expression", "start": 59, "end": 176, "field": "function", "children": [
+        {"type": "string_expression", "start": 59, "end": 164, "field": "function", "children": [
+         {"type": "\"", "start": 59, "end": 60, "text": "\""},
+         {"type": "string_fragment", "start": 60, "end": 163, "text": "github:NixOS/nixpkgs/nixos-unstable\n\n  outputs = { self, nixpkgs, ... }@inputs:\n    let\n      system = "},
+         {"type": "\"", "start": 163, "end": 164, "text": "\""}
+        ]},
+        {"type": "variable_expression", "start": 164, "end": 176, "field": "argument", "children": [
+         {"type": "identifier", "start": 164, "end": 176, "field": "name", "text": "x86_64-linux"}
+        ]}
+       ]},
+       {"type": "string_expression", "start": 176, "end": 445, "field": "argument", "children": [
+        {"type": "\"", "start": 176, "end": 177, "text": "\""},
+        {"type": "string_fragment", "start": 177, "end": 252, "text": ";\n      pkgs = import nixpkgs { inherit system; };\n    in {\n      packages."},
+        {"type": "interpolation", "start": 252, "end": 261, "children": [
+         {"type": "${", "start": 252, "end": 254, "text": "${"},
+         {"type": "variable_expression", "start": 254, "end": 260, "field": "expression", "children": [
+          {"type": "identifier", "start": 254, "end": 260, "field": "name", "text": "system"}
+         ]},
+         {"type": "}", "start": 260, "end": 261, "text": "}"}
+        ]},
+        {"type": "string_fragment", "start": 261, "end": 324, "text": ".default = pkgs.callPackage ./package.nix { };\n      devShells."},
+        {"type": "interpolation", "start": 324, "end": 333, "children": [
+         {"type": "${", "start": 324, "end": 326, "text": "${"},
+         {"type": "variable_expression", "start": 326, "end": 332, "field": "expression", "children": [
+          {"type": "identifier", "start": 326, "end": 332, "field": "name", "text": "system"}
+         ]},
+         {"type": "}", "start": 332, "end": 333, "text": "}"}
+        ]},
+        {"type": "string_fragment", "start": 333, "end": 444, "text": ".default = pkgs.mkShell {\n        packages = with pkgs; [ cmake ninja ];\n        shellHook = ''\n          echo "},
+        {"type": "\"", "start": 444, "end": 445, "text": "\""}
+       ]}
+      ]},
+      {"type": "variable_expression", "start": 445, "end": 453, "field": "argument", "children": [
+       {"type": "identifier", "start": 445, "end": 453, "field": "name", "text": "entering"}
+      ]}
+     ]},
+     {"type": ";", "start": 453, "end": 453, "text": "", "missing": true}
+    ]},
+    {"type": "ERROR", "start": 454, "end": 487, "children": [
+     {"type": "interpolation", "start": 454, "end": 463, "children": [
+      {"type": "${", "start": 454, "end": 456, "text": "${"},
+      {"type": "variable_expression", "start": 456, "end": 462, "field": "expression", "children": [
+       {"type": "identifier", "start": 456, "end": 462, "field": "name", "text": "system"}
+      ]},
+      {"type": "}", "start": 462, "end": 463, "text": "}"}
+     ]},
+     {"type": "identifier", "start": 464, "end": 469, "text": "shell"},
+     {"type": "\"", "start": 469, "end": 470, "text": "\""},
+     {"type": "identifier", "start": 481, "end": 487, "text": "export"}
+    ]},
+    {"type": "binding", "start": 488, "end": 519, "field": "binding", "children": [
+     {"type": "attrpath", "start": 488, "end": 492, "field": "attrpath", "children": [
+      {"type": "identifier", "start": 488, "end": 492, "field": "attr", "text": "PATH"}
+     ]},
+     {"type": "=", "start": 492, "end": 493, "text": "="},
+     {"type": "ERROR", "start": 493, "end": 494, "children": [
+      {"type": "string_fragment", "start": 493, "end": 494, "text": "$"}
+     ]},
+     {"type": "path_expression", "start": 494, "end": 507, "field": "expression", "children": [
+      {"type": "path_fragment", "start": 494, "end": 501, "text": "PWD/bin"},
+      {"type": "ERROR", "start": 501, "end": 503, "children": [
+       {"type": ":", "start": 501, "end": 502, "text": ":"},
+       {"type": "string_fragment", "start": 502, "end": 503, "text": "$"}
+      ]},
+      {"type": "path_fragment", "start": 503, "end": 507, "text": "PATH"}
+     ]},
+     {"type": "ERROR", "start": 516, "end": 518, "children": [
+      {"type": "''", "start": 516, "end": 518, "text": "''"}
+     ]},
+     {"type": ";", "start": 518, "end": 519, "text": ";"}
+    ]}
+   ]},
+   {"type": "}", "start": 526, "end": 527, "text": "}"}
+  ]},
+  {"type": "ERROR", "start": 527, "end": 537, "children": [
+   {"type": ";", "start": 527, "end": 528, "text": ";"},
+   {"type": "}", "start": 533, "end": 534, "text": "}"},
+   {"type": ";", "start": 534, "end": 535, "text": ";"},
+   {"type": "}", "start": 536, "end": 537, "text": "}"}
+  ]}
+ ]}
+}

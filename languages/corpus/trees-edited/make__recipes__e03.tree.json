@@ -1,0 +1,87 @@
+{
+ "language": "make",
+ "source_file": "corpus/src/make/recipes.mk",
+ "source": "test:\n\t@for f in $(TESTS); do \\\n\t  ./$$f exit 1; \\\n\tdone\n\t-rm -f *.tmp\n\t+$(MAKE) -C sub\n\techo \"quoted $$HOME\" 'single'\n\nlong: \\\n  dep1 \\\n  dep2\n\t@echo $^\n",
+ "base_source": "test:\n\t@for f in $(TESTS); do \\\n\t  ./$$f || exit 1; \\\n\tdone\n\t-rm -f *.tmp\n\t+$(MAKE) -C sub\n\techo \"quoted $$HOME\" 'single'\n\nlong: \\\n  dep1 \\\n  dep2\n\t@echo $^\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 40, "old_end": 43, "new_end": 40, "removed": " ||", "inserted": ""},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-make==1.1.1",
+ "seed": 0,
+ "root":
+ {"type": "makefile", "start": 0, "end": 154, "children": [
+  {"type": "rule", "start": 0, "end": 120, "children": [
+   {"type": "targets", "start": 0, "end": 4, "children": [
+    {"type": "word", "start": 0, "end": 4, "text": "test"}
+   ]},
+   {"type": ":", "start": 4, "end": 5, "text": ":"},
+   {"type": "recipe", "start": 5, "end": 120, "children": [
+    {"type": "\t", "start": 6, "end": 7, "text": "\t"},
+    {"type": "recipe_line", "start": 7, "end": 56, "children": [
+     {"type": "@", "start": 7, "end": 8, "text": "@"},
+     {"type": "shell_text", "start": 8, "end": 32, "children": [
+      {"type": "variable_reference", "start": 17, "end": 25, "children": [
+       {"type": "$", "start": 17, "end": 18, "text": "$"},
+       {"type": "(", "start": 18, "end": 19, "text": "("},
+       {"type": "word", "start": 19, "end": 24, "text": "TESTS"},
+       {"type": ")", "start": 24, "end": 25, "text": ")"}
+      ]},
+      {"type": "\\", "start": 30, "end": 32, "text": "\\\n"}
+     ]},
+     {"type": "shell_text", "start": 32, "end": 51, "children": [
+      {"type": "escape", "start": 37, "end": 39, "text": "$$"},
+      {"type": "\\", "start": 49, "end": 51, "text": "\\\n"}
+     ]},
+     {"type": "\t", "start": 51, "end": 52, "text": "\t"},
+     {"type": "shell_text", "start": 52, "end": 56, "text": "done"}
+    ]},
+    {"type": "\t", "start": 57, "end": 58, "text": "\t"},
+    {"type": "recipe_line", "start": 58, "end": 70, "children": [
+     {"type": "-", "start": 58, "end": 59, "text": "-"},
+     {"type": "shell_text", "start": 59, "end": 70, "text": "rm -f *.tmp"}
+    ]},
+    {"type": "\t", "start": 71, "end": 72, "text": "\t"},
+    {"type": "recipe_line", "start": 72, "end": 87, "children": [
+     {"type": "+", "start": 72, "end": 73, "text": "+"},
+     {"type": "shell_text", "start": 73, "end": 87, "children": [
+      {"type": "variable_reference", "start": 73, "end": 80, "children": [
+       {"type": "$", "start": 73, "end": 74, "text": "$"},
+       {"type": "(", "start": 74, "end": 75, "text": "("},
+       {"type": "word", "start": 75, "end": 79, "text": "MAKE"},
+       {"type": ")", "start": 79, "end": 80, "text": ")"}
+      ]}
+     ]}
+    ]},
+    {"type": "\t", "start": 88, "end": 89, "text": "\t"},
+    {"type": "recipe_line", "start": 89, "end": 118, "children": [
+     {"type": "shell_text", "start": 89, "end": 118, "children": [
+      {"type": "escape", "start": 102, "end": 104, "text": "$$"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "rule", "start": 120, "end": 154, "children": [
+   {"type": "targets", "start": 120, "end": 124, "children": [
+    {"type": "word", "start": 120, "end": 124, "text": "long"}
+   ]},
+   {"type": ":", "start": 124, "end": 125, "text": ":"},
+   {"type": "prerequisites", "start": 130, "end": 143, "field": "normal", "children": [
+    {"type": "word", "start": 130, "end": 134, "text": "dep1"},
+    {"type": "word", "start": 139, "end": 143, "text": "dep2"}
+   ]},
+   {"type": "recipe", "start": 143, "end": 154, "children": [
+    {"type": "\t", "start": 144, "end": 145, "text": "\t"},
+    {"type": "recipe_line", "start": 145, "end": 153, "children": [
+     {"type": "@", "start": 145, "end": 146, "text": "@"},
+     {"type": "shell_text", "start": 146, "end": 153, "children": [
+      {"type": "automatic_variable", "start": 151, "end": 153, "children": [
+       {"type": "$", "start": 151, "end": 152, "text": "$"},
+       {"type": "^", "start": 152, "end": 153, "text": "^"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]}
+ ]}
+}

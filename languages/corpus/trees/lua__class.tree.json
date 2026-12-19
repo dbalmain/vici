@@ -1,0 +1,2356 @@
+{
+ "language": "lua",
+ "source_file": "corpus/src/lua/class.lua",
+ "source": "-- Prototype-style classes with metatables.\nlocal Account = {}\nAccount.__index = Account\n\nfunction Account.new(owner, balance)\n  local self = setmetatable({}, Account)\n  self.owner = owner\n  self.balance = balance or 0\n  return self\nend\n\nfunction Account:deposit(amount)\n  assert(amount > 0, \"deposit must be positive\")\n  self.balance = self.balance + amount\nend\n\nfunction Account:withdraw(amount)\n  if amount > self.balance then\n    error(string.format(\"insufficient funds: %d > %d\", amount, self.balance))\n  end\n  self.balance = self.balance - amount\nend\n\nlocal Savings = setmetatable({}, { __index = Account })\nSavings.__index = Savings\n\nfunction Savings.new(owner, balance, rate)\n  local self = Account.new(owner, balance)\n  self.rate = rate\n  return setmetatable(self, Savings)\nend\n\nfunction Savings:accrue()\n  self:deposit(self.balance * self.rate)\nend\n\nlocal acct = Savings.new(\"ada\", 100, 0.05)\nacct:accrue()\nprint(acct.owner, acct.balance)\n",
+ "root": {
+  "type": "chunk",
+  "start": 0,
+  "end": 949,
+  "children": [
+   {
+    "type": "comment",
+    "start": 0,
+    "end": 43,
+    "children": [
+     {
+      "type": "--",
+      "start": 0,
+      "end": 2,
+      "field": "start",
+      "text": "--"
+     },
+     {
+      "type": "comment_content",
+      "start": 2,
+      "end": 43,
+      "field": "content",
+      "text": " Prototype-style classes with metatables."
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 44,
+    "end": 62,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 44,
+      "end": 49,
+      "text": "local"
+     },
+     {
+      "type": "assignment_statement",
+      "start": 50,
+      "end": 62,
+      "children": [
+       {
+        "type": "variable_list",
+        "start": 50,
+        "end": 57,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 50,
+          "end": 57,
+          "field": "name",
+          "text": "Account"
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 58,
+        "end": 59,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "expression_list",
+        "start": 60,
+        "end": 62,
+        "children": [
+         {
+          "type": "table_constructor",
+          "start": 60,
+          "end": 62,
+          "field": "value",
+          "children": [
+           {
+            "type": "{",
+            "start": 60,
+            "end": 61,
+            "text": "{"
+           },
+           {
+            "type": "}",
+            "start": 61,
+            "end": 62,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "assignment_statement",
+    "start": 63,
+    "end": 88,
+    "children": [
+     {
+      "type": "variable_list",
+      "start": 63,
+      "end": 78,
+      "children": [
+       {
+        "type": "dot_index_expression",
+        "start": 63,
+        "end": 78,
+        "field": "name",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 63,
+          "end": 70,
+          "field": "table",
+          "text": "Account"
+         },
+         {
+          "type": ".",
+          "start": 70,
+          "end": 71,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 71,
+          "end": 78,
+          "field": "field",
+          "text": "__index"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "=",
+      "start": 79,
+      "end": 80,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "expression_list",
+      "start": 81,
+      "end": 88,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 81,
+        "end": 88,
+        "field": "value",
+        "text": "Account"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 90,
+    "end": 236,
+    "children": [
+     {
+      "type": "function",
+      "start": 90,
+      "end": 98,
+      "text": "function"
+     },
+     {
+      "type": "dot_index_expression",
+      "start": 99,
+      "end": 110,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 99,
+        "end": 106,
+        "field": "table",
+        "text": "Account"
+       },
+       {
+        "type": ".",
+        "start": 106,
+        "end": 107,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 107,
+        "end": 110,
+        "field": "field",
+        "text": "new"
+       }
+      ]
+     },
+     {
+      "type": "parameters",
+      "start": 110,
+      "end": 126,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 110,
+        "end": 111,
+        "text": "("
+       },
+       {
+        "type": "identifier",
+        "start": 111,
+        "end": 116,
+        "field": "name",
+        "text": "owner"
+       },
+       {
+        "type": ",",
+        "start": 116,
+        "end": 117,
+        "text": ","
+       },
+       {
+        "type": "identifier",
+        "start": 118,
+        "end": 125,
+        "field": "name",
+        "text": "balance"
+       },
+       {
+        "type": ")",
+        "start": 125,
+        "end": 126,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 129,
+      "end": 232,
+      "field": "body",
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 129,
+        "end": 167,
+        "field": "local_declaration",
+        "children": [
+         {
+          "type": "local",
+          "start": 129,
+          "end": 134,
+          "text": "local"
+         },
+         {
+          "type": "assignment_statement",
+          "start": 135,
+          "end": 167,
+          "children": [
+           {
+            "type": "variable_list",
+            "start": 135,
+            "end": 139,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 135,
+              "end": 139,
+              "field": "name",
+              "text": "self"
+             }
+            ]
+           },
+           {
+            "type": "=",
+            "start": 140,
+            "end": 141,
+            "field": "operator",
+            "text": "="
+           },
+           {
+            "type": "expression_list",
+            "start": 142,
+            "end": 167,
+            "children": [
+             {
+              "type": "function_call",
+              "start": 142,
+              "end": 167,
+              "field": "value",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 142,
+                "end": 154,
+                "field": "name",
+                "text": "setmetatable"
+               },
+               {
+                "type": "arguments",
+                "start": 154,
+                "end": 167,
+                "field": "arguments",
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 154,
+                  "end": 155,
+                  "text": "("
+                 },
+                 {
+                  "type": "table_constructor",
+                  "start": 155,
+                  "end": 157,
+                  "children": [
+                   {
+                    "type": "{",
+                    "start": 155,
+                    "end": 156,
+                    "text": "{"
+                   },
+                   {
+                    "type": "}",
+                    "start": 156,
+                    "end": 157,
+                    "text": "}"
+                   }
+                  ]
+                 },
+                 {
+                  "type": ",",
+                  "start": 157,
+                  "end": 158,
+                  "text": ","
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 159,
+                  "end": 166,
+                  "text": "Account"
+                 },
+                 {
+                  "type": ")",
+                  "start": 166,
+                  "end": 167,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "assignment_statement",
+        "start": 170,
+        "end": 188,
+        "children": [
+         {
+          "type": "variable_list",
+          "start": 170,
+          "end": 180,
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 170,
+            "end": 180,
+            "field": "name",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 170,
+              "end": 174,
+              "field": "table",
+              "text": "self"
+             },
+             {
+              "type": ".",
+              "start": 174,
+              "end": 175,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 175,
+              "end": 180,
+              "field": "field",
+              "text": "owner"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 181,
+          "end": 182,
+          "field": "operator",
+          "text": "="
+         },
+         {
+          "type": "expression_list",
+          "start": 183,
+          "end": 188,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 183,
+            "end": 188,
+            "field": "value",
+            "text": "owner"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "assignment_statement",
+        "start": 191,
+        "end": 218,
+        "children": [
+         {
+          "type": "variable_list",
+          "start": 191,
+          "end": 203,
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 191,
+            "end": 203,
+            "field": "name",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 191,
+              "end": 195,
+              "field": "table",
+              "text": "self"
+             },
+             {
+              "type": ".",
+              "start": 195,
+              "end": 196,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 196,
+              "end": 203,
+              "field": "field",
+              "text": "balance"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 204,
+          "end": 205,
+          "field": "operator",
+          "text": "="
+         },
+         {
+          "type": "expression_list",
+          "start": 206,
+          "end": 218,
+          "children": [
+           {
+            "type": "binary_expression",
+            "start": 206,
+            "end": 218,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 206,
+              "end": 213,
+              "field": "left",
+              "text": "balance"
+             },
+             {
+              "type": "or",
+              "start": 214,
+              "end": 216,
+              "field": "operator",
+              "text": "or"
+             },
+             {
+              "type": "number",
+              "start": 217,
+              "end": 218,
+              "field": "right",
+              "text": "0"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "return_statement",
+        "start": 221,
+        "end": 232,
+        "children": [
+         {
+          "type": "return",
+          "start": 221,
+          "end": 227,
+          "text": "return"
+         },
+         {
+          "type": "expression_list",
+          "start": 228,
+          "end": 232,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 228,
+            "end": 232,
+            "text": "self"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 233,
+      "end": 236,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 238,
+    "end": 362,
+    "children": [
+     {
+      "type": "function",
+      "start": 238,
+      "end": 246,
+      "text": "function"
+     },
+     {
+      "type": "method_index_expression",
+      "start": 247,
+      "end": 262,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 247,
+        "end": 254,
+        "field": "table",
+        "text": "Account"
+       },
+       {
+        "type": ":",
+        "start": 254,
+        "end": 255,
+        "text": ":"
+       },
+       {
+        "type": "identifier",
+        "start": 255,
+        "end": 262,
+        "field": "method",
+        "text": "deposit"
+       }
+      ]
+     },
+     {
+      "type": "parameters",
+      "start": 262,
+      "end": 270,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 262,
+        "end": 263,
+        "text": "("
+       },
+       {
+        "type": "identifier",
+        "start": 263,
+        "end": 269,
+        "field": "name",
+        "text": "amount"
+       },
+       {
+        "type": ")",
+        "start": 269,
+        "end": 270,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 273,
+      "end": 358,
+      "field": "body",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 273,
+        "end": 319,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 273,
+          "end": 279,
+          "field": "name",
+          "text": "assert"
+         },
+         {
+          "type": "arguments",
+          "start": 279,
+          "end": 319,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "(",
+            "start": 279,
+            "end": 280,
+            "text": "("
+           },
+           {
+            "type": "binary_expression",
+            "start": 280,
+            "end": 290,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 280,
+              "end": 286,
+              "field": "left",
+              "text": "amount"
+             },
+             {
+              "type": ">",
+              "start": 287,
+              "end": 288,
+              "field": "operator",
+              "text": ">"
+             },
+             {
+              "type": "number",
+              "start": 289,
+              "end": 290,
+              "field": "right",
+              "text": "0"
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 290,
+            "end": 291,
+            "text": ","
+           },
+           {
+            "type": "string",
+            "start": 292,
+            "end": 318,
+            "children": [
+             {
+              "type": "\"",
+              "start": 292,
+              "end": 293,
+              "field": "start",
+              "text": "\""
+             },
+             {
+              "type": "string_content",
+              "start": 293,
+              "end": 317,
+              "field": "content",
+              "text": "deposit must be positive"
+             },
+             {
+              "type": "\"",
+              "start": 317,
+              "end": 318,
+              "field": "end",
+              "text": "\""
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 318,
+            "end": 319,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "assignment_statement",
+        "start": 322,
+        "end": 358,
+        "children": [
+         {
+          "type": "variable_list",
+          "start": 322,
+          "end": 334,
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 322,
+            "end": 334,
+            "field": "name",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 322,
+              "end": 326,
+              "field": "table",
+              "text": "self"
+             },
+             {
+              "type": ".",
+              "start": 326,
+              "end": 327,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 327,
+              "end": 334,
+              "field": "field",
+              "text": "balance"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 335,
+          "end": 336,
+          "field": "operator",
+          "text": "="
+         },
+         {
+          "type": "expression_list",
+          "start": 337,
+          "end": 358,
+          "children": [
+           {
+            "type": "binary_expression",
+            "start": 337,
+            "end": 358,
+            "field": "value",
+            "children": [
+             {
+              "type": "dot_index_expression",
+              "start": 337,
+              "end": 349,
+              "field": "left",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 337,
+                "end": 341,
+                "field": "table",
+                "text": "self"
+               },
+               {
+                "type": ".",
+                "start": 341,
+                "end": 342,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 342,
+                "end": 349,
+                "field": "field",
+                "text": "balance"
+               }
+              ]
+             },
+             {
+              "type": "+",
+              "start": 350,
+              "end": 351,
+              "field": "operator",
+              "text": "+"
+             },
+             {
+              "type": "identifier",
+              "start": 352,
+              "end": 358,
+              "field": "right",
+              "text": "amount"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 359,
+      "end": 362,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 364,
+    "end": 556,
+    "children": [
+     {
+      "type": "function",
+      "start": 364,
+      "end": 372,
+      "text": "function"
+     },
+     {
+      "type": "method_index_expression",
+      "start": 373,
+      "end": 389,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 373,
+        "end": 380,
+        "field": "table",
+        "text": "Account"
+       },
+       {
+        "type": ":",
+        "start": 380,
+        "end": 381,
+        "text": ":"
+       },
+       {
+        "type": "identifier",
+        "start": 381,
+        "end": 389,
+        "field": "method",
+        "text": "withdraw"
+       }
+      ]
+     },
+     {
+      "type": "parameters",
+      "start": 389,
+      "end": 397,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 389,
+        "end": 390,
+        "text": "("
+       },
+       {
+        "type": "identifier",
+        "start": 390,
+        "end": 396,
+        "field": "name",
+        "text": "amount"
+       },
+       {
+        "type": ")",
+        "start": 396,
+        "end": 397,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 400,
+      "end": 552,
+      "field": "body",
+      "children": [
+       {
+        "type": "if_statement",
+        "start": 400,
+        "end": 513,
+        "children": [
+         {
+          "type": "if",
+          "start": 400,
+          "end": 402,
+          "text": "if"
+         },
+         {
+          "type": "binary_expression",
+          "start": 403,
+          "end": 424,
+          "field": "condition",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 403,
+            "end": 409,
+            "field": "left",
+            "text": "amount"
+           },
+           {
+            "type": ">",
+            "start": 410,
+            "end": 411,
+            "field": "operator",
+            "text": ">"
+           },
+           {
+            "type": "dot_index_expression",
+            "start": 412,
+            "end": 424,
+            "field": "right",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 412,
+              "end": 416,
+              "field": "table",
+              "text": "self"
+             },
+             {
+              "type": ".",
+              "start": 416,
+              "end": 417,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 417,
+              "end": 424,
+              "field": "field",
+              "text": "balance"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "then",
+          "start": 425,
+          "end": 429,
+          "text": "then"
+         },
+         {
+          "type": "block",
+          "start": 434,
+          "end": 507,
+          "field": "consequence",
+          "children": [
+           {
+            "type": "function_call",
+            "start": 434,
+            "end": 507,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 434,
+              "end": 439,
+              "field": "name",
+              "text": "error"
+             },
+             {
+              "type": "arguments",
+              "start": 439,
+              "end": 507,
+              "field": "arguments",
+              "children": [
+               {
+                "type": "(",
+                "start": 439,
+                "end": 440,
+                "text": "("
+               },
+               {
+                "type": "function_call",
+                "start": 440,
+                "end": 506,
+                "children": [
+                 {
+                  "type": "dot_index_expression",
+                  "start": 440,
+                  "end": 453,
+                  "field": "name",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 440,
+                    "end": 446,
+                    "field": "table",
+                    "text": "string"
+                   },
+                   {
+                    "type": ".",
+                    "start": 446,
+                    "end": 447,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 447,
+                    "end": 453,
+                    "field": "field",
+                    "text": "format"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "arguments",
+                  "start": 453,
+                  "end": 506,
+                  "field": "arguments",
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 453,
+                    "end": 454,
+                    "text": "("
+                   },
+                   {
+                    "type": "string",
+                    "start": 454,
+                    "end": 483,
+                    "children": [
+                     {
+                      "type": "\"",
+                      "start": 454,
+                      "end": 455,
+                      "field": "start",
+                      "text": "\""
+                     },
+                     {
+                      "type": "string_content",
+                      "start": 455,
+                      "end": 482,
+                      "field": "content",
+                      "text": "insufficient funds: %d > %d"
+                     },
+                     {
+                      "type": "\"",
+                      "start": 482,
+                      "end": 483,
+                      "field": "end",
+                      "text": "\""
+                     }
+                    ]
+                   },
+                   {
+                    "type": ",",
+                    "start": 483,
+                    "end": 484,
+                    "text": ","
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 485,
+                    "end": 491,
+                    "text": "amount"
+                   },
+                   {
+                    "type": ",",
+                    "start": 491,
+                    "end": 492,
+                    "text": ","
+                   },
+                   {
+                    "type": "dot_index_expression",
+                    "start": 493,
+                    "end": 505,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 493,
+                      "end": 497,
+                      "field": "table",
+                      "text": "self"
+                     },
+                     {
+                      "type": ".",
+                      "start": 497,
+                      "end": 498,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 498,
+                      "end": 505,
+                      "field": "field",
+                      "text": "balance"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ")",
+                    "start": 505,
+                    "end": 506,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 506,
+                "end": 507,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "end",
+          "start": 510,
+          "end": 513,
+          "text": "end"
+         }
+        ]
+       },
+       {
+        "type": "assignment_statement",
+        "start": 516,
+        "end": 552,
+        "children": [
+         {
+          "type": "variable_list",
+          "start": 516,
+          "end": 528,
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 516,
+            "end": 528,
+            "field": "name",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 516,
+              "end": 520,
+              "field": "table",
+              "text": "self"
+             },
+             {
+              "type": ".",
+              "start": 520,
+              "end": 521,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 521,
+              "end": 528,
+              "field": "field",
+              "text": "balance"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 529,
+          "end": 530,
+          "field": "operator",
+          "text": "="
+         },
+         {
+          "type": "expression_list",
+          "start": 531,
+          "end": 552,
+          "children": [
+           {
+            "type": "binary_expression",
+            "start": 531,
+            "end": 552,
+            "field": "value",
+            "children": [
+             {
+              "type": "dot_index_expression",
+              "start": 531,
+              "end": 543,
+              "field": "left",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 531,
+                "end": 535,
+                "field": "table",
+                "text": "self"
+               },
+               {
+                "type": ".",
+                "start": 535,
+                "end": 536,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 536,
+                "end": 543,
+                "field": "field",
+                "text": "balance"
+               }
+              ]
+             },
+             {
+              "type": "-",
+              "start": 544,
+              "end": 545,
+              "field": "operator",
+              "text": "-"
+             },
+             {
+              "type": "identifier",
+              "start": 546,
+              "end": 552,
+              "field": "right",
+              "text": "amount"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 553,
+      "end": 556,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 558,
+    "end": 613,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 558,
+      "end": 563,
+      "text": "local"
+     },
+     {
+      "type": "assignment_statement",
+      "start": 564,
+      "end": 613,
+      "children": [
+       {
+        "type": "variable_list",
+        "start": 564,
+        "end": 571,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 564,
+          "end": 571,
+          "field": "name",
+          "text": "Savings"
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 572,
+        "end": 573,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "expression_list",
+        "start": 574,
+        "end": 613,
+        "children": [
+         {
+          "type": "function_call",
+          "start": 574,
+          "end": 613,
+          "field": "value",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 574,
+            "end": 586,
+            "field": "name",
+            "text": "setmetatable"
+           },
+           {
+            "type": "arguments",
+            "start": 586,
+            "end": 613,
+            "field": "arguments",
+            "children": [
+             {
+              "type": "(",
+              "start": 586,
+              "end": 587,
+              "text": "("
+             },
+             {
+              "type": "table_constructor",
+              "start": 587,
+              "end": 589,
+              "children": [
+               {
+                "type": "{",
+                "start": 587,
+                "end": 588,
+                "text": "{"
+               },
+               {
+                "type": "}",
+                "start": 588,
+                "end": 589,
+                "text": "}"
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 589,
+              "end": 590,
+              "text": ","
+             },
+             {
+              "type": "table_constructor",
+              "start": 591,
+              "end": 612,
+              "children": [
+               {
+                "type": "{",
+                "start": 591,
+                "end": 592,
+                "text": "{"
+               },
+               {
+                "type": "field",
+                "start": 593,
+                "end": 610,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 593,
+                  "end": 600,
+                  "field": "name",
+                  "text": "__index"
+                 },
+                 {
+                  "type": "=",
+                  "start": 601,
+                  "end": 602,
+                  "text": "="
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 603,
+                  "end": 610,
+                  "field": "value",
+                  "text": "Account"
+                 }
+                ]
+               },
+               {
+                "type": "}",
+                "start": 611,
+                "end": 612,
+                "text": "}"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 612,
+              "end": 613,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "assignment_statement",
+    "start": 614,
+    "end": 639,
+    "children": [
+     {
+      "type": "variable_list",
+      "start": 614,
+      "end": 629,
+      "children": [
+       {
+        "type": "dot_index_expression",
+        "start": 614,
+        "end": 629,
+        "field": "name",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 614,
+          "end": 621,
+          "field": "table",
+          "text": "Savings"
+         },
+         {
+          "type": ".",
+          "start": 621,
+          "end": 622,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 622,
+          "end": 629,
+          "field": "field",
+          "text": "__index"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "=",
+      "start": 630,
+      "end": 631,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "expression_list",
+      "start": 632,
+      "end": 639,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 632,
+        "end": 639,
+        "field": "value",
+        "text": "Savings"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 641,
+    "end": 786,
+    "children": [
+     {
+      "type": "function",
+      "start": 641,
+      "end": 649,
+      "text": "function"
+     },
+     {
+      "type": "dot_index_expression",
+      "start": 650,
+      "end": 661,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 650,
+        "end": 657,
+        "field": "table",
+        "text": "Savings"
+       },
+       {
+        "type": ".",
+        "start": 657,
+        "end": 658,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 658,
+        "end": 661,
+        "field": "field",
+        "text": "new"
+       }
+      ]
+     },
+     {
+      "type": "parameters",
+      "start": 661,
+      "end": 683,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 661,
+        "end": 662,
+        "text": "("
+       },
+       {
+        "type": "identifier",
+        "start": 662,
+        "end": 667,
+        "field": "name",
+        "text": "owner"
+       },
+       {
+        "type": ",",
+        "start": 667,
+        "end": 668,
+        "text": ","
+       },
+       {
+        "type": "identifier",
+        "start": 669,
+        "end": 676,
+        "field": "name",
+        "text": "balance"
+       },
+       {
+        "type": ",",
+        "start": 676,
+        "end": 677,
+        "text": ","
+       },
+       {
+        "type": "identifier",
+        "start": 678,
+        "end": 682,
+        "field": "name",
+        "text": "rate"
+       },
+       {
+        "type": ")",
+        "start": 682,
+        "end": 683,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 686,
+      "end": 782,
+      "field": "body",
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 686,
+        "end": 726,
+        "field": "local_declaration",
+        "children": [
+         {
+          "type": "local",
+          "start": 686,
+          "end": 691,
+          "text": "local"
+         },
+         {
+          "type": "assignment_statement",
+          "start": 692,
+          "end": 726,
+          "children": [
+           {
+            "type": "variable_list",
+            "start": 692,
+            "end": 696,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 692,
+              "end": 696,
+              "field": "name",
+              "text": "self"
+             }
+            ]
+           },
+           {
+            "type": "=",
+            "start": 697,
+            "end": 698,
+            "field": "operator",
+            "text": "="
+           },
+           {
+            "type": "expression_list",
+            "start": 699,
+            "end": 726,
+            "children": [
+             {
+              "type": "function_call",
+              "start": 699,
+              "end": 726,
+              "field": "value",
+              "children": [
+               {
+                "type": "dot_index_expression",
+                "start": 699,
+                "end": 710,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 699,
+                  "end": 706,
+                  "field": "table",
+                  "text": "Account"
+                 },
+                 {
+                  "type": ".",
+                  "start": 706,
+                  "end": 707,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 707,
+                  "end": 710,
+                  "field": "field",
+                  "text": "new"
+                 }
+                ]
+               },
+               {
+                "type": "arguments",
+                "start": 710,
+                "end": 726,
+                "field": "arguments",
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 710,
+                  "end": 711,
+                  "text": "("
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 711,
+                  "end": 716,
+                  "text": "owner"
+                 },
+                 {
+                  "type": ",",
+                  "start": 716,
+                  "end": 717,
+                  "text": ","
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 718,
+                  "end": 725,
+                  "text": "balance"
+                 },
+                 {
+                  "type": ")",
+                  "start": 725,
+                  "end": 726,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "assignment_statement",
+        "start": 729,
+        "end": 745,
+        "children": [
+         {
+          "type": "variable_list",
+          "start": 729,
+          "end": 738,
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 729,
+            "end": 738,
+            "field": "name",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 729,
+              "end": 733,
+              "field": "table",
+              "text": "self"
+             },
+             {
+              "type": ".",
+              "start": 733,
+              "end": 734,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 734,
+              "end": 738,
+              "field": "field",
+              "text": "rate"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 739,
+          "end": 740,
+          "field": "operator",
+          "text": "="
+         },
+         {
+          "type": "expression_list",
+          "start": 741,
+          "end": 745,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 741,
+            "end": 745,
+            "field": "value",
+            "text": "rate"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "return_statement",
+        "start": 748,
+        "end": 782,
+        "children": [
+         {
+          "type": "return",
+          "start": 748,
+          "end": 754,
+          "text": "return"
+         },
+         {
+          "type": "expression_list",
+          "start": 755,
+          "end": 782,
+          "children": [
+           {
+            "type": "function_call",
+            "start": 755,
+            "end": 782,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 755,
+              "end": 767,
+              "field": "name",
+              "text": "setmetatable"
+             },
+             {
+              "type": "arguments",
+              "start": 767,
+              "end": 782,
+              "field": "arguments",
+              "children": [
+               {
+                "type": "(",
+                "start": 767,
+                "end": 768,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 768,
+                "end": 772,
+                "text": "self"
+               },
+               {
+                "type": ",",
+                "start": 772,
+                "end": 773,
+                "text": ","
+               },
+               {
+                "type": "identifier",
+                "start": 774,
+                "end": 781,
+                "text": "Savings"
+               },
+               {
+                "type": ")",
+                "start": 781,
+                "end": 782,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 783,
+      "end": 786,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 788,
+    "end": 858,
+    "children": [
+     {
+      "type": "function",
+      "start": 788,
+      "end": 796,
+      "text": "function"
+     },
+     {
+      "type": "method_index_expression",
+      "start": 797,
+      "end": 811,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 797,
+        "end": 804,
+        "field": "table",
+        "text": "Savings"
+       },
+       {
+        "type": ":",
+        "start": 804,
+        "end": 805,
+        "text": ":"
+       },
+       {
+        "type": "identifier",
+        "start": 805,
+        "end": 811,
+        "field": "method",
+        "text": "accrue"
+       }
+      ]
+     },
+     {
+      "type": "parameters",
+      "start": 811,
+      "end": 813,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 811,
+        "end": 812,
+        "text": "("
+       },
+       {
+        "type": ")",
+        "start": 812,
+        "end": 813,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 816,
+      "end": 854,
+      "field": "body",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 816,
+        "end": 854,
+        "children": [
+         {
+          "type": "method_index_expression",
+          "start": 816,
+          "end": 828,
+          "field": "name",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 816,
+            "end": 820,
+            "field": "table",
+            "text": "self"
+           },
+           {
+            "type": ":",
+            "start": 820,
+            "end": 821,
+            "text": ":"
+           },
+           {
+            "type": "identifier",
+            "start": 821,
+            "end": 828,
+            "field": "method",
+            "text": "deposit"
+           }
+          ]
+         },
+         {
+          "type": "arguments",
+          "start": 828,
+          "end": 854,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "(",
+            "start": 828,
+            "end": 829,
+            "text": "("
+           },
+           {
+            "type": "binary_expression",
+            "start": 829,
+            "end": 853,
+            "children": [
+             {
+              "type": "dot_index_expression",
+              "start": 829,
+              "end": 841,
+              "field": "left",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 829,
+                "end": 833,
+                "field": "table",
+                "text": "self"
+               },
+               {
+                "type": ".",
+                "start": 833,
+                "end": 834,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 834,
+                "end": 841,
+                "field": "field",
+                "text": "balance"
+               }
+              ]
+             },
+             {
+              "type": "*",
+              "start": 842,
+              "end": 843,
+              "field": "operator",
+              "text": "*"
+             },
+             {
+              "type": "dot_index_expression",
+              "start": 844,
+              "end": 853,
+              "field": "right",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 844,
+                "end": 848,
+                "field": "table",
+                "text": "self"
+               },
+               {
+                "type": ".",
+                "start": 848,
+                "end": 849,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 849,
+                "end": 853,
+                "field": "field",
+                "text": "rate"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 853,
+            "end": 854,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 855,
+      "end": 858,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 860,
+    "end": 902,
+    "field": "local_declaration",
+    "children": [
+     {
+      "type": "local",
+      "start": 860,
+      "end": 865,
+      "text": "local"
+     },
+     {
+      "type": "assignment_statement",
+      "start": 866,
+      "end": 902,
+      "children": [
+       {
+        "type": "variable_list",
+        "start": 866,
+        "end": 870,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 866,
+          "end": 870,
+          "field": "name",
+          "text": "acct"
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 871,
+        "end": 872,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "expression_list",
+        "start": 873,
+        "end": 902,
+        "children": [
+         {
+          "type": "function_call",
+          "start": 873,
+          "end": 902,
+          "field": "value",
+          "children": [
+           {
+            "type": "dot_index_expression",
+            "start": 873,
+            "end": 884,
+            "field": "name",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 873,
+              "end": 880,
+              "field": "table",
+              "text": "Savings"
+             },
+             {
+              "type": ".",
+              "start": 880,
+              "end": 881,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 881,
+              "end": 884,
+              "field": "field",
+              "text": "new"
+             }
+            ]
+           },
+           {
+            "type": "arguments",
+            "start": 884,
+            "end": 902,
+            "field": "arguments",
+            "children": [
+             {
+              "type": "(",
+              "start": 884,
+              "end": 885,
+              "text": "("
+             },
+             {
+              "type": "string",
+              "start": 885,
+              "end": 890,
+              "children": [
+               {
+                "type": "\"",
+                "start": 885,
+                "end": 886,
+                "field": "start",
+                "text": "\""
+               },
+               {
+                "type": "string_content",
+                "start": 886,
+                "end": 889,
+                "field": "content",
+                "text": "ada"
+               },
+               {
+                "type": "\"",
+                "start": 889,
+                "end": 890,
+                "field": "end",
+                "text": "\""
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 890,
+              "end": 891,
+              "text": ","
+             },
+             {
+              "type": "number",
+              "start": 892,
+              "end": 895,
+              "text": "100"
+             },
+             {
+              "type": ",",
+              "start": 895,
+              "end": 896,
+              "text": ","
+             },
+             {
+              "type": "number",
+              "start": 897,
+              "end": 901,
+              "text": "0.05"
+             },
+             {
+              "type": ")",
+              "start": 901,
+              "end": 902,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_call",
+    "start": 903,
+    "end": 916,
+    "children": [
+     {
+      "type": "method_index_expression",
+      "start": 903,
+      "end": 914,
+      "field": "name",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 903,
+        "end": 907,
+        "field": "table",
+        "text": "acct"
+       },
+       {
+        "type": ":",
+        "start": 907,
+        "end": 908,
+        "text": ":"
+       },
+       {
+        "type": "identifier",
+        "start": 908,
+        "end": 914,
+        "field": "method",
+        "text": "accrue"
+       }
+      ]
+     },
+     {
+      "type": "arguments",
+      "start": 914,
+      "end": 916,
+      "field": "arguments",
+      "children": [
+       {
+        "type": "(",
+        "start": 914,
+        "end": 915,
+        "text": "("
+       },
+       {
+        "type": ")",
+        "start": 915,
+        "end": 916,
+        "text": ")"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_call",
+    "start": 917,
+    "end": 948,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 917,
+      "end": 922,
+      "field": "name",
+      "text": "print"
+     },
+     {
+      "type": "arguments",
+      "start": 922,
+      "end": 948,
+      "field": "arguments",
+      "children": [
+       {
+        "type": "(",
+        "start": 922,
+        "end": 923,
+        "text": "("
+       },
+       {
+        "type": "dot_index_expression",
+        "start": 923,
+        "end": 933,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 923,
+          "end": 927,
+          "field": "table",
+          "text": "acct"
+         },
+         {
+          "type": ".",
+          "start": 927,
+          "end": 928,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 928,
+          "end": 933,
+          "field": "field",
+          "text": "owner"
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 933,
+        "end": 934,
+        "text": ","
+       },
+       {
+        "type": "dot_index_expression",
+        "start": 935,
+        "end": 947,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 935,
+          "end": 939,
+          "field": "table",
+          "text": "acct"
+         },
+         {
+          "type": ".",
+          "start": 939,
+          "end": 940,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 940,
+          "end": 947,
+          "field": "field",
+          "text": "balance"
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 947,
+        "end": 948,
+        "text": ")"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

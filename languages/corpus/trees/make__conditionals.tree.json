@@ -1,0 +1,999 @@
+{
+ "language": "make",
+ "source_file": "corpus/src/make/conditionals.mk",
+ "source": "ifeq ($(OS),Windows_NT)\n  EXE := .exe\nelse ifeq ($(shell uname),Darwin)\n  EXE :=\n  OPEN := open\nelse\n  EXE :=\nendif\n\nifdef DEBUG\nCFLAGS += -g\nendif\n\nifndef CC\nCC = gcc\nendif\n\nifneq ($(strip $(V)),1)\nQ := @\nendif\n\nFAST := $(if $(RELEASE),-O3,-O0)\nBOTH := $(and $(A),$(B))\nEITHER := $(or $(A),$(B))\n",
+ "root": {
+  "type": "makefile",
+  "start": 0,
+  "end": 297,
+  "children": [
+   {
+    "type": "conditional",
+    "start": 0,
+    "end": 117,
+    "children": [
+     {
+      "type": "ifeq_directive",
+      "start": 0,
+      "end": 24,
+      "field": "condition",
+      "children": [
+       {
+        "type": "ifeq",
+        "start": 0,
+        "end": 4,
+        "text": "ifeq"
+       },
+       {
+        "type": "(",
+        "start": 5,
+        "end": 6,
+        "text": "("
+       },
+       {
+        "type": "variable_reference",
+        "start": 6,
+        "end": 11,
+        "field": "arg0",
+        "children": [
+         {
+          "type": "$",
+          "start": 6,
+          "end": 7,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 7,
+          "end": 8,
+          "text": "("
+         },
+         {
+          "type": "word",
+          "start": 8,
+          "end": 10,
+          "text": "OS"
+         },
+         {
+          "type": ")",
+          "start": 10,
+          "end": 11,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 11,
+        "end": 12,
+        "text": ","
+       },
+       {
+        "type": "word",
+        "start": 12,
+        "end": 22,
+        "field": "arg1",
+        "text": "Windows_NT"
+       },
+       {
+        "type": ")",
+        "start": 22,
+        "end": 23,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "variable_assignment",
+      "start": 26,
+      "end": 38,
+      "field": "consequence",
+      "children": [
+       {
+        "type": "word",
+        "start": 26,
+        "end": 29,
+        "field": "name",
+        "text": "EXE"
+       },
+       {
+        "type": ":=",
+        "start": 30,
+        "end": 32,
+        "field": "operator",
+        "text": ":="
+       },
+       {
+        "type": "text",
+        "start": 33,
+        "end": 37,
+        "field": "value",
+        "text": ".exe"
+       }
+      ]
+     },
+     {
+      "type": "elsif_directive",
+      "start": 38,
+      "end": 96,
+      "children": [
+       {
+        "type": "else",
+        "start": 38,
+        "end": 42,
+        "text": "else"
+       },
+       {
+        "type": "ifeq_directive",
+        "start": 43,
+        "end": 72,
+        "field": "condition",
+        "children": [
+         {
+          "type": "ifeq",
+          "start": 43,
+          "end": 47,
+          "text": "ifeq"
+         },
+         {
+          "type": "(",
+          "start": 48,
+          "end": 49,
+          "text": "("
+         },
+         {
+          "type": "shell_function",
+          "start": 49,
+          "end": 63,
+          "field": "arg0",
+          "children": [
+           {
+            "type": "$",
+            "start": 49,
+            "end": 50,
+            "text": "$"
+           },
+           {
+            "type": "(",
+            "start": 50,
+            "end": 51,
+            "text": "("
+           },
+           {
+            "type": "shell",
+            "start": 51,
+            "end": 56,
+            "field": "function",
+            "text": "shell"
+           },
+           {
+            "type": "shell_command",
+            "start": 57,
+            "end": 62,
+            "text": "uname"
+           },
+           {
+            "type": ")",
+            "start": 62,
+            "end": 63,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 63,
+          "end": 64,
+          "text": ","
+         },
+         {
+          "type": "word",
+          "start": 64,
+          "end": 70,
+          "field": "arg1",
+          "text": "Darwin"
+         },
+         {
+          "type": ")",
+          "start": 70,
+          "end": 71,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "variable_assignment",
+        "start": 74,
+        "end": 81,
+        "field": "consequence",
+        "children": [
+         {
+          "type": "word",
+          "start": 74,
+          "end": 77,
+          "field": "name",
+          "text": "EXE"
+         },
+         {
+          "type": ":=",
+          "start": 78,
+          "end": 80,
+          "field": "operator",
+          "text": ":="
+         }
+        ]
+       },
+       {
+        "type": "variable_assignment",
+        "start": 83,
+        "end": 96,
+        "field": "consequence",
+        "children": [
+         {
+          "type": "word",
+          "start": 83,
+          "end": 87,
+          "field": "name",
+          "text": "OPEN"
+         },
+         {
+          "type": ":=",
+          "start": 88,
+          "end": 90,
+          "field": "operator",
+          "text": ":="
+         },
+         {
+          "type": "text",
+          "start": 91,
+          "end": 95,
+          "field": "value",
+          "text": "open"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "else_directive",
+      "start": 96,
+      "end": 110,
+      "children": [
+       {
+        "type": "else",
+        "start": 96,
+        "end": 100,
+        "text": "else"
+       },
+       {
+        "type": "variable_assignment",
+        "start": 103,
+        "end": 110,
+        "field": "consequence",
+        "children": [
+         {
+          "type": "word",
+          "start": 103,
+          "end": 106,
+          "field": "name",
+          "text": "EXE"
+         },
+         {
+          "type": ":=",
+          "start": 107,
+          "end": 109,
+          "field": "operator",
+          "text": ":="
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "endif",
+      "start": 110,
+      "end": 115,
+      "text": "endif"
+     }
+    ]
+   },
+   {
+    "type": "conditional",
+    "start": 117,
+    "end": 149,
+    "children": [
+     {
+      "type": "ifdef_directive",
+      "start": 117,
+      "end": 129,
+      "field": "condition",
+      "children": [
+       {
+        "type": "ifdef",
+        "start": 117,
+        "end": 122,
+        "text": "ifdef"
+       },
+       {
+        "type": "word",
+        "start": 123,
+        "end": 128,
+        "field": "variable",
+        "text": "DEBUG"
+       }
+      ]
+     },
+     {
+      "type": "variable_assignment",
+      "start": 129,
+      "end": 142,
+      "field": "consequence",
+      "children": [
+       {
+        "type": "word",
+        "start": 129,
+        "end": 135,
+        "field": "name",
+        "text": "CFLAGS"
+       },
+       {
+        "type": "+=",
+        "start": 136,
+        "end": 138,
+        "field": "operator",
+        "text": "+="
+       },
+       {
+        "type": "text",
+        "start": 139,
+        "end": 141,
+        "field": "value",
+        "text": "-g"
+       }
+      ]
+     },
+     {
+      "type": "endif",
+      "start": 142,
+      "end": 147,
+      "text": "endif"
+     }
+    ]
+   },
+   {
+    "type": "conditional",
+    "start": 149,
+    "end": 175,
+    "children": [
+     {
+      "type": "ifndef_directive",
+      "start": 149,
+      "end": 159,
+      "field": "condition",
+      "children": [
+       {
+        "type": "ifndef",
+        "start": 149,
+        "end": 155,
+        "text": "ifndef"
+       },
+       {
+        "type": "word",
+        "start": 156,
+        "end": 158,
+        "field": "variable",
+        "text": "CC"
+       }
+      ]
+     },
+     {
+      "type": "variable_assignment",
+      "start": 159,
+      "end": 168,
+      "field": "consequence",
+      "children": [
+       {
+        "type": "word",
+        "start": 159,
+        "end": 161,
+        "field": "name",
+        "text": "CC"
+       },
+       {
+        "type": "=",
+        "start": 162,
+        "end": 163,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "text",
+        "start": 164,
+        "end": 167,
+        "field": "value",
+        "text": "gcc"
+       }
+      ]
+     },
+     {
+      "type": "endif",
+      "start": 168,
+      "end": 173,
+      "text": "endif"
+     }
+    ]
+   },
+   {
+    "type": "conditional",
+    "start": 175,
+    "end": 213,
+    "children": [
+     {
+      "type": "ifneq_directive",
+      "start": 175,
+      "end": 199,
+      "field": "condition",
+      "children": [
+       {
+        "type": "ifneq",
+        "start": 175,
+        "end": 180,
+        "text": "ifneq"
+       },
+       {
+        "type": "(",
+        "start": 181,
+        "end": 182,
+        "text": "("
+       },
+       {
+        "type": "function_call",
+        "start": 182,
+        "end": 195,
+        "field": "arg0",
+        "children": [
+         {
+          "type": "$",
+          "start": 182,
+          "end": 183,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 183,
+          "end": 184,
+          "text": "("
+         },
+         {
+          "type": "strip",
+          "start": 184,
+          "end": 189,
+          "field": "function",
+          "text": "strip"
+         },
+         {
+          "type": "arguments",
+          "start": 190,
+          "end": 194,
+          "children": [
+           {
+            "type": "text",
+            "start": 190,
+            "end": 194,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 190,
+              "end": 194,
+              "children": [
+               {
+                "type": "$",
+                "start": 190,
+                "end": 191,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 191,
+                "end": 192,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 192,
+                "end": 193,
+                "text": "V"
+               },
+               {
+                "type": ")",
+                "start": 193,
+                "end": 194,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 194,
+          "end": 195,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 195,
+        "end": 196,
+        "text": ","
+       },
+       {
+        "type": "word",
+        "start": 196,
+        "end": 197,
+        "field": "arg1",
+        "text": "1"
+       },
+       {
+        "type": ")",
+        "start": 197,
+        "end": 198,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "variable_assignment",
+      "start": 199,
+      "end": 206,
+      "field": "consequence",
+      "children": [
+       {
+        "type": "word",
+        "start": 199,
+        "end": 200,
+        "field": "name",
+        "text": "Q"
+       },
+       {
+        "type": ":=",
+        "start": 201,
+        "end": 203,
+        "field": "operator",
+        "text": ":="
+       },
+       {
+        "type": "text",
+        "start": 204,
+        "end": 205,
+        "field": "value",
+        "text": "@"
+       }
+      ]
+     },
+     {
+      "type": "endif",
+      "start": 206,
+      "end": 211,
+      "text": "endif"
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 213,
+    "end": 246,
+    "children": [
+     {
+      "type": "word",
+      "start": 213,
+      "end": 217,
+      "field": "name",
+      "text": "FAST"
+     },
+     {
+      "type": ":=",
+      "start": 218,
+      "end": 220,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 221,
+      "end": 245,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 221,
+        "end": 245,
+        "children": [
+         {
+          "type": "$",
+          "start": 221,
+          "end": 222,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 222,
+          "end": 223,
+          "text": "("
+         },
+         {
+          "type": "if",
+          "start": 223,
+          "end": 225,
+          "field": "function",
+          "text": "if"
+         },
+         {
+          "type": "arguments",
+          "start": 226,
+          "end": 244,
+          "children": [
+           {
+            "type": "text",
+            "start": 226,
+            "end": 244,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 226,
+              "end": 236,
+              "children": [
+               {
+                "type": "$",
+                "start": 226,
+                "end": 227,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 227,
+                "end": 228,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 228,
+                "end": 235,
+                "text": "RELEASE"
+               },
+               {
+                "type": ")",
+                "start": 235,
+                "end": 236,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 244,
+          "end": 245,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 246,
+    "end": 271,
+    "children": [
+     {
+      "type": "word",
+      "start": 246,
+      "end": 250,
+      "field": "name",
+      "text": "BOTH"
+     },
+     {
+      "type": ":=",
+      "start": 251,
+      "end": 253,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 254,
+      "end": 270,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 254,
+        "end": 270,
+        "children": [
+         {
+          "type": "$",
+          "start": 254,
+          "end": 255,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 255,
+          "end": 256,
+          "text": "("
+         },
+         {
+          "type": "and",
+          "start": 256,
+          "end": 259,
+          "field": "function",
+          "text": "and"
+         },
+         {
+          "type": "arguments",
+          "start": 260,
+          "end": 269,
+          "children": [
+           {
+            "type": "text",
+            "start": 260,
+            "end": 264,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 260,
+              "end": 264,
+              "children": [
+               {
+                "type": "$",
+                "start": 260,
+                "end": 261,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 261,
+                "end": 262,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 262,
+                "end": 263,
+                "text": "A"
+               },
+               {
+                "type": ")",
+                "start": 263,
+                "end": 264,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 264,
+            "end": 265,
+            "text": ","
+           },
+           {
+            "type": "text",
+            "start": 265,
+            "end": 269,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 265,
+              "end": 269,
+              "children": [
+               {
+                "type": "$",
+                "start": 265,
+                "end": 266,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 266,
+                "end": 267,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 267,
+                "end": 268,
+                "text": "B"
+               },
+               {
+                "type": ")",
+                "start": 268,
+                "end": 269,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 269,
+          "end": 270,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 271,
+    "end": 297,
+    "children": [
+     {
+      "type": "word",
+      "start": 271,
+      "end": 277,
+      "field": "name",
+      "text": "EITHER"
+     },
+     {
+      "type": ":=",
+      "start": 278,
+      "end": 280,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 281,
+      "end": 296,
+      "field": "value",
+      "children": [
+       {
+        "type": "function_call",
+        "start": 281,
+        "end": 296,
+        "children": [
+         {
+          "type": "$",
+          "start": 281,
+          "end": 282,
+          "text": "$"
+         },
+         {
+          "type": "(",
+          "start": 282,
+          "end": 283,
+          "text": "("
+         },
+         {
+          "type": "or",
+          "start": 283,
+          "end": 285,
+          "field": "function",
+          "text": "or"
+         },
+         {
+          "type": "arguments",
+          "start": 286,
+          "end": 295,
+          "children": [
+           {
+            "type": "text",
+            "start": 286,
+            "end": 290,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 286,
+              "end": 290,
+              "children": [
+               {
+                "type": "$",
+                "start": 286,
+                "end": 287,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 287,
+                "end": 288,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 288,
+                "end": 289,
+                "text": "A"
+               },
+               {
+                "type": ")",
+                "start": 289,
+                "end": 290,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 290,
+            "end": 291,
+            "text": ","
+           },
+           {
+            "type": "text",
+            "start": 291,
+            "end": 295,
+            "field": "argument",
+            "children": [
+             {
+              "type": "variable_reference",
+              "start": 291,
+              "end": 295,
+              "children": [
+               {
+                "type": "$",
+                "start": 291,
+                "end": 292,
+                "text": "$"
+               },
+               {
+                "type": "(",
+                "start": 292,
+                "end": 293,
+                "text": "("
+               },
+               {
+                "type": "word",
+                "start": 293,
+                "end": 294,
+                "text": "B"
+               },
+               {
+                "type": ")",
+                "start": 294,
+                "end": 295,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 295,
+          "end": 296,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,210 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-ruby" },
+  "notes": [
+    "An identifier under array_pattern or as_pattern is a local binding. A splat name is splat_parameter field name with no field of its own, in in [*rest], in [*head, 1, *tail], def f(*args), and proc { |*args| } nested in a pattern. Those share parent, field, and an array_pattern ancestor. A pattern splat inside a default is under the same block_parameters or method_parameters node as a real splat, because the default is a child of the parameter list. The splat stays parameter. in [a, *rest] paints a variable and rest parameter.",
+    "A bare name in method-parameter destructuring is destructured_parameter, not array_pattern. def f((a, *rest)) paints both parameter.",
+    "in { name: } binds name, but the grammar stores that shorthand as hash_key_symbol, the same node as the key in age: Integer => years. Both stay property."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "string.special",
+    "regexp",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "alias",
+    "begin",
+    "break",
+    "case",
+    "class",
+    "def",
+    "do",
+    "else",
+    "elsif",
+    "end",
+    "ensure",
+    "for",
+    "if",
+    "module",
+    "next",
+    "redo",
+    "rescue",
+    "retry",
+    "return",
+    "then",
+    "undef",
+    "unless",
+    "until",
+    "when",
+    "while",
+    "yield"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "%",
+    "&",
+    "&&",
+    "&.",
+    "*",
+    "**",
+    "+",
+    "+=",
+    "-",
+    "/",
+    "<",
+    "<<",
+    "<=",
+    "=",
+    "==",
+    "=>",
+    ">",
+    ">=",
+    ">>",
+    "^",
+    "and",
+    "in",
+    "not",
+    "or",
+    "||",
+    ".."
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    "...",
+    ":",
+    ";",
+    "|",
+    "%i(",
+    "%w(",
+    "#{"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "constant": "type",
+    "instance_variable": "property",
+    "self": "variable",
+    "comment": "comment",
+    "string_content": "string",
+    "heredoc_content": "string",
+    "heredoc_beginning": "string",
+    "heredoc_end": "string",
+    "escape_sequence": "string.escape",
+    "simple_symbol": "string.special",
+    "hash_key_symbol": "property",
+    "integer": "number",
+    "float": "number",
+    "nil": "constant",
+    "true": "constant",
+    "false": "constant",
+    "\"": "string"
+  },
+  "context": [
+    {
+      "parent": "call",
+      "field": "method",
+      "scope": "function"
+    },
+    {
+      "parent": "method",
+      "field": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "singleton_method",
+      "field": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "method_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "destructured_parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "block_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "keyword_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "optional_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "splat_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "assignment",
+      "field": "left",
+      "type": "constant",
+      "scope": "constant"
+    },
+    {
+      "parent": "hash_splat_argument",
+      "type": "constant",
+      "scope": "constant"
+    },
+    {
+      "parent": "bare_symbol",
+      "type": "string_content",
+      "scope": "string.special"
+    },
+    { "parent": "regex", "scope": "regexp" },
+    {
+      "parent": "pair",
+      "type": ":",
+      "scope": "property"
+    },
+    {
+      "parent": "keyword_pattern",
+      "type": ":",
+      "scope": "property"
+    },
+    {
+      "parent": "array_pattern",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "parent": "as_pattern",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    }
+  ]
+}

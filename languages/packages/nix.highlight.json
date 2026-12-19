@@ -1,0 +1,124 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-nix"
+  },
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "keyword",
+    "operator",
+    "function",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation"
+  ],
+  "keyword": [
+    "let",
+    "in",
+    "if",
+    "then",
+    "else",
+    "with",
+    "rec",
+    "inherit",
+    "assert",
+    "or"
+  ],
+  "operator": [
+    "=",
+    "+",
+    "-",
+    "*",
+    "/",
+    "++",
+    "//",
+    "==",
+    "!=",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "&&",
+    "||",
+    "->",
+    "!",
+    "?"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ";",
+    ":",
+    ",",
+    ".",
+    "@"
+  ],
+  "leaf": {
+    "comment": "comment",
+    "identifier": "variable",
+    "integer_expression": "number",
+    "float_expression": "number",
+    "string_fragment": "string",
+    "\"": "string",
+    "''": "string",
+    "escape_sequence": "string.escape",
+    "dollar_escape": "string.escape",
+    "${": "string.escape",
+    "path_fragment": "string",
+    "spath_expression": "string",
+    "uri_expression": "string",
+    "ellipses": "punctuation"
+  },
+  "context": [
+    {
+      "parent": "interpolation",
+      "type": "}",
+      "scope": "string.escape"
+    },
+    {
+      "parent": "formal",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "function_expression",
+      "field": "universal",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "attrpath",
+      "field": "attr",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "inherited_attrs",
+      "field": "attr",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "variable_expression",
+      "parent_field": "function",
+      "type": "identifier",
+      "scope": "function"
+    }
+  ],
+  "notes": [
+    "`true`, `false`, `null` and `builtins` are ordinary identifiers in the grammar, so they paint variable like any other name; no row can match a name's text.",
+    "A function's parameters paint parameter: a formal in `{ a, b ? 2, ... }:` and the single name in `x:`. The name beside `@` in `args@{ a }:` or `{ a }@args:` paints parameter too. A name being applied (`f x`, `map f xs`) paints function; a selected one (`pkgs.mkShell { }`) paints property like every attribute in a path, since the grammar gives the call no other shape.",
+    "Attribute names paint property, in a binding (`a.b.c = 1`), a selection (`merged.a`), `inherit` and `?`. A quoted or interpolated attribute paints as a string or interpolation does.",
+    "Strings, indented strings and paths (`./a/b`, `~/config`, `<nixpkgs>`, `https://…`) paint string. Escapes (`\\n`, `''\\n`, `'''`) paint string.escape, and so do an interpolation's `${` and `}`. In a dollar escape (`\\${x}`, `''${x}`, `''\\$`) only the `\\`, `''` or `''\\` paints string.escape: the grammar ends that token before the `$`, which starts the next string fragment, and a row that matched a fragment starting with `$` would also paint `$$ and` in `\"$$ and $name\"`.",
+    "No Nix formatter is ported: this package highlights only."
+  ]
+}

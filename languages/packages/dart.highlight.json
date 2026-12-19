@@ -1,0 +1,368 @@
+{
+  "format": "et-highlight/1",
+  "grammar": {
+    "name": "tree-sitter-dart"
+  },
+  "notes": [
+    "A call is an identifier followed by a selector holding the arguments, a sibling rather than a parent, so a leaf rule cannot see it: `print(x)` paints print as a variable. Definitions paint function (function_signature, getter_signature, constructor names), and a member after a dot paints property whether or not it is called.",
+    "Several keywords are named leaves with a _builtin suffix (const_builtin, assert_builtin, break_builtin, rethrow_builtin, final_builtin); they are leaf entries rather than keyword strings.",
+    "String bodies are not nodes, so the string literal kinds are backgrounds; `$name` and `${...}` substitutions keep their own paints.",
+    "An import's prefix paints namespace, but a show or hide name can be any exported declaration, so it keeps the identifier's variable paint. Only an annotation's own name paints decorator (its qualifier namespace); its arguments paint as anywhere else."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "namespace",
+    "decorator",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "abstract",
+    "as",
+    "async",
+    "async*",
+    "await",
+    "base",
+    "case",
+    "catch",
+    "class",
+    "covariant",
+    "default",
+    "deferred",
+    "do",
+    "dynamic",
+    "else",
+    "enum",
+    "export",
+    "extends",
+    "extension",
+    "external",
+    "factory",
+    "final",
+    "finally",
+    "for",
+    "get",
+    "hide",
+    "if",
+    "implements",
+    "import",
+    "in",
+    "interface",
+    "is",
+    "late",
+    "library",
+    "mixin",
+    "new",
+    "on",
+    "operator",
+    "part",
+    "required",
+    "return",
+    "sealed",
+    "set",
+    "show",
+    "static",
+    "super",
+    "switch",
+    "sync*",
+    "this",
+    "throw",
+    "try",
+    "type",
+    "typedef",
+    "var",
+    "when",
+    "while",
+    "with",
+    "yield",
+    "Function",
+    "continue"
+  ],
+  "operator": [
+    "!",
+    "%",
+    "&&",
+    "||",
+    "*",
+    "+",
+    "-",
+    "/",
+    "~/",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "=",
+    "==",
+    "!=",
+    "+=",
+    "-=",
+    "*=",
+    "/=",
+    "??",
+    "??=",
+    "=>",
+    "?",
+    "..",
+    "...",
+    "?.",
+    "++",
+    "--",
+    "~",
+    "&",
+    "|",
+    "^",
+    "<<",
+    ">>",
+    ">>>",
+    "is!",
+    "!=",
+    "~/=",
+    "%=",
+    "<<=",
+    ">>=",
+    ">>>=",
+    "&=",
+    "^=",
+    "|="
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    ";",
+    ":",
+    "@",
+    "[]",
+    "[]=",
+    "$"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "type_identifier": "type",
+    "void_type": "type",
+    "comment": "comment",
+    "documentation_comment": "comment",
+    "/": "operator",
+    "///": "comment",
+    "\"": "string",
+    "'": "string",
+    "\"\"\"": "string",
+    "'''": "string",
+    "r'": "string",
+    "r'''": "string",
+    "r\"": "string",
+    "r\"\"\"": "string",
+    "escape_sequence": "string.escape",
+    "decimal_integer_literal": "number",
+    "hex_integer_literal": "number",
+    "decimal_floating_point_literal": "number",
+    "true": "constant",
+    "false": "constant",
+    "null": "constant",
+    "const_builtin": "keyword",
+    "final_builtin": "keyword",
+    "assert_builtin": "keyword",
+    "break_builtin": "keyword",
+    "rethrow_builtin": "keyword",
+    "additive_operator": "operator",
+    "minus_operator": "operator",
+    "equality_operator": "operator",
+    "increment_operator": "operator",
+    "relational_operator": "operator",
+    "multiplicative_operator": "operator",
+    "shift_operator": "operator",
+    "tilde_operator": "operator",
+    "negation_operator": "operator",
+    "is_operator": "operator",
+    "bitwise_operator": "operator",
+    "assignment_operator": "operator",
+    "identifier_dollar_escaped": "variable"
+  },
+  "background": {
+    "string_literal": "string",
+    "documentation_comment": "comment",
+    "comment": "comment"
+  },
+  "context": [
+    {
+      "parent": "annotation",
+      "field": "name",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "ancestor": "annotation",
+      "parent": "scoped_identifier",
+      "parent_field": "name",
+      "field": "name",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "ancestor": "annotation",
+      "parent": "scoped_identifier",
+      "parent_field": "name",
+      "field": "scope",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "label",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "import_specification",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "ancestor": "library_name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "dotted_identifier_list",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "class_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "mixin_declaration",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "extension_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "extension_type_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_constant",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "function_signature",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "getter_signature",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "setter_signature",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "constructor_signature",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "constant_constructor_signature",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "factory_constructor_signature",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "redirecting_factory_constructor_signature",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "formal_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "formal_parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "constructor_param",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "super_formal_parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "catch_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "representation_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "unconditional_assignable_selector",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "conditional_assignable_selector",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "cascade_selector",
+      "type": "identifier",
+      "scope": "property"
+    }
+  ]
+}

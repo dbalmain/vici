@@ -1,0 +1,106 @@
+{
+ "language": "elixir",
+ "source_file": "corpus/src/elixir/strings.exs",
+ "source": "plain = \"tab\\there, newline\\n, quote\\\" and backslash\\\\\"\ninterp = \"answer: #{answeand #{1 + 2}\"\nhash_alone = \"a # in a string\"\ncharlist = 'charlist #{interp}'\nheredoc = \"\"\"\n  first line\n  \"quoted\" and \\\"\"\" escaped\n  #{interp}\n  \"\"\"\nsingle_heredoc = '''\n  single heredoc\n  '''\ncontinued = \"\"\"\nline one \\\nline two\n\"\"\"\nempty = \"\"\n",
+ "base_source": "plain = \"tab\\there, newline\\n, quote\\\" and backslash\\\\\"\ninterp = \"answer: #{answer} and #{1 + 2}\"\nhash_alone = \"a # in a string\"\ncharlist = 'charlist #{interp}'\nheredoc = \"\"\"\n  first line\n  \"quoted\" and \\\"\"\" escaped\n  #{interp}\n  \"\"\"\nsingle_heredoc = '''\n  single heredoc\n  '''\ncontinued = \"\"\"\nline one \\\nline two\n\"\"\"\nempty = \"\"\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 81, "old_end": 84, "new_end": 81, "removed": "r} ", "inserted": ""},
+ "problems": {"error": 6, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-elixir==0.3.5",
+ "seed": 0,
+ "root":
+ {"type": "source", "start": 0, "end": 326, "children": [
+  {"type": "binary_operator", "start": 0, "end": 55, "children": [
+   {"type": "identifier", "start": 0, "end": 5, "field": "left", "text": "plain"},
+   {"type": "=", "start": 6, "end": 7, "field": "operator", "text": "="},
+   {"type": "string", "start": 8, "end": 55, "field": "right", "children": [
+    {"type": "\"", "start": 8, "end": 9, "field": "quoted_start", "text": "\""},
+    {"type": "quoted_content", "start": 9, "end": 12, "text": "tab"},
+    {"type": "escape_sequence", "start": 12, "end": 14, "text": "\\t"},
+    {"type": "quoted_content", "start": 14, "end": 27, "text": "here, newline"},
+    {"type": "escape_sequence", "start": 27, "end": 29, "text": "\\n"},
+    {"type": "quoted_content", "start": 29, "end": 36, "text": ", quote"},
+    {"type": "escape_sequence", "start": 36, "end": 38, "text": "\\\""},
+    {"type": "quoted_content", "start": 38, "end": 52, "text": " and backslash"},
+    {"type": "escape_sequence", "start": 52, "end": 54, "text": "\\\\"},
+    {"type": "\"", "start": 54, "end": 55, "field": "quoted_end", "text": "\""}
+   ]}
+  ]},
+  {"type": "identifier", "start": 56, "end": 62, "text": "interp"},
+  {"type": "ERROR", "start": 63, "end": 325, "children": [
+   {"type": "=", "start": 63, "end": 64, "text": "="},
+   {"type": "\"", "start": 65, "end": 66, "text": "\""},
+   {"type": "quoted_content", "start": 66, "end": 74, "text": "answer: "},
+   {"type": "#{", "start": 74, "end": 76, "text": "#{"},
+   {"type": "identifier", "start": 76, "end": 84, "text": "answeand"},
+   {"type": "comment", "start": 85, "end": 94, "text": "#{1 + 2}\""},
+   {"type": "identifier", "start": 95, "end": 105, "text": "hash_alone"},
+   {"type": "=", "start": 106, "end": 107, "text": "="},
+   {"type": "binary_operator", "start": 108, "end": 230, "children": [
+    {"type": "string", "start": 108, "end": 125, "field": "left", "children": [
+     {"type": "\"", "start": 108, "end": 109, "field": "quoted_start", "text": "\""},
+     {"type": "quoted_content", "start": 109, "end": 124, "text": "a # in a string"},
+     {"type": "\"", "start": 124, "end": 125, "field": "quoted_end", "text": "\""}
+    ]},
+    {"type": "ERROR", "start": 126, "end": 134, "text": "charlist"},
+    {"type": "=", "start": 135, "end": 136, "field": "operator", "text": "="},
+    {"type": "binary_operator", "start": 137, "end": 230, "field": "right", "children": [
+     {"type": "charlist", "start": 137, "end": 157, "field": "left", "children": [
+      {"type": "'", "start": 137, "end": 138, "field": "quoted_start", "text": "'"},
+      {"type": "quoted_content", "start": 138, "end": 147, "text": "charlist "},
+      {"type": "interpolation", "start": 147, "end": 156, "children": [
+       {"type": "#{", "start": 147, "end": 149, "text": "#{"},
+       {"type": "identifier", "start": 149, "end": 155, "text": "interp"},
+       {"type": "}", "start": 155, "end": 156, "text": "}"}
+      ]},
+      {"type": "'", "start": 156, "end": 157, "field": "quoted_end", "text": "'"}
+     ]},
+     {"type": "ERROR", "start": 158, "end": 165, "text": "heredoc"},
+     {"type": "=", "start": 166, "end": 167, "field": "operator", "text": "="},
+     {"type": "string", "start": 168, "end": 230, "field": "right", "children": [
+      {"type": "\"\"\"", "start": 168, "end": 171, "field": "quoted_start", "text": "\"\"\""},
+      {"type": "quoted_content", "start": 171, "end": 200, "text": "\n  first line\n  \"quoted\" and "},
+      {"type": "escape_sequence", "start": 200, "end": 202, "text": "\\\""},
+      {"type": "quoted_content", "start": 202, "end": 215, "text": "\"\" escaped\n  "},
+      {"type": "interpolation", "start": 215, "end": 224, "children": [
+       {"type": "#{", "start": 215, "end": 217, "text": "#{"},
+       {"type": "identifier", "start": 217, "end": 223, "text": "interp"},
+       {"type": "}", "start": 223, "end": 224, "text": "}"}
+      ]},
+      {"type": "quoted_content", "start": 224, "end": 227, "text": "\n  "},
+      {"type": "\"\"\"", "start": 227, "end": 230, "field": "quoted_end", "text": "\"\"\""}
+     ]}
+    ]}
+   ]},
+   {"type": "ERROR", "start": 231, "end": 245, "text": "single_heredoc"},
+   {"type": "=", "start": 246, "end": 247, "text": "="},
+   {"type": "ERROR", "start": 248, "end": 274, "children": [
+    {"type": "charlist", "start": 248, "end": 274, "children": [
+     {"type": "'''", "start": 248, "end": 251, "field": "quoted_start", "text": "'''"},
+     {"type": "quoted_content", "start": 251, "end": 271, "text": "\n  single heredoc\n  "},
+     {"type": "'''", "start": 271, "end": 274, "field": "quoted_end", "text": "'''"}
+    ]}
+   ]},
+   {"type": "binary_operator", "start": 275, "end": 325, "children": [
+    {"type": "identifier", "start": 275, "end": 284, "field": "left", "text": "continued"},
+    {"type": "=", "start": 285, "end": 286, "field": "operator", "text": "="},
+    {"type": "ERROR", "start": 287, "end": 314, "children": [
+     {"type": "string", "start": 287, "end": 314, "children": [
+      {"type": "\"\"\"", "start": 287, "end": 290, "field": "quoted_start", "text": "\"\"\""},
+      {"type": "quoted_content", "start": 290, "end": 311, "text": "\nline one \\\nline two\n"},
+      {"type": "\"\"\"", "start": 311, "end": 314, "field": "quoted_end", "text": "\"\"\""}
+     ]}
+    ]},
+    {"type": "binary_operator", "start": 315, "end": 325, "field": "right", "children": [
+     {"type": "identifier", "start": 315, "end": 320, "field": "left", "text": "empty"},
+     {"type": "=", "start": 321, "end": 322, "field": "operator", "text": "="},
+     {"type": "string", "start": 323, "end": 325, "field": "right", "children": [
+      {"type": "\"", "start": 323, "end": 324, "field": "quoted_start", "text": "\""},
+      {"type": "\"", "start": 324, "end": 325, "field": "quoted_end", "text": "\""}
+     ]}
+    ]}
+   ]}
+  ]}
+ ]}
+}

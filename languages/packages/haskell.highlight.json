@@ -1,0 +1,288 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-haskell" },
+  "notes": [
+    "A variable under patterns is a binding, except where the parent carries field expression: that is the view-pattern expression (lookup key -> Just x), and a tuple, list, or parenthesized apply nested there keeps that field. The pattern side carries field pattern, so Just x stays parameter. lookup key table is left-nested, so key's parent apply has field function, not expression. That is the same parent_field as the first binder of Foo x y, including on the pattern side of a view pattern (lookup key table -> Foo x y). A row for parent_field function would paint that binder variable, so key stays parameter. table stays variable. A record-update value whose own field is expression (r {name = key}) is the same kind of use. The field label has no field of its own and still follows the patterns row. A lambda parameter inside the view expression has parent_field patterns and stays parameter."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "namespace",
+    "error"
+  ],
+  "keyword": [
+    "anyclass",
+    "as",
+    "by",
+    "case",
+    "cases",
+    "class",
+    "data",
+    "default",
+    "deriving",
+    "do",
+    "else",
+    "export",
+    "family",
+    "forall",
+    "foreign",
+    "group",
+    "hiding",
+    "if",
+    "import",
+    "in",
+    "infix",
+    "infixl",
+    "infixr",
+    "instance",
+    "let",
+    "mdo",
+    "module",
+    "newtype",
+    "nominal",
+    "of",
+    "pattern",
+    "phantom",
+    "qualified",
+    "rec",
+    "representational",
+    "role",
+    "stock",
+    "then",
+    "type",
+    "using",
+    "via",
+    "where",
+    "∀"
+  ],
+  "operator": [
+    "!",
+    "#",
+    "$",
+    "$$",
+    "%",
+    "'",
+    "''",
+    "*",
+    "-",
+    "->",
+    "->.",
+    "..",
+    "::",
+    "<-",
+    "=",
+    "=>",
+    "@",
+    "\\",
+    "|",
+    "||",
+    "~",
+    "←",
+    "→",
+    "⇒",
+    "∷",
+    "⊸",
+    "★"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ";",
+    ".",
+    "`",
+    "|]",
+    "||]",
+    "#)",
+    "⟦",
+    "⟧"
+  ],
+  "leaf": {
+    "variable": "variable",
+    "implicit_variable": "variable",
+    "_": "variable",
+    "constructor": "constant",
+    "name": "type",
+    "module_id": "namespace",
+    "operator": "operator",
+    "constructor_operator": "operator",
+    "comment": "comment",
+    "haddock": "comment",
+    "cpp": "comment",
+    "pragma": "keyword",
+    "string": "string",
+    "char": "string",
+    "integer": "number",
+    "float": "number"
+  },
+  "context": [
+    {
+      "parent": "infix_id",
+      "type": "variable",
+      "scope": "operator"
+    },
+    {
+      "parent": "field_name",
+      "type": "variable",
+      "scope": "property"
+    },
+    {
+      "parent": "qualified",
+      "parent_field": "function",
+      "type": "variable",
+      "scope": "function"
+    },
+    {
+      "parent": "apply",
+      "field": "function",
+      "type": "variable",
+      "scope": "function"
+    },
+    {
+      "parent": "function",
+      "field": "name",
+      "type": "variable",
+      "scope": "function"
+    },
+    {
+      "parent": "signature",
+      "field": "name",
+      "type": "variable",
+      "scope": "function"
+    },
+    {
+      "parent": "bind",
+      "field": "name",
+      "parent_field": "declaration",
+      "type": "variable",
+      "scope": "function"
+    },
+    {
+      "parent": "type_params",
+      "field": "bind",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "function",
+      "field": "parameter",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "function",
+      "field": "result",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "field",
+      "field": "type",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "apply",
+      "field": "argument",
+      "parent_field": "type",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "apply",
+      "field": "argument",
+      "parent_field": "parameter",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "apply",
+      "field": "argument",
+      "parent_field": "context",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "apply",
+      "field": "argument",
+      "parent_field": "constructor",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "apply",
+      "ancestor": "signature",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "prefix",
+      "field": "field",
+      "parent_field": "constructor",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "list",
+      "field": "element",
+      "parent_field": "type",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "tuple",
+      "parent_field": "context",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "tuple",
+      "parent_field": "classes",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "tuple",
+      "parent_field": "type",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
+      "parent": "tuple",
+      "parent_field": "parameter",
+      "type": "variable",
+      "scope": "type"
+    },
+    { "ancestor": "context", "type": "variable", "scope": "type" },
+    { "ancestor": "type_patterns", "type": "variable", "scope": "type" },
+    { "ancestor": "type_params", "type": "variable", "scope": "type" },
+    {
+      "ancestor": "patterns",
+      "parent_field": "expression",
+      "type": "variable",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "patterns",
+      "parent_field": "field",
+      "field": "expression",
+      "type": "variable",
+      "scope": "variable"
+    },
+    { "ancestor": "patterns", "type": "variable", "scope": "parameter" }
+  ]
+}

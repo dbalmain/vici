@@ -1,0 +1,351 @@
+{
+ "language": "swift",
+ "source_file": "corpus/src/swift/directives.swift",
+ "source": "/* A block comment /* with nesting */ inside. */\n#if os(macOS)\nimport AppKit\ntypealias PlatformColor = NSColor\n#elseif canImport(UIKit)\nimpo]rt UIKit\ntypealias PlatformColor = UIColor\n#else\nstruct PlatformColor {}\n#endif\n\n@available(iOS 17, macOS 14, *)\nstruct Theme {\n    static let accent = \"blue\"\n}\n\nfunc log(_ message: String, file: String = #file, line: Int = #line) {\n    #if DEBUG\n    print(\"[\\(file):\\(line)] \\(message)\")\n    #endif\n}\n\n@discardableResult\nfunc compute() -> Int { 42 }\n\nextension Int {\n    var isPrime: Bool {\n        guard self > 1 else { return false }\n        return !(2..<self).contains { self % $0 == 0 }\n    }\n}\nlog(\"\\(7.isPrime)\")\n",
+ "base_source": "/* A block comment /* with nesting */ inside. */\n#if os(macOS)\nimport AppKit\ntypealias PlatformColor = NSColor\n#elseif canImport(UIKit)\nimport UIKit\ntypealias PlatformColor = UIColor\n#else\nstruct PlatformColor {}\n#endif\n\n@available(iOS 17, macOS 14, *)\nstruct Theme {\n    static let accent = \"blue\"\n}\n\nfunc log(_ message: String, file: String = #file, line: Int = #line) {\n    #if DEBUG\n    print(\"[\\(file):\\(line)] \\(message)\")\n    #endif\n}\n\n@discardableResult\nfunc compute() -> Int { 42 }\n\nextension Int {\n    var isPrime: Bool {\n        guard self > 1 else { return false }\n        return !(2..<self).contains { self % $0 == 0 }\n    }\n}\nlog(\"\\(7.isPrime)\")\n",
+ "edit": {"kind": "insert", "label": "insert ']'", "start": 140, "old_end": 140, "new_end": 141, "removed": "", "inserted": "]"},
+ "problems": {"error": 2, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-swift==0.7.4",
+ "seed": 0,
+ "root":
+ {"type": "source_file", "start": 0, "end": 661, "children": [
+  {"type": "multiline_comment", "start": 0, "end": 48, "text": "/* A block comment /* with nesting */ inside. */"},
+  {"type": "directive", "start": 49, "end": 62, "children": [
+   {"type": "#if", "start": 49, "end": 52, "text": "#if"},
+   {"type": "os", "start": 53, "end": 55, "text": "os"},
+   {"type": "(", "start": 55, "end": 56, "text": "("},
+   {"type": "simple_identifier", "start": 56, "end": 61, "text": "macOS"},
+   {"type": ")", "start": 61, "end": 62, "text": ")"}
+  ]},
+  {"type": "import_declaration", "start": 63, "end": 76, "children": [
+   {"type": "import", "start": 63, "end": 69, "text": "import"},
+   {"type": "identifier", "start": 70, "end": 76, "children": [
+    {"type": "simple_identifier", "start": 70, "end": 76, "text": "AppKit"}
+   ]}
+  ]},
+  {"type": "typealias_declaration", "start": 77, "end": 110, "children": [
+   {"type": "typealias", "start": 77, "end": 86, "text": "typealias"},
+   {"type": "type_identifier", "start": 87, "end": 100, "field": "name", "text": "PlatformColor"},
+   {"type": "=", "start": 101, "end": 102, "text": "="},
+   {"type": "user_type", "start": 103, "end": 110, "field": "name", "children": [
+    {"type": "type_identifier", "start": 103, "end": 110, "text": "NSColor"}
+   ]}
+  ]},
+  {"type": "directive", "start": 111, "end": 135, "children": [
+   {"type": "#elseif", "start": 111, "end": 118, "text": "#elseif"},
+   {"type": "canImport", "start": 119, "end": 128, "text": "canImport"},
+   {"type": "(", "start": 128, "end": 129, "text": "("},
+   {"type": "simple_identifier", "start": 129, "end": 134, "text": "UIKit"},
+   {"type": ")", "start": 134, "end": 135, "text": ")"}
+  ]},
+  {"type": "simple_identifier", "start": 136, "end": 140, "text": "impo"},
+  {"type": "ERROR", "start": 140, "end": 149, "children": [
+   {"type": "]", "start": 140, "end": 141, "text": "]"},
+   {"type": "ERROR", "start": 141, "end": 149, "text": "rt UIKit"}
+  ]},
+  {"type": "typealias_declaration", "start": 150, "end": 183, "children": [
+   {"type": "typealias", "start": 150, "end": 159, "text": "typealias"},
+   {"type": "type_identifier", "start": 160, "end": 173, "field": "name", "text": "PlatformColor"},
+   {"type": "=", "start": 174, "end": 175, "text": "="},
+   {"type": "user_type", "start": 176, "end": 183, "field": "name", "children": [
+    {"type": "type_identifier", "start": 176, "end": 183, "text": "UIColor"}
+   ]}
+  ]},
+  {"type": "directive", "start": 184, "end": 189, "children": [
+   {"type": "#else", "start": 184, "end": 189, "text": "#else"}
+  ]},
+  {"type": "class_declaration", "start": 190, "end": 213, "children": [
+   {"type": "struct", "start": 190, "end": 196, "field": "declaration_kind", "text": "struct"},
+   {"type": "type_identifier", "start": 197, "end": 210, "field": "name", "text": "PlatformColor"},
+   {"type": "class_body", "start": 211, "end": 213, "field": "body", "children": [
+    {"type": "{", "start": 211, "end": 212, "text": "{"},
+    {"type": "}", "start": 212, "end": 213, "text": "}"}
+   ]}
+  ]},
+  {"type": "directive", "start": 214, "end": 220, "children": [
+   {"type": "#endif", "start": 214, "end": 220, "text": "#endif"}
+  ]},
+  {"type": "class_declaration", "start": 222, "end": 301, "children": [
+   {"type": "modifiers", "start": 222, "end": 253, "children": [
+    {"type": "attribute", "start": 222, "end": 253, "children": [
+     {"type": "@", "start": 222, "end": 223, "text": "@"},
+     {"type": "user_type", "start": 223, "end": 232, "children": [
+      {"type": "type_identifier", "start": 223, "end": 232, "text": "available"}
+     ]},
+     {"type": "(", "start": 232, "end": 233, "text": "("},
+     {"type": "simple_identifier", "start": 233, "end": 236, "text": "iOS"},
+     {"type": "integer_literal", "start": 237, "end": 239, "text": "17"},
+     {"type": ",", "start": 239, "end": 240, "text": ","},
+     {"type": "simple_identifier", "start": 241, "end": 246, "text": "macOS"},
+     {"type": "integer_literal", "start": 247, "end": 249, "text": "14"},
+     {"type": ",", "start": 249, "end": 250, "text": ","},
+     {"type": "*", "start": 251, "end": 252, "text": "*"},
+     {"type": ")", "start": 252, "end": 253, "text": ")"}
+    ]}
+   ]},
+   {"type": "struct", "start": 254, "end": 260, "field": "declaration_kind", "text": "struct"},
+   {"type": "type_identifier", "start": 261, "end": 266, "field": "name", "text": "Theme"},
+   {"type": "class_body", "start": 267, "end": 301, "field": "body", "children": [
+    {"type": "{", "start": 267, "end": 268, "text": "{"},
+    {"type": "property_declaration", "start": 273, "end": 299, "children": [
+     {"type": "modifiers", "start": 273, "end": 279, "children": [
+      {"type": "property_modifier", "start": 273, "end": 279, "children": [
+       {"type": "static", "start": 273, "end": 279, "text": "static"}
+      ]}
+     ]},
+     {"type": "value_binding_pattern", "start": 280, "end": 283, "children": [
+      {"type": "let", "start": 280, "end": 283, "field": "mutability", "text": "let"}
+     ]},
+     {"type": "pattern", "start": 284, "end": 290, "field": "name", "children": [
+      {"type": "simple_identifier", "start": 284, "end": 290, "field": "bound_identifier", "text": "accent"}
+     ]},
+     {"type": "=", "start": 291, "end": 292, "text": "="},
+     {"type": "line_string_literal", "start": 293, "end": 299, "field": "value", "children": [
+      {"type": "\"", "start": 293, "end": 294, "text": "\""},
+      {"type": "line_str_text", "start": 294, "end": 298, "field": "text", "text": "blue"},
+      {"type": "\"", "start": 298, "end": 299, "text": "\""}
+     ]}
+    ]},
+    {"type": "}", "start": 300, "end": 301, "text": "}"}
+   ]}
+  ]},
+  {"type": "function_declaration", "start": 303, "end": 442, "children": [
+   {"type": "func", "start": 303, "end": 307, "text": "func"},
+   {"type": "simple_identifier", "start": 308, "end": 311, "field": "name", "text": "log"},
+   {"type": "(", "start": 311, "end": 312, "text": "("},
+   {"type": "parameter", "start": 312, "end": 329, "children": [
+    {"type": "simple_identifier", "start": 312, "end": 313, "field": "external_name", "text": "_"},
+    {"type": "simple_identifier", "start": 314, "end": 321, "field": "name", "text": "message"},
+    {"type": ":", "start": 321, "end": 322, "text": ":"},
+    {"type": "user_type", "start": 323, "end": 329, "field": "name", "children": [
+     {"type": "type_identifier", "start": 323, "end": 329, "text": "String"}
+    ]}
+   ]},
+   {"type": ",", "start": 329, "end": 330, "text": ","},
+   {"type": "parameter", "start": 331, "end": 343, "children": [
+    {"type": "simple_identifier", "start": 331, "end": 335, "field": "name", "text": "file"},
+    {"type": ":", "start": 335, "end": 336, "text": ":"},
+    {"type": "user_type", "start": 337, "end": 343, "field": "name", "children": [
+     {"type": "type_identifier", "start": 337, "end": 343, "text": "String"}
+    ]}
+   ]},
+   {"type": "=", "start": 344, "end": 345, "text": "="},
+   {"type": "special_literal", "start": 346, "end": 351, "field": "default_value", "children": [
+    {"type": "#", "start": 346, "end": 347, "text": "#"},
+    {"type": "file", "start": 347, "end": 351, "text": "file"}
+   ]},
+   {"type": ",", "start": 351, "end": 352, "text": ","},
+   {"type": "parameter", "start": 353, "end": 362, "children": [
+    {"type": "simple_identifier", "start": 353, "end": 357, "field": "name", "text": "line"},
+    {"type": ":", "start": 357, "end": 358, "text": ":"},
+    {"type": "user_type", "start": 359, "end": 362, "field": "name", "children": [
+     {"type": "type_identifier", "start": 359, "end": 362, "text": "Int"}
+    ]}
+   ]},
+   {"type": "=", "start": 363, "end": 364, "text": "="},
+   {"type": "special_literal", "start": 365, "end": 370, "field": "default_value", "children": [
+    {"type": "#", "start": 365, "end": 366, "text": "#"},
+    {"type": "line", "start": 366, "end": 370, "text": "line"}
+   ]},
+   {"type": ")", "start": 370, "end": 371, "text": ")"},
+   {"type": "function_body", "start": 372, "end": 442, "field": "body", "children": [
+    {"type": "{", "start": 372, "end": 373, "text": "{"},
+    {"type": "statements", "start": 378, "end": 441, "children": [
+     {"type": "directive", "start": 378, "end": 387, "children": [
+      {"type": "#if", "start": 378, "end": 381, "text": "#if"},
+      {"type": "simple_identifier", "start": 382, "end": 387, "text": "DEBUG"}
+     ]},
+     {"type": "call_expression", "start": 392, "end": 429, "children": [
+      {"type": "simple_identifier", "start": 392, "end": 397, "text": "print"},
+      {"type": "call_suffix", "start": 397, "end": 429, "children": [
+       {"type": "value_arguments", "start": 397, "end": 429, "children": [
+        {"type": "(", "start": 397, "end": 398, "text": "("},
+        {"type": "value_argument", "start": 398, "end": 428, "children": [
+         {"type": "line_string_literal", "start": 398, "end": 428, "field": "value", "children": [
+          {"type": "\"", "start": 398, "end": 399, "text": "\""},
+          {"type": "line_str_text", "start": 399, "end": 400, "field": "text", "text": "["},
+          {"type": "\\(", "start": 400, "end": 402, "text": "\\("},
+          {"type": "interpolated_expression", "start": 402, "end": 406, "field": "interpolation", "children": [
+           {"type": "simple_identifier", "start": 402, "end": 406, "field": "value", "text": "file"}
+          ]},
+          {"type": ")", "start": 406, "end": 407, "text": ")"},
+          {"type": "line_str_text", "start": 407, "end": 408, "field": "text", "text": ":"},
+          {"type": "\\(", "start": 408, "end": 410, "text": "\\("},
+          {"type": "interpolated_expression", "start": 410, "end": 414, "field": "interpolation", "children": [
+           {"type": "simple_identifier", "start": 410, "end": 414, "field": "value", "text": "line"}
+          ]},
+          {"type": ")", "start": 414, "end": 415, "text": ")"},
+          {"type": "line_str_text", "start": 415, "end": 417, "field": "text", "text": "] "},
+          {"type": "\\(", "start": 417, "end": 419, "text": "\\("},
+          {"type": "interpolated_expression", "start": 419, "end": 426, "field": "interpolation", "children": [
+           {"type": "simple_identifier", "start": 419, "end": 426, "field": "value", "text": "message"}
+          ]},
+          {"type": ")", "start": 426, "end": 427, "text": ")"},
+          {"type": "\"", "start": 427, "end": 428, "text": "\""}
+         ]}
+        ]},
+        {"type": ")", "start": 428, "end": 429, "text": ")"}
+       ]}
+      ]}
+     ]},
+     {"type": "directive", "start": 434, "end": 440, "children": [
+      {"type": "#endif", "start": 434, "end": 440, "text": "#endif"}
+     ]}
+    ]},
+    {"type": "}", "start": 441, "end": 442, "text": "}"}
+   ]}
+  ]},
+  {"type": "function_declaration", "start": 444, "end": 491, "children": [
+   {"type": "modifiers", "start": 444, "end": 462, "children": [
+    {"type": "attribute", "start": 444, "end": 462, "children": [
+     {"type": "@", "start": 444, "end": 445, "text": "@"},
+     {"type": "user_type", "start": 445, "end": 462, "children": [
+      {"type": "type_identifier", "start": 445, "end": 462, "text": "discardableResult"}
+     ]}
+    ]}
+   ]},
+   {"type": "func", "start": 463, "end": 467, "text": "func"},
+   {"type": "simple_identifier", "start": 468, "end": 475, "field": "name", "text": "compute"},
+   {"type": "(", "start": 475, "end": 476, "text": "("},
+   {"type": ")", "start": 476, "end": 477, "text": ")"},
+   {"type": "->", "start": 478, "end": 480, "text": "->"},
+   {"type": "user_type", "start": 481, "end": 484, "field": "name", "children": [
+    {"type": "type_identifier", "start": 481, "end": 484, "text": "Int"}
+   ]},
+   {"type": "function_body", "start": 485, "end": 491, "field": "body", "children": [
+    {"type": "{", "start": 485, "end": 486, "text": "{"},
+    {"type": "statements", "start": 487, "end": 489, "children": [
+     {"type": "integer_literal", "start": 487, "end": 489, "text": "42"}
+    ]},
+    {"type": "}", "start": 490, "end": 491, "text": "}"}
+   ]}
+  ]},
+  {"type": "class_declaration", "start": 493, "end": 640, "children": [
+   {"type": "extension", "start": 493, "end": 502, "field": "declaration_kind", "text": "extension"},
+   {"type": "user_type", "start": 503, "end": 506, "field": "name", "children": [
+    {"type": "type_identifier", "start": 503, "end": 506, "text": "Int"}
+   ]},
+   {"type": "class_body", "start": 507, "end": 640, "field": "body", "children": [
+    {"type": "{", "start": 507, "end": 508, "text": "{"},
+    {"type": "property_declaration", "start": 513, "end": 638, "children": [
+     {"type": "value_binding_pattern", "start": 513, "end": 516, "children": [
+      {"type": "var", "start": 513, "end": 516, "field": "mutability", "text": "var"}
+     ]},
+     {"type": "pattern", "start": 517, "end": 524, "field": "name", "children": [
+      {"type": "simple_identifier", "start": 517, "end": 524, "field": "bound_identifier", "text": "isPrime"}
+     ]},
+     {"type": "type_annotation", "start": 524, "end": 530, "children": [
+      {"type": ":", "start": 524, "end": 525, "text": ":"},
+      {"type": "user_type", "start": 526, "end": 530, "field": "name", "children": [
+       {"type": "type_identifier", "start": 526, "end": 530, "text": "Bool"}
+      ]}
+     ]},
+     {"type": "computed_property", "start": 531, "end": 638, "field": "computed_value", "children": [
+      {"type": "{", "start": 531, "end": 532, "text": "{"},
+      {"type": "statements", "start": 541, "end": 637, "children": [
+       {"type": "guard_statement", "start": 541, "end": 577, "children": [
+        {"type": "guard", "start": 541, "end": 546, "text": "guard"},
+        {"type": "comparison_expression", "start": 547, "end": 555, "field": "condition", "children": [
+         {"type": "self_expression", "start": 547, "end": 551, "field": "lhs", "children": [
+          {"type": "self", "start": 547, "end": 551, "text": "self"}
+         ]},
+         {"type": ">", "start": 552, "end": 553, "field": "op", "text": ">"},
+         {"type": "integer_literal", "start": 554, "end": 555, "field": "rhs", "text": "1"}
+        ]},
+        {"type": "else", "start": 556, "end": 560, "text": "else"},
+        {"type": "{", "start": 561, "end": 562, "text": "{"},
+        {"type": "statements", "start": 563, "end": 575, "children": [
+         {"type": "control_transfer_statement", "start": 563, "end": 575, "children": [
+          {"type": "return", "start": 563, "end": 569, "text": "return"},
+          {"type": "boolean_literal", "start": 570, "end": 575, "field": "result", "children": [
+           {"type": "false", "start": 570, "end": 575, "text": "false"}
+          ]}
+         ]}
+        ]},
+        {"type": "}", "start": 576, "end": 577, "text": "}"}
+       ]},
+       {"type": "control_transfer_statement", "start": 586, "end": 632, "children": [
+        {"type": "return", "start": 586, "end": 592, "text": "return"},
+        {"type": "call_expression", "start": 593, "end": 632, "field": "result", "children": [
+         {"type": "navigation_expression", "start": 593, "end": 613, "children": [
+          {"type": "call_expression", "start": 593, "end": 604, "field": "target", "children": [
+           {"type": "bang", "start": 593, "end": 594, "text": "!"},
+           {"type": "call_suffix", "start": 594, "end": 604, "children": [
+            {"type": "value_arguments", "start": 594, "end": 604, "children": [
+             {"type": "(", "start": 594, "end": 595, "text": "("},
+             {"type": "value_argument", "start": 595, "end": 603, "children": [
+              {"type": "range_expression", "start": 595, "end": 603, "field": "value", "children": [
+               {"type": "integer_literal", "start": 595, "end": 596, "field": "start", "text": "2"},
+               {"type": "..<", "start": 596, "end": 599, "field": "op", "text": "..<"},
+               {"type": "self_expression", "start": 599, "end": 603, "field": "end", "children": [
+                {"type": "self", "start": 599, "end": 603, "text": "self"}
+               ]}
+              ]}
+             ]},
+             {"type": ")", "start": 603, "end": 604, "text": ")"}
+            ]}
+           ]}
+          ]},
+          {"type": "navigation_suffix", "start": 604, "end": 613, "field": "suffix", "children": [
+           {"type": ".", "start": 604, "end": 605, "text": "."},
+           {"type": "simple_identifier", "start": 605, "end": 613, "field": "suffix", "text": "contains"}
+          ]}
+         ]},
+         {"type": "call_suffix", "start": 614, "end": 632, "children": [
+          {"type": "lambda_literal", "start": 614, "end": 632, "children": [
+           {"type": "{", "start": 614, "end": 615, "text": "{"},
+           {"type": "statements", "start": 616, "end": 630, "children": [
+            {"type": "equality_expression", "start": 616, "end": 630, "children": [
+             {"type": "multiplicative_expression", "start": 616, "end": 625, "field": "lhs", "children": [
+              {"type": "self_expression", "start": 616, "end": 620, "field": "lhs", "children": [
+               {"type": "self", "start": 616, "end": 620, "text": "self"}
+              ]},
+              {"type": "%", "start": 621, "end": 622, "field": "op", "text": "%"},
+              {"type": "simple_identifier", "start": 623, "end": 625, "field": "rhs", "text": "$0"}
+             ]},
+             {"type": "==", "start": 626, "end": 628, "field": "op", "text": "=="},
+             {"type": "integer_literal", "start": 629, "end": 630, "field": "rhs", "text": "0"}
+            ]}
+           ]},
+           {"type": "}", "start": 631, "end": 632, "text": "}"}
+          ]}
+         ]}
+        ]}
+       ]}
+      ]},
+      {"type": "}", "start": 637, "end": 638, "text": "}"}
+     ]}
+    ]},
+    {"type": "}", "start": 639, "end": 640, "text": "}"}
+   ]}
+  ]},
+  {"type": "call_expression", "start": 641, "end": 660, "children": [
+   {"type": "simple_identifier", "start": 641, "end": 644, "text": "log"},
+   {"type": "call_suffix", "start": 644, "end": 660, "children": [
+    {"type": "value_arguments", "start": 644, "end": 660, "children": [
+     {"type": "(", "start": 644, "end": 645, "text": "("},
+     {"type": "value_argument", "start": 645, "end": 659, "children": [
+      {"type": "line_string_literal", "start": 645, "end": 659, "field": "value", "children": [
+       {"type": "\"", "start": 645, "end": 646, "text": "\""},
+       {"type": "\\(", "start": 646, "end": 648, "text": "\\("},
+       {"type": "interpolated_expression", "start": 648, "end": 657, "field": "interpolation", "children": [
+        {"type": "navigation_expression", "start": 648, "end": 657, "field": "value", "children": [
+         {"type": "integer_literal", "start": 648, "end": 649, "field": "target", "text": "7"},
+         {"type": "navigation_suffix", "start": 649, "end": 657, "field": "suffix", "children": [
+          {"type": ".", "start": 649, "end": 650, "text": "."},
+          {"type": "simple_identifier", "start": 650, "end": 657, "field": "suffix", "text": "isPrime"}
+         ]}
+        ]}
+       ]},
+       {"type": ")", "start": 657, "end": 658, "text": ")"},
+       {"type": "\"", "start": 658, "end": 659, "text": "\""}
+      ]}
+     ]},
+     {"type": ")", "start": 659, "end": 660, "text": ")"}
+    ]}
+   ]}
+  ]}
+ ]}
+}

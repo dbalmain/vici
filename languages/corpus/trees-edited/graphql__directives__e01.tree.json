@@ -1,0 +1,543 @@
+{
+ "language": "graphql",
+ "source_file": "corpus/src/graphql/directives.graphql",
+ "source": "\"Marks an operation or selection for tracing.\"\ndirective @trace(\n  # Sampling rate between 0 and 1.\n  rate: Float = 1.0\n  label: String\n) repeatable on QUERY | MUTATION | SUBSCRIPTION | FIELD | FRAGMENT_DEFINITION | FRAGMENT_SPREAD | INLINE_FRAGMENT | VARIABLE_DEFINITION\n\ninput Filter {\n  # Matched against the title.\n  text: String\n  range: Range = {from: 0, to: 10}\n}\n\ninput Range {\n  from: Int!\n  to: Int!\n}\n\ntype Query {\n  # Paged search.\n  search(filter: Filter, first: Int = 20): [Node!]!\n}\n\ninterface Node {\n   \"search\") {\n    id\n    ... on Node @trace {\n      # Inside an ID!\n}\n\nquery Search($filter: Filter = {text: \"x\"}, $verbose: Boolean = false) @trace(rate: 0.5) {\n  # Top-level selection comment.\n  search(filter: $filter) @trace(label: \"search\") {\n    id\n    ... on Node @trace {\n      # Inside an inline fragment.\n      id\n    }\n    ...NodeFields @include(if: $verbose)\n  }\n}\n\nfragment NodeFields on Node @trace {\n  id # trailing comment on a field\n}\n",
+ "base_source": "\"Marks an operation or selection for tracing.\"\ndirective @trace(\n  # Sampling rate between 0 and 1.\n  rate: Float = 1.0\n  label: String\n) repeatable on QUERY | MUTATION | SUBSCRIPTION | FIELD | FRAGMENT_DEFINITION | FRAGMENT_SPREAD | INLINE_FRAGMENT | VARIABLE_DEFINITION\n\ninput Filter {\n  # Matched against the title.\n  text: String\n  range: Range = {from: 0, to: 10}\n}\n\ninput Range {\n  from: Int!\n  to: Int!\n}\n\ntype Query {\n  # Paged search.\n  search(filter: Filter, first: Int = 20): [Node!]!\n}\n\ninterface Node {\n  id: ID!\n}\n\nquery Search($filter: Filter = {text: \"x\"}, $verbose: Boolean = false) @trace(rate: 0.5) {\n  # Top-level selection comment.\n  search(filter: $filter) @trace(label: \"search\") {\n    id\n    ... on Node @trace {\n      # Inside an inline fragment.\n      id\n    }\n    ...NodeFields @include(if: $verbose)\n  }\n}\n\nfragment NodeFields on Node @trace {\n  id # trailing comment on a field\n}\n",
+ "edit": {"kind": "replace", "label": "splice 692..754", "start": 518, "old_end": 521, "new_end": 580, "removed": "id:", "inserted": " \"search\") {\n    id\n    ... on Node @trace {\n      # Inside an"},
+ "problems": {"error": 3, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-graphql==0.1.0",
+ "seed": 0,
+ "root":
+ {"type": "source_file", "start": 0, "end": 968, "children": [
+  {"type": "document", "start": 0, "end": 967, "children": [
+   {"type": "definition", "start": 0, "end": 271, "children": [
+    {"type": "type_system_definition", "start": 0, "end": 271, "children": [
+     {"type": "directive_definition", "start": 0, "end": 271, "children": [
+      {"type": "description", "start": 0, "end": 46, "children": [
+       {"type": "string_value", "start": 0, "end": 46, "children": [
+        {"type": "\"", "start": 0, "end": 1, "text": "\""},
+        {"type": "\"", "start": 45, "end": 46, "text": "\""}
+       ]}
+      ]},
+      {"type": "directive", "start": 47, "end": 56, "text": "directive"},
+      {"type": "@", "start": 57, "end": 58, "text": "@"},
+      {"type": "name", "start": 58, "end": 63, "text": "trace"},
+      {"type": "arguments_definition", "start": 63, "end": 137, "children": [
+       {"type": "(", "start": 63, "end": 64, "text": "("},
+       {"type": "comment", "start": 67, "end": 99, "text": "# Sampling rate between 0 and 1."},
+       {"type": "input_value_definition", "start": 102, "end": 119, "children": [
+        {"type": "name", "start": 102, "end": 106, "text": "rate"},
+        {"type": ":", "start": 106, "end": 107, "text": ":"},
+        {"type": "type", "start": 108, "end": 113, "children": [
+         {"type": "named_type", "start": 108, "end": 113, "children": [
+          {"type": "name", "start": 108, "end": 113, "text": "Float"}
+         ]}
+        ]},
+        {"type": "default_value", "start": 114, "end": 119, "children": [
+         {"type": "=", "start": 114, "end": 115, "text": "="},
+         {"type": "value", "start": 116, "end": 119, "children": [
+          {"type": "float_value", "start": 116, "end": 119, "text": "1.0"}
+         ]}
+        ]}
+       ]},
+       {"type": "input_value_definition", "start": 122, "end": 135, "children": [
+        {"type": "name", "start": 122, "end": 127, "text": "label"},
+        {"type": ":", "start": 127, "end": 128, "text": ":"},
+        {"type": "type", "start": 129, "end": 135, "children": [
+         {"type": "named_type", "start": 129, "end": 135, "children": [
+          {"type": "name", "start": 129, "end": 135, "text": "String"}
+         ]}
+        ]}
+       ]},
+       {"type": ")", "start": 136, "end": 137, "text": ")"}
+      ]},
+      {"type": "repeatable", "start": 138, "end": 148, "text": "repeatable"},
+      {"type": "on", "start": 149, "end": 151, "text": "on"},
+      {"type": "directive_locations", "start": 152, "end": 271, "children": [
+       {"type": "directive_locations", "start": 152, "end": 249, "children": [
+        {"type": "directive_locations", "start": 152, "end": 231, "children": [
+         {"type": "directive_locations", "start": 152, "end": 213, "children": [
+          {"type": "directive_locations", "start": 152, "end": 191, "children": [
+           {"type": "directive_locations", "start": 152, "end": 183, "children": [
+            {"type": "directive_locations", "start": 152, "end": 168, "children": [
+             {"type": "directive_locations", "start": 152, "end": 157, "children": [
+              {"type": "directive_location", "start": 152, "end": 157, "children": [
+               {"type": "executable_directive_location", "start": 152, "end": 157, "children": [
+                {"type": "QUERY", "start": 152, "end": 157, "text": "QUERY"}
+               ]}
+              ]}
+             ]},
+             {"type": "|", "start": 158, "end": 159, "text": "|"},
+             {"type": "directive_location", "start": 160, "end": 168, "children": [
+              {"type": "executable_directive_location", "start": 160, "end": 168, "children": [
+               {"type": "MUTATION", "start": 160, "end": 168, "text": "MUTATION"}
+              ]}
+             ]}
+            ]},
+            {"type": "|", "start": 169, "end": 170, "text": "|"},
+            {"type": "directive_location", "start": 171, "end": 183, "children": [
+             {"type": "executable_directive_location", "start": 171, "end": 183, "children": [
+              {"type": "SUBSCRIPTION", "start": 171, "end": 183, "text": "SUBSCRIPTION"}
+             ]}
+            ]}
+           ]},
+           {"type": "|", "start": 184, "end": 185, "text": "|"},
+           {"type": "directive_location", "start": 186, "end": 191, "children": [
+            {"type": "executable_directive_location", "start": 186, "end": 191, "children": [
+             {"type": "FIELD", "start": 186, "end": 191, "text": "FIELD"}
+            ]}
+           ]}
+          ]},
+          {"type": "|", "start": 192, "end": 193, "text": "|"},
+          {"type": "directive_location", "start": 194, "end": 213, "children": [
+           {"type": "executable_directive_location", "start": 194, "end": 213, "children": [
+            {"type": "FRAGMENT_DEFINITION", "start": 194, "end": 213, "text": "FRAGMENT_DEFINITION"}
+           ]}
+          ]}
+         ]},
+         {"type": "|", "start": 214, "end": 215, "text": "|"},
+         {"type": "directive_location", "start": 216, "end": 231, "children": [
+          {"type": "executable_directive_location", "start": 216, "end": 231, "children": [
+           {"type": "FRAGMENT_SPREAD", "start": 216, "end": 231, "text": "FRAGMENT_SPREAD"}
+          ]}
+         ]}
+        ]},
+        {"type": "|", "start": 232, "end": 233, "text": "|"},
+        {"type": "directive_location", "start": 234, "end": 249, "children": [
+         {"type": "executable_directive_location", "start": 234, "end": 249, "children": [
+          {"type": "INLINE_FRAGMENT", "start": 234, "end": 249, "text": "INLINE_FRAGMENT"}
+         ]}
+        ]}
+       ]},
+       {"type": "|", "start": 250, "end": 251, "text": "|"},
+       {"type": "directive_location", "start": 252, "end": 271, "children": [
+        {"type": "executable_directive_location", "start": 252, "end": 271, "children": [
+         {"type": "VARIABLE_DEFINITION", "start": 252, "end": 271, "text": "VARIABLE_DEFINITION"}
+        ]}
+       ]}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "definition", "start": 273, "end": 370, "children": [
+    {"type": "type_system_definition", "start": 273, "end": 370, "children": [
+     {"type": "type_definition", "start": 273, "end": 370, "children": [
+      {"type": "input_object_type_definition", "start": 273, "end": 370, "children": [
+       {"type": "input", "start": 273, "end": 278, "text": "input"},
+       {"type": "name", "start": 279, "end": 285, "text": "Filter"},
+       {"type": "input_fields_definition", "start": 286, "end": 370, "children": [
+        {"type": "{", "start": 286, "end": 287, "text": "{"},
+        {"type": "comment", "start": 290, "end": 318, "text": "# Matched against the title."},
+        {"type": "input_value_definition", "start": 321, "end": 333, "children": [
+         {"type": "name", "start": 321, "end": 325, "text": "text"},
+         {"type": ":", "start": 325, "end": 326, "text": ":"},
+         {"type": "type", "start": 327, "end": 333, "children": [
+          {"type": "named_type", "start": 327, "end": 333, "children": [
+           {"type": "name", "start": 327, "end": 333, "text": "String"}
+          ]}
+         ]}
+        ]},
+        {"type": "input_value_definition", "start": 336, "end": 368, "children": [
+         {"type": "name", "start": 336, "end": 341, "text": "range"},
+         {"type": ":", "start": 341, "end": 342, "text": ":"},
+         {"type": "type", "start": 343, "end": 348, "children": [
+          {"type": "named_type", "start": 343, "end": 348, "children": [
+           {"type": "name", "start": 343, "end": 348, "text": "Range"}
+          ]}
+         ]},
+         {"type": "default_value", "start": 349, "end": 368, "children": [
+          {"type": "=", "start": 349, "end": 350, "text": "="},
+          {"type": "value", "start": 351, "end": 368, "children": [
+           {"type": "object_value", "start": 351, "end": 368, "children": [
+            {"type": "{", "start": 351, "end": 352, "text": "{"},
+            {"type": "object_field", "start": 352, "end": 360, "children": [
+             {"type": "name", "start": 352, "end": 356, "text": "from"},
+             {"type": ":", "start": 356, "end": 357, "text": ":"},
+             {"type": "value", "start": 358, "end": 359, "children": [
+              {"type": "int_value", "start": 358, "end": 359, "text": "0"}
+             ]},
+             {"type": "comma", "start": 359, "end": 360, "text": ","}
+            ]},
+            {"type": "object_field", "start": 361, "end": 367, "children": [
+             {"type": "name", "start": 361, "end": 363, "text": "to"},
+             {"type": ":", "start": 363, "end": 364, "text": ":"},
+             {"type": "value", "start": 365, "end": 367, "children": [
+              {"type": "int_value", "start": 365, "end": 367, "text": "10"}
+             ]}
+            ]},
+            {"type": "}", "start": 367, "end": 368, "text": "}"}
+           ]}
+          ]}
+         ]}
+        ]},
+        {"type": "}", "start": 369, "end": 370, "text": "}"}
+       ]}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "definition", "start": 372, "end": 411, "children": [
+    {"type": "type_system_definition", "start": 372, "end": 411, "children": [
+     {"type": "type_definition", "start": 372, "end": 411, "children": [
+      {"type": "input_object_type_definition", "start": 372, "end": 411, "children": [
+       {"type": "input", "start": 372, "end": 377, "text": "input"},
+       {"type": "name", "start": 378, "end": 383, "text": "Range"},
+       {"type": "input_fields_definition", "start": 384, "end": 411, "children": [
+        {"type": "{", "start": 384, "end": 385, "text": "{"},
+        {"type": "input_value_definition", "start": 388, "end": 398, "children": [
+         {"type": "name", "start": 388, "end": 392, "text": "from"},
+         {"type": ":", "start": 392, "end": 393, "text": ":"},
+         {"type": "type", "start": 394, "end": 398, "children": [
+          {"type": "non_null_type", "start": 394, "end": 398, "children": [
+           {"type": "named_type", "start": 394, "end": 397, "children": [
+            {"type": "name", "start": 394, "end": 397, "text": "Int"}
+           ]},
+           {"type": "!", "start": 397, "end": 398, "text": "!"}
+          ]}
+         ]}
+        ]},
+        {"type": "input_value_definition", "start": 401, "end": 409, "children": [
+         {"type": "name", "start": 401, "end": 403, "text": "to"},
+         {"type": ":", "start": 403, "end": 404, "text": ":"},
+         {"type": "type", "start": 405, "end": 409, "children": [
+          {"type": "non_null_type", "start": 405, "end": 409, "children": [
+           {"type": "named_type", "start": 405, "end": 408, "children": [
+            {"type": "name", "start": 405, "end": 408, "text": "Int"}
+           ]},
+           {"type": "!", "start": 408, "end": 409, "text": "!"}
+          ]}
+         ]}
+        ]},
+        {"type": "}", "start": 410, "end": 411, "text": "}"}
+       ]}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "definition", "start": 413, "end": 497, "children": [
+    {"type": "type_system_definition", "start": 413, "end": 497, "children": [
+     {"type": "type_definition", "start": 413, "end": 497, "children": [
+      {"type": "object_type_definition", "start": 413, "end": 497, "children": [
+       {"type": "type", "start": 413, "end": 417, "text": "type"},
+       {"type": "name", "start": 418, "end": 423, "text": "Query"},
+       {"type": "fields_definition", "start": 424, "end": 497, "children": [
+        {"type": "{", "start": 424, "end": 425, "text": "{"},
+        {"type": "comment", "start": 428, "end": 443, "text": "# Paged search."},
+        {"type": "field_definition", "start": 446, "end": 495, "children": [
+         {"type": "name", "start": 446, "end": 452, "text": "search"},
+         {"type": "arguments_definition", "start": 452, "end": 485, "children": [
+          {"type": "(", "start": 452, "end": 453, "text": "("},
+          {"type": "input_value_definition", "start": 453, "end": 467, "children": [
+           {"type": "name", "start": 453, "end": 459, "text": "filter"},
+           {"type": ":", "start": 459, "end": 460, "text": ":"},
+           {"type": "type", "start": 461, "end": 467, "children": [
+            {"type": "named_type", "start": 461, "end": 467, "children": [
+             {"type": "name", "start": 461, "end": 467, "text": "Filter"}
+            ]}
+           ]}
+          ]},
+          {"type": "comma", "start": 467, "end": 468, "text": ","},
+          {"type": "input_value_definition", "start": 469, "end": 484, "children": [
+           {"type": "name", "start": 469, "end": 474, "text": "first"},
+           {"type": ":", "start": 474, "end": 475, "text": ":"},
+           {"type": "type", "start": 476, "end": 479, "children": [
+            {"type": "named_type", "start": 476, "end": 479, "children": [
+             {"type": "name", "start": 476, "end": 479, "text": "Int"}
+            ]}
+           ]},
+           {"type": "default_value", "start": 480, "end": 484, "children": [
+            {"type": "=", "start": 480, "end": 481, "text": "="},
+            {"type": "value", "start": 482, "end": 484, "children": [
+             {"type": "int_value", "start": 482, "end": 484, "text": "20"}
+            ]}
+           ]}
+          ]},
+          {"type": ")", "start": 484, "end": 485, "text": ")"}
+         ]},
+         {"type": ":", "start": 485, "end": 486, "text": ":"},
+         {"type": "type", "start": 487, "end": 495, "children": [
+          {"type": "non_null_type", "start": 487, "end": 495, "children": [
+           {"type": "list_type", "start": 487, "end": 494, "children": [
+            {"type": "[", "start": 487, "end": 488, "text": "["},
+            {"type": "type", "start": 488, "end": 493, "children": [
+             {"type": "non_null_type", "start": 488, "end": 493, "children": [
+              {"type": "named_type", "start": 488, "end": 492, "children": [
+               {"type": "name", "start": 488, "end": 492, "text": "Node"}
+              ]},
+              {"type": "!", "start": 492, "end": 493, "text": "!"}
+             ]}
+            ]},
+            {"type": "]", "start": 493, "end": 494, "text": "]"}
+           ]},
+           {"type": "!", "start": 494, "end": 495, "text": "!"}
+          ]}
+         ]}
+        ]},
+        {"type": "}", "start": 496, "end": 497, "text": "}"}
+       ]}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "definition", "start": 499, "end": 560, "children": [
+    {"type": "type_system_definition", "start": 499, "end": 560, "children": [
+     {"type": "type_definition", "start": 499, "end": 560, "children": [
+      {"type": "interface_type_definition", "start": 499, "end": 560, "children": [
+       {"type": "interface", "start": 499, "end": 508, "text": "interface"},
+       {"type": "name", "start": 509, "end": 513, "text": "Node"},
+       {"type": "ERROR", "start": 514, "end": 553, "children": [
+        {"type": "{", "start": 514, "end": 515, "text": "{"},
+        {"type": "description", "start": 519, "end": 527, "children": [
+         {"type": "string_value", "start": 519, "end": 527, "children": [
+          {"type": "\"", "start": 519, "end": 520, "text": "\""},
+          {"type": "\"", "start": 526, "end": 527, "text": "\""}
+         ]}
+        ]},
+        {"type": ")", "start": 527, "end": 528, "text": ")"},
+        {"type": "{", "start": 529, "end": 530, "text": "{"},
+        {"type": "name", "start": 535, "end": 537, "text": "id"},
+        {"type": "...", "start": 542, "end": 545, "text": "..."},
+        {"type": "on", "start": 546, "end": 548, "text": "on"},
+        {"type": "ERROR", "start": 549, "end": 553, "text": "Node"}
+       ]},
+       {"type": "directives", "start": 554, "end": 560, "children": [
+        {"type": "directive", "start": 554, "end": 560, "children": [
+         {"type": "@", "start": 554, "end": 555, "text": "@"},
+         {"type": "name", "start": 555, "end": 560, "text": "trace"}
+        ]}
+       ]}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "ERROR", "start": 561, "end": 586, "children": [
+    {"type": "{", "start": 561, "end": 562, "text": "{"},
+    {"type": "comment", "start": 569, "end": 584, "text": "# Inside an ID!"},
+    {"type": "}", "start": 585, "end": 586, "text": "}"}
+   ]},
+   {"type": "definition", "start": 588, "end": 892, "children": [
+    {"type": "executable_definition", "start": 588, "end": 892, "children": [
+     {"type": "operation_definition", "start": 588, "end": 892, "children": [
+      {"type": "operation_type", "start": 588, "end": 593, "children": [
+       {"type": "query", "start": 588, "end": 593, "text": "query"}
+      ]},
+      {"type": "name", "start": 594, "end": 600, "text": "Search"},
+      {"type": "variable_definitions", "start": 600, "end": 658, "children": [
+       {"type": "(", "start": 600, "end": 601, "text": "("},
+       {"type": "variable_definition", "start": 601, "end": 631, "children": [
+        {"type": "variable", "start": 601, "end": 608, "children": [
+         {"type": "$", "start": 601, "end": 602, "text": "$"},
+         {"type": "name", "start": 602, "end": 608, "text": "filter"}
+        ]},
+        {"type": ":", "start": 608, "end": 609, "text": ":"},
+        {"type": "type", "start": 610, "end": 616, "children": [
+         {"type": "named_type", "start": 610, "end": 616, "children": [
+          {"type": "name", "start": 610, "end": 616, "text": "Filter"}
+         ]}
+        ]},
+        {"type": "default_value", "start": 617, "end": 630, "children": [
+         {"type": "=", "start": 617, "end": 618, "text": "="},
+         {"type": "value", "start": 619, "end": 630, "children": [
+          {"type": "object_value", "start": 619, "end": 630, "children": [
+           {"type": "{", "start": 619, "end": 620, "text": "{"},
+           {"type": "object_field", "start": 620, "end": 629, "children": [
+            {"type": "name", "start": 620, "end": 624, "text": "text"},
+            {"type": ":", "start": 624, "end": 625, "text": ":"},
+            {"type": "value", "start": 626, "end": 629, "children": [
+             {"type": "string_value", "start": 626, "end": 629, "children": [
+              {"type": "\"", "start": 626, "end": 627, "text": "\""},
+              {"type": "\"", "start": 628, "end": 629, "text": "\""}
+             ]}
+            ]}
+           ]},
+           {"type": "}", "start": 629, "end": 630, "text": "}"}
+          ]}
+         ]}
+        ]},
+        {"type": "comma", "start": 630, "end": 631, "text": ","}
+       ]},
+       {"type": "variable_definition", "start": 632, "end": 657, "children": [
+        {"type": "variable", "start": 632, "end": 640, "children": [
+         {"type": "$", "start": 632, "end": 633, "text": "$"},
+         {"type": "name", "start": 633, "end": 640, "text": "verbose"}
+        ]},
+        {"type": ":", "start": 640, "end": 641, "text": ":"},
+        {"type": "type", "start": 642, "end": 649, "children": [
+         {"type": "named_type", "start": 642, "end": 649, "children": [
+          {"type": "name", "start": 642, "end": 649, "text": "Boolean"}
+         ]}
+        ]},
+        {"type": "default_value", "start": 650, "end": 657, "children": [
+         {"type": "=", "start": 650, "end": 651, "text": "="},
+         {"type": "value", "start": 652, "end": 657, "children": [
+          {"type": "boolean_value", "start": 652, "end": 657, "children": [
+           {"type": "false", "start": 652, "end": 657, "text": "false"}
+          ]}
+         ]}
+        ]}
+       ]},
+       {"type": ")", "start": 657, "end": 658, "text": ")"}
+      ]},
+      {"type": "directives", "start": 659, "end": 676, "children": [
+       {"type": "directive", "start": 659, "end": 676, "children": [
+        {"type": "@", "start": 659, "end": 660, "text": "@"},
+        {"type": "name", "start": 660, "end": 665, "text": "trace"},
+        {"type": "arguments", "start": 665, "end": 676, "children": [
+         {"type": "(", "start": 665, "end": 666, "text": "("},
+         {"type": "argument", "start": 666, "end": 675, "children": [
+          {"type": "name", "start": 666, "end": 670, "text": "rate"},
+          {"type": ":", "start": 670, "end": 671, "text": ":"},
+          {"type": "value", "start": 672, "end": 675, "children": [
+           {"type": "float_value", "start": 672, "end": 675, "text": "0.5"}
+          ]}
+         ]},
+         {"type": ")", "start": 675, "end": 676, "text": ")"}
+        ]}
+       ]}
+      ]},
+      {"type": "selection_set", "start": 677, "end": 892, "children": [
+       {"type": "{", "start": 677, "end": 678, "text": "{"},
+       {"type": "comment", "start": 681, "end": 711, "text": "# Top-level selection comment."},
+       {"type": "selection", "start": 714, "end": 890, "children": [
+        {"type": "field", "start": 714, "end": 890, "children": [
+         {"type": "name", "start": 714, "end": 720, "text": "search"},
+         {"type": "arguments", "start": 720, "end": 737, "children": [
+          {"type": "(", "start": 720, "end": 721, "text": "("},
+          {"type": "argument", "start": 721, "end": 736, "children": [
+           {"type": "name", "start": 721, "end": 727, "text": "filter"},
+           {"type": ":", "start": 727, "end": 728, "text": ":"},
+           {"type": "value", "start": 729, "end": 736, "children": [
+            {"type": "variable", "start": 729, "end": 736, "children": [
+             {"type": "$", "start": 729, "end": 730, "text": "$"},
+             {"type": "name", "start": 730, "end": 736, "text": "filter"}
+            ]}
+           ]}
+          ]},
+          {"type": ")", "start": 736, "end": 737, "text": ")"}
+         ]},
+         {"type": "directive", "start": 738, "end": 761, "children": [
+          {"type": "@", "start": 738, "end": 739, "text": "@"},
+          {"type": "name", "start": 739, "end": 744, "text": "trace"},
+          {"type": "arguments", "start": 744, "end": 761, "children": [
+           {"type": "(", "start": 744, "end": 745, "text": "("},
+           {"type": "argument", "start": 745, "end": 760, "children": [
+            {"type": "name", "start": 745, "end": 750, "text": "label"},
+            {"type": ":", "start": 750, "end": 751, "text": ":"},
+            {"type": "value", "start": 752, "end": 760, "children": [
+             {"type": "string_value", "start": 752, "end": 760, "children": [
+              {"type": "\"", "start": 752, "end": 753, "text": "\""},
+              {"type": "\"", "start": 759, "end": 760, "text": "\""}
+             ]}
+            ]}
+           ]},
+           {"type": ")", "start": 760, "end": 761, "text": ")"}
+          ]}
+         ]},
+         {"type": "selection_set", "start": 762, "end": 890, "children": [
+          {"type": "{", "start": 762, "end": 763, "text": "{"},
+          {"type": "selection", "start": 768, "end": 770, "children": [
+           {"type": "field", "start": 768, "end": 770, "children": [
+            {"type": "name", "start": 768, "end": 770, "text": "id"}
+           ]}
+          ]},
+          {"type": "selection", "start": 775, "end": 845, "children": [
+           {"type": "inline_fragment", "start": 775, "end": 845, "children": [
+            {"type": "...", "start": 775, "end": 778, "text": "..."},
+            {"type": "type_condition", "start": 779, "end": 786, "children": [
+             {"type": "on", "start": 779, "end": 781, "text": "on"},
+             {"type": "named_type", "start": 782, "end": 786, "children": [
+              {"type": "name", "start": 782, "end": 786, "text": "Node"}
+             ]}
+            ]},
+            {"type": "directives", "start": 787, "end": 793, "children": [
+             {"type": "directive", "start": 787, "end": 793, "children": [
+              {"type": "@", "start": 787, "end": 788, "text": "@"},
+              {"type": "name", "start": 788, "end": 793, "text": "trace"}
+             ]}
+            ]},
+            {"type": "selection_set", "start": 794, "end": 845, "children": [
+             {"type": "{", "start": 794, "end": 795, "text": "{"},
+             {"type": "comment", "start": 802, "end": 830, "text": "# Inside an inline fragment."},
+             {"type": "selection", "start": 837, "end": 839, "children": [
+              {"type": "field", "start": 837, "end": 839, "children": [
+               {"type": "name", "start": 837, "end": 839, "text": "id"}
+              ]}
+             ]},
+             {"type": "}", "start": 844, "end": 845, "text": "}"}
+            ]}
+           ]}
+          ]},
+          {"type": "selection", "start": 850, "end": 886, "children": [
+           {"type": "fragment_spread", "start": 850, "end": 886, "children": [
+            {"type": "...", "start": 850, "end": 853, "text": "..."},
+            {"type": "fragment_name", "start": 853, "end": 863, "children": [
+             {"type": "name", "start": 853, "end": 863, "text": "NodeFields"}
+            ]},
+            {"type": "directives", "start": 864, "end": 886, "children": [
+             {"type": "directive", "start": 864, "end": 886, "children": [
+              {"type": "@", "start": 864, "end": 865, "text": "@"},
+              {"type": "name", "start": 865, "end": 872, "text": "include"},
+              {"type": "arguments", "start": 872, "end": 886, "children": [
+               {"type": "(", "start": 872, "end": 873, "text": "("},
+               {"type": "argument", "start": 873, "end": 885, "children": [
+                {"type": "name", "start": 873, "end": 875, "text": "if"},
+                {"type": ":", "start": 875, "end": 876, "text": ":"},
+                {"type": "value", "start": 877, "end": 885, "children": [
+                 {"type": "variable", "start": 877, "end": 885, "children": [
+                  {"type": "$", "start": 877, "end": 878, "text": "$"},
+                  {"type": "name", "start": 878, "end": 885, "text": "verbose"}
+                 ]}
+                ]}
+               ]},
+               {"type": ")", "start": 885, "end": 886, "text": ")"}
+              ]}
+             ]}
+            ]}
+           ]}
+          ]},
+          {"type": "}", "start": 889, "end": 890, "text": "}"}
+         ]}
+        ]}
+       ]},
+       {"type": "}", "start": 891, "end": 892, "text": "}"}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": "definition", "start": 894, "end": 967, "children": [
+    {"type": "executable_definition", "start": 894, "end": 967, "children": [
+     {"type": "fragment_definition", "start": 894, "end": 967, "children": [
+      {"type": "fragment", "start": 894, "end": 902, "text": "fragment"},
+      {"type": "fragment_name", "start": 903, "end": 913, "children": [
+       {"type": "name", "start": 903, "end": 913, "text": "NodeFields"}
+      ]},
+      {"type": "type_condition", "start": 914, "end": 921, "children": [
+       {"type": "on", "start": 914, "end": 916, "text": "on"},
+       {"type": "named_type", "start": 917, "end": 921, "children": [
+        {"type": "name", "start": 917, "end": 921, "text": "Node"}
+       ]}
+      ]},
+      {"type": "directives", "start": 922, "end": 928, "children": [
+       {"type": "directive", "start": 922, "end": 928, "children": [
+        {"type": "@", "start": 922, "end": 923, "text": "@"},
+        {"type": "name", "start": 923, "end": 928, "text": "trace"}
+       ]}
+      ]},
+      {"type": "selection_set", "start": 929, "end": 967, "children": [
+       {"type": "{", "start": 929, "end": 930, "text": "{"},
+       {"type": "selection", "start": 933, "end": 935, "children": [
+        {"type": "field", "start": 933, "end": 935, "children": [
+         {"type": "name", "start": 933, "end": 935, "text": "id"}
+        ]}
+       ]},
+       {"type": "comment", "start": 936, "end": 965, "text": "# trailing comment on a field"},
+       {"type": "}", "start": 966, "end": 967, "text": "}"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]}
+ ]}
+}

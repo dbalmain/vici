@@ -1,0 +1,25 @@
+# SQL. Highlight only: the formatter's style and reference are not chosen yet.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "sql"
+extensions = [".sql"]
+
+# Live PyPI on 2026-10-31: distribution tree-sitter-sql 0.3.11, maintainer
+# derekstride (Derek Stride). Imported as tree_sitter_sql. The module exports
+# language() and HIGHLIGHTS_QUERY; language() returns a tree_sitter.Language
+# capsule. The Cargo crate of the same grammar is tree-sitter-sequel; the
+# PyPI name is tree-sitter-sql.
+grammar = "tree-sitter-sql==0.3.11"
+grammar_module = "tree_sitter_sql"
+grammar_symbol = "language"
+
+# Markdown info strings that select this grammar for a fenced region.
+# Highlight-only, so this is a parse alias: formatted_guests skips it and a
+# missing packages/sql.json does not pend the host.
+injection_aliases = ["sql"]
+
+# `--` comments are `comment` extras and `/* */` comments are `marginalia`
+# extras. Both are extras, so comment_kinds (non-extra comment nodes) stays
+# empty. The highlight package paints both.
+
+highlight_only = true
+highlight_only_reason = "SQL formatting is deferred until a style and a reference formatter are chosen; this manifest is the highlight corpus only"

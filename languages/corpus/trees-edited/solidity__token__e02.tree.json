@@ -1,0 +1,1797 @@
+{
+ "language": "solidity",
+ "source_file": "corpus/src/solidity/token.sol",
+ "source": "// SPDX-License-Identifier: GPL-3.0-or-later\npragma solidity >=0.8.4 <0.9.0;\npragma abicoder v2;\n\nimport * as Lib from \"./Lib.sol\";\nimport \"./Base.sol\" as Base;\n\ntype Price is uint128;\n\nuint256 constant MAX_SUPPLY = 1_000_000 * 10 ** 18;\n\nusing {add as +} for Price global;\n\nfunction add(Price a, Price b) pure returns (Price) {\n    return Price.wrap(Price.unwrap(a) + Price.unwrap(b));\n}\n\n/**\n * @notice A minimal token.\n * @dev Multi-line NatSpec.\n */\nabstract contract Token is IERC20, Base.Owned {\n    string public name = \"Widget\";\n    string internal symbol = unicode\"WGT ✓\";\n    bytes32 private constant SALT = hex\"deadbeef\";\n    address payable public treasury = payable(0x5B38Da6a701c568545dCfcB03FcB875f56beddC4);\n    uint public lockup = 2 days + 30 minutes;\n    uint public price = 0.01 ether + 5 gwei + 1 wei;\n    int8 private delta = -1;\n    bool public paused;\n\n    mapping(address owner => mapping(address spender => uint256)) private _allowances;\n    uint256[] public history;\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Note(string) anonymous;\n\n    function transfer(address to, uint256 value) public virtual override returns (bool) {\n        _move(msg.sender, to, value);\n        return true;\n    }\n\n    function totalSupply() external view virtual returns (uint256);\n\n    function _move(address from, address to, uint256 value) internal {\n        require(to != address(0), \"zero\\taddress\\n\");\n        (bool ok, bytes memory data) = to.call{value: 0, gas: 5000}(\"\");\n        (, uint256 second) = split(value);\n        delete history;\n        history.push(value);\n        uint256 last = history[history.length - 1];\n        uint256 mask = (value << 2) >> 1 & 0xff | ~value ^ 3;\n        bool both = ok && !paused || data.length > 0;\n        value += last % 7;\n        value -= second;\n        value *= 2;\n        value /= 2;\n        emit Transfer(from, to, value);\n        Token t = new Child{salt: SALT}();\n        bytes4 sel = this.transfer.selector;\n        uint256 maxv = type(uint256).max;\n        bytes memory enc = abi.encodeWithSignature(\"f(uint256)\", mask);\n        string memory s = 'single quoted';\n        assert(both || sel != bytes4(0) || maxv > 0 || enc.length > 0 || address(t) != address(0) || bytes(s).length > 0);\n    }\n\n    function split(uint256 v) internal pure returns (uint256 a, uint256 b) {\n        a = v / 2;\n        b = v - a;\n        do { a--; } while (a > b);\n        while (true) { break; }\n        if (a  1) { a = 1; } else if (a == 0) { a = 2; } else { a = 3; }\n    }\n}\n\ncontract Child is Token(1) {\n    function totalSupply() external pure override returns (uint256) { return MAX_SUPPLY; }\n}\n",
+ "base_source": "// SPDX-License-Identifier: GPL-3.0-or-later\npragma solidity >=0.8.4 <0.9.0;\npragma abicoder v2;\n\nimport * as Lib from \"./Lib.sol\";\nimport \"./Base.sol\" as Base;\n\ntype Price is uint128;\n\nuint256 constant MAX_SUPPLY = 1_000_000 * 10 ** 18;\n\nusing {add as +} for Price global;\n\nfunction add(Price a, Price b) pure returns (Price) {\n    return Price.wrap(Price.unwrap(a) + Price.unwrap(b));\n}\n\n/**\n * @notice A minimal token.\n * @dev Multi-line NatSpec.\n */\nabstract contract Token is IERC20, Base.Owned {\n    string public name = \"Widget\";\n    string internal symbol = unicode\"WGT ✓\";\n    bytes32 private constant SALT = hex\"deadbeef\";\n    address payable public treasury = payable(0x5B38Da6a701c568545dCfcB03FcB875f56beddC4);\n    uint public lockup = 2 days + 30 minutes;\n    uint public price = 0.01 ether + 5 gwei + 1 wei;\n    int8 private delta = -1;\n    bool public paused;\n\n    mapping(address owner => mapping(address spender => uint256)) private _allowances;\n    uint256[] public history;\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Note(string) anonymous;\n\n    function transfer(address to, uint256 value) public virtual override returns (bool) {\n        _move(msg.sender, to, value);\n        return true;\n    }\n\n    function totalSupply() external view virtual returns (uint256);\n\n    function _move(address from, address to, uint256 value) internal {\n        require(to != address(0), \"zero\\taddress\\n\");\n        (bool ok, bytes memory data) = to.call{value: 0, gas: 5000}(\"\");\n        (, uint256 second) = split(value);\n        delete history;\n        history.push(value);\n        uint256 last = history[history.length - 1];\n        uint256 mask = (value << 2) >> 1 & 0xff | ~value ^ 3;\n        bool both = ok && !paused || data.length > 0;\n        value += last % 7;\n        value -= second;\n        value *= 2;\n        value /= 2;\n        emit Transfer(from, to, value);\n        Token t = new Child{salt: SALT}();\n        bytes4 sel = this.transfer.selector;\n        uint256 maxv = type(uint256).max;\n        bytes memory enc = abi.encodeWithSignature(\"f(uint256)\", mask);\n        string memory s = 'single quoted';\n        assert(both || sel != bytes4(0) || maxv > 0 || enc.length > 0 || address(t) != address(0) || bytes(s).length > 0);\n    }\n\n    function split(uint256 v) internal pure returns (uint256 a, uint256 b) {\n        a = v / 2;\n        b = v - a;\n        do { a--; } while (a > b);\n        while (true) { break; }\n        if (a > 1) { a = 1; } else if (a == 0) { a = 2; } else { a = 3; }\n    }\n}\n\ncontract Child is Token(1) {\n    function totalSupply() external pure override returns (uint256) { return MAX_SUPPLY; }\n}\n",
+ "edit": {"kind": "delete", "label": "delete 1B", "start": 2499, "old_end": 2500, "new_end": 2499, "removed": ">", "inserted": ""},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-solidity==1.2.13",
+ "seed": 0,
+ "root":
+ {"type": "source_file", "start": 0, "end": 2689, "children": [
+  {"type": "comment", "start": 0, "end": 44, "text": "// SPDX-License-Identifier: GPL-3.0-or-later"},
+  {"type": "pragma_directive", "start": 45, "end": 76, "children": [
+   {"type": "pragma", "start": 45, "end": 51, "text": "pragma"},
+   {"type": "solidity_pragma_token", "start": 52, "end": 75, "children": [
+    {"type": "solidity", "start": 52, "end": 60, "text": "solidity"},
+    {"type": "solidity_version_comparison_operator", "start": 60, "end": 63, "field": "version_constraint", "children": [
+     {"type": ">=", "start": 60, "end": 63, "text": " >="}
+    ]},
+    {"type": "solidity_version", "start": 63, "end": 68, "field": "version_constraint", "text": "0.8.4"},
+    {"type": "solidity_version_comparison_operator", "start": 68, "end": 70, "field": "version_constraint", "children": [
+     {"type": "<", "start": 68, "end": 70, "text": " <"}
+    ]},
+    {"type": "solidity_version", "start": 70, "end": 75, "field": "version_constraint", "text": "0.9.0"}
+   ]},
+   {"type": ";", "start": 75, "end": 76, "text": ";"}
+  ]},
+  {"type": "pragma_directive", "start": 77, "end": 96, "children": [
+   {"type": "pragma", "start": 77, "end": 83, "text": "pragma"},
+   {"type": "any_pragma_token", "start": 84, "end": 95, "children": [
+    {"type": "identifier", "start": 84, "end": 92, "text": "abicoder"},
+    {"type": "pragma_value", "start": 92, "end": 95, "text": " v2"}
+   ]},
+   {"type": ";", "start": 95, "end": 96, "text": ";"}
+  ]},
+  {"type": "import_directive", "start": 98, "end": 131, "children": [
+   {"type": "import", "start": 98, "end": 104, "text": "import"},
+   {"type": "*", "start": 105, "end": 106, "text": "*"},
+   {"type": "as", "start": 107, "end": 109, "text": "as"},
+   {"type": "identifier", "start": 110, "end": 113, "field": "alias", "text": "Lib"},
+   {"type": "from", "start": 114, "end": 118, "text": "from"},
+   {"type": "string", "start": 119, "end": 130, "field": "source", "children": [
+    {"type": "\"", "start": 119, "end": 120, "text": "\""},
+    {"type": "\"", "start": 129, "end": 130, "text": "\""}
+   ]},
+   {"type": ";", "start": 130, "end": 131, "text": ";"}
+  ]},
+  {"type": "import_directive", "start": 132, "end": 160, "children": [
+   {"type": "import", "start": 132, "end": 138, "text": "import"},
+   {"type": "string", "start": 139, "end": 151, "field": "source", "children": [
+    {"type": "\"", "start": 139, "end": 140, "text": "\""},
+    {"type": "\"", "start": 150, "end": 151, "text": "\""}
+   ]},
+   {"type": "as", "start": 152, "end": 154, "text": "as"},
+   {"type": "identifier", "start": 155, "end": 159, "field": "alias", "text": "Base"},
+   {"type": ";", "start": 159, "end": 160, "text": ";"}
+  ]},
+  {"type": "user_defined_type_definition", "start": 162, "end": 184, "children": [
+   {"type": "type", "start": 162, "end": 166, "text": "type"},
+   {"type": "identifier", "start": 167, "end": 172, "field": "name", "text": "Price"},
+   {"type": "is", "start": 173, "end": 175, "text": "is"},
+   {"type": "primitive_type", "start": 176, "end": 183, "children": [
+    {"type": "uint128", "start": 176, "end": 183, "text": "uint128"}
+   ]},
+   {"type": ";", "start": 183, "end": 184, "text": ";"}
+  ]},
+  {"type": "constant_variable_declaration", "start": 186, "end": 237, "children": [
+   {"type": "type_name", "start": 186, "end": 193, "field": "type", "children": [
+    {"type": "primitive_type", "start": 186, "end": 193, "children": [
+     {"type": "uint256", "start": 186, "end": 193, "text": "uint256"}
+    ]}
+   ]},
+   {"type": "constant", "start": 194, "end": 202, "text": "constant"},
+   {"type": "identifier", "start": 203, "end": 213, "field": "name", "text": "MAX_SUPPLY"},
+   {"type": "=", "start": 214, "end": 215, "text": "="},
+   {"type": "expression", "start": 216, "end": 236, "field": "value", "children": [
+    {"type": "binary_expression", "start": 216, "end": 236, "children": [
+     {"type": "expression", "start": 216, "end": 225, "field": "left", "children": [
+      {"type": "number_literal", "start": 216, "end": 225, "text": "1_000_000"}
+     ]},
+     {"type": "*", "start": 226, "end": 227, "field": "operator", "text": "*"},
+     {"type": "expression", "start": 228, "end": 236, "field": "right", "children": [
+      {"type": "binary_expression", "start": 228, "end": 236, "children": [
+       {"type": "expression", "start": 228, "end": 230, "field": "left", "children": [
+        {"type": "number_literal", "start": 228, "end": 230, "text": "10"}
+       ]},
+       {"type": "**", "start": 231, "end": 233, "field": "operator", "text": "**"},
+       {"type": "expression", "start": 234, "end": 236, "field": "right", "children": [
+        {"type": "number_literal", "start": 234, "end": 236, "text": "18"}
+       ]}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": ";", "start": 236, "end": 237, "text": ";"}
+  ]},
+  {"type": "using_directive", "start": 239, "end": 273, "children": [
+   {"type": "using", "start": 239, "end": 244, "text": "using"},
+   {"type": "{", "start": 245, "end": 246, "text": "{"},
+   {"type": "using_alias", "start": 246, "end": 254, "children": [
+    {"type": "user_defined_type", "start": 246, "end": 249, "children": [
+     {"type": "identifier", "start": 246, "end": 249, "text": "add"}
+    ]},
+    {"type": "as", "start": 250, "end": 252, "text": "as"},
+    {"type": "user_definable_operator", "start": 253, "end": 254, "children": [
+     {"type": "+", "start": 253, "end": 254, "text": "+"}
+    ]}
+   ]},
+   {"type": "}", "start": 254, "end": 255, "text": "}"},
+   {"type": "for", "start": 256, "end": 259, "text": "for"},
+   {"type": "type_name", "start": 260, "end": 265, "field": "source", "children": [
+    {"type": "user_defined_type", "start": 260, "end": 265, "children": [
+     {"type": "identifier", "start": 260, "end": 265, "text": "Price"}
+    ]}
+   ]},
+   {"type": "global", "start": 266, "end": 272, "text": "global"},
+   {"type": ";", "start": 272, "end": 273, "text": ";"}
+  ]},
+  {"type": "function_definition", "start": 275, "end": 388, "children": [
+   {"type": "function", "start": 275, "end": 283, "text": "function"},
+   {"type": "identifier", "start": 284, "end": 287, "field": "name", "text": "add"},
+   {"type": "(", "start": 287, "end": 288, "text": "("},
+   {"type": "parameter", "start": 288, "end": 295, "children": [
+    {"type": "type_name", "start": 288, "end": 293, "field": "type", "children": [
+     {"type": "user_defined_type", "start": 288, "end": 293, "children": [
+      {"type": "identifier", "start": 288, "end": 293, "text": "Price"}
+     ]}
+    ]},
+    {"type": "identifier", "start": 294, "end": 295, "field": "name", "text": "a"}
+   ]},
+   {"type": ",", "start": 295, "end": 296, "text": ","},
+   {"type": "parameter", "start": 297, "end": 304, "children": [
+    {"type": "type_name", "start": 297, "end": 302, "field": "type", "children": [
+     {"type": "user_defined_type", "start": 297, "end": 302, "children": [
+      {"type": "identifier", "start": 297, "end": 302, "text": "Price"}
+     ]}
+    ]},
+    {"type": "identifier", "start": 303, "end": 304, "field": "name", "text": "b"}
+   ]},
+   {"type": ")", "start": 304, "end": 305, "text": ")"},
+   {"type": "state_mutability", "start": 306, "end": 310, "children": [
+    {"type": "pure", "start": 306, "end": 310, "text": "pure"}
+   ]},
+   {"type": "return_type_definition", "start": 311, "end": 326, "field": "return_type", "children": [
+    {"type": "returns", "start": 311, "end": 318, "text": "returns"},
+    {"type": "(", "start": 319, "end": 320, "text": "("},
+    {"type": "parameter", "start": 320, "end": 325, "children": [
+     {"type": "type_name", "start": 320, "end": 325, "field": "type", "children": [
+      {"type": "user_defined_type", "start": 320, "end": 325, "children": [
+       {"type": "identifier", "start": 320, "end": 325, "text": "Price"}
+      ]}
+     ]}
+    ]},
+    {"type": ")", "start": 325, "end": 326, "text": ")"}
+   ]},
+   {"type": "function_body", "start": 327, "end": 388, "field": "body", "children": [
+    {"type": "{", "start": 327, "end": 328, "text": "{"},
+    {"type": "statement", "start": 333, "end": 386, "children": [
+     {"type": "return_statement", "start": 333, "end": 386, "children": [
+      {"type": "return", "start": 333, "end": 339, "text": "return"},
+      {"type": "expression", "start": 340, "end": 385, "children": [
+       {"type": "call_expression", "start": 340, "end": 385, "children": [
+        {"type": "expression", "start": 340, "end": 350, "field": "function", "children": [
+         {"type": "member_expression", "start": 340, "end": 350, "children": [
+          {"type": "identifier", "start": 340, "end": 345, "field": "object", "text": "Price"},
+          {"type": ".", "start": 345, "end": 346, "text": "."},
+          {"type": "identifier", "start": 346, "end": 350, "field": "property", "text": "wrap"}
+         ]}
+        ]},
+        {"type": "(", "start": 350, "end": 351, "text": "("},
+        {"type": "call_argument", "start": 351, "end": 384, "children": [
+         {"type": "expression", "start": 351, "end": 384, "children": [
+          {"type": "call_expression", "start": 351, "end": 384, "children": [
+           {"type": "expression", "start": 351, "end": 381, "field": "function", "children": [
+            {"type": "member_expression", "start": 351, "end": 381, "children": [
+             {"type": "expression", "start": 351, "end": 374, "field": "object", "children": [
+              {"type": "binary_expression", "start": 351, "end": 374, "children": [
+               {"type": "expression", "start": 351, "end": 366, "field": "left", "children": [
+                {"type": "call_expression", "start": 351, "end": 366, "children": [
+                 {"type": "expression", "start": 351, "end": 363, "field": "function", "children": [
+                  {"type": "member_expression", "start": 351, "end": 363, "children": [
+                   {"type": "identifier", "start": 351, "end": 356, "field": "object", "text": "Price"},
+                   {"type": ".", "start": 356, "end": 357, "text": "."},
+                   {"type": "identifier", "start": 357, "end": 363, "field": "property", "text": "unwrap"}
+                  ]}
+                 ]},
+                 {"type": "(", "start": 363, "end": 364, "text": "("},
+                 {"type": "call_argument", "start": 364, "end": 365, "children": [
+                  {"type": "expression", "start": 364, "end": 365, "children": [
+                   {"type": "identifier", "start": 364, "end": 365, "text": "a"}
+                  ]}
+                 ]},
+                 {"type": ")", "start": 365, "end": 366, "text": ")"}
+                ]}
+               ]},
+               {"type": "+", "start": 367, "end": 368, "field": "operator", "text": "+"},
+               {"type": "expression", "start": 369, "end": 374, "field": "right", "children": [
+                {"type": "identifier", "start": 369, "end": 374, "text": "Price"}
+               ]}
+              ]}
+             ]},
+             {"type": ".", "start": 374, "end": 375, "text": "."},
+             {"type": "identifier", "start": 375, "end": 381, "field": "property", "text": "unwrap"}
+            ]}
+           ]},
+           {"type": "(", "start": 381, "end": 382, "text": "("},
+           {"type": "call_argument", "start": 382, "end": 383, "children": [
+            {"type": "expression", "start": 382, "end": 383, "children": [
+             {"type": "identifier", "start": 382, "end": 383, "text": "b"}
+            ]}
+           ]},
+           {"type": ")", "start": 383, "end": 384, "text": ")"}
+          ]}
+         ]}
+        ]},
+        {"type": ")", "start": 384, "end": 385, "text": ")"}
+       ]}
+      ]},
+      {"type": ";", "start": 385, "end": 386, "text": ";"}
+     ]}
+    ]},
+    {"type": "}", "start": 387, "end": 388, "text": "}"}
+   ]}
+  ]},
+  {"type": "comment", "start": 390, "end": 453, "text": "/**\n * @notice A minimal token.\n * @dev Multi-line NatSpec.\n */"},
+  {"type": "contract_declaration", "start": 454, "end": 2565, "children": [
+   {"type": "abstract", "start": 454, "end": 462, "text": "abstract"},
+   {"type": "contract", "start": 463, "end": 471, "text": "contract"},
+   {"type": "identifier", "start": 472, "end": 477, "field": "name", "text": "Token"},
+   {"type": "is", "start": 478, "end": 480, "text": "is"},
+   {"type": "inheritance_specifier", "start": 481, "end": 487, "children": [
+    {"type": "user_defined_type", "start": 481, "end": 487, "field": "ancestor", "children": [
+     {"type": "identifier", "start": 481, "end": 487, "text": "IERC20"}
+    ]}
+   ]},
+   {"type": ",", "start": 487, "end": 488, "text": ","},
+   {"type": "inheritance_specifier", "start": 489, "end": 499, "children": [
+    {"type": "user_defined_type", "start": 489, "end": 499, "field": "ancestor", "children": [
+     {"type": "identifier", "start": 489, "end": 493, "text": "Base"},
+     {"type": ".", "start": 493, "end": 494, "text": "."},
+     {"type": "identifier", "start": 494, "end": 499, "text": "Owned"}
+    ]}
+   ]},
+   {"type": "contract_body", "start": 500, "end": 2565, "field": "body", "children": [
+    {"type": "{", "start": 500, "end": 501, "text": "{"},
+    {"type": "state_variable_declaration", "start": 506, "end": 536, "children": [
+     {"type": "type_name", "start": 506, "end": 512, "field": "type", "children": [
+      {"type": "primitive_type", "start": 506, "end": 512, "children": [
+       {"type": "string", "start": 506, "end": 512, "text": "string"}
+      ]}
+     ]},
+     {"type": "visibility", "start": 513, "end": 519, "field": "visibility", "children": [
+      {"type": "public", "start": 513, "end": 519, "text": "public"}
+     ]},
+     {"type": "identifier", "start": 520, "end": 524, "field": "name", "text": "name"},
+     {"type": "=", "start": 525, "end": 526, "text": "="},
+     {"type": "expression", "start": 527, "end": 535, "field": "value", "children": [
+      {"type": "string_literal", "start": 527, "end": 535, "children": [
+       {"type": "string", "start": 527, "end": 535, "children": [
+        {"type": "\"", "start": 527, "end": 528, "text": "\""},
+        {"type": "\"", "start": 534, "end": 535, "text": "\""}
+       ]}
+      ]}
+     ]},
+     {"type": ";", "start": 535, "end": 536, "text": ";"}
+    ]},
+    {"type": "state_variable_declaration", "start": 541, "end": 583, "children": [
+     {"type": "type_name", "start": 541, "end": 547, "field": "type", "children": [
+      {"type": "primitive_type", "start": 541, "end": 547, "children": [
+       {"type": "string", "start": 541, "end": 547, "text": "string"}
+      ]}
+     ]},
+     {"type": "visibility", "start": 548, "end": 556, "field": "visibility", "children": [
+      {"type": "internal", "start": 548, "end": 556, "text": "internal"}
+     ]},
+     {"type": "identifier", "start": 557, "end": 563, "field": "name", "text": "symbol"},
+     {"type": "=", "start": 564, "end": 565, "text": "="},
+     {"type": "expression", "start": 566, "end": 582, "field": "value", "children": [
+      {"type": "unicode_string_literal", "start": 566, "end": 582, "children": [
+       {"type": "unicode", "start": 566, "end": 573, "text": "unicode"},
+       {"type": "\"", "start": 573, "end": 574, "text": "\""},
+       {"type": "\"", "start": 581, "end": 582, "text": "\""}
+      ]}
+     ]},
+     {"type": ";", "start": 582, "end": 583, "text": ";"}
+    ]},
+    {"type": "state_variable_declaration", "start": 588, "end": 634, "children": [
+     {"type": "type_name", "start": 588, "end": 595, "field": "type", "children": [
+      {"type": "primitive_type", "start": 588, "end": 595, "children": [
+       {"type": "bytes32", "start": 588, "end": 595, "text": "bytes32"}
+      ]}
+     ]},
+     {"type": "visibility", "start": 596, "end": 603, "field": "visibility", "children": [
+      {"type": "private", "start": 596, "end": 603, "text": "private"}
+     ]},
+     {"type": "constant", "start": 604, "end": 612, "text": "constant"},
+     {"type": "identifier", "start": 613, "end": 617, "field": "name", "text": "SALT"},
+     {"type": "=", "start": 618, "end": 619, "text": "="},
+     {"type": "expression", "start": 620, "end": 633, "field": "value", "children": [
+      {"type": "hex_string_literal", "start": 620, "end": 633, "children": [
+       {"type": "hex", "start": 620, "end": 623, "text": "hex"},
+       {"type": "\"", "start": 623, "end": 624, "text": "\""},
+       {"type": "\"", "start": 632, "end": 633, "text": "\""}
+      ]}
+     ]},
+     {"type": ";", "start": 633, "end": 634, "text": ";"}
+    ]},
+    {"type": "state_variable_declaration", "start": 639, "end": 725, "children": [
+     {"type": "type_name", "start": 639, "end": 654, "field": "type", "children": [
+      {"type": "primitive_type", "start": 639, "end": 654, "children": [
+       {"type": "address", "start": 639, "end": 646, "text": "address"},
+       {"type": "payable", "start": 647, "end": 654, "text": "payable"}
+      ]}
+     ]},
+     {"type": "visibility", "start": 655, "end": 661, "field": "visibility", "children": [
+      {"type": "public", "start": 655, "end": 661, "text": "public"}
+     ]},
+     {"type": "identifier", "start": 662, "end": 670, "field": "name", "text": "treasury"},
+     {"type": "=", "start": 671, "end": 672, "text": "="},
+     {"type": "expression", "start": 673, "end": 724, "field": "value", "children": [
+      {"type": "payable_conversion_expression", "start": 673, "end": 724, "children": [
+       {"type": "payable", "start": 673, "end": 680, "text": "payable"},
+       {"type": "(", "start": 680, "end": 681, "text": "("},
+       {"type": "call_argument", "start": 681, "end": 723, "children": [
+        {"type": "expression", "start": 681, "end": 723, "children": [
+         {"type": "number_literal", "start": 681, "end": 723, "text": "0x5B38Da6a701c568545dCfcB03FcB875f56beddC4"}
+        ]}
+       ]},
+       {"type": ")", "start": 723, "end": 724, "text": ")"}
+      ]}
+     ]},
+     {"type": ";", "start": 724, "end": 725, "text": ";"}
+    ]},
+    {"type": "state_variable_declaration", "start": 730, "end": 771, "children": [
+     {"type": "type_name", "start": 730, "end": 734, "field": "type", "children": [
+      {"type": "primitive_type", "start": 730, "end": 734, "children": [
+       {"type": "uint", "start": 730, "end": 734, "text": "uint"}
+      ]}
+     ]},
+     {"type": "visibility", "start": 735, "end": 741, "field": "visibility", "children": [
+      {"type": "public", "start": 735, "end": 741, "text": "public"}
+     ]},
+     {"type": "identifier", "start": 742, "end": 748, "field": "name", "text": "lockup"},
+     {"type": "=", "start": 749, "end": 750, "text": "="},
+     {"type": "expression", "start": 751, "end": 770, "field": "value", "children": [
+      {"type": "binary_expression", "start": 751, "end": 770, "children": [
+       {"type": "expression", "start": 751, "end": 757, "field": "left", "children": [
+        {"type": "number_literal", "start": 751, "end": 757, "children": [
+         {"type": "number_unit", "start": 753, "end": 757, "children": [
+          {"type": "days", "start": 753, "end": 757, "text": "days"}
+         ]}
+        ]}
+       ]},
+       {"type": "+", "start": 758, "end": 759, "field": "operator", "text": "+"},
+       {"type": "expression", "start": 760, "end": 770, "field": "right", "children": [
+        {"type": "number_literal", "start": 760, "end": 770, "children": [
+         {"type": "number_unit", "start": 763, "end": 770, "children": [
+          {"type": "minutes", "start": 763, "end": 770, "text": "minutes"}
+         ]}
+        ]}
+       ]}
+      ]}
+     ]},
+     {"type": ";", "start": 770, "end": 771, "text": ";"}
+    ]},
+    {"type": "state_variable_declaration", "start": 776, "end": 824, "children": [
+     {"type": "type_name", "start": 776, "end": 780, "field": "type", "children": [
+      {"type": "primitive_type", "start": 776, "end": 780, "children": [
+       {"type": "uint", "start": 776, "end": 780, "text": "uint"}
+      ]}
+     ]},
+     {"type": "visibility", "start": 781, "end": 787, "field": "visibility", "children": [
+      {"type": "public", "start": 781, "end": 787, "text": "public"}
+     ]},
+     {"type": "identifier", "start": 788, "end": 793, "field": "name", "text": "price"},
+     {"type": "=", "start": 794, "end": 795, "text": "="},
+     {"type": "expression", "start": 796, "end": 823, "field": "value", "children": [
+      {"type": "binary_expression", "start": 796, "end": 823, "children": [
+       {"type": "expression", "start": 796, "end": 815, "field": "left", "children": [
+        {"type": "binary_expression", "start": 796, "end": 815, "children": [
+         {"type": "expression", "start": 796, "end": 806, "field": "left", "children": [
+          {"type": "number_literal", "start": 796, "end": 806, "children": [
+           {"type": "number_unit", "start": 801, "end": 806, "children": [
+            {"type": "ether", "start": 801, "end": 806, "text": "ether"}
+           ]}
+          ]}
+         ]},
+         {"type": "+", "start": 807, "end": 808, "field": "operator", "text": "+"},
+         {"type": "expression", "start": 809, "end": 815, "field": "right", "children": [
+          {"type": "number_literal", "start": 809, "end": 815, "children": [
+           {"type": "number_unit", "start": 811, "end": 815, "children": [
+            {"type": "gwei", "start": 811, "end": 815, "text": "gwei"}
+           ]}
+          ]}
+         ]}
+        ]}
+       ]},
+       {"type": "+", "start": 816, "end": 817, "field": "operator", "text": "+"},
+       {"type": "expression", "start": 818, "end": 823, "field": "right", "children": [
+        {"type": "number_literal", "start": 818, "end": 823, "children": [
+         {"type": "number_unit", "start": 820, "end": 823, "children": [
+          {"type": "wei", "start": 820, "end": 823, "text": "wei"}
+         ]}
+        ]}
+       ]}
+      ]}
+     ]},
+     {"type": ";", "start": 823, "end": 824, "text": ";"}
+    ]},
+    {"type": "state_variable_declaration", "start": 829, "end": 853, "children": [
+     {"type": "type_name", "start": 829, "end": 833, "field": "type", "children": [
+      {"type": "primitive_type", "start": 829, "end": 833, "children": [
+       {"type": "int8", "start": 829, "end": 833, "text": "int8"}
+      ]}
+     ]},
+     {"type": "visibility", "start": 834, "end": 841, "field": "visibility", "children": [
+      {"type": "private", "start": 834, "end": 841, "text": "private"}
+     ]},
+     {"type": "identifier", "start": 842, "end": 847, "field": "name", "text": "delta"},
+     {"type": "=", "start": 848, "end": 849, "text": "="},
+     {"type": "expression", "start": 850, "end": 852, "field": "value", "children": [
+      {"type": "unary_expression", "start": 850, "end": 852, "children": [
+       {"type": "-", "start": 850, "end": 851, "field": "operator", "text": "-"},
+       {"type": "expression", "start": 851, "end": 852, "field": "argument", "children": [
+        {"type": "number_literal", "start": 851, "end": 852, "text": "1"}
+       ]}
+      ]}
+     ]},
+     {"type": ";", "start": 852, "end": 853, "text": ";"}
+    ]},
+    {"type": "state_variable_declaration", "start": 858, "end": 877, "children": [
+     {"type": "type_name", "start": 858, "end": 862, "field": "type", "children": [
+      {"type": "primitive_type", "start": 858, "end": 862, "children": [
+       {"type": "bool", "start": 858, "end": 862, "text": "bool"}
+      ]}
+     ]},
+     {"type": "visibility", "start": 863, "end": 869, "field": "visibility", "children": [
+      {"type": "public", "start": 863, "end": 869, "text": "public"}
+     ]},
+     {"type": "identifier", "start": 870, "end": 876, "field": "name", "text": "paused"},
+     {"type": ";", "start": 876, "end": 877, "text": ";"}
+    ]},
+    {"type": "state_variable_declaration", "start": 883, "end": 965, "children": [
+     {"type": "type_name", "start": 883, "end": 944, "field": "type", "children": [
+      {"type": "mapping", "start": 883, "end": 890, "text": "mapping"},
+      {"type": "(", "start": 890, "end": 891, "text": "("},
+      {"type": "primitive_type", "start": 891, "end": 898, "field": "key_type", "children": [
+       {"type": "address", "start": 891, "end": 898, "text": "address"}
+      ]},
+      {"type": "identifier", "start": 899, "end": 904, "field": "key_identifier", "text": "owner"},
+      {"type": "=>", "start": 905, "end": 907, "text": "=>"},
+      {"type": "type_name", "start": 908, "end": 943, "field": "value_type", "children": [
+       {"type": "mapping", "start": 908, "end": 915, "text": "mapping"},
+       {"type": "(", "start": 915, "end": 916, "text": "("},
+       {"type": "primitive_type", "start": 916, "end": 923, "field": "key_type", "children": [
+        {"type": "address", "start": 916, "end": 923, "text": "address"}
+       ]},
+       {"type": "identifier", "start": 924, "end": 931, "field": "key_identifier", "text": "spender"},
+       {"type": "=>", "start": 932, "end": 934, "text": "=>"},
+       {"type": "type_name", "start": 935, "end": 942, "field": "value_type", "children": [
+        {"type": "primitive_type", "start": 935, "end": 942, "children": [
+         {"type": "uint256", "start": 935, "end": 942, "text": "uint256"}
+        ]}
+       ]},
+       {"type": ")", "start": 942, "end": 943, "text": ")"}
+      ]},
+      {"type": ")", "start": 943, "end": 944, "text": ")"}
+     ]},
+     {"type": "visibility", "start": 945, "end": 952, "field": "visibility", "children": [
+      {"type": "private", "start": 945, "end": 952, "text": "private"}
+     ]},
+     {"type": "identifier", "start": 953, "end": 964, "field": "name", "text": "_allowances"},
+     {"type": ";", "start": 964, "end": 965, "text": ";"}
+    ]},
+    {"type": "state_variable_declaration", "start": 970, "end": 995, "children": [
+     {"type": "type_name", "start": 970, "end": 979, "field": "type", "children": [
+      {"type": "type_name", "start": 970, "end": 977, "children": [
+       {"type": "primitive_type", "start": 970, "end": 977, "children": [
+        {"type": "uint256", "start": 970, "end": 977, "text": "uint256"}
+       ]}
+      ]},
+      {"type": "[", "start": 977, "end": 978, "text": "["},
+      {"type": "]", "start": 978, "end": 979, "text": "]"}
+     ]},
+     {"type": "visibility", "start": 980, "end": 986, "field": "visibility", "children": [
+      {"type": "public", "start": 980, "end": 986, "text": "public"}
+     ]},
+     {"type": "identifier", "start": 987, "end": 994, "field": "name", "text": "history"},
+     {"type": ";", "start": 994, "end": 995, "text": ";"}
+    ]},
+    {"type": "event_definition", "start": 1001, "end": 1073, "children": [
+     {"type": "event", "start": 1001, "end": 1006, "text": "event"},
+     {"type": "identifier", "start": 1007, "end": 1015, "field": "name", "text": "Transfer"},
+     {"type": "(", "start": 1015, "end": 1016, "text": "("},
+     {"type": "event_parameter", "start": 1016, "end": 1036, "children": [
+      {"type": "type_name", "start": 1016, "end": 1023, "field": "type", "children": [
+       {"type": "primitive_type", "start": 1016, "end": 1023, "children": [
+        {"type": "address", "start": 1016, "end": 1023, "text": "address"}
+       ]}
+      ]},
+      {"type": "indexed", "start": 1024, "end": 1031, "text": "indexed"},
+      {"type": "identifier", "start": 1032, "end": 1036, "field": "name", "text": "from"}
+     ]},
+     {"type": ",", "start": 1036, "end": 1037, "text": ","},
+     {"type": "event_parameter", "start": 1038, "end": 1056, "children": [
+      {"type": "type_name", "start": 1038, "end": 1045, "field": "type", "children": [
+       {"type": "primitive_type", "start": 1038, "end": 1045, "children": [
+        {"type": "address", "start": 1038, "end": 1045, "text": "address"}
+       ]}
+      ]},
+      {"type": "indexed", "start": 1046, "end": 1053, "text": "indexed"},
+      {"type": "identifier", "start": 1054, "end": 1056, "field": "name", "text": "to"}
+     ]},
+     {"type": ",", "start": 1056, "end": 1057, "text": ","},
+     {"type": "event_parameter", "start": 1058, "end": 1071, "children": [
+      {"type": "type_name", "start": 1058, "end": 1065, "field": "type", "children": [
+       {"type": "primitive_type", "start": 1058, "end": 1065, "children": [
+        {"type": "uint256", "start": 1058, "end": 1065, "text": "uint256"}
+       ]}
+      ]},
+      {"type": "identifier", "start": 1066, "end": 1071, "field": "name", "text": "value"}
+     ]},
+     {"type": ")", "start": 1071, "end": 1072, "text": ")"},
+     {"type": ";", "start": 1072, "end": 1073, "text": ";"}
+    ]},
+    {"type": "event_definition", "start": 1078, "end": 1107, "children": [
+     {"type": "event", "start": 1078, "end": 1083, "text": "event"},
+     {"type": "identifier", "start": 1084, "end": 1088, "field": "name", "text": "Note"},
+     {"type": "(", "start": 1088, "end": 1089, "text": "("},
+     {"type": "event_parameter", "start": 1089, "end": 1095, "children": [
+      {"type": "type_name", "start": 1089, "end": 1095, "field": "type", "children": [
+       {"type": "primitive_type", "start": 1089, "end": 1095, "children": [
+        {"type": "string", "start": 1089, "end": 1095, "text": "string"}
+       ]}
+      ]}
+     ]},
+     {"type": ")", "start": 1095, "end": 1096, "text": ")"},
+     {"type": "anonymous", "start": 1097, "end": 1106, "text": "anonymous"},
+     {"type": ";", "start": 1106, "end": 1107, "text": ";"}
+    ]},
+    {"type": "function_definition", "start": 1113, "end": 1263, "children": [
+     {"type": "function", "start": 1113, "end": 1121, "text": "function"},
+     {"type": "identifier", "start": 1122, "end": 1130, "field": "name", "text": "transfer"},
+     {"type": "(", "start": 1130, "end": 1131, "text": "("},
+     {"type": "parameter", "start": 1131, "end": 1141, "children": [
+      {"type": "type_name", "start": 1131, "end": 1138, "field": "type", "children": [
+       {"type": "primitive_type", "start": 1131, "end": 1138, "children": [
+        {"type": "address", "start": 1131, "end": 1138, "text": "address"}
+       ]}
+      ]},
+      {"type": "identifier", "start": 1139, "end": 1141, "field": "name", "text": "to"}
+     ]},
+     {"type": ",", "start": 1141, "end": 1142, "text": ","},
+     {"type": "parameter", "start": 1143, "end": 1156, "children": [
+      {"type": "type_name", "start": 1143, "end": 1150, "field": "type", "children": [
+       {"type": "primitive_type", "start": 1143, "end": 1150, "children": [
+        {"type": "uint256", "start": 1143, "end": 1150, "text": "uint256"}
+       ]}
+      ]},
+      {"type": "identifier", "start": 1151, "end": 1156, "field": "name", "text": "value"}
+     ]},
+     {"type": ")", "start": 1156, "end": 1157, "text": ")"},
+     {"type": "visibility", "start": 1158, "end": 1164, "children": [
+      {"type": "public", "start": 1158, "end": 1164, "text": "public"}
+     ]},
+     {"type": "virtual", "start": 1165, "end": 1172, "text": "virtual"},
+     {"type": "override_specifier", "start": 1173, "end": 1181, "children": [
+      {"type": "override", "start": 1173, "end": 1181, "text": "override"}
+     ]},
+     {"type": "return_type_definition", "start": 1182, "end": 1196, "field": "return_type", "children": [
+      {"type": "returns", "start": 1182, "end": 1189, "text": "returns"},
+      {"type": "(", "start": 1190, "end": 1191, "text": "("},
+      {"type": "parameter", "start": 1191, "end": 1195, "children": [
+       {"type": "type_name", "start": 1191, "end": 1195, "field": "type", "children": [
+        {"type": "primitive_type", "start": 1191, "end": 1195, "children": [
+         {"type": "bool", "start": 1191, "end": 1195, "text": "bool"}
+        ]}
+       ]}
+      ]},
+      {"type": ")", "start": 1195, "end": 1196, "text": ")"}
+     ]},
+     {"type": "function_body", "start": 1197, "end": 1263, "field": "body", "children": [
+      {"type": "{", "start": 1197, "end": 1198, "text": "{"},
+      {"type": "statement", "start": 1207, "end": 1236, "children": [
+       {"type": "expression_statement", "start": 1207, "end": 1236, "children": [
+        {"type": "expression", "start": 1207, "end": 1235, "children": [
+         {"type": "call_expression", "start": 1207, "end": 1235, "children": [
+          {"type": "expression", "start": 1207, "end": 1212, "field": "function", "children": [
+           {"type": "identifier", "start": 1207, "end": 1212, "text": "_move"}
+          ]},
+          {"type": "(", "start": 1212, "end": 1213, "text": "("},
+          {"type": "call_argument", "start": 1213, "end": 1223, "children": [
+           {"type": "expression", "start": 1213, "end": 1223, "children": [
+            {"type": "member_expression", "start": 1213, "end": 1223, "children": [
+             {"type": "identifier", "start": 1213, "end": 1216, "field": "object", "text": "msg"},
+             {"type": ".", "start": 1216, "end": 1217, "text": "."},
+             {"type": "identifier", "start": 1217, "end": 1223, "field": "property", "text": "sender"}
+            ]}
+           ]}
+          ]},
+          {"type": ",", "start": 1223, "end": 1224, "text": ","},
+          {"type": "call_argument", "start": 1225, "end": 1227, "children": [
+           {"type": "expression", "start": 1225, "end": 1227, "children": [
+            {"type": "identifier", "start": 1225, "end": 1227, "text": "to"}
+           ]}
+          ]},
+          {"type": ",", "start": 1227, "end": 1228, "text": ","},
+          {"type": "call_argument", "start": 1229, "end": 1234, "children": [
+           {"type": "expression", "start": 1229, "end": 1234, "children": [
+            {"type": "identifier", "start": 1229, "end": 1234, "text": "value"}
+           ]}
+          ]},
+          {"type": ")", "start": 1234, "end": 1235, "text": ")"}
+         ]}
+        ]},
+        {"type": ";", "start": 1235, "end": 1236, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1245, "end": 1257, "children": [
+       {"type": "return_statement", "start": 1245, "end": 1257, "children": [
+        {"type": "return", "start": 1245, "end": 1251, "text": "return"},
+        {"type": "expression", "start": 1252, "end": 1256, "children": [
+         {"type": "boolean_literal", "start": 1252, "end": 1256, "children": [
+          {"type": "true", "start": 1252, "end": 1256, "children": [
+           {"type": "true", "start": 1252, "end": 1256, "text": "true"}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 1256, "end": 1257, "text": ";"}
+       ]}
+      ]},
+      {"type": "}", "start": 1262, "end": 1263, "text": "}"}
+     ]}
+    ]},
+    {"type": "function_definition", "start": 1269, "end": 1332, "children": [
+     {"type": "function", "start": 1269, "end": 1277, "text": "function"},
+     {"type": "identifier", "start": 1278, "end": 1289, "field": "name", "text": "totalSupply"},
+     {"type": "(", "start": 1289, "end": 1290, "text": "("},
+     {"type": ")", "start": 1290, "end": 1291, "text": ")"},
+     {"type": "visibility", "start": 1292, "end": 1300, "children": [
+      {"type": "external", "start": 1292, "end": 1300, "text": "external"}
+     ]},
+     {"type": "state_mutability", "start": 1301, "end": 1305, "children": [
+      {"type": "view", "start": 1301, "end": 1305, "text": "view"}
+     ]},
+     {"type": "virtual", "start": 1306, "end": 1313, "text": "virtual"},
+     {"type": "return_type_definition", "start": 1314, "end": 1331, "field": "return_type", "children": [
+      {"type": "returns", "start": 1314, "end": 1321, "text": "returns"},
+      {"type": "(", "start": 1322, "end": 1323, "text": "("},
+      {"type": "parameter", "start": 1323, "end": 1330, "children": [
+       {"type": "type_name", "start": 1323, "end": 1330, "field": "type", "children": [
+        {"type": "primitive_type", "start": 1323, "end": 1330, "children": [
+         {"type": "uint256", "start": 1323, "end": 1330, "text": "uint256"}
+        ]}
+       ]}
+      ]},
+      {"type": ")", "start": 1330, "end": 1331, "text": ")"}
+     ]},
+     {"type": ";", "start": 1331, "end": 1332, "text": ";"}
+    ]},
+    {"type": "function_definition", "start": 1338, "end": 2301, "children": [
+     {"type": "function", "start": 1338, "end": 1346, "text": "function"},
+     {"type": "identifier", "start": 1347, "end": 1352, "field": "name", "text": "_move"},
+     {"type": "(", "start": 1352, "end": 1353, "text": "("},
+     {"type": "parameter", "start": 1353, "end": 1365, "children": [
+      {"type": "type_name", "start": 1353, "end": 1360, "field": "type", "children": [
+       {"type": "primitive_type", "start": 1353, "end": 1360, "children": [
+        {"type": "address", "start": 1353, "end": 1360, "text": "address"}
+       ]}
+      ]},
+      {"type": "identifier", "start": 1361, "end": 1365, "field": "name", "text": "from"}
+     ]},
+     {"type": ",", "start": 1365, "end": 1366, "text": ","},
+     {"type": "parameter", "start": 1367, "end": 1377, "children": [
+      {"type": "type_name", "start": 1367, "end": 1374, "field": "type", "children": [
+       {"type": "primitive_type", "start": 1367, "end": 1374, "children": [
+        {"type": "address", "start": 1367, "end": 1374, "text": "address"}
+       ]}
+      ]},
+      {"type": "identifier", "start": 1375, "end": 1377, "field": "name", "text": "to"}
+     ]},
+     {"type": ",", "start": 1377, "end": 1378, "text": ","},
+     {"type": "parameter", "start": 1379, "end": 1392, "children": [
+      {"type": "type_name", "start": 1379, "end": 1386, "field": "type", "children": [
+       {"type": "primitive_type", "start": 1379, "end": 1386, "children": [
+        {"type": "uint256", "start": 1379, "end": 1386, "text": "uint256"}
+       ]}
+      ]},
+      {"type": "identifier", "start": 1387, "end": 1392, "field": "name", "text": "value"}
+     ]},
+     {"type": ")", "start": 1392, "end": 1393, "text": ")"},
+     {"type": "visibility", "start": 1394, "end": 1402, "children": [
+      {"type": "internal", "start": 1394, "end": 1402, "text": "internal"}
+     ]},
+     {"type": "function_body", "start": 1403, "end": 2301, "field": "body", "children": [
+      {"type": "{", "start": 1403, "end": 1404, "text": "{"},
+      {"type": "statement", "start": 1413, "end": 1458, "children": [
+       {"type": "expression_statement", "start": 1413, "end": 1458, "children": [
+        {"type": "expression", "start": 1413, "end": 1457, "children": [
+         {"type": "call_expression", "start": 1413, "end": 1457, "children": [
+          {"type": "expression", "start": 1413, "end": 1420, "field": "function", "children": [
+           {"type": "identifier", "start": 1413, "end": 1420, "text": "require"}
+          ]},
+          {"type": "(", "start": 1420, "end": 1421, "text": "("},
+          {"type": "call_argument", "start": 1421, "end": 1437, "children": [
+           {"type": "expression", "start": 1421, "end": 1437, "children": [
+            {"type": "binary_expression", "start": 1421, "end": 1437, "children": [
+             {"type": "expression", "start": 1421, "end": 1423, "field": "left", "children": [
+              {"type": "identifier", "start": 1421, "end": 1423, "text": "to"}
+             ]},
+             {"type": "!=", "start": 1424, "end": 1426, "field": "operator", "text": "!="},
+             {"type": "expression", "start": 1427, "end": 1437, "field": "right", "children": [
+              {"type": "type_cast_expression", "start": 1427, "end": 1437, "children": [
+               {"type": "primitive_type", "start": 1427, "end": 1434, "children": [
+                {"type": "address", "start": 1427, "end": 1434, "text": "address"}
+               ]},
+               {"type": "(", "start": 1434, "end": 1435, "text": "("},
+               {"type": "call_argument", "start": 1435, "end": 1436, "children": [
+                {"type": "expression", "start": 1435, "end": 1436, "children": [
+                 {"type": "number_literal", "start": 1435, "end": 1436, "text": "0"}
+                ]}
+               ]},
+               {"type": ")", "start": 1436, "end": 1437, "text": ")"}
+              ]}
+             ]}
+            ]}
+           ]}
+          ]},
+          {"type": ",", "start": 1437, "end": 1438, "text": ","},
+          {"type": "call_argument", "start": 1439, "end": 1456, "children": [
+           {"type": "expression", "start": 1439, "end": 1456, "children": [
+            {"type": "string_literal", "start": 1439, "end": 1456, "children": [
+             {"type": "string", "start": 1439, "end": 1456, "children": [
+              {"type": "\"", "start": 1439, "end": 1440, "text": "\""},
+              {"type": "\"", "start": 1455, "end": 1456, "text": "\""}
+             ]}
+            ]}
+           ]}
+          ]},
+          {"type": ")", "start": 1456, "end": 1457, "text": ")"}
+         ]}
+        ]},
+        {"type": ";", "start": 1457, "end": 1458, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1467, "end": 1531, "children": [
+       {"type": "variable_declaration_statement", "start": 1467, "end": 1531, "children": [
+        {"type": "variable_declaration_tuple", "start": 1467, "end": 1495, "children": [
+         {"type": "(", "start": 1467, "end": 1468, "text": "("},
+         {"type": "variable_declaration", "start": 1468, "end": 1475, "children": [
+          {"type": "type_name", "start": 1468, "end": 1472, "field": "type", "children": [
+           {"type": "primitive_type", "start": 1468, "end": 1472, "children": [
+            {"type": "bool", "start": 1468, "end": 1472, "text": "bool"}
+           ]}
+          ]},
+          {"type": "identifier", "start": 1473, "end": 1475, "field": "name", "text": "ok"}
+         ]},
+         {"type": ",", "start": 1475, "end": 1476, "text": ","},
+         {"type": "variable_declaration", "start": 1477, "end": 1494, "children": [
+          {"type": "type_name", "start": 1477, "end": 1482, "field": "type", "children": [
+           {"type": "primitive_type", "start": 1477, "end": 1482, "children": [
+            {"type": "bytes", "start": 1477, "end": 1482, "text": "bytes"}
+           ]}
+          ]},
+          {"type": "memory", "start": 1483, "end": 1489, "field": "location", "text": "memory"},
+          {"type": "identifier", "start": 1490, "end": 1494, "field": "name", "text": "data"}
+         ]},
+         {"type": ")", "start": 1494, "end": 1495, "text": ")"}
+        ]},
+        {"type": "=", "start": 1496, "end": 1497, "text": "="},
+        {"type": "expression", "start": 1498, "end": 1530, "field": "value", "children": [
+         {"type": "call_expression", "start": 1498, "end": 1530, "children": [
+          {"type": "expression", "start": 1498, "end": 1526, "field": "function", "children": [
+           {"type": "struct_expression", "start": 1498, "end": 1526, "children": [
+            {"type": "expression", "start": 1498, "end": 1505, "field": "type", "children": [
+             {"type": "member_expression", "start": 1498, "end": 1505, "children": [
+              {"type": "identifier", "start": 1498, "end": 1500, "field": "object", "text": "to"},
+              {"type": ".", "start": 1500, "end": 1501, "text": "."},
+              {"type": "identifier", "start": 1501, "end": 1505, "field": "property", "text": "call"}
+             ]}
+            ]},
+            {"type": "{", "start": 1505, "end": 1506, "text": "{"},
+            {"type": "struct_field_assignment", "start": 1506, "end": 1514, "children": [
+             {"type": "identifier", "start": 1506, "end": 1511, "field": "name", "text": "value"},
+             {"type": ":", "start": 1511, "end": 1512, "text": ":"},
+             {"type": "expression", "start": 1513, "end": 1514, "field": "value", "children": [
+              {"type": "number_literal", "start": 1513, "end": 1514, "text": "0"}
+             ]}
+            ]},
+            {"type": ",", "start": 1514, "end": 1515, "text": ","},
+            {"type": "struct_field_assignment", "start": 1516, "end": 1525, "children": [
+             {"type": "identifier", "start": 1516, "end": 1519, "field": "name", "text": "gas"},
+             {"type": ":", "start": 1519, "end": 1520, "text": ":"},
+             {"type": "expression", "start": 1521, "end": 1525, "field": "value", "children": [
+              {"type": "number_literal", "start": 1521, "end": 1525, "text": "5000"}
+             ]}
+            ]},
+            {"type": "}", "start": 1525, "end": 1526, "text": "}"}
+           ]}
+          ]},
+          {"type": "(", "start": 1526, "end": 1527, "text": "("},
+          {"type": "call_argument", "start": 1527, "end": 1529, "children": [
+           {"type": "expression", "start": 1527, "end": 1529, "children": [
+            {"type": "string_literal", "start": 1527, "end": 1529, "children": [
+             {"type": "string", "start": 1527, "end": 1529, "children": [
+              {"type": "\"", "start": 1527, "end": 1528, "text": "\""},
+              {"type": "\"", "start": 1528, "end": 1529, "text": "\""}
+             ]}
+            ]}
+           ]}
+          ]},
+          {"type": ")", "start": 1529, "end": 1530, "text": ")"}
+         ]}
+        ]},
+        {"type": ";", "start": 1530, "end": 1531, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1540, "end": 1574, "children": [
+       {"type": "variable_declaration_statement", "start": 1540, "end": 1574, "children": [
+        {"type": "variable_declaration_tuple", "start": 1540, "end": 1558, "children": [
+         {"type": "(", "start": 1540, "end": 1541, "text": "("},
+         {"type": ",", "start": 1541, "end": 1542, "text": ","},
+         {"type": "variable_declaration", "start": 1543, "end": 1557, "children": [
+          {"type": "type_name", "start": 1543, "end": 1550, "field": "type", "children": [
+           {"type": "primitive_type", "start": 1543, "end": 1550, "children": [
+            {"type": "uint256", "start": 1543, "end": 1550, "text": "uint256"}
+           ]}
+          ]},
+          {"type": "identifier", "start": 1551, "end": 1557, "field": "name", "text": "second"}
+         ]},
+         {"type": ")", "start": 1557, "end": 1558, "text": ")"}
+        ]},
+        {"type": "=", "start": 1559, "end": 1560, "text": "="},
+        {"type": "expression", "start": 1561, "end": 1573, "field": "value", "children": [
+         {"type": "call_expression", "start": 1561, "end": 1573, "children": [
+          {"type": "expression", "start": 1561, "end": 1566, "field": "function", "children": [
+           {"type": "identifier", "start": 1561, "end": 1566, "text": "split"}
+          ]},
+          {"type": "(", "start": 1566, "end": 1567, "text": "("},
+          {"type": "call_argument", "start": 1567, "end": 1572, "children": [
+           {"type": "expression", "start": 1567, "end": 1572, "children": [
+            {"type": "identifier", "start": 1567, "end": 1572, "text": "value"}
+           ]}
+          ]},
+          {"type": ")", "start": 1572, "end": 1573, "text": ")"}
+         ]}
+        ]},
+        {"type": ";", "start": 1573, "end": 1574, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1583, "end": 1598, "children": [
+       {"type": "expression_statement", "start": 1583, "end": 1598, "children": [
+        {"type": "expression", "start": 1583, "end": 1597, "children": [
+         {"type": "unary_expression", "start": 1583, "end": 1597, "children": [
+          {"type": "delete", "start": 1583, "end": 1589, "field": "operator", "text": "delete"},
+          {"type": "expression", "start": 1590, "end": 1597, "field": "argument", "children": [
+           {"type": "identifier", "start": 1590, "end": 1597, "text": "history"}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 1597, "end": 1598, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1607, "end": 1627, "children": [
+       {"type": "expression_statement", "start": 1607, "end": 1627, "children": [
+        {"type": "expression", "start": 1607, "end": 1626, "children": [
+         {"type": "call_expression", "start": 1607, "end": 1626, "children": [
+          {"type": "expression", "start": 1607, "end": 1619, "field": "function", "children": [
+           {"type": "member_expression", "start": 1607, "end": 1619, "children": [
+            {"type": "identifier", "start": 1607, "end": 1614, "field": "object", "text": "history"},
+            {"type": ".", "start": 1614, "end": 1615, "text": "."},
+            {"type": "identifier", "start": 1615, "end": 1619, "field": "property", "text": "push"}
+           ]}
+          ]},
+          {"type": "(", "start": 1619, "end": 1620, "text": "("},
+          {"type": "call_argument", "start": 1620, "end": 1625, "children": [
+           {"type": "expression", "start": 1620, "end": 1625, "children": [
+            {"type": "identifier", "start": 1620, "end": 1625, "text": "value"}
+           ]}
+          ]},
+          {"type": ")", "start": 1625, "end": 1626, "text": ")"}
+         ]}
+        ]},
+        {"type": ";", "start": 1626, "end": 1627, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1636, "end": 1679, "children": [
+       {"type": "variable_declaration_statement", "start": 1636, "end": 1679, "children": [
+        {"type": "variable_declaration", "start": 1636, "end": 1648, "children": [
+         {"type": "type_name", "start": 1636, "end": 1643, "field": "type", "children": [
+          {"type": "primitive_type", "start": 1636, "end": 1643, "children": [
+           {"type": "uint256", "start": 1636, "end": 1643, "text": "uint256"}
+          ]}
+         ]},
+         {"type": "identifier", "start": 1644, "end": 1648, "field": "name", "text": "last"}
+        ]},
+        {"type": "=", "start": 1649, "end": 1650, "text": "="},
+        {"type": "expression", "start": 1651, "end": 1678, "field": "value", "children": [
+         {"type": "array_access", "start": 1651, "end": 1678, "children": [
+          {"type": "expression", "start": 1651, "end": 1658, "field": "base", "children": [
+           {"type": "identifier", "start": 1651, "end": 1658, "text": "history"}
+          ]},
+          {"type": "[", "start": 1658, "end": 1659, "text": "["},
+          {"type": "expression", "start": 1659, "end": 1677, "field": "index", "children": [
+           {"type": "binary_expression", "start": 1659, "end": 1677, "children": [
+            {"type": "expression", "start": 1659, "end": 1673, "field": "left", "children": [
+             {"type": "member_expression", "start": 1659, "end": 1673, "children": [
+              {"type": "identifier", "start": 1659, "end": 1666, "field": "object", "text": "history"},
+              {"type": ".", "start": 1666, "end": 1667, "text": "."},
+              {"type": "identifier", "start": 1667, "end": 1673, "field": "property", "text": "length"}
+             ]}
+            ]},
+            {"type": "-", "start": 1674, "end": 1675, "field": "operator", "text": "-"},
+            {"type": "expression", "start": 1676, "end": 1677, "field": "right", "children": [
+             {"type": "number_literal", "start": 1676, "end": 1677, "text": "1"}
+            ]}
+           ]}
+          ]},
+          {"type": "]", "start": 1677, "end": 1678, "text": "]"}
+         ]}
+        ]},
+        {"type": ";", "start": 1678, "end": 1679, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1688, "end": 1741, "children": [
+       {"type": "variable_declaration_statement", "start": 1688, "end": 1741, "children": [
+        {"type": "variable_declaration", "start": 1688, "end": 1700, "children": [
+         {"type": "type_name", "start": 1688, "end": 1695, "field": "type", "children": [
+          {"type": "primitive_type", "start": 1688, "end": 1695, "children": [
+           {"type": "uint256", "start": 1688, "end": 1695, "text": "uint256"}
+          ]}
+         ]},
+         {"type": "identifier", "start": 1696, "end": 1700, "field": "name", "text": "mask"}
+        ]},
+        {"type": "=", "start": 1701, "end": 1702, "text": "="},
+        {"type": "expression", "start": 1703, "end": 1740, "field": "value", "children": [
+         {"type": "binary_expression", "start": 1703, "end": 1740, "children": [
+          {"type": "expression", "start": 1703, "end": 1727, "field": "left", "children": [
+           {"type": "binary_expression", "start": 1703, "end": 1727, "children": [
+            {"type": "expression", "start": 1703, "end": 1720, "field": "left", "children": [
+             {"type": "binary_expression", "start": 1703, "end": 1720, "children": [
+              {"type": "expression", "start": 1703, "end": 1715, "field": "left", "children": [
+               {"type": "parenthesized_expression", "start": 1703, "end": 1715, "children": [
+                {"type": "(", "start": 1703, "end": 1704, "text": "("},
+                {"type": "expression", "start": 1704, "end": 1714, "children": [
+                 {"type": "binary_expression", "start": 1704, "end": 1714, "children": [
+                  {"type": "expression", "start": 1704, "end": 1709, "field": "left", "children": [
+                   {"type": "identifier", "start": 1704, "end": 1709, "text": "value"}
+                  ]},
+                  {"type": "<<", "start": 1710, "end": 1712, "field": "operator", "text": "<<"},
+                  {"type": "expression", "start": 1713, "end": 1714, "field": "right", "children": [
+                   {"type": "number_literal", "start": 1713, "end": 1714, "text": "2"}
+                  ]}
+                 ]}
+                ]},
+                {"type": ")", "start": 1714, "end": 1715, "text": ")"}
+               ]}
+              ]},
+              {"type": ">>", "start": 1716, "end": 1718, "field": "operator", "text": ">>"},
+              {"type": "expression", "start": 1719, "end": 1720, "field": "right", "children": [
+               {"type": "number_literal", "start": 1719, "end": 1720, "text": "1"}
+              ]}
+             ]}
+            ]},
+            {"type": "&", "start": 1721, "end": 1722, "field": "operator", "text": "&"},
+            {"type": "expression", "start": 1723, "end": 1727, "field": "right", "children": [
+             {"type": "number_literal", "start": 1723, "end": 1727, "text": "0xff"}
+            ]}
+           ]}
+          ]},
+          {"type": "|", "start": 1728, "end": 1729, "field": "operator", "text": "|"},
+          {"type": "expression", "start": 1730, "end": 1740, "field": "right", "children": [
+           {"type": "binary_expression", "start": 1730, "end": 1740, "children": [
+            {"type": "expression", "start": 1730, "end": 1736, "field": "left", "children": [
+             {"type": "unary_expression", "start": 1730, "end": 1736, "children": [
+              {"type": "~", "start": 1730, "end": 1731, "field": "operator", "text": "~"},
+              {"type": "expression", "start": 1731, "end": 1736, "field": "argument", "children": [
+               {"type": "identifier", "start": 1731, "end": 1736, "text": "value"}
+              ]}
+             ]}
+            ]},
+            {"type": "^", "start": 1737, "end": 1738, "field": "operator", "text": "^"},
+            {"type": "expression", "start": 1739, "end": 1740, "field": "right", "children": [
+             {"type": "number_literal", "start": 1739, "end": 1740, "text": "3"}
+            ]}
+           ]}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 1740, "end": 1741, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1750, "end": 1795, "children": [
+       {"type": "variable_declaration_statement", "start": 1750, "end": 1795, "children": [
+        {"type": "variable_declaration", "start": 1750, "end": 1759, "children": [
+         {"type": "type_name", "start": 1750, "end": 1754, "field": "type", "children": [
+          {"type": "primitive_type", "start": 1750, "end": 1754, "children": [
+           {"type": "bool", "start": 1750, "end": 1754, "text": "bool"}
+          ]}
+         ]},
+         {"type": "identifier", "start": 1755, "end": 1759, "field": "name", "text": "both"}
+        ]},
+        {"type": "=", "start": 1760, "end": 1761, "text": "="},
+        {"type": "expression", "start": 1762, "end": 1794, "field": "value", "children": [
+         {"type": "binary_expression", "start": 1762, "end": 1794, "children": [
+          {"type": "expression", "start": 1762, "end": 1790, "field": "left", "children": [
+           {"type": "member_expression", "start": 1762, "end": 1790, "children": [
+            {"type": "expression", "start": 1762, "end": 1783, "field": "object", "children": [
+             {"type": "binary_expression", "start": 1762, "end": 1783, "children": [
+              {"type": "expression", "start": 1762, "end": 1775, "field": "left", "children": [
+               {"type": "binary_expression", "start": 1762, "end": 1775, "children": [
+                {"type": "expression", "start": 1762, "end": 1764, "field": "left", "children": [
+                 {"type": "identifier", "start": 1762, "end": 1764, "text": "ok"}
+                ]},
+                {"type": "&&", "start": 1765, "end": 1767, "field": "operator", "text": "&&"},
+                {"type": "expression", "start": 1768, "end": 1775, "field": "right", "children": [
+                 {"type": "unary_expression", "start": 1768, "end": 1775, "children": [
+                  {"type": "!", "start": 1768, "end": 1769, "field": "operator", "text": "!"},
+                  {"type": "expression", "start": 1769, "end": 1775, "field": "argument", "children": [
+                   {"type": "identifier", "start": 1769, "end": 1775, "text": "paused"}
+                  ]}
+                 ]}
+                ]}
+               ]}
+              ]},
+              {"type": "||", "start": 1776, "end": 1778, "field": "operator", "text": "||"},
+              {"type": "expression", "start": 1779, "end": 1783, "field": "right", "children": [
+               {"type": "identifier", "start": 1779, "end": 1783, "text": "data"}
+              ]}
+             ]}
+            ]},
+            {"type": ".", "start": 1783, "end": 1784, "text": "."},
+            {"type": "identifier", "start": 1784, "end": 1790, "field": "property", "text": "length"}
+           ]}
+          ]},
+          {"type": ">", "start": 1791, "end": 1792, "field": "operator", "text": ">"},
+          {"type": "expression", "start": 1793, "end": 1794, "field": "right", "children": [
+           {"type": "number_literal", "start": 1793, "end": 1794, "text": "0"}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 1794, "end": 1795, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1804, "end": 1822, "children": [
+       {"type": "expression_statement", "start": 1804, "end": 1822, "children": [
+        {"type": "expression", "start": 1804, "end": 1821, "children": [
+         {"type": "augmented_assignment_expression", "start": 1804, "end": 1821, "children": [
+          {"type": "expression", "start": 1804, "end": 1809, "field": "left", "children": [
+           {"type": "identifier", "start": 1804, "end": 1809, "text": "value"}
+          ]},
+          {"type": "+=", "start": 1810, "end": 1812, "text": "+="},
+          {"type": "expression", "start": 1813, "end": 1821, "field": "right", "children": [
+           {"type": "binary_expression", "start": 1813, "end": 1821, "children": [
+            {"type": "expression", "start": 1813, "end": 1817, "field": "left", "children": [
+             {"type": "identifier", "start": 1813, "end": 1817, "text": "last"}
+            ]},
+            {"type": "%", "start": 1818, "end": 1819, "field": "operator", "text": "%"},
+            {"type": "expression", "start": 1820, "end": 1821, "field": "right", "children": [
+             {"type": "number_literal", "start": 1820, "end": 1821, "text": "7"}
+            ]}
+           ]}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 1821, "end": 1822, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1831, "end": 1847, "children": [
+       {"type": "expression_statement", "start": 1831, "end": 1847, "children": [
+        {"type": "expression", "start": 1831, "end": 1846, "children": [
+         {"type": "augmented_assignment_expression", "start": 1831, "end": 1846, "children": [
+          {"type": "expression", "start": 1831, "end": 1836, "field": "left", "children": [
+           {"type": "identifier", "start": 1831, "end": 1836, "text": "value"}
+          ]},
+          {"type": "-=", "start": 1837, "end": 1839, "text": "-="},
+          {"type": "expression", "start": 1840, "end": 1846, "field": "right", "children": [
+           {"type": "identifier", "start": 1840, "end": 1846, "text": "second"}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 1846, "end": 1847, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1856, "end": 1867, "children": [
+       {"type": "expression_statement", "start": 1856, "end": 1867, "children": [
+        {"type": "expression", "start": 1856, "end": 1866, "children": [
+         {"type": "augmented_assignment_expression", "start": 1856, "end": 1866, "children": [
+          {"type": "expression", "start": 1856, "end": 1861, "field": "left", "children": [
+           {"type": "identifier", "start": 1856, "end": 1861, "text": "value"}
+          ]},
+          {"type": "*=", "start": 1862, "end": 1864, "text": "*="},
+          {"type": "expression", "start": 1865, "end": 1866, "field": "right", "children": [
+           {"type": "number_literal", "start": 1865, "end": 1866, "text": "2"}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 1866, "end": 1867, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1876, "end": 1887, "children": [
+       {"type": "expression_statement", "start": 1876, "end": 1887, "children": [
+        {"type": "expression", "start": 1876, "end": 1886, "children": [
+         {"type": "augmented_assignment_expression", "start": 1876, "end": 1886, "children": [
+          {"type": "expression", "start": 1876, "end": 1881, "field": "left", "children": [
+           {"type": "identifier", "start": 1876, "end": 1881, "text": "value"}
+          ]},
+          {"type": "/=", "start": 1882, "end": 1884, "text": "/="},
+          {"type": "expression", "start": 1885, "end": 1886, "field": "right", "children": [
+           {"type": "number_literal", "start": 1885, "end": 1886, "text": "2"}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 1886, "end": 1887, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1896, "end": 1927, "children": [
+       {"type": "emit_statement", "start": 1896, "end": 1927, "children": [
+        {"type": "emit", "start": 1896, "end": 1900, "text": "emit"},
+        {"type": "expression", "start": 1901, "end": 1909, "field": "name", "children": [
+         {"type": "identifier", "start": 1901, "end": 1909, "text": "Transfer"}
+        ]},
+        {"type": "(", "start": 1909, "end": 1910, "text": "("},
+        {"type": "call_argument", "start": 1910, "end": 1914, "children": [
+         {"type": "expression", "start": 1910, "end": 1914, "children": [
+          {"type": "identifier", "start": 1910, "end": 1914, "text": "from"}
+         ]}
+        ]},
+        {"type": ",", "start": 1914, "end": 1915, "text": ","},
+        {"type": "call_argument", "start": 1916, "end": 1918, "children": [
+         {"type": "expression", "start": 1916, "end": 1918, "children": [
+          {"type": "identifier", "start": 1916, "end": 1918, "text": "to"}
+         ]}
+        ]},
+        {"type": ",", "start": 1918, "end": 1919, "text": ","},
+        {"type": "call_argument", "start": 1920, "end": 1925, "children": [
+         {"type": "expression", "start": 1920, "end": 1925, "children": [
+          {"type": "identifier", "start": 1920, "end": 1925, "text": "value"}
+         ]}
+        ]},
+        {"type": ")", "start": 1925, "end": 1926, "text": ")"},
+        {"type": ";", "start": 1926, "end": 1927, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1936, "end": 1970, "children": [
+       {"type": "variable_declaration_statement", "start": 1936, "end": 1970, "children": [
+        {"type": "variable_declaration", "start": 1936, "end": 1943, "children": [
+         {"type": "type_name", "start": 1936, "end": 1941, "field": "type", "children": [
+          {"type": "user_defined_type", "start": 1936, "end": 1941, "children": [
+           {"type": "identifier", "start": 1936, "end": 1941, "text": "Token"}
+          ]}
+         ]},
+         {"type": "identifier", "start": 1942, "end": 1943, "field": "name", "text": "t"}
+        ]},
+        {"type": "=", "start": 1944, "end": 1945, "text": "="},
+        {"type": "expression", "start": 1946, "end": 1969, "field": "value", "children": [
+         {"type": "call_expression", "start": 1946, "end": 1969, "children": [
+          {"type": "expression", "start": 1946, "end": 1967, "field": "function", "children": [
+           {"type": "struct_expression", "start": 1946, "end": 1967, "children": [
+            {"type": "expression", "start": 1946, "end": 1955, "field": "type", "children": [
+             {"type": "new_expression", "start": 1946, "end": 1955, "children": [
+              {"type": "new", "start": 1946, "end": 1949, "text": "new"},
+              {"type": "type_name", "start": 1950, "end": 1955, "field": "name", "children": [
+               {"type": "user_defined_type", "start": 1950, "end": 1955, "children": [
+                {"type": "identifier", "start": 1950, "end": 1955, "text": "Child"}
+               ]}
+              ]}
+             ]}
+            ]},
+            {"type": "{", "start": 1955, "end": 1956, "text": "{"},
+            {"type": "struct_field_assignment", "start": 1956, "end": 1966, "children": [
+             {"type": "identifier", "start": 1956, "end": 1960, "field": "name", "text": "salt"},
+             {"type": ":", "start": 1960, "end": 1961, "text": ":"},
+             {"type": "expression", "start": 1962, "end": 1966, "field": "value", "children": [
+              {"type": "identifier", "start": 1962, "end": 1966, "text": "SALT"}
+             ]}
+            ]},
+            {"type": "}", "start": 1966, "end": 1967, "text": "}"}
+           ]}
+          ]},
+          {"type": "(", "start": 1967, "end": 1968, "text": "("},
+          {"type": ")", "start": 1968, "end": 1969, "text": ")"}
+         ]}
+        ]},
+        {"type": ";", "start": 1969, "end": 1970, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 1979, "end": 2015, "children": [
+       {"type": "variable_declaration_statement", "start": 1979, "end": 2015, "children": [
+        {"type": "variable_declaration", "start": 1979, "end": 1989, "children": [
+         {"type": "type_name", "start": 1979, "end": 1985, "field": "type", "children": [
+          {"type": "primitive_type", "start": 1979, "end": 1985, "children": [
+           {"type": "bytes4", "start": 1979, "end": 1985, "text": "bytes4"}
+          ]}
+         ]},
+         {"type": "identifier", "start": 1986, "end": 1989, "field": "name", "text": "sel"}
+        ]},
+        {"type": "=", "start": 1990, "end": 1991, "text": "="},
+        {"type": "expression", "start": 1992, "end": 2014, "field": "value", "children": [
+         {"type": "member_expression", "start": 1992, "end": 2014, "children": [
+          {"type": "expression", "start": 1992, "end": 2005, "field": "object", "children": [
+           {"type": "member_expression", "start": 1992, "end": 2005, "children": [
+            {"type": "identifier", "start": 1992, "end": 1996, "field": "object", "text": "this"},
+            {"type": ".", "start": 1996, "end": 1997, "text": "."},
+            {"type": "identifier", "start": 1997, "end": 2005, "field": "property", "text": "transfer"}
+           ]}
+          ]},
+          {"type": ".", "start": 2005, "end": 2006, "text": "."},
+          {"type": "identifier", "start": 2006, "end": 2014, "field": "property", "text": "selector"}
+         ]}
+        ]},
+        {"type": ";", "start": 2014, "end": 2015, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 2024, "end": 2057, "children": [
+       {"type": "variable_declaration_statement", "start": 2024, "end": 2057, "children": [
+        {"type": "variable_declaration", "start": 2024, "end": 2036, "children": [
+         {"type": "type_name", "start": 2024, "end": 2031, "field": "type", "children": [
+          {"type": "primitive_type", "start": 2024, "end": 2031, "children": [
+           {"type": "uint256", "start": 2024, "end": 2031, "text": "uint256"}
+          ]}
+         ]},
+         {"type": "identifier", "start": 2032, "end": 2036, "field": "name", "text": "maxv"}
+        ]},
+        {"type": "=", "start": 2037, "end": 2038, "text": "="},
+        {"type": "expression", "start": 2039, "end": 2056, "field": "value", "children": [
+         {"type": "member_expression", "start": 2039, "end": 2056, "children": [
+          {"type": "expression", "start": 2039, "end": 2052, "field": "object", "children": [
+           {"type": "meta_type_expression", "start": 2039, "end": 2052, "children": [
+            {"type": "type", "start": 2039, "end": 2043, "text": "type"},
+            {"type": "(", "start": 2043, "end": 2044, "text": "("},
+            {"type": "type_name", "start": 2044, "end": 2051, "children": [
+             {"type": "primitive_type", "start": 2044, "end": 2051, "children": [
+              {"type": "uint256", "start": 2044, "end": 2051, "text": "uint256"}
+             ]}
+            ]},
+            {"type": ")", "start": 2051, "end": 2052, "text": ")"}
+           ]}
+          ]},
+          {"type": ".", "start": 2052, "end": 2053, "text": "."},
+          {"type": "identifier", "start": 2053, "end": 2056, "field": "property", "text": "max"}
+         ]}
+        ]},
+        {"type": ";", "start": 2056, "end": 2057, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 2066, "end": 2129, "children": [
+       {"type": "variable_declaration_statement", "start": 2066, "end": 2129, "children": [
+        {"type": "variable_declaration", "start": 2066, "end": 2082, "children": [
+         {"type": "type_name", "start": 2066, "end": 2071, "field": "type", "children": [
+          {"type": "primitive_type", "start": 2066, "end": 2071, "children": [
+           {"type": "bytes", "start": 2066, "end": 2071, "text": "bytes"}
+          ]}
+         ]},
+         {"type": "memory", "start": 2072, "end": 2078, "field": "location", "text": "memory"},
+         {"type": "identifier", "start": 2079, "end": 2082, "field": "name", "text": "enc"}
+        ]},
+        {"type": "=", "start": 2083, "end": 2084, "text": "="},
+        {"type": "expression", "start": 2085, "end": 2128, "field": "value", "children": [
+         {"type": "call_expression", "start": 2085, "end": 2128, "children": [
+          {"type": "expression", "start": 2085, "end": 2108, "field": "function", "children": [
+           {"type": "member_expression", "start": 2085, "end": 2108, "children": [
+            {"type": "identifier", "start": 2085, "end": 2088, "field": "object", "text": "abi"},
+            {"type": ".", "start": 2088, "end": 2089, "text": "."},
+            {"type": "identifier", "start": 2089, "end": 2108, "field": "property", "text": "encodeWithSignature"}
+           ]}
+          ]},
+          {"type": "(", "start": 2108, "end": 2109, "text": "("},
+          {"type": "call_argument", "start": 2109, "end": 2121, "children": [
+           {"type": "expression", "start": 2109, "end": 2121, "children": [
+            {"type": "string_literal", "start": 2109, "end": 2121, "children": [
+             {"type": "string", "start": 2109, "end": 2121, "children": [
+              {"type": "\"", "start": 2109, "end": 2110, "text": "\""},
+              {"type": "\"", "start": 2120, "end": 2121, "text": "\""}
+             ]}
+            ]}
+           ]}
+          ]},
+          {"type": ",", "start": 2121, "end": 2122, "text": ","},
+          {"type": "call_argument", "start": 2123, "end": 2127, "children": [
+           {"type": "expression", "start": 2123, "end": 2127, "children": [
+            {"type": "identifier", "start": 2123, "end": 2127, "text": "mask"}
+           ]}
+          ]},
+          {"type": ")", "start": 2127, "end": 2128, "text": ")"}
+         ]}
+        ]},
+        {"type": ";", "start": 2128, "end": 2129, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 2138, "end": 2172, "children": [
+       {"type": "variable_declaration_statement", "start": 2138, "end": 2172, "children": [
+        {"type": "variable_declaration", "start": 2138, "end": 2153, "children": [
+         {"type": "type_name", "start": 2138, "end": 2144, "field": "type", "children": [
+          {"type": "primitive_type", "start": 2138, "end": 2144, "children": [
+           {"type": "string", "start": 2138, "end": 2144, "text": "string"}
+          ]}
+         ]},
+         {"type": "memory", "start": 2145, "end": 2151, "field": "location", "text": "memory"},
+         {"type": "identifier", "start": 2152, "end": 2153, "field": "name", "text": "s"}
+        ]},
+        {"type": "=", "start": 2154, "end": 2155, "text": "="},
+        {"type": "expression", "start": 2156, "end": 2171, "field": "value", "children": [
+         {"type": "string_literal", "start": 2156, "end": 2171, "children": [
+          {"type": "string", "start": 2156, "end": 2171, "children": [
+           {"type": "'", "start": 2156, "end": 2157, "text": "'"},
+           {"type": "'", "start": 2170, "end": 2171, "text": "'"}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 2171, "end": 2172, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 2181, "end": 2295, "children": [
+       {"type": "expression_statement", "start": 2181, "end": 2295, "children": [
+        {"type": "expression", "start": 2181, "end": 2294, "children": [
+         {"type": "call_expression", "start": 2181, "end": 2294, "children": [
+          {"type": "expression", "start": 2181, "end": 2187, "field": "function", "children": [
+           {"type": "identifier", "start": 2181, "end": 2187, "text": "assert"}
+          ]},
+          {"type": "(", "start": 2187, "end": 2188, "text": "("},
+          {"type": "call_argument", "start": 2188, "end": 2293, "children": [
+           {"type": "expression", "start": 2188, "end": 2293, "children": [
+            {"type": "binary_expression", "start": 2188, "end": 2293, "children": [
+             {"type": "expression", "start": 2188, "end": 2289, "field": "left", "children": [
+              {"type": "member_expression", "start": 2188, "end": 2289, "children": [
+               {"type": "expression", "start": 2188, "end": 2282, "field": "object", "children": [
+                {"type": "binary_expression", "start": 2188, "end": 2282, "children": [
+                 {"type": "expression", "start": 2188, "end": 2270, "field": "left", "children": [
+                  {"type": "binary_expression", "start": 2188, "end": 2270, "children": [
+                   {"type": "expression", "start": 2188, "end": 2242, "field": "left", "children": [
+                    {"type": "binary_expression", "start": 2188, "end": 2242, "children": [
+                     {"type": "expression", "start": 2188, "end": 2238, "field": "left", "children": [
+                      {"type": "member_expression", "start": 2188, "end": 2238, "children": [
+                       {"type": "expression", "start": 2188, "end": 2231, "field": "object", "children": [
+                        {"type": "binary_expression", "start": 2188, "end": 2231, "children": [
+                         {"type": "expression", "start": 2188, "end": 2224, "field": "left", "children": [
+                          {"type": "binary_expression", "start": 2188, "end": 2224, "children": [
+                           {"type": "expression", "start": 2188, "end": 2212, "field": "left", "children": [
+                            {"type": "binary_expression", "start": 2188, "end": 2212, "children": [
+                             {"type": "expression", "start": 2188, "end": 2192, "field": "left", "children": [
+                              {"type": "identifier", "start": 2188, "end": 2192, "text": "both"}
+                             ]},
+                             {"type": "||", "start": 2193, "end": 2195, "field": "operator", "text": "||"},
+                             {"type": "expression", "start": 2196, "end": 2212, "field": "right", "children": [
+                              {"type": "binary_expression", "start": 2196, "end": 2212, "children": [
+                               {"type": "expression", "start": 2196, "end": 2199, "field": "left", "children": [
+                                {"type": "identifier", "start": 2196, "end": 2199, "text": "sel"}
+                               ]},
+                               {"type": "!=", "start": 2200, "end": 2202, "field": "operator", "text": "!="},
+                               {"type": "expression", "start": 2203, "end": 2212, "field": "right", "children": [
+                                {"type": "type_cast_expression", "start": 2203, "end": 2212, "children": [
+                                 {"type": "primitive_type", "start": 2203, "end": 2209, "children": [
+                                  {"type": "bytes4", "start": 2203, "end": 2209, "text": "bytes4"}
+                                 ]},
+                                 {"type": "(", "start": 2209, "end": 2210, "text": "("},
+                                 {"type": "call_argument", "start": 2210, "end": 2211, "children": [
+                                  {"type": "expression", "start": 2210, "end": 2211, "children": [
+                                   {"type": "number_literal", "start": 2210, "end": 2211, "text": "0"}
+                                  ]}
+                                 ]},
+                                 {"type": ")", "start": 2211, "end": 2212, "text": ")"}
+                                ]}
+                               ]}
+                              ]}
+                             ]}
+                            ]}
+                           ]},
+                           {"type": "||", "start": 2213, "end": 2215, "field": "operator", "text": "||"},
+                           {"type": "expression", "start": 2216, "end": 2224, "field": "right", "children": [
+                            {"type": "binary_expression", "start": 2216, "end": 2224, "children": [
+                             {"type": "expression", "start": 2216, "end": 2220, "field": "left", "children": [
+                              {"type": "identifier", "start": 2216, "end": 2220, "text": "maxv"}
+                             ]},
+                             {"type": ">", "start": 2221, "end": 2222, "field": "operator", "text": ">"},
+                             {"type": "expression", "start": 2223, "end": 2224, "field": "right", "children": [
+                              {"type": "number_literal", "start": 2223, "end": 2224, "text": "0"}
+                             ]}
+                            ]}
+                           ]}
+                          ]}
+                         ]},
+                         {"type": "||", "start": 2225, "end": 2227, "field": "operator", "text": "||"},
+                         {"type": "expression", "start": 2228, "end": 2231, "field": "right", "children": [
+                          {"type": "identifier", "start": 2228, "end": 2231, "text": "enc"}
+                         ]}
+                        ]}
+                       ]},
+                       {"type": ".", "start": 2231, "end": 2232, "text": "."},
+                       {"type": "identifier", "start": 2232, "end": 2238, "field": "property", "text": "length"}
+                      ]}
+                     ]},
+                     {"type": ">", "start": 2239, "end": 2240, "field": "operator", "text": ">"},
+                     {"type": "expression", "start": 2241, "end": 2242, "field": "right", "children": [
+                      {"type": "number_literal", "start": 2241, "end": 2242, "text": "0"}
+                     ]}
+                    ]}
+                   ]},
+                   {"type": "||", "start": 2243, "end": 2245, "field": "operator", "text": "||"},
+                   {"type": "expression", "start": 2246, "end": 2270, "field": "right", "children": [
+                    {"type": "binary_expression", "start": 2246, "end": 2270, "children": [
+                     {"type": "expression", "start": 2246, "end": 2256, "field": "left", "children": [
+                      {"type": "type_cast_expression", "start": 2246, "end": 2256, "children": [
+                       {"type": "primitive_type", "start": 2246, "end": 2253, "children": [
+                        {"type": "address", "start": 2246, "end": 2253, "text": "address"}
+                       ]},
+                       {"type": "(", "start": 2253, "end": 2254, "text": "("},
+                       {"type": "call_argument", "start": 2254, "end": 2255, "children": [
+                        {"type": "expression", "start": 2254, "end": 2255, "children": [
+                         {"type": "identifier", "start": 2254, "end": 2255, "text": "t"}
+                        ]}
+                       ]},
+                       {"type": ")", "start": 2255, "end": 2256, "text": ")"}
+                      ]}
+                     ]},
+                     {"type": "!=", "start": 2257, "end": 2259, "field": "operator", "text": "!="},
+                     {"type": "expression", "start": 2260, "end": 2270, "field": "right", "children": [
+                      {"type": "type_cast_expression", "start": 2260, "end": 2270, "children": [
+                       {"type": "primitive_type", "start": 2260, "end": 2267, "children": [
+                        {"type": "address", "start": 2260, "end": 2267, "text": "address"}
+                       ]},
+                       {"type": "(", "start": 2267, "end": 2268, "text": "("},
+                       {"type": "call_argument", "start": 2268, "end": 2269, "children": [
+                        {"type": "expression", "start": 2268, "end": 2269, "children": [
+                         {"type": "number_literal", "start": 2268, "end": 2269, "text": "0"}
+                        ]}
+                       ]},
+                       {"type": ")", "start": 2269, "end": 2270, "text": ")"}
+                      ]}
+                     ]}
+                    ]}
+                   ]}
+                  ]}
+                 ]},
+                 {"type": "||", "start": 2271, "end": 2273, "field": "operator", "text": "||"},
+                 {"type": "expression", "start": 2274, "end": 2282, "field": "right", "children": [
+                  {"type": "type_cast_expression", "start": 2274, "end": 2282, "children": [
+                   {"type": "primitive_type", "start": 2274, "end": 2279, "children": [
+                    {"type": "bytes", "start": 2274, "end": 2279, "text": "bytes"}
+                   ]},
+                   {"type": "(", "start": 2279, "end": 2280, "text": "("},
+                   {"type": "call_argument", "start": 2280, "end": 2281, "children": [
+                    {"type": "expression", "start": 2280, "end": 2281, "children": [
+                     {"type": "identifier", "start": 2280, "end": 2281, "text": "s"}
+                    ]}
+                   ]},
+                   {"type": ")", "start": 2281, "end": 2282, "text": ")"}
+                  ]}
+                 ]}
+                ]}
+               ]},
+               {"type": ".", "start": 2282, "end": 2283, "text": "."},
+               {"type": "identifier", "start": 2283, "end": 2289, "field": "property", "text": "length"}
+              ]}
+             ]},
+             {"type": ">", "start": 2290, "end": 2291, "field": "operator", "text": ">"},
+             {"type": "expression", "start": 2292, "end": 2293, "field": "right", "children": [
+              {"type": "number_literal", "start": 2292, "end": 2293, "text": "0"}
+             ]}
+            ]}
+           ]}
+          ]},
+          {"type": ")", "start": 2293, "end": 2294, "text": ")"}
+         ]}
+        ]},
+        {"type": ";", "start": 2294, "end": 2295, "text": ";"}
+       ]}
+      ]},
+      {"type": "}", "start": 2300, "end": 2301, "text": "}"}
+     ]}
+    ]},
+    {"type": "function_definition", "start": 2307, "end": 2563, "children": [
+     {"type": "function", "start": 2307, "end": 2315, "text": "function"},
+     {"type": "identifier", "start": 2316, "end": 2321, "field": "name", "text": "split"},
+     {"type": "(", "start": 2321, "end": 2322, "text": "("},
+     {"type": "parameter", "start": 2322, "end": 2331, "children": [
+      {"type": "type_name", "start": 2322, "end": 2329, "field": "type", "children": [
+       {"type": "primitive_type", "start": 2322, "end": 2329, "children": [
+        {"type": "uint256", "start": 2322, "end": 2329, "text": "uint256"}
+       ]}
+      ]},
+      {"type": "identifier", "start": 2330, "end": 2331, "field": "name", "text": "v"}
+     ]},
+     {"type": ")", "start": 2331, "end": 2332, "text": ")"},
+     {"type": "visibility", "start": 2333, "end": 2341, "children": [
+      {"type": "internal", "start": 2333, "end": 2341, "text": "internal"}
+     ]},
+     {"type": "state_mutability", "start": 2342, "end": 2346, "children": [
+      {"type": "pure", "start": 2342, "end": 2346, "text": "pure"}
+     ]},
+     {"type": "return_type_definition", "start": 2347, "end": 2377, "field": "return_type", "children": [
+      {"type": "returns", "start": 2347, "end": 2354, "text": "returns"},
+      {"type": "(", "start": 2355, "end": 2356, "text": "("},
+      {"type": "parameter", "start": 2356, "end": 2365, "children": [
+       {"type": "type_name", "start": 2356, "end": 2363, "field": "type", "children": [
+        {"type": "primitive_type", "start": 2356, "end": 2363, "children": [
+         {"type": "uint256", "start": 2356, "end": 2363, "text": "uint256"}
+        ]}
+       ]},
+       {"type": "identifier", "start": 2364, "end": 2365, "field": "name", "text": "a"}
+      ]},
+      {"type": ",", "start": 2365, "end": 2366, "text": ","},
+      {"type": "parameter", "start": 2367, "end": 2376, "children": [
+       {"type": "type_name", "start": 2367, "end": 2374, "field": "type", "children": [
+        {"type": "primitive_type", "start": 2367, "end": 2374, "children": [
+         {"type": "uint256", "start": 2367, "end": 2374, "text": "uint256"}
+        ]}
+       ]},
+       {"type": "identifier", "start": 2375, "end": 2376, "field": "name", "text": "b"}
+      ]},
+      {"type": ")", "start": 2376, "end": 2377, "text": ")"}
+     ]},
+     {"type": "function_body", "start": 2378, "end": 2563, "field": "body", "children": [
+      {"type": "{", "start": 2378, "end": 2379, "text": "{"},
+      {"type": "statement", "start": 2388, "end": 2398, "children": [
+       {"type": "expression_statement", "start": 2388, "end": 2398, "children": [
+        {"type": "expression", "start": 2388, "end": 2397, "children": [
+         {"type": "assignment_expression", "start": 2388, "end": 2397, "children": [
+          {"type": "expression", "start": 2388, "end": 2389, "field": "left", "children": [
+           {"type": "identifier", "start": 2388, "end": 2389, "text": "a"}
+          ]},
+          {"type": "=", "start": 2390, "end": 2391, "text": "="},
+          {"type": "expression", "start": 2392, "end": 2397, "field": "right", "children": [
+           {"type": "binary_expression", "start": 2392, "end": 2397, "children": [
+            {"type": "expression", "start": 2392, "end": 2393, "field": "left", "children": [
+             {"type": "identifier", "start": 2392, "end": 2393, "text": "v"}
+            ]},
+            {"type": "/", "start": 2394, "end": 2395, "field": "operator", "text": "/"},
+            {"type": "expression", "start": 2396, "end": 2397, "field": "right", "children": [
+             {"type": "number_literal", "start": 2396, "end": 2397, "text": "2"}
+            ]}
+           ]}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 2397, "end": 2398, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 2407, "end": 2417, "children": [
+       {"type": "expression_statement", "start": 2407, "end": 2417, "children": [
+        {"type": "expression", "start": 2407, "end": 2416, "children": [
+         {"type": "assignment_expression", "start": 2407, "end": 2416, "children": [
+          {"type": "expression", "start": 2407, "end": 2408, "field": "left", "children": [
+           {"type": "identifier", "start": 2407, "end": 2408, "text": "b"}
+          ]},
+          {"type": "=", "start": 2409, "end": 2410, "text": "="},
+          {"type": "expression", "start": 2411, "end": 2416, "field": "right", "children": [
+           {"type": "binary_expression", "start": 2411, "end": 2416, "children": [
+            {"type": "expression", "start": 2411, "end": 2412, "field": "left", "children": [
+             {"type": "identifier", "start": 2411, "end": 2412, "text": "v"}
+            ]},
+            {"type": "-", "start": 2413, "end": 2414, "field": "operator", "text": "-"},
+            {"type": "expression", "start": 2415, "end": 2416, "field": "right", "children": [
+             {"type": "identifier", "start": 2415, "end": 2416, "text": "a"}
+            ]}
+           ]}
+          ]}
+         ]}
+        ]},
+        {"type": ";", "start": 2416, "end": 2417, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 2426, "end": 2452, "children": [
+       {"type": "do_while_statement", "start": 2426, "end": 2452, "children": [
+        {"type": "do", "start": 2426, "end": 2428, "text": "do"},
+        {"type": "statement", "start": 2429, "end": 2437, "field": "body", "children": [
+         {"type": "block_statement", "start": 2429, "end": 2437, "children": [
+          {"type": "{", "start": 2429, "end": 2430, "text": "{"},
+          {"type": "statement", "start": 2431, "end": 2435, "children": [
+           {"type": "expression_statement", "start": 2431, "end": 2435, "children": [
+            {"type": "expression", "start": 2431, "end": 2434, "children": [
+             {"type": "update_expression", "start": 2431, "end": 2434, "children": [
+              {"type": "expression", "start": 2431, "end": 2432, "field": "argument", "children": [
+               {"type": "identifier", "start": 2431, "end": 2432, "text": "a"}
+              ]},
+              {"type": "--", "start": 2432, "end": 2434, "field": "operator", "text": "--"}
+             ]}
+            ]},
+            {"type": ";", "start": 2434, "end": 2435, "text": ";"}
+           ]}
+          ]},
+          {"type": "}", "start": 2436, "end": 2437, "text": "}"}
+         ]}
+        ]},
+        {"type": "while", "start": 2438, "end": 2443, "text": "while"},
+        {"type": "(", "start": 2444, "end": 2445, "text": "("},
+        {"type": "expression", "start": 2445, "end": 2450, "field": "condition", "children": [
+         {"type": "binary_expression", "start": 2445, "end": 2450, "children": [
+          {"type": "expression", "start": 2445, "end": 2446, "field": "left", "children": [
+           {"type": "identifier", "start": 2445, "end": 2446, "text": "a"}
+          ]},
+          {"type": ">", "start": 2447, "end": 2448, "field": "operator", "text": ">"},
+          {"type": "expression", "start": 2449, "end": 2450, "field": "right", "children": [
+           {"type": "identifier", "start": 2449, "end": 2450, "text": "b"}
+          ]}
+         ]}
+        ]},
+        {"type": ")", "start": 2450, "end": 2451, "text": ")"},
+        {"type": ";", "start": 2451, "end": 2452, "text": ";"}
+       ]}
+      ]},
+      {"type": "statement", "start": 2461, "end": 2484, "children": [
+       {"type": "while_statement", "start": 2461, "end": 2484, "children": [
+        {"type": "while", "start": 2461, "end": 2466, "text": "while"},
+        {"type": "(", "start": 2467, "end": 2468, "text": "("},
+        {"type": "expression", "start": 2468, "end": 2472, "field": "condition", "children": [
+         {"type": "boolean_literal", "start": 2468, "end": 2472, "children": [
+          {"type": "true", "start": 2468, "end": 2472, "children": [
+           {"type": "true", "start": 2468, "end": 2472, "text": "true"}
+          ]}
+         ]}
+        ]},
+        {"type": ")", "start": 2472, "end": 2473, "text": ")"},
+        {"type": "statement", "start": 2474, "end": 2484, "field": "body", "children": [
+         {"type": "block_statement", "start": 2474, "end": 2484, "children": [
+          {"type": "{", "start": 2474, "end": 2475, "text": "{"},
+          {"type": "statement", "start": 2476, "end": 2482, "children": [
+           {"type": "break_statement", "start": 2476, "end": 2482, "children": [
+            {"type": "break", "start": 2476, "end": 2481, "text": "break"},
+            {"type": ";", "start": 2481, "end": 2482, "text": ";"}
+           ]}
+          ]},
+          {"type": "}", "start": 2483, "end": 2484, "text": "}"}
+         ]}
+        ]}
+       ]}
+      ]},
+      {"type": "statement", "start": 2493, "end": 2557, "children": [
+       {"type": "if_statement", "start": 2493, "end": 2557, "children": [
+        {"type": "if", "start": 2493, "end": 2495, "text": "if"},
+        {"type": "(", "start": 2496, "end": 2497, "text": "("},
+        {"type": "expression", "start": 2497, "end": 2498, "field": "condition", "children": [
+         {"type": "identifier", "start": 2497, "end": 2498, "text": "a"}
+        ]},
+        {"type": "ERROR", "start": 2500, "end": 2501, "children": [
+         {"type": "yul_decimal_number", "start": 2500, "end": 2501, "text": "1"}
+        ]},
+        {"type": ")", "start": 2501, "end": 2502, "text": ")"},
+        {"type": "statement", "start": 2503, "end": 2513, "field": "body", "children": [
+         {"type": "block_statement", "start": 2503, "end": 2513, "children": [
+          {"type": "{", "start": 2503, "end": 2504, "text": "{"},
+          {"type": "statement", "start": 2505, "end": 2511, "children": [
+           {"type": "expression_statement", "start": 2505, "end": 2511, "children": [
+            {"type": "expression", "start": 2505, "end": 2510, "children": [
+             {"type": "assignment_expression", "start": 2505, "end": 2510, "children": [
+              {"type": "expression", "start": 2505, "end": 2506, "field": "left", "children": [
+               {"type": "identifier", "start": 2505, "end": 2506, "text": "a"}
+              ]},
+              {"type": "=", "start": 2507, "end": 2508, "text": "="},
+              {"type": "expression", "start": 2509, "end": 2510, "field": "right", "children": [
+               {"type": "number_literal", "start": 2509, "end": 2510, "text": "1"}
+              ]}
+             ]}
+            ]},
+            {"type": ";", "start": 2510, "end": 2511, "text": ";"}
+           ]}
+          ]},
+          {"type": "}", "start": 2512, "end": 2513, "text": "}"}
+         ]}
+        ]},
+        {"type": "else", "start": 2514, "end": 2518, "field": "else", "text": "else"},
+        {"type": "statement", "start": 2519, "end": 2557, "field": "body", "children": [
+         {"type": "if_statement", "start": 2519, "end": 2557, "children": [
+          {"type": "if", "start": 2519, "end": 2521, "text": "if"},
+          {"type": "(", "start": 2522, "end": 2523, "text": "("},
+          {"type": "expression", "start": 2523, "end": 2529, "field": "condition", "children": [
+           {"type": "binary_expression", "start": 2523, "end": 2529, "children": [
+            {"type": "expression", "start": 2523, "end": 2524, "field": "left", "children": [
+             {"type": "identifier", "start": 2523, "end": 2524, "text": "a"}
+            ]},
+            {"type": "==", "start": 2525, "end": 2527, "field": "operator", "text": "=="},
+            {"type": "expression", "start": 2528, "end": 2529, "field": "right", "children": [
+             {"type": "number_literal", "start": 2528, "end": 2529, "text": "0"}
+            ]}
+           ]}
+          ]},
+          {"type": ")", "start": 2529, "end": 2530, "text": ")"},
+          {"type": "statement", "start": 2531, "end": 2541, "field": "body", "children": [
+           {"type": "block_statement", "start": 2531, "end": 2541, "children": [
+            {"type": "{", "start": 2531, "end": 2532, "text": "{"},
+            {"type": "statement", "start": 2533, "end": 2539, "children": [
+             {"type": "expression_statement", "start": 2533, "end": 2539, "children": [
+              {"type": "expression", "start": 2533, "end": 2538, "children": [
+               {"type": "assignment_expression", "start": 2533, "end": 2538, "children": [
+                {"type": "expression", "start": 2533, "end": 2534, "field": "left", "children": [
+                 {"type": "identifier", "start": 2533, "end": 2534, "text": "a"}
+                ]},
+                {"type": "=", "start": 2535, "end": 2536, "text": "="},
+                {"type": "expression", "start": 2537, "end": 2538, "field": "right", "children": [
+                 {"type": "number_literal", "start": 2537, "end": 2538, "text": "2"}
+                ]}
+               ]}
+              ]},
+              {"type": ";", "start": 2538, "end": 2539, "text": ";"}
+             ]}
+            ]},
+            {"type": "}", "start": 2540, "end": 2541, "text": "}"}
+           ]}
+          ]},
+          {"type": "else", "start": 2542, "end": 2546, "field": "else", "text": "else"},
+          {"type": "statement", "start": 2547, "end": 2557, "field": "body", "children": [
+           {"type": "block_statement", "start": 2547, "end": 2557, "children": [
+            {"type": "{", "start": 2547, "end": 2548, "text": "{"},
+            {"type": "statement", "start": 2549, "end": 2555, "children": [
+             {"type": "expression_statement", "start": 2549, "end": 2555, "children": [
+              {"type": "expression", "start": 2549, "end": 2554, "children": [
+               {"type": "assignment_expression", "start": 2549, "end": 2554, "children": [
+                {"type": "expression", "start": 2549, "end": 2550, "field": "left", "children": [
+                 {"type": "identifier", "start": 2549, "end": 2550, "text": "a"}
+                ]},
+                {"type": "=", "start": 2551, "end": 2552, "text": "="},
+                {"type": "expression", "start": 2553, "end": 2554, "field": "right", "children": [
+                 {"type": "number_literal", "start": 2553, "end": 2554, "text": "3"}
+                ]}
+               ]}
+              ]},
+              {"type": ";", "start": 2554, "end": 2555, "text": ";"}
+             ]}
+            ]},
+            {"type": "}", "start": 2556, "end": 2557, "text": "}"}
+           ]}
+          ]}
+         ]}
+        ]}
+       ]}
+      ]},
+      {"type": "}", "start": 2562, "end": 2563, "text": "}"}
+     ]}
+    ]},
+    {"type": "}", "start": 2564, "end": 2565, "text": "}"}
+   ]}
+  ]},
+  {"type": "contract_declaration", "start": 2567, "end": 2688, "children": [
+   {"type": "contract", "start": 2567, "end": 2575, "text": "contract"},
+   {"type": "identifier", "start": 2576, "end": 2581, "field": "name", "text": "Child"},
+   {"type": "is", "start": 2582, "end": 2584, "text": "is"},
+   {"type": "inheritance_specifier", "start": 2585, "end": 2593, "children": [
+    {"type": "user_defined_type", "start": 2585, "end": 2590, "field": "ancestor", "children": [
+     {"type": "identifier", "start": 2585, "end": 2590, "text": "Token"}
+    ]},
+    {"type": "(", "start": 2590, "end": 2591, "field": "ancestor_arguments", "text": "("},
+    {"type": "call_argument", "start": 2591, "end": 2592, "field": "ancestor_arguments", "children": [
+     {"type": "expression", "start": 2591, "end": 2592, "children": [
+      {"type": "number_literal", "start": 2591, "end": 2592, "text": "1"}
+     ]}
+    ]},
+    {"type": ")", "start": 2592, "end": 2593, "field": "ancestor_arguments", "text": ")"}
+   ]},
+   {"type": "contract_body", "start": 2594, "end": 2688, "field": "body", "children": [
+    {"type": "{", "start": 2594, "end": 2595, "text": "{"},
+    {"type": "function_definition", "start": 2600, "end": 2686, "children": [
+     {"type": "function", "start": 2600, "end": 2608, "text": "function"},
+     {"type": "identifier", "start": 2609, "end": 2620, "field": "name", "text": "totalSupply"},
+     {"type": "(", "start": 2620, "end": 2621, "text": "("},
+     {"type": ")", "start": 2621, "end": 2622, "text": ")"},
+     {"type": "visibility", "start": 2623, "end": 2631, "children": [
+      {"type": "external", "start": 2623, "end": 2631, "text": "external"}
+     ]},
+     {"type": "state_mutability", "start": 2632, "end": 2636, "children": [
+      {"type": "pure", "start": 2632, "end": 2636, "text": "pure"}
+     ]},
+     {"type": "override_specifier", "start": 2637, "end": 2645, "children": [
+      {"type": "override", "start": 2637, "end": 2645, "text": "override"}
+     ]},
+     {"type": "return_type_definition", "start": 2646, "end": 2663, "field": "return_type", "children": [
+      {"type": "returns", "start": 2646, "end": 2653, "text": "returns"},
+      {"type": "(", "start": 2654, "end": 2655, "text": "("},
+      {"type": "parameter", "start": 2655, "end": 2662, "children": [
+       {"type": "type_name", "start": 2655, "end": 2662, "field": "type", "children": [
+        {"type": "primitive_type", "start": 2655, "end": 2662, "children": [
+         {"type": "uint256", "start": 2655, "end": 2662, "text": "uint256"}
+        ]}
+       ]}
+      ]},
+      {"type": ")", "start": 2662, "end": 2663, "text": ")"}
+     ]},
+     {"type": "function_body", "start": 2664, "end": 2686, "field": "body", "children": [
+      {"type": "{", "start": 2664, "end": 2665, "text": "{"},
+      {"type": "statement", "start": 2666, "end": 2684, "children": [
+       {"type": "return_statement", "start": 2666, "end": 2684, "children": [
+        {"type": "return", "start": 2666, "end": 2672, "text": "return"},
+        {"type": "expression", "start": 2673, "end": 2683, "children": [
+         {"type": "identifier", "start": 2673, "end": 2683, "text": "MAX_SUPPLY"}
+        ]},
+        {"type": ";", "start": 2683, "end": 2684, "text": ";"}
+       ]}
+      ]},
+      {"type": "}", "start": 2685, "end": 2686, "text": "}"}
+     ]}
+    ]},
+    {"type": "}", "start": 2687, "end": 2688, "text": "}"}
+   ]}
+  ]}
+ ]}
+}

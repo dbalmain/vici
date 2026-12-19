@@ -1,0 +1,157 @@
+{
+ "language": "bash",
+ "source_file": "corpus/src/bash/heredocs.sh",
+ "source": "catF2\nHello, $USER\nToday is $(date +%A).\nEOF2\n\ncat <<'RAW'\nNo $expansion here, nor $(commands).\nRAW\n\ncat <<-INDENTED\n\ttabs are stripped\n\tfrom each line\n\tINDENTED\n\npython3 - <<\"PY\"\nprint(\"quoted delimiter\")\nPY\n\nmysql -u root <<SQL | grep -v Warning\nSELECT * FROM users WHERE name = '${name}';\nSQL\n\nread -r first rest <<< \"one two three\"\nwc -c <<< \"$first\"\n",
+ "base_source": "cat <<EOF2\nHello, $USER\nToday is $(date +%A).\nEOF2\n\ncat <<'RAW'\nNo $expansion here, nor $(commands).\nRAW\n\ncat <<-INDENTED\n\ttabs are stripped\n\tfrom each line\n\tINDENTED\n\npython3 - <<\"PY\"\nprint(\"quoted delimiter\")\nPY\n\nmysql -u root <<SQL | grep -v Warning\nSELECT * FROM users WHERE name = '${name}';\nSQL\n\nread -r first rest <<< \"one two three\"\nwc -c <<< \"$first\"\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 3, "old_end": 8, "new_end": 3, "removed": " <<EO", "inserted": ""},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-bash==0.25.1",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 355, "children": [
+  {"type": "command", "start": 0, "end": 5, "children": [
+   {"type": "command_name", "start": 0, "end": 5, "field": "name", "children": [
+    {"type": "word", "start": 0, "end": 5, "text": "catF2"}
+   ]}
+  ]},
+  {"type": "command", "start": 6, "end": 18, "children": [
+   {"type": "command_name", "start": 6, "end": 12, "field": "name", "children": [
+    {"type": "word", "start": 6, "end": 12, "text": "Hello,"}
+   ]},
+   {"type": "simple_expansion", "start": 13, "end": 18, "field": "argument", "children": [
+    {"type": "$", "start": 13, "end": 14, "text": "$"},
+    {"type": "variable_name", "start": 14, "end": 18, "text": "USER"}
+   ]}
+  ]},
+  {"type": "command", "start": 19, "end": 40, "children": [
+   {"type": "command_name", "start": 19, "end": 24, "field": "name", "children": [
+    {"type": "word", "start": 19, "end": 24, "text": "Today"}
+   ]},
+   {"type": "word", "start": 25, "end": 27, "field": "argument", "text": "is"},
+   {"type": "concatenation", "start": 28, "end": 40, "field": "argument", "children": [
+    {"type": "command_substitution", "start": 28, "end": 39, "children": [
+     {"type": "$(", "start": 28, "end": 30, "text": "$("},
+     {"type": "command", "start": 30, "end": 38, "children": [
+      {"type": "command_name", "start": 30, "end": 34, "field": "name", "children": [
+       {"type": "word", "start": 30, "end": 34, "text": "date"}
+      ]},
+      {"type": "word", "start": 35, "end": 38, "field": "argument", "text": "+%A"}
+     ]},
+     {"type": ")", "start": 38, "end": 39, "text": ")"}
+    ]},
+    {"type": "word", "start": 39, "end": 40, "text": "."}
+   ]}
+  ]},
+  {"type": "command", "start": 41, "end": 45, "children": [
+   {"type": "command_name", "start": 41, "end": 45, "field": "name", "children": [
+    {"type": "word", "start": 41, "end": 45, "text": "EOF2"}
+   ]}
+  ]},
+  {"type": "redirected_statement", "start": 47, "end": 99, "children": [
+   {"type": "command", "start": 47, "end": 50, "field": "body", "children": [
+    {"type": "command_name", "start": 47, "end": 50, "field": "name", "children": [
+     {"type": "word", "start": 47, "end": 50, "text": "cat"}
+    ]}
+   ]},
+   {"type": "heredoc_redirect", "start": 51, "end": 99, "field": "redirect", "children": [
+    {"type": "<<", "start": 51, "end": 53, "text": "<<"},
+    {"type": "heredoc_start", "start": 53, "end": 58, "text": "'RAW'"},
+    {"type": "heredoc_body", "start": 59, "end": 96, "text": "No $expansion here, nor $(commands).\n"},
+    {"type": "heredoc_end", "start": 96, "end": 99, "text": "RAW"}
+   ]}
+  ]},
+  {"type": "redirected_statement", "start": 101, "end": 161, "children": [
+   {"type": "command", "start": 101, "end": 104, "field": "body", "children": [
+    {"type": "command_name", "start": 101, "end": 104, "field": "name", "children": [
+     {"type": "word", "start": 101, "end": 104, "text": "cat"}
+    ]}
+   ]},
+   {"type": "heredoc_redirect", "start": 105, "end": 161, "field": "redirect", "children": [
+    {"type": "<<-", "start": 105, "end": 108, "text": "<<-"},
+    {"type": "heredoc_start", "start": 108, "end": 116, "text": "INDENTED"},
+    {"type": "heredoc_body", "start": 118, "end": 153, "text": "tabs are stripped\n\tfrom each line\n\t"},
+    {"type": "heredoc_end", "start": 153, "end": 161, "text": "INDENTED"}
+   ]}
+  ]},
+  {"type": "redirected_statement", "start": 163, "end": 208, "children": [
+   {"type": "command", "start": 163, "end": 170, "field": "body", "children": [
+    {"type": "command_name", "start": 163, "end": 170, "field": "name", "children": [
+     {"type": "word", "start": 163, "end": 170, "text": "python3"}
+    ]}
+   ]},
+   {"type": "heredoc_redirect", "start": 173, "end": 208, "field": "redirect", "children": [
+    {"type": "<<", "start": 173, "end": 175, "text": "<<"},
+    {"type": "heredoc_start", "start": 175, "end": 179, "text": "\"PY\""},
+    {"type": "heredoc_body", "start": 180, "end": 206, "text": "print(\"quoted delimiter\")\n"},
+    {"type": "heredoc_end", "start": 206, "end": 208, "text": "PY"}
+   ]}
+  ]},
+  {"type": "redirected_statement", "start": 210, "end": 295, "children": [
+   {"type": "command", "start": 210, "end": 223, "field": "body", "children": [
+    {"type": "command_name", "start": 210, "end": 215, "field": "name", "children": [
+     {"type": "word", "start": 210, "end": 215, "text": "mysql"}
+    ]},
+    {"type": "word", "start": 216, "end": 218, "field": "argument", "text": "-u"},
+    {"type": "word", "start": 219, "end": 223, "field": "argument", "text": "root"}
+   ]},
+   {"type": "heredoc_redirect", "start": 224, "end": 295, "field": "redirect", "children": [
+    {"type": "<<", "start": 224, "end": 226, "text": "<<"},
+    {"type": "heredoc_start", "start": 226, "end": 229, "text": "SQL"},
+    {"type": "pipeline", "start": 230, "end": 247, "children": [
+     {"type": "|", "start": 230, "end": 231, "text": "|"},
+     {"type": "command", "start": 232, "end": 247, "children": [
+      {"type": "command_name", "start": 232, "end": 236, "field": "name", "children": [
+       {"type": "word", "start": 232, "end": 236, "text": "grep"}
+      ]},
+      {"type": "word", "start": 237, "end": 239, "field": "argument", "text": "-v"},
+      {"type": "word", "start": 240, "end": 247, "field": "argument", "text": "Warning"}
+     ]}
+    ]},
+    {"type": "heredoc_body", "start": 248, "end": 292, "children": [
+     {"type": "expansion", "start": 282, "end": 289, "children": [
+      {"type": "${", "start": 282, "end": 284, "text": "${"},
+      {"type": "variable_name", "start": 284, "end": 288, "text": "name"},
+      {"type": "}", "start": 288, "end": 289, "text": "}"}
+     ]},
+     {"type": "heredoc_content", "start": 289, "end": 292, "text": "';\n"}
+    ]},
+    {"type": "heredoc_end", "start": 292, "end": 295, "text": "SQL"}
+   ]}
+  ]},
+  {"type": "command", "start": 297, "end": 335, "children": [
+   {"type": "command_name", "start": 297, "end": 301, "field": "name", "children": [
+    {"type": "word", "start": 297, "end": 301, "text": "read"}
+   ]},
+   {"type": "word", "start": 302, "end": 304, "field": "argument", "text": "-r"},
+   {"type": "word", "start": 305, "end": 310, "field": "argument", "text": "first"},
+   {"type": "word", "start": 311, "end": 315, "field": "argument", "text": "rest"},
+   {"type": "herestring_redirect", "start": 316, "end": 335, "field": "redirect", "children": [
+    {"type": "<<<", "start": 316, "end": 319, "text": "<<<"},
+    {"type": "string", "start": 320, "end": 335, "children": [
+     {"type": "\"", "start": 320, "end": 321, "text": "\""},
+     {"type": "string_content", "start": 321, "end": 334, "text": "one two three"},
+     {"type": "\"", "start": 334, "end": 335, "text": "\""}
+    ]}
+   ]}
+  ]},
+  {"type": "command", "start": 336, "end": 354, "children": [
+   {"type": "command_name", "start": 336, "end": 338, "field": "name", "children": [
+    {"type": "word", "start": 336, "end": 338, "text": "wc"}
+   ]},
+   {"type": "word", "start": 339, "end": 341, "field": "argument", "text": "-c"},
+   {"type": "herestring_redirect", "start": 342, "end": 354, "field": "redirect", "children": [
+    {"type": "<<<", "start": 342, "end": 345, "text": "<<<"},
+    {"type": "string", "start": 346, "end": 354, "children": [
+     {"type": "\"", "start": 346, "end": 347, "text": "\""},
+     {"type": "simple_expansion", "start": 347, "end": 353, "children": [
+      {"type": "$", "start": 347, "end": 348, "text": "$"},
+      {"type": "variable_name", "start": 348, "end": 353, "text": "first"}
+     ]},
+     {"type": "\"", "start": 353, "end": 354, "text": "\""}
+    ]}
+   ]}
+  ]}
+ ]}
+}

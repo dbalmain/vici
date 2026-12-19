@@ -1,0 +1,21 @@
+# Scala. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "scala"
+extensions = [".scala", ".sc"]
+
+# Live PyPI on 2026-11-30: distribution tree-sitter-scala 0.26.14, wheels only
+# (no sdist), so the sources come from the v0.26.14 tag, checked against the
+# wheel's tables and lexer by ts_wheel_agree. Imported as tree_sitter_scala,
+# exporting language(). The scanner is 2,690 lines: layout (indent, outdent,
+# automatic semicolons), string segments, block comments and contextual
+# keywords. Scala 2 and Scala 3 syntax both parse.
+grammar = "tree-sitter-scala==0.26.14"
+grammar_module = "tree_sitter_scala"
+grammar_symbol = "language"
+
+# Linguist names the language Scala, alias `scala`. No other manifest claims
+# it.
+injection_aliases = ["scala"]
+
+highlight_only = true
+highlight_only_reason = "Scala formatting is deferred until a style and a reference formatter (scalafmt) are chosen; this manifest is the highlight corpus only"

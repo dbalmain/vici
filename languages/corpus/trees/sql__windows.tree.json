@@ -1,0 +1,744 @@
+{
+ "language": "sql",
+ "source_file": "corpus/src/sql/windows.sql",
+ "source": "select\n  customer_id,\n  id,\n  total_cents,\n  sum(total_cents) over (\n    partition by customer_id\n    order by placed_at\n    rows between unbounded preceding and current row\n  ) as running_cents,\n  row_number() over (\n    partition by customer_id\n    order by placed_at desc\n  ) as recent_rank,\n  count(id) filter (where status = 'paid') as paid_orders\nfrom orders;\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 366,
+  "children": [
+   {
+    "type": "statement",
+    "start": 0,
+    "end": 364,
+    "children": [
+     {
+      "type": "select",
+      "start": 0,
+      "end": 352,
+      "children": [
+       {
+        "type": "keyword_select",
+        "start": 0,
+        "end": 6,
+        "text": "select"
+       },
+       {
+        "type": "select_expression",
+        "start": 9,
+        "end": 352,
+        "children": [
+         {
+          "type": "term",
+          "start": 9,
+          "end": 20,
+          "children": [
+           {
+            "type": "field",
+            "start": 9,
+            "end": 20,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 9,
+              "end": 20,
+              "field": "name",
+              "text": "customer_id"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 20,
+          "end": 21,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 24,
+          "end": 26,
+          "children": [
+           {
+            "type": "field",
+            "start": 24,
+            "end": 26,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 24,
+              "end": 26,
+              "field": "name",
+              "text": "id"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 26,
+          "end": 27,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 30,
+          "end": 41,
+          "children": [
+           {
+            "type": "field",
+            "start": 30,
+            "end": 41,
+            "field": "value",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 30,
+              "end": 41,
+              "field": "name",
+              "text": "total_cents"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 41,
+          "end": 42,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 45,
+          "end": 194,
+          "children": [
+           {
+            "type": "window_function",
+            "start": 45,
+            "end": 177,
+            "field": "value",
+            "children": [
+             {
+              "type": "invocation",
+              "start": 45,
+              "end": 61,
+              "children": [
+               {
+                "type": "object_reference",
+                "start": 45,
+                "end": 48,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 45,
+                  "end": 48,
+                  "field": "name",
+                  "text": "sum"
+                 }
+                ]
+               },
+               {
+                "type": "(",
+                "start": 48,
+                "end": 49,
+                "text": "("
+               },
+               {
+                "type": "term",
+                "start": 49,
+                "end": 60,
+                "field": "parameter",
+                "children": [
+                 {
+                  "type": "field",
+                  "start": 49,
+                  "end": 60,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 49,
+                    "end": 60,
+                    "field": "name",
+                    "text": "total_cents"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 60,
+                "end": 61,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": "keyword_over",
+              "start": 62,
+              "end": 66,
+              "text": "over"
+             },
+             {
+              "type": "window_specification",
+              "start": 67,
+              "end": 177,
+              "children": [
+               {
+                "type": "(",
+                "start": 67,
+                "end": 68,
+                "text": "("
+               },
+               {
+                "type": "partition_by",
+                "start": 73,
+                "end": 97,
+                "children": [
+                 {
+                  "type": "keyword_partition",
+                  "start": 73,
+                  "end": 82,
+                  "text": "partition"
+                 },
+                 {
+                  "type": "keyword_by",
+                  "start": 83,
+                  "end": 85,
+                  "text": "by"
+                 },
+                 {
+                  "type": "field",
+                  "start": 86,
+                  "end": 97,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 86,
+                    "end": 97,
+                    "field": "name",
+                    "text": "customer_id"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "order_by",
+                "start": 102,
+                "end": 120,
+                "children": [
+                 {
+                  "type": "keyword_order",
+                  "start": 102,
+                  "end": 107,
+                  "text": "order"
+                 },
+                 {
+                  "type": "keyword_by",
+                  "start": 108,
+                  "end": 110,
+                  "text": "by"
+                 },
+                 {
+                  "type": "order_target",
+                  "start": 111,
+                  "end": 120,
+                  "children": [
+                   {
+                    "type": "field",
+                    "start": 111,
+                    "end": 120,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 111,
+                      "end": 120,
+                      "field": "name",
+                      "text": "placed_at"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "window_frame",
+                "start": 125,
+                "end": 173,
+                "children": [
+                 {
+                  "type": "keyword_rows",
+                  "start": 125,
+                  "end": 129,
+                  "text": "rows"
+                 },
+                 {
+                  "type": "keyword_between",
+                  "start": 130,
+                  "end": 137,
+                  "text": "between"
+                 },
+                 {
+                  "type": "frame_definition",
+                  "start": 138,
+                  "end": 157,
+                  "children": [
+                   {
+                    "type": "keyword_unbounded",
+                    "start": 138,
+                    "end": 147,
+                    "text": "unbounded"
+                   },
+                   {
+                    "type": "keyword_preceding",
+                    "start": 148,
+                    "end": 157,
+                    "text": "preceding"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "keyword_and",
+                  "start": 158,
+                  "end": 161,
+                  "text": "and"
+                 },
+                 {
+                  "type": "frame_definition",
+                  "start": 162,
+                  "end": 173,
+                  "children": [
+                   {
+                    "type": "keyword_current",
+                    "start": 162,
+                    "end": 169,
+                    "text": "current"
+                   },
+                   {
+                    "type": "keyword_row",
+                    "start": 170,
+                    "end": 173,
+                    "text": "row"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 176,
+                "end": 177,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 178,
+            "end": 180,
+            "text": "as"
+           },
+           {
+            "type": "identifier",
+            "start": 181,
+            "end": 194,
+            "field": "alias",
+            "text": "running_cents"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 194,
+          "end": 195,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 198,
+          "end": 293,
+          "children": [
+           {
+            "type": "window_function",
+            "start": 198,
+            "end": 278,
+            "field": "value",
+            "children": [
+             {
+              "type": "invocation",
+              "start": 198,
+              "end": 210,
+              "children": [
+               {
+                "type": "object_reference",
+                "start": 198,
+                "end": 208,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 198,
+                  "end": 208,
+                  "field": "name",
+                  "text": "row_number"
+                 }
+                ]
+               },
+               {
+                "type": "(",
+                "start": 208,
+                "end": 209,
+                "text": "("
+               },
+               {
+                "type": ")",
+                "start": 209,
+                "end": 210,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": "keyword_over",
+              "start": 211,
+              "end": 215,
+              "text": "over"
+             },
+             {
+              "type": "window_specification",
+              "start": 216,
+              "end": 278,
+              "children": [
+               {
+                "type": "(",
+                "start": 216,
+                "end": 217,
+                "text": "("
+               },
+               {
+                "type": "partition_by",
+                "start": 222,
+                "end": 246,
+                "children": [
+                 {
+                  "type": "keyword_partition",
+                  "start": 222,
+                  "end": 231,
+                  "text": "partition"
+                 },
+                 {
+                  "type": "keyword_by",
+                  "start": 232,
+                  "end": 234,
+                  "text": "by"
+                 },
+                 {
+                  "type": "field",
+                  "start": 235,
+                  "end": 246,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 235,
+                    "end": 246,
+                    "field": "name",
+                    "text": "customer_id"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "order_by",
+                "start": 251,
+                "end": 274,
+                "children": [
+                 {
+                  "type": "keyword_order",
+                  "start": 251,
+                  "end": 256,
+                  "text": "order"
+                 },
+                 {
+                  "type": "keyword_by",
+                  "start": 257,
+                  "end": 259,
+                  "text": "by"
+                 },
+                 {
+                  "type": "order_target",
+                  "start": 260,
+                  "end": 274,
+                  "children": [
+                   {
+                    "type": "field",
+                    "start": 260,
+                    "end": 269,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 260,
+                      "end": 269,
+                      "field": "name",
+                      "text": "placed_at"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "direction",
+                    "start": 270,
+                    "end": 274,
+                    "children": [
+                     {
+                      "type": "keyword_desc",
+                      "start": 270,
+                      "end": 274,
+                      "text": "desc"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 277,
+                "end": 278,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 279,
+            "end": 281,
+            "text": "as"
+           },
+           {
+            "type": "identifier",
+            "start": 282,
+            "end": 293,
+            "field": "alias",
+            "text": "recent_rank"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 293,
+          "end": 294,
+          "text": ","
+         },
+         {
+          "type": "term",
+          "start": 297,
+          "end": 352,
+          "children": [
+           {
+            "type": "invocation",
+            "start": 297,
+            "end": 337,
+            "field": "value",
+            "children": [
+             {
+              "type": "object_reference",
+              "start": 297,
+              "end": 302,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 297,
+                "end": 302,
+                "field": "name",
+                "text": "count"
+               }
+              ]
+             },
+             {
+              "type": "(",
+              "start": 302,
+              "end": 303,
+              "text": "("
+             },
+             {
+              "type": "term",
+              "start": 303,
+              "end": 305,
+              "field": "parameter",
+              "children": [
+               {
+                "type": "field",
+                "start": 303,
+                "end": 305,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 303,
+                  "end": 305,
+                  "field": "name",
+                  "text": "id"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 305,
+              "end": 306,
+              "text": ")"
+             },
+             {
+              "type": "filter_expression",
+              "start": 307,
+              "end": 337,
+              "children": [
+               {
+                "type": "keyword_filter",
+                "start": 307,
+                "end": 313,
+                "text": "filter"
+               },
+               {
+                "type": "(",
+                "start": 314,
+                "end": 315,
+                "text": "("
+               },
+               {
+                "type": "where",
+                "start": 315,
+                "end": 336,
+                "children": [
+                 {
+                  "type": "keyword_where",
+                  "start": 315,
+                  "end": 320,
+                  "text": "where"
+                 },
+                 {
+                  "type": "binary_expression",
+                  "start": 321,
+                  "end": 336,
+                  "field": "predicate",
+                  "children": [
+                   {
+                    "type": "field",
+                    "start": 321,
+                    "end": 327,
+                    "field": "left",
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 321,
+                      "end": 327,
+                      "field": "name",
+                      "text": "status"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "=",
+                    "start": 328,
+                    "end": 329,
+                    "field": "operator",
+                    "text": "="
+                   },
+                   {
+                    "type": "literal",
+                    "start": 330,
+                    "end": 336,
+                    "field": "right",
+                    "text": "'paid'"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 336,
+                "end": 337,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "keyword_as",
+            "start": 338,
+            "end": 340,
+            "text": "as"
+           },
+           {
+            "type": "identifier",
+            "start": 341,
+            "end": 352,
+            "field": "alias",
+            "text": "paid_orders"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "from",
+      "start": 353,
+      "end": 364,
+      "children": [
+       {
+        "type": "keyword_from",
+        "start": 353,
+        "end": 357,
+        "text": "from"
+       },
+       {
+        "type": "relation",
+        "start": 358,
+        "end": 364,
+        "children": [
+         {
+          "type": "object_reference",
+          "start": 358,
+          "end": 364,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 358,
+            "end": 364,
+            "field": "name",
+            "text": "orders"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 364,
+    "end": 365,
+    "text": ";"
+   }
+  ]
+ }
+}

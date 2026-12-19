@@ -1,0 +1,27 @@
+# Lua. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "lua"
+extensions = [".lua"]
+
+# Live PyPI on 2026-11-29: distribution tree-sitter-lua 0.5.0 is the latest
+# release (uploaded 2026-02-26). requires-python >=3.10. Wheels include
+# cp310-abi3 manylinux x86_64 and musllinux x86_64, and there is an sdist.
+# Imported as tree_sitter_lua; the module exports language(),
+# HIGHLIGHTS_QUERY, INJECTIONS_QUERY, LOCALS_QUERY and TAGS_QUERY. ABI 15,
+# 143 node kinds. Checked by installing 0.5.0 under tree-sitter 0.26.0 and
+# parsing a sample with language().
+grammar = "tree-sitter-lua==0.5.0"
+grammar_module = "tree_sitter_lua"
+grammar_symbol = "language"
+
+# Markdown info strings that select this grammar for a fenced region.
+# Linguist names the language Lua with no extra aliases (extensions .lua,
+# .luau is a separate language). highlight.js lists only `lua`. Collides with
+# no other manifest.
+injection_aliases = ["lua"]
+
+# `--` line comments and `--[[ ]]` block comments are both one `comment`
+# node, an extra, so comment_kinds stays empty.
+
+highlight_only = true
+highlight_only_reason = "Lua formatting is deferred until a style and a reference formatter are chosen; this manifest is the highlight corpus only"

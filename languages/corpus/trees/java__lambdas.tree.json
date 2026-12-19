@@ -1,0 +1,1997 @@
+{
+ "language": "java",
+ "source_file": "corpus/src/java/lambdas.java",
+ "source": "package com.example.orders;\n\nimport java.util.List;\nimport java.util.function.Predicate;\nimport java.util.stream.Collectors;\n\npublic final class Pipelines {\n    public List<String> skus(List<LineItem> items) {\n        Predicate<LineItem> stocked = item -> item.quantity() > 0;\n        return items.stream()\n            .filter(stocked)\n            .filter(item -> !item.sku().isBlank())\n            .map(LineItem::sku)\n            .map(String::toUpperCase)\n            .sorted(String::compareTo)\n            .collect(Collectors.toList());\n    }\n\n    public int totalQuantity(List<LineItem> items) {\n        var sum = items.stream().map(LineItem::quantity).reduce(0, Integer::sum);\n        Adder add = (left, right) -> left + right;\n        return add.apply(sum, 0);\n    }\n\n    interface Adder {\n        int apply(int left, int right);\n    }\n}\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 843,
+  "children": [
+   {
+    "type": "package_declaration",
+    "start": 0,
+    "end": 27,
+    "children": [
+     {
+      "type": "package",
+      "start": 0,
+      "end": 7,
+      "text": "package"
+     },
+     {
+      "type": "scoped_identifier",
+      "start": 8,
+      "end": 26,
+      "children": [
+       {
+        "type": "scoped_identifier",
+        "start": 8,
+        "end": 19,
+        "field": "scope",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 8,
+          "end": 11,
+          "field": "scope",
+          "text": "com"
+         },
+         {
+          "type": ".",
+          "start": 11,
+          "end": 12,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 12,
+          "end": 19,
+          "field": "name",
+          "text": "example"
+         }
+        ]
+       },
+       {
+        "type": ".",
+        "start": 19,
+        "end": 20,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 20,
+        "end": 26,
+        "field": "name",
+        "text": "orders"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 26,
+      "end": 27,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "import_declaration",
+    "start": 29,
+    "end": 51,
+    "children": [
+     {
+      "type": "import",
+      "start": 29,
+      "end": 35,
+      "text": "import"
+     },
+     {
+      "type": "scoped_identifier",
+      "start": 36,
+      "end": 50,
+      "children": [
+       {
+        "type": "scoped_identifier",
+        "start": 36,
+        "end": 45,
+        "field": "scope",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 36,
+          "end": 40,
+          "field": "scope",
+          "text": "java"
+         },
+         {
+          "type": ".",
+          "start": 40,
+          "end": 41,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 41,
+          "end": 45,
+          "field": "name",
+          "text": "util"
+         }
+        ]
+       },
+       {
+        "type": ".",
+        "start": 45,
+        "end": 46,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 46,
+        "end": 50,
+        "field": "name",
+        "text": "List"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 50,
+      "end": 51,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "import_declaration",
+    "start": 52,
+    "end": 88,
+    "children": [
+     {
+      "type": "import",
+      "start": 52,
+      "end": 58,
+      "text": "import"
+     },
+     {
+      "type": "scoped_identifier",
+      "start": 59,
+      "end": 87,
+      "children": [
+       {
+        "type": "scoped_identifier",
+        "start": 59,
+        "end": 77,
+        "field": "scope",
+        "children": [
+         {
+          "type": "scoped_identifier",
+          "start": 59,
+          "end": 68,
+          "field": "scope",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 59,
+            "end": 63,
+            "field": "scope",
+            "text": "java"
+           },
+           {
+            "type": ".",
+            "start": 63,
+            "end": 64,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 64,
+            "end": 68,
+            "field": "name",
+            "text": "util"
+           }
+          ]
+         },
+         {
+          "type": ".",
+          "start": 68,
+          "end": 69,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 69,
+          "end": 77,
+          "field": "name",
+          "text": "function"
+         }
+        ]
+       },
+       {
+        "type": ".",
+        "start": 77,
+        "end": 78,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 78,
+        "end": 87,
+        "field": "name",
+        "text": "Predicate"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 87,
+      "end": 88,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "import_declaration",
+    "start": 89,
+    "end": 124,
+    "children": [
+     {
+      "type": "import",
+      "start": 89,
+      "end": 95,
+      "text": "import"
+     },
+     {
+      "type": "scoped_identifier",
+      "start": 96,
+      "end": 123,
+      "children": [
+       {
+        "type": "scoped_identifier",
+        "start": 96,
+        "end": 112,
+        "field": "scope",
+        "children": [
+         {
+          "type": "scoped_identifier",
+          "start": 96,
+          "end": 105,
+          "field": "scope",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 96,
+            "end": 100,
+            "field": "scope",
+            "text": "java"
+           },
+           {
+            "type": ".",
+            "start": 100,
+            "end": 101,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 101,
+            "end": 105,
+            "field": "name",
+            "text": "util"
+           }
+          ]
+         },
+         {
+          "type": ".",
+          "start": 105,
+          "end": 106,
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 106,
+          "end": 112,
+          "field": "name",
+          "text": "stream"
+         }
+        ]
+       },
+       {
+        "type": ".",
+        "start": 112,
+        "end": 113,
+        "text": "."
+       },
+       {
+        "type": "identifier",
+        "start": 113,
+        "end": 123,
+        "field": "name",
+        "text": "Collectors"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 123,
+      "end": 124,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "class_declaration",
+    "start": 126,
+    "end": 842,
+    "children": [
+     {
+      "type": "modifiers",
+      "start": 126,
+      "end": 138,
+      "children": [
+       {
+        "type": "public",
+        "start": 126,
+        "end": 132,
+        "text": "public"
+       },
+       {
+        "type": "final",
+        "start": 133,
+        "end": 138,
+        "text": "final"
+       }
+      ]
+     },
+     {
+      "type": "class",
+      "start": 139,
+      "end": 144,
+      "text": "class"
+     },
+     {
+      "type": "identifier",
+      "start": 145,
+      "end": 154,
+      "field": "name",
+      "text": "Pipelines"
+     },
+     {
+      "type": "class_body",
+      "start": 155,
+      "end": 842,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 155,
+        "end": 156,
+        "text": "{"
+       },
+       {
+        "type": "method_declaration",
+        "start": 161,
+        "end": 544,
+        "children": [
+         {
+          "type": "modifiers",
+          "start": 161,
+          "end": 167,
+          "children": [
+           {
+            "type": "public",
+            "start": 161,
+            "end": 167,
+            "text": "public"
+           }
+          ]
+         },
+         {
+          "type": "generic_type",
+          "start": 168,
+          "end": 180,
+          "field": "type",
+          "children": [
+           {
+            "type": "type_identifier",
+            "start": 168,
+            "end": 172,
+            "text": "List"
+           },
+           {
+            "type": "type_arguments",
+            "start": 172,
+            "end": 180,
+            "children": [
+             {
+              "type": "<",
+              "start": 172,
+              "end": 173,
+              "text": "<"
+             },
+             {
+              "type": "type_identifier",
+              "start": 173,
+              "end": 179,
+              "text": "String"
+             },
+             {
+              "type": ">",
+              "start": 179,
+              "end": 180,
+              "text": ">"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "identifier",
+          "start": 181,
+          "end": 185,
+          "field": "name",
+          "text": "skus"
+         },
+         {
+          "type": "formal_parameters",
+          "start": 185,
+          "end": 207,
+          "field": "parameters",
+          "children": [
+           {
+            "type": "(",
+            "start": 185,
+            "end": 186,
+            "text": "("
+           },
+           {
+            "type": "formal_parameter",
+            "start": 186,
+            "end": 206,
+            "children": [
+             {
+              "type": "generic_type",
+              "start": 186,
+              "end": 200,
+              "field": "type",
+              "children": [
+               {
+                "type": "type_identifier",
+                "start": 186,
+                "end": 190,
+                "text": "List"
+               },
+               {
+                "type": "type_arguments",
+                "start": 190,
+                "end": 200,
+                "children": [
+                 {
+                  "type": "<",
+                  "start": 190,
+                  "end": 191,
+                  "text": "<"
+                 },
+                 {
+                  "type": "type_identifier",
+                  "start": 191,
+                  "end": 199,
+                  "text": "LineItem"
+                 },
+                 {
+                  "type": ">",
+                  "start": 199,
+                  "end": 200,
+                  "text": ">"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "identifier",
+              "start": 201,
+              "end": 206,
+              "field": "name",
+              "text": "items"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 206,
+            "end": 207,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "block",
+          "start": 208,
+          "end": 544,
+          "field": "body",
+          "children": [
+           {
+            "type": "{",
+            "start": 208,
+            "end": 209,
+            "text": "{"
+           },
+           {
+            "type": "local_variable_declaration",
+            "start": 218,
+            "end": 276,
+            "children": [
+             {
+              "type": "generic_type",
+              "start": 218,
+              "end": 237,
+              "field": "type",
+              "children": [
+               {
+                "type": "type_identifier",
+                "start": 218,
+                "end": 227,
+                "text": "Predicate"
+               },
+               {
+                "type": "type_arguments",
+                "start": 227,
+                "end": 237,
+                "children": [
+                 {
+                  "type": "<",
+                  "start": 227,
+                  "end": 228,
+                  "text": "<"
+                 },
+                 {
+                  "type": "type_identifier",
+                  "start": 228,
+                  "end": 236,
+                  "text": "LineItem"
+                 },
+                 {
+                  "type": ">",
+                  "start": 236,
+                  "end": 237,
+                  "text": ">"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "variable_declarator",
+              "start": 238,
+              "end": 275,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 238,
+                "end": 245,
+                "field": "name",
+                "text": "stocked"
+               },
+               {
+                "type": "=",
+                "start": 246,
+                "end": 247,
+                "text": "="
+               },
+               {
+                "type": "lambda_expression",
+                "start": 248,
+                "end": 275,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 248,
+                  "end": 252,
+                  "field": "parameters",
+                  "text": "item"
+                 },
+                 {
+                  "type": "->",
+                  "start": 253,
+                  "end": 255,
+                  "text": "->"
+                 },
+                 {
+                  "type": "binary_expression",
+                  "start": 256,
+                  "end": 275,
+                  "field": "body",
+                  "children": [
+                   {
+                    "type": "method_invocation",
+                    "start": 256,
+                    "end": 271,
+                    "field": "left",
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 256,
+                      "end": 260,
+                      "field": "object",
+                      "text": "item"
+                     },
+                     {
+                      "type": ".",
+                      "start": 260,
+                      "end": 261,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 261,
+                      "end": 269,
+                      "field": "name",
+                      "text": "quantity"
+                     },
+                     {
+                      "type": "argument_list",
+                      "start": 269,
+                      "end": 271,
+                      "field": "arguments",
+                      "children": [
+                       {
+                        "type": "(",
+                        "start": 269,
+                        "end": 270,
+                        "text": "("
+                       },
+                       {
+                        "type": ")",
+                        "start": 270,
+                        "end": 271,
+                        "text": ")"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ">",
+                    "start": 272,
+                    "end": 273,
+                    "field": "operator",
+                    "text": ">"
+                   },
+                   {
+                    "type": "decimal_integer_literal",
+                    "start": 274,
+                    "end": 275,
+                    "field": "right",
+                    "text": "0"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 275,
+              "end": 276,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "return_statement",
+            "start": 285,
+            "end": 538,
+            "children": [
+             {
+              "type": "return",
+              "start": 285,
+              "end": 291,
+              "text": "return"
+             },
+             {
+              "type": "method_invocation",
+              "start": 292,
+              "end": 537,
+              "children": [
+               {
+                "type": "method_invocation",
+                "start": 292,
+                "end": 495,
+                "field": "object",
+                "children": [
+                 {
+                  "type": "method_invocation",
+                  "start": 292,
+                  "end": 456,
+                  "field": "object",
+                  "children": [
+                   {
+                    "type": "method_invocation",
+                    "start": 292,
+                    "end": 418,
+                    "field": "object",
+                    "children": [
+                     {
+                      "type": "method_invocation",
+                      "start": 292,
+                      "end": 386,
+                      "field": "object",
+                      "children": [
+                       {
+                        "type": "method_invocation",
+                        "start": 292,
+                        "end": 335,
+                        "field": "object",
+                        "children": [
+                         {
+                          "type": "method_invocation",
+                          "start": 292,
+                          "end": 306,
+                          "field": "object",
+                          "children": [
+                           {
+                            "type": "identifier",
+                            "start": 292,
+                            "end": 297,
+                            "field": "object",
+                            "text": "items"
+                           },
+                           {
+                            "type": ".",
+                            "start": 297,
+                            "end": 298,
+                            "text": "."
+                           },
+                           {
+                            "type": "identifier",
+                            "start": 298,
+                            "end": 304,
+                            "field": "name",
+                            "text": "stream"
+                           },
+                           {
+                            "type": "argument_list",
+                            "start": 304,
+                            "end": 306,
+                            "field": "arguments",
+                            "children": [
+                             {
+                              "type": "(",
+                              "start": 304,
+                              "end": 305,
+                              "text": "("
+                             },
+                             {
+                              "type": ")",
+                              "start": 305,
+                              "end": 306,
+                              "text": ")"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": ".",
+                          "start": 319,
+                          "end": 320,
+                          "text": "."
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 320,
+                          "end": 326,
+                          "field": "name",
+                          "text": "filter"
+                         },
+                         {
+                          "type": "argument_list",
+                          "start": 326,
+                          "end": 335,
+                          "field": "arguments",
+                          "children": [
+                           {
+                            "type": "(",
+                            "start": 326,
+                            "end": 327,
+                            "text": "("
+                           },
+                           {
+                            "type": "identifier",
+                            "start": 327,
+                            "end": 334,
+                            "text": "stocked"
+                           },
+                           {
+                            "type": ")",
+                            "start": 334,
+                            "end": 335,
+                            "text": ")"
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "type": ".",
+                        "start": 348,
+                        "end": 349,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 349,
+                        "end": 355,
+                        "field": "name",
+                        "text": "filter"
+                       },
+                       {
+                        "type": "argument_list",
+                        "start": 355,
+                        "end": 386,
+                        "field": "arguments",
+                        "children": [
+                         {
+                          "type": "(",
+                          "start": 355,
+                          "end": 356,
+                          "text": "("
+                         },
+                         {
+                          "type": "lambda_expression",
+                          "start": 356,
+                          "end": 385,
+                          "children": [
+                           {
+                            "type": "identifier",
+                            "start": 356,
+                            "end": 360,
+                            "field": "parameters",
+                            "text": "item"
+                           },
+                           {
+                            "type": "->",
+                            "start": 361,
+                            "end": 363,
+                            "text": "->"
+                           },
+                           {
+                            "type": "unary_expression",
+                            "start": 364,
+                            "end": 385,
+                            "field": "body",
+                            "children": [
+                             {
+                              "type": "!",
+                              "start": 364,
+                              "end": 365,
+                              "field": "operator",
+                              "text": "!"
+                             },
+                             {
+                              "type": "method_invocation",
+                              "start": 365,
+                              "end": 385,
+                              "field": "operand",
+                              "children": [
+                               {
+                                "type": "method_invocation",
+                                "start": 365,
+                                "end": 375,
+                                "field": "object",
+                                "children": [
+                                 {
+                                  "type": "identifier",
+                                  "start": 365,
+                                  "end": 369,
+                                  "field": "object",
+                                  "text": "item"
+                                 },
+                                 {
+                                  "type": ".",
+                                  "start": 369,
+                                  "end": 370,
+                                  "text": "."
+                                 },
+                                 {
+                                  "type": "identifier",
+                                  "start": 370,
+                                  "end": 373,
+                                  "field": "name",
+                                  "text": "sku"
+                                 },
+                                 {
+                                  "type": "argument_list",
+                                  "start": 373,
+                                  "end": 375,
+                                  "field": "arguments",
+                                  "children": [
+                                   {
+                                    "type": "(",
+                                    "start": 373,
+                                    "end": 374,
+                                    "text": "("
+                                   },
+                                   {
+                                    "type": ")",
+                                    "start": 374,
+                                    "end": 375,
+                                    "text": ")"
+                                   }
+                                  ]
+                                 }
+                                ]
+                               },
+                               {
+                                "type": ".",
+                                "start": 375,
+                                "end": 376,
+                                "text": "."
+                               },
+                               {
+                                "type": "identifier",
+                                "start": 376,
+                                "end": 383,
+                                "field": "name",
+                                "text": "isBlank"
+                               },
+                               {
+                                "type": "argument_list",
+                                "start": 383,
+                                "end": 385,
+                                "field": "arguments",
+                                "children": [
+                                 {
+                                  "type": "(",
+                                  "start": 383,
+                                  "end": 384,
+                                  "text": "("
+                                 },
+                                 {
+                                  "type": ")",
+                                  "start": 384,
+                                  "end": 385,
+                                  "text": ")"
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": ")",
+                          "start": 385,
+                          "end": 386,
+                          "text": ")"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": ".",
+                      "start": 399,
+                      "end": 400,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 400,
+                      "end": 403,
+                      "field": "name",
+                      "text": "map"
+                     },
+                     {
+                      "type": "argument_list",
+                      "start": 403,
+                      "end": 418,
+                      "field": "arguments",
+                      "children": [
+                       {
+                        "type": "(",
+                        "start": 403,
+                        "end": 404,
+                        "text": "("
+                       },
+                       {
+                        "type": "method_reference",
+                        "start": 404,
+                        "end": 417,
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 404,
+                          "end": 412,
+                          "text": "LineItem"
+                         },
+                         {
+                          "type": "::",
+                          "start": 412,
+                          "end": 414,
+                          "text": "::"
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 414,
+                          "end": 417,
+                          "text": "sku"
+                         }
+                        ]
+                       },
+                       {
+                        "type": ")",
+                        "start": 417,
+                        "end": 418,
+                        "text": ")"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ".",
+                    "start": 431,
+                    "end": 432,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 432,
+                    "end": 435,
+                    "field": "name",
+                    "text": "map"
+                   },
+                   {
+                    "type": "argument_list",
+                    "start": 435,
+                    "end": 456,
+                    "field": "arguments",
+                    "children": [
+                     {
+                      "type": "(",
+                      "start": 435,
+                      "end": 436,
+                      "text": "("
+                     },
+                     {
+                      "type": "method_reference",
+                      "start": 436,
+                      "end": 455,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 436,
+                        "end": 442,
+                        "text": "String"
+                       },
+                       {
+                        "type": "::",
+                        "start": 442,
+                        "end": 444,
+                        "text": "::"
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 444,
+                        "end": 455,
+                        "text": "toUpperCase"
+                       }
+                      ]
+                     },
+                     {
+                      "type": ")",
+                      "start": 455,
+                      "end": 456,
+                      "text": ")"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ".",
+                  "start": 469,
+                  "end": 470,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 470,
+                  "end": 476,
+                  "field": "name",
+                  "text": "sorted"
+                 },
+                 {
+                  "type": "argument_list",
+                  "start": 476,
+                  "end": 495,
+                  "field": "arguments",
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 476,
+                    "end": 477,
+                    "text": "("
+                   },
+                   {
+                    "type": "method_reference",
+                    "start": 477,
+                    "end": 494,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 477,
+                      "end": 483,
+                      "text": "String"
+                     },
+                     {
+                      "type": "::",
+                      "start": 483,
+                      "end": 485,
+                      "text": "::"
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 485,
+                      "end": 494,
+                      "text": "compareTo"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ")",
+                    "start": 494,
+                    "end": 495,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ".",
+                "start": 508,
+                "end": 509,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 509,
+                "end": 516,
+                "field": "name",
+                "text": "collect"
+               },
+               {
+                "type": "argument_list",
+                "start": 516,
+                "end": 537,
+                "field": "arguments",
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 516,
+                  "end": 517,
+                  "text": "("
+                 },
+                 {
+                  "type": "method_invocation",
+                  "start": 517,
+                  "end": 536,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 517,
+                    "end": 527,
+                    "field": "object",
+                    "text": "Collectors"
+                   },
+                   {
+                    "type": ".",
+                    "start": 527,
+                    "end": 528,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 528,
+                    "end": 534,
+                    "field": "name",
+                    "text": "toList"
+                   },
+                   {
+                    "type": "argument_list",
+                    "start": 534,
+                    "end": 536,
+                    "field": "arguments",
+                    "children": [
+                     {
+                      "type": "(",
+                      "start": 534,
+                      "end": 535,
+                      "text": "("
+                     },
+                     {
+                      "type": ")",
+                      "start": 535,
+                      "end": 536,
+                      "text": ")"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 536,
+                  "end": 537,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 537,
+              "end": 538,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 543,
+            "end": 544,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "method_declaration",
+        "start": 550,
+        "end": 771,
+        "children": [
+         {
+          "type": "modifiers",
+          "start": 550,
+          "end": 556,
+          "children": [
+           {
+            "type": "public",
+            "start": 550,
+            "end": 556,
+            "text": "public"
+           }
+          ]
+         },
+         {
+          "type": "integral_type",
+          "start": 557,
+          "end": 560,
+          "field": "type",
+          "children": [
+           {
+            "type": "int",
+            "start": 557,
+            "end": 560,
+            "text": "int"
+           }
+          ]
+         },
+         {
+          "type": "identifier",
+          "start": 561,
+          "end": 574,
+          "field": "name",
+          "text": "totalQuantity"
+         },
+         {
+          "type": "formal_parameters",
+          "start": 574,
+          "end": 596,
+          "field": "parameters",
+          "children": [
+           {
+            "type": "(",
+            "start": 574,
+            "end": 575,
+            "text": "("
+           },
+           {
+            "type": "formal_parameter",
+            "start": 575,
+            "end": 595,
+            "children": [
+             {
+              "type": "generic_type",
+              "start": 575,
+              "end": 589,
+              "field": "type",
+              "children": [
+               {
+                "type": "type_identifier",
+                "start": 575,
+                "end": 579,
+                "text": "List"
+               },
+               {
+                "type": "type_arguments",
+                "start": 579,
+                "end": 589,
+                "children": [
+                 {
+                  "type": "<",
+                  "start": 579,
+                  "end": 580,
+                  "text": "<"
+                 },
+                 {
+                  "type": "type_identifier",
+                  "start": 580,
+                  "end": 588,
+                  "text": "LineItem"
+                 },
+                 {
+                  "type": ">",
+                  "start": 588,
+                  "end": 589,
+                  "text": ">"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "identifier",
+              "start": 590,
+              "end": 595,
+              "field": "name",
+              "text": "items"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 595,
+            "end": 596,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "block",
+          "start": 597,
+          "end": 771,
+          "field": "body",
+          "children": [
+           {
+            "type": "{",
+            "start": 597,
+            "end": 598,
+            "text": "{"
+           },
+           {
+            "type": "local_variable_declaration",
+            "start": 607,
+            "end": 680,
+            "children": [
+             {
+              "type": "type_identifier",
+              "start": 607,
+              "end": 610,
+              "field": "type",
+              "text": "var"
+             },
+             {
+              "type": "variable_declarator",
+              "start": 611,
+              "end": 679,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 611,
+                "end": 614,
+                "field": "name",
+                "text": "sum"
+               },
+               {
+                "type": "=",
+                "start": 615,
+                "end": 616,
+                "text": "="
+               },
+               {
+                "type": "method_invocation",
+                "start": 617,
+                "end": 679,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "method_invocation",
+                  "start": 617,
+                  "end": 655,
+                  "field": "object",
+                  "children": [
+                   {
+                    "type": "method_invocation",
+                    "start": 617,
+                    "end": 631,
+                    "field": "object",
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 617,
+                      "end": 622,
+                      "field": "object",
+                      "text": "items"
+                     },
+                     {
+                      "type": ".",
+                      "start": 622,
+                      "end": 623,
+                      "text": "."
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 623,
+                      "end": 629,
+                      "field": "name",
+                      "text": "stream"
+                     },
+                     {
+                      "type": "argument_list",
+                      "start": 629,
+                      "end": 631,
+                      "field": "arguments",
+                      "children": [
+                       {
+                        "type": "(",
+                        "start": 629,
+                        "end": 630,
+                        "text": "("
+                       },
+                       {
+                        "type": ")",
+                        "start": 630,
+                        "end": 631,
+                        "text": ")"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ".",
+                    "start": 631,
+                    "end": 632,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 632,
+                    "end": 635,
+                    "field": "name",
+                    "text": "map"
+                   },
+                   {
+                    "type": "argument_list",
+                    "start": 635,
+                    "end": 655,
+                    "field": "arguments",
+                    "children": [
+                     {
+                      "type": "(",
+                      "start": 635,
+                      "end": 636,
+                      "text": "("
+                     },
+                     {
+                      "type": "method_reference",
+                      "start": 636,
+                      "end": 654,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 636,
+                        "end": 644,
+                        "text": "LineItem"
+                       },
+                       {
+                        "type": "::",
+                        "start": 644,
+                        "end": 646,
+                        "text": "::"
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 646,
+                        "end": 654,
+                        "text": "quantity"
+                       }
+                      ]
+                     },
+                     {
+                      "type": ")",
+                      "start": 654,
+                      "end": 655,
+                      "text": ")"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ".",
+                  "start": 655,
+                  "end": 656,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 656,
+                  "end": 662,
+                  "field": "name",
+                  "text": "reduce"
+                 },
+                 {
+                  "type": "argument_list",
+                  "start": 662,
+                  "end": 679,
+                  "field": "arguments",
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 662,
+                    "end": 663,
+                    "text": "("
+                   },
+                   {
+                    "type": "decimal_integer_literal",
+                    "start": 663,
+                    "end": 664,
+                    "text": "0"
+                   },
+                   {
+                    "type": ",",
+                    "start": 664,
+                    "end": 665,
+                    "text": ","
+                   },
+                   {
+                    "type": "method_reference",
+                    "start": 666,
+                    "end": 678,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 666,
+                      "end": 673,
+                      "text": "Integer"
+                     },
+                     {
+                      "type": "::",
+                      "start": 673,
+                      "end": 675,
+                      "text": "::"
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 675,
+                      "end": 678,
+                      "text": "sum"
+                     }
+                    ]
+                   },
+                   {
+                    "type": ")",
+                    "start": 678,
+                    "end": 679,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 679,
+              "end": 680,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "local_variable_declaration",
+            "start": 689,
+            "end": 731,
+            "children": [
+             {
+              "type": "type_identifier",
+              "start": 689,
+              "end": 694,
+              "field": "type",
+              "text": "Adder"
+             },
+             {
+              "type": "variable_declarator",
+              "start": 695,
+              "end": 730,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 695,
+                "end": 698,
+                "field": "name",
+                "text": "add"
+               },
+               {
+                "type": "=",
+                "start": 699,
+                "end": 700,
+                "text": "="
+               },
+               {
+                "type": "lambda_expression",
+                "start": 701,
+                "end": 730,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "inferred_parameters",
+                  "start": 701,
+                  "end": 714,
+                  "field": "parameters",
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 701,
+                    "end": 702,
+                    "text": "("
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 702,
+                    "end": 706,
+                    "text": "left"
+                   },
+                   {
+                    "type": ",",
+                    "start": 706,
+                    "end": 707,
+                    "text": ","
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 708,
+                    "end": 713,
+                    "text": "right"
+                   },
+                   {
+                    "type": ")",
+                    "start": 713,
+                    "end": 714,
+                    "text": ")"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "->",
+                  "start": 715,
+                  "end": 717,
+                  "text": "->"
+                 },
+                 {
+                  "type": "binary_expression",
+                  "start": 718,
+                  "end": 730,
+                  "field": "body",
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 718,
+                    "end": 722,
+                    "field": "left",
+                    "text": "left"
+                   },
+                   {
+                    "type": "+",
+                    "start": 723,
+                    "end": 724,
+                    "field": "operator",
+                    "text": "+"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 725,
+                    "end": 730,
+                    "field": "right",
+                    "text": "right"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 730,
+              "end": 731,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "return_statement",
+            "start": 740,
+            "end": 765,
+            "children": [
+             {
+              "type": "return",
+              "start": 740,
+              "end": 746,
+              "text": "return"
+             },
+             {
+              "type": "method_invocation",
+              "start": 747,
+              "end": 764,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 747,
+                "end": 750,
+                "field": "object",
+                "text": "add"
+               },
+               {
+                "type": ".",
+                "start": 750,
+                "end": 751,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 751,
+                "end": 756,
+                "field": "name",
+                "text": "apply"
+               },
+               {
+                "type": "argument_list",
+                "start": 756,
+                "end": 764,
+                "field": "arguments",
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 756,
+                  "end": 757,
+                  "text": "("
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 757,
+                  "end": 760,
+                  "text": "sum"
+                 },
+                 {
+                  "type": ",",
+                  "start": 760,
+                  "end": 761,
+                  "text": ","
+                 },
+                 {
+                  "type": "decimal_integer_literal",
+                  "start": 762,
+                  "end": 763,
+                  "text": "0"
+                 },
+                 {
+                  "type": ")",
+                  "start": 763,
+                  "end": 764,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 764,
+              "end": 765,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 770,
+            "end": 771,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "interface_declaration",
+        "start": 777,
+        "end": 840,
+        "children": [
+         {
+          "type": "interface",
+          "start": 777,
+          "end": 786,
+          "text": "interface"
+         },
+         {
+          "type": "identifier",
+          "start": 787,
+          "end": 792,
+          "field": "name",
+          "text": "Adder"
+         },
+         {
+          "type": "interface_body",
+          "start": 793,
+          "end": 840,
+          "field": "body",
+          "children": [
+           {
+            "type": "{",
+            "start": 793,
+            "end": 794,
+            "text": "{"
+           },
+           {
+            "type": "method_declaration",
+            "start": 803,
+            "end": 834,
+            "children": [
+             {
+              "type": "integral_type",
+              "start": 803,
+              "end": 806,
+              "field": "type",
+              "children": [
+               {
+                "type": "int",
+                "start": 803,
+                "end": 806,
+                "text": "int"
+               }
+              ]
+             },
+             {
+              "type": "identifier",
+              "start": 807,
+              "end": 812,
+              "field": "name",
+              "text": "apply"
+             },
+             {
+              "type": "formal_parameters",
+              "start": 812,
+              "end": 833,
+              "field": "parameters",
+              "children": [
+               {
+                "type": "(",
+                "start": 812,
+                "end": 813,
+                "text": "("
+               },
+               {
+                "type": "formal_parameter",
+                "start": 813,
+                "end": 821,
+                "children": [
+                 {
+                  "type": "integral_type",
+                  "start": 813,
+                  "end": 816,
+                  "field": "type",
+                  "children": [
+                   {
+                    "type": "int",
+                    "start": 813,
+                    "end": 816,
+                    "text": "int"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 817,
+                  "end": 821,
+                  "field": "name",
+                  "text": "left"
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 821,
+                "end": 822,
+                "text": ","
+               },
+               {
+                "type": "formal_parameter",
+                "start": 823,
+                "end": 832,
+                "children": [
+                 {
+                  "type": "integral_type",
+                  "start": 823,
+                  "end": 826,
+                  "field": "type",
+                  "children": [
+                   {
+                    "type": "int",
+                    "start": 823,
+                    "end": 826,
+                    "text": "int"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 827,
+                  "end": 832,
+                  "field": "name",
+                  "text": "right"
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 832,
+                "end": 833,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 833,
+              "end": 834,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 839,
+            "end": 840,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 841,
+        "end": 842,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

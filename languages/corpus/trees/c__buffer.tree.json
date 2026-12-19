@@ -1,0 +1,789 @@
+{
+ "language": "c",
+ "source_file": "corpus/src/c/buffer.h",
+ "source": "#ifndef BUFFER_H\n#define BUFFER_H\n\n#include <stddef.h>\n\n/* A growable byte buffer. The caller owns the struct; the buffer owns\n   the allocation behind data. */\n\ntypedef struct Buf {\n    unsigned char *data;\n    size_t len;\n    size_t cap;\n} Buf;\n\n#define BUF_MIN_CAP 16u\n\nvoid buf_init(Buf *buf);\nvoid buf_clear(Buf *buf);\nint buf_push(Buf *buf, unsigned char byte);\nint buf_append(Buf *buf, const unsigned char *bytes, size_t n);\n\n#endif /* BUFFER_H */\n",
+ "root": {
+  "type": "translation_unit",
+  "start": 0,
+  "end": 455,
+  "children": [
+   {
+    "type": "preproc_ifdef",
+    "start": 0,
+    "end": 439,
+    "children": [
+     {
+      "type": "#ifndef",
+      "start": 0,
+      "end": 7,
+      "text": "#ifndef"
+     },
+     {
+      "type": "identifier",
+      "start": 8,
+      "end": 16,
+      "field": "name",
+      "text": "BUFFER_H"
+     },
+     {
+      "type": "preproc_def",
+      "start": 17,
+      "end": 34,
+      "children": [
+       {
+        "type": "#define",
+        "start": 17,
+        "end": 24,
+        "text": "#define"
+       },
+       {
+        "type": "identifier",
+        "start": 25,
+        "end": 33,
+        "field": "name",
+        "text": "BUFFER_H"
+       }
+      ]
+     },
+     {
+      "type": "preproc_include",
+      "start": 35,
+      "end": 55,
+      "children": [
+       {
+        "type": "#include",
+        "start": 35,
+        "end": 43,
+        "text": "#include"
+       },
+       {
+        "type": "system_lib_string",
+        "start": 44,
+        "end": 54,
+        "field": "path",
+        "text": "<stddef.h>"
+       }
+      ]
+     },
+     {
+      "type": "comment",
+      "start": 56,
+      "end": 160,
+      "text": "/* A growable byte buffer. The caller owns the struct; the buffer owns\n   the allocation behind data. */"
+     },
+     {
+      "type": "type_definition",
+      "start": 162,
+      "end": 246,
+      "children": [
+       {
+        "type": "typedef",
+        "start": 162,
+        "end": 169,
+        "text": "typedef"
+       },
+       {
+        "type": "struct_specifier",
+        "start": 170,
+        "end": 241,
+        "field": "type",
+        "children": [
+         {
+          "type": "struct",
+          "start": 170,
+          "end": 176,
+          "text": "struct"
+         },
+         {
+          "type": "type_identifier",
+          "start": 177,
+          "end": 180,
+          "field": "name",
+          "text": "Buf"
+         },
+         {
+          "type": "field_declaration_list",
+          "start": 181,
+          "end": 241,
+          "field": "body",
+          "children": [
+           {
+            "type": "{",
+            "start": 181,
+            "end": 182,
+            "text": "{"
+           },
+           {
+            "type": "field_declaration",
+            "start": 187,
+            "end": 207,
+            "children": [
+             {
+              "type": "sized_type_specifier",
+              "start": 187,
+              "end": 200,
+              "field": "type",
+              "children": [
+               {
+                "type": "unsigned",
+                "start": 187,
+                "end": 195,
+                "text": "unsigned"
+               },
+               {
+                "type": "primitive_type",
+                "start": 196,
+                "end": 200,
+                "field": "type",
+                "text": "char"
+               }
+              ]
+             },
+             {
+              "type": "pointer_declarator",
+              "start": 201,
+              "end": 206,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "*",
+                "start": 201,
+                "end": 202,
+                "text": "*"
+               },
+               {
+                "type": "field_identifier",
+                "start": 202,
+                "end": 206,
+                "field": "declarator",
+                "text": "data"
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 206,
+              "end": 207,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "field_declaration",
+            "start": 212,
+            "end": 223,
+            "children": [
+             {
+              "type": "primitive_type",
+              "start": 212,
+              "end": 218,
+              "field": "type",
+              "text": "size_t"
+             },
+             {
+              "type": "field_identifier",
+              "start": 219,
+              "end": 222,
+              "field": "declarator",
+              "text": "len"
+             },
+             {
+              "type": ";",
+              "start": 222,
+              "end": 223,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "field_declaration",
+            "start": 228,
+            "end": 239,
+            "children": [
+             {
+              "type": "primitive_type",
+              "start": 228,
+              "end": 234,
+              "field": "type",
+              "text": "size_t"
+             },
+             {
+              "type": "field_identifier",
+              "start": 235,
+              "end": 238,
+              "field": "declarator",
+              "text": "cap"
+             },
+             {
+              "type": ";",
+              "start": 238,
+              "end": 239,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 240,
+            "end": 241,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "type_identifier",
+        "start": 242,
+        "end": 245,
+        "field": "declarator",
+        "text": "Buf"
+       },
+       {
+        "type": ";",
+        "start": 245,
+        "end": 246,
+        "text": ";"
+       }
+      ]
+     },
+     {
+      "type": "preproc_def",
+      "start": 248,
+      "end": 272,
+      "children": [
+       {
+        "type": "#define",
+        "start": 248,
+        "end": 255,
+        "text": "#define"
+       },
+       {
+        "type": "identifier",
+        "start": 256,
+        "end": 267,
+        "field": "name",
+        "text": "BUF_MIN_CAP"
+       },
+       {
+        "type": "preproc_arg",
+        "start": 268,
+        "end": 271,
+        "field": "value",
+        "text": "16u"
+       }
+      ]
+     },
+     {
+      "type": "declaration",
+      "start": 273,
+      "end": 297,
+      "children": [
+       {
+        "type": "primitive_type",
+        "start": 273,
+        "end": 277,
+        "field": "type",
+        "text": "void"
+       },
+       {
+        "type": "function_declarator",
+        "start": 278,
+        "end": 296,
+        "field": "declarator",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 278,
+          "end": 286,
+          "field": "declarator",
+          "text": "buf_init"
+         },
+         {
+          "type": "parameter_list",
+          "start": 286,
+          "end": 296,
+          "field": "parameters",
+          "children": [
+           {
+            "type": "(",
+            "start": 286,
+            "end": 287,
+            "text": "("
+           },
+           {
+            "type": "parameter_declaration",
+            "start": 287,
+            "end": 295,
+            "children": [
+             {
+              "type": "type_identifier",
+              "start": 287,
+              "end": 290,
+              "field": "type",
+              "text": "Buf"
+             },
+             {
+              "type": "pointer_declarator",
+              "start": 291,
+              "end": 295,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "*",
+                "start": 291,
+                "end": 292,
+                "text": "*"
+               },
+               {
+                "type": "identifier",
+                "start": 292,
+                "end": 295,
+                "field": "declarator",
+                "text": "buf"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 295,
+            "end": 296,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 296,
+        "end": 297,
+        "text": ";"
+       }
+      ]
+     },
+     {
+      "type": "declaration",
+      "start": 298,
+      "end": 323,
+      "children": [
+       {
+        "type": "primitive_type",
+        "start": 298,
+        "end": 302,
+        "field": "type",
+        "text": "void"
+       },
+       {
+        "type": "function_declarator",
+        "start": 303,
+        "end": 322,
+        "field": "declarator",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 303,
+          "end": 312,
+          "field": "declarator",
+          "text": "buf_clear"
+         },
+         {
+          "type": "parameter_list",
+          "start": 312,
+          "end": 322,
+          "field": "parameters",
+          "children": [
+           {
+            "type": "(",
+            "start": 312,
+            "end": 313,
+            "text": "("
+           },
+           {
+            "type": "parameter_declaration",
+            "start": 313,
+            "end": 321,
+            "children": [
+             {
+              "type": "type_identifier",
+              "start": 313,
+              "end": 316,
+              "field": "type",
+              "text": "Buf"
+             },
+             {
+              "type": "pointer_declarator",
+              "start": 317,
+              "end": 321,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "*",
+                "start": 317,
+                "end": 318,
+                "text": "*"
+               },
+               {
+                "type": "identifier",
+                "start": 318,
+                "end": 321,
+                "field": "declarator",
+                "text": "buf"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 321,
+            "end": 322,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 322,
+        "end": 323,
+        "text": ";"
+       }
+      ]
+     },
+     {
+      "type": "declaration",
+      "start": 324,
+      "end": 367,
+      "children": [
+       {
+        "type": "primitive_type",
+        "start": 324,
+        "end": 327,
+        "field": "type",
+        "text": "int"
+       },
+       {
+        "type": "function_declarator",
+        "start": 328,
+        "end": 366,
+        "field": "declarator",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 328,
+          "end": 336,
+          "field": "declarator",
+          "text": "buf_push"
+         },
+         {
+          "type": "parameter_list",
+          "start": 336,
+          "end": 366,
+          "field": "parameters",
+          "children": [
+           {
+            "type": "(",
+            "start": 336,
+            "end": 337,
+            "text": "("
+           },
+           {
+            "type": "parameter_declaration",
+            "start": 337,
+            "end": 345,
+            "children": [
+             {
+              "type": "type_identifier",
+              "start": 337,
+              "end": 340,
+              "field": "type",
+              "text": "Buf"
+             },
+             {
+              "type": "pointer_declarator",
+              "start": 341,
+              "end": 345,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "*",
+                "start": 341,
+                "end": 342,
+                "text": "*"
+               },
+               {
+                "type": "identifier",
+                "start": 342,
+                "end": 345,
+                "field": "declarator",
+                "text": "buf"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 345,
+            "end": 346,
+            "text": ","
+           },
+           {
+            "type": "parameter_declaration",
+            "start": 347,
+            "end": 365,
+            "children": [
+             {
+              "type": "sized_type_specifier",
+              "start": 347,
+              "end": 360,
+              "field": "type",
+              "children": [
+               {
+                "type": "unsigned",
+                "start": 347,
+                "end": 355,
+                "text": "unsigned"
+               },
+               {
+                "type": "primitive_type",
+                "start": 356,
+                "end": 360,
+                "field": "type",
+                "text": "char"
+               }
+              ]
+             },
+             {
+              "type": "identifier",
+              "start": 361,
+              "end": 365,
+              "field": "declarator",
+              "text": "byte"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 365,
+            "end": 366,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 366,
+        "end": 367,
+        "text": ";"
+       }
+      ]
+     },
+     {
+      "type": "declaration",
+      "start": 368,
+      "end": 431,
+      "children": [
+       {
+        "type": "primitive_type",
+        "start": 368,
+        "end": 371,
+        "field": "type",
+        "text": "int"
+       },
+       {
+        "type": "function_declarator",
+        "start": 372,
+        "end": 430,
+        "field": "declarator",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 372,
+          "end": 382,
+          "field": "declarator",
+          "text": "buf_append"
+         },
+         {
+          "type": "parameter_list",
+          "start": 382,
+          "end": 430,
+          "field": "parameters",
+          "children": [
+           {
+            "type": "(",
+            "start": 382,
+            "end": 383,
+            "text": "("
+           },
+           {
+            "type": "parameter_declaration",
+            "start": 383,
+            "end": 391,
+            "children": [
+             {
+              "type": "type_identifier",
+              "start": 383,
+              "end": 386,
+              "field": "type",
+              "text": "Buf"
+             },
+             {
+              "type": "pointer_declarator",
+              "start": 387,
+              "end": 391,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "*",
+                "start": 387,
+                "end": 388,
+                "text": "*"
+               },
+               {
+                "type": "identifier",
+                "start": 388,
+                "end": 391,
+                "field": "declarator",
+                "text": "buf"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 391,
+            "end": 392,
+            "text": ","
+           },
+           {
+            "type": "parameter_declaration",
+            "start": 393,
+            "end": 419,
+            "children": [
+             {
+              "type": "type_qualifier",
+              "start": 393,
+              "end": 398,
+              "children": [
+               {
+                "type": "const",
+                "start": 393,
+                "end": 398,
+                "text": "const"
+               }
+              ]
+             },
+             {
+              "type": "sized_type_specifier",
+              "start": 399,
+              "end": 412,
+              "field": "type",
+              "children": [
+               {
+                "type": "unsigned",
+                "start": 399,
+                "end": 407,
+                "text": "unsigned"
+               },
+               {
+                "type": "primitive_type",
+                "start": 408,
+                "end": 412,
+                "field": "type",
+                "text": "char"
+               }
+              ]
+             },
+             {
+              "type": "pointer_declarator",
+              "start": 413,
+              "end": 419,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "*",
+                "start": 413,
+                "end": 414,
+                "text": "*"
+               },
+               {
+                "type": "identifier",
+                "start": 414,
+                "end": 419,
+                "field": "declarator",
+                "text": "bytes"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 419,
+            "end": 420,
+            "text": ","
+           },
+           {
+            "type": "parameter_declaration",
+            "start": 421,
+            "end": 429,
+            "children": [
+             {
+              "type": "primitive_type",
+              "start": 421,
+              "end": 427,
+              "field": "type",
+              "text": "size_t"
+             },
+             {
+              "type": "identifier",
+              "start": 428,
+              "end": 429,
+              "field": "declarator",
+              "text": "n"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 429,
+            "end": 430,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 430,
+        "end": 431,
+        "text": ";"
+       }
+      ]
+     },
+     {
+      "type": "#endif",
+      "start": 433,
+      "end": 439,
+      "text": "#endif"
+     }
+    ]
+   },
+   {
+    "type": "comment",
+    "start": 440,
+    "end": 454,
+    "text": "/* BUFFER_H */"
+   }
+  ]
+ }
+}

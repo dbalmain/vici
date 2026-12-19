@@ -1,0 +1,2618 @@
+{
+ "language": "perl",
+ "source_file": "corpus/src/perl/modern.pl",
+ "source": "use v5.36;\nuse feature qw(say signatures);\nno warnings 'experimental::signatures';\n\nsay \"hello\";\nmy sub helper ($n) { $n * 2 }\nstate $calls = 0;\n$calls++;\n\nmy %h = (a => 1);\nmy @pairs = %h{'a'};\nmy @slice = @h{qw(a)};\nmy ($k, $v) = each %h;\ndelete $h{a};\nmy $last = $#pairs;\nmy @sorted = sort { $a <=> $b || $a cmp $b } (3, 1, 2);\nmy @rev = reverse @sorted;\nmy $chained = $sorted[0] lt 'z' && $sorted[1] ne 'q';\nmy $isa = $calls isa Some::Class;\nLINE: for my $x (1 .. 5) {\n    next LINE if $x == 3;\n    redo LINE if 0;\n}\ndo { say \"once\" } while (0);\ngoto END_LABEL if 0;\nEND_LABEL:\nmy $wantarray = wantarray;\nmy $file = __FILE__ . ':' . __LINE__;\nformat STDOUT =\n@<<<<<< @>>>>\n$k,     $v\n.\nwrite;\n",
+ "root": {
+  "type": "source_file",
+  "start": 0,
+  "end": 697,
+  "children": [
+   {
+    "type": "use_version_statement",
+    "start": 0,
+    "end": 10,
+    "children": [
+     {
+      "type": "use",
+      "start": 0,
+      "end": 3,
+      "text": "use"
+     },
+     {
+      "type": "version",
+      "start": 4,
+      "end": 9,
+      "field": "version",
+      "text": "v5.36"
+     },
+     {
+      "type": ";",
+      "start": 9,
+      "end": 10,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "use_statement",
+    "start": 11,
+    "end": 42,
+    "children": [
+     {
+      "type": "use",
+      "start": 11,
+      "end": 14,
+      "text": "use"
+     },
+     {
+      "type": "package",
+      "start": 15,
+      "end": 22,
+      "field": "module",
+      "text": "feature"
+     },
+     {
+      "type": "quoted_word_list",
+      "start": 23,
+      "end": 41,
+      "children": [
+       {
+        "type": "qw",
+        "start": 23,
+        "end": 25,
+        "text": "qw"
+       },
+       {
+        "type": "'",
+        "start": 25,
+        "end": 26,
+        "text": "("
+       },
+       {
+        "type": "string_content",
+        "start": 26,
+        "end": 40,
+        "field": "content",
+        "text": "say signatures"
+       },
+       {
+        "type": "'",
+        "start": 40,
+        "end": 41,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 41,
+      "end": 42,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "use_statement",
+    "start": 43,
+    "end": 82,
+    "children": [
+     {
+      "type": "no",
+      "start": 43,
+      "end": 45,
+      "text": "no"
+     },
+     {
+      "type": "package",
+      "start": 46,
+      "end": 54,
+      "field": "module",
+      "text": "warnings"
+     },
+     {
+      "type": "string_literal",
+      "start": 55,
+      "end": 81,
+      "children": [
+       {
+        "type": "'",
+        "start": 55,
+        "end": 56,
+        "text": "'"
+       },
+       {
+        "type": "string_content",
+        "start": 56,
+        "end": 80,
+        "field": "content",
+        "text": "experimental::signatures"
+       },
+       {
+        "type": "'",
+        "start": 80,
+        "end": 81,
+        "text": "'"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 81,
+      "end": 82,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 84,
+    "end": 95,
+    "children": [
+     {
+      "type": "ambiguous_function_call_expression",
+      "start": 84,
+      "end": 95,
+      "children": [
+       {
+        "type": "function",
+        "start": 84,
+        "end": 87,
+        "field": "function",
+        "children": [
+         {
+          "type": "say",
+          "start": 84,
+          "end": 87,
+          "text": "say"
+         }
+        ]
+       },
+       {
+        "type": "interpolated_string_literal",
+        "start": 88,
+        "end": 95,
+        "field": "arguments",
+        "children": [
+         {
+          "type": "'",
+          "start": 88,
+          "end": 89,
+          "text": "\""
+         },
+         {
+          "type": "string_content",
+          "start": 89,
+          "end": 94,
+          "field": "content",
+          "text": "hello"
+         },
+         {
+          "type": "'",
+          "start": 94,
+          "end": 95,
+          "text": "\""
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 95,
+    "end": 96,
+    "text": ";"
+   },
+   {
+    "type": "subroutine_declaration_statement",
+    "start": 97,
+    "end": 126,
+    "children": [
+     {
+      "type": "my",
+      "start": 97,
+      "end": 99,
+      "field": "lexical",
+      "text": "my"
+     },
+     {
+      "type": "sub",
+      "start": 100,
+      "end": 103,
+      "text": "sub"
+     },
+     {
+      "type": "bareword",
+      "start": 104,
+      "end": 110,
+      "field": "name",
+      "text": "helper"
+     },
+     {
+      "type": "signature",
+      "start": 111,
+      "end": 115,
+      "children": [
+       {
+        "type": "(",
+        "start": 111,
+        "end": 112,
+        "text": "("
+       },
+       {
+        "type": "mandatory_parameter",
+        "start": 112,
+        "end": 114,
+        "children": [
+         {
+          "type": "scalar",
+          "start": 112,
+          "end": 114,
+          "children": [
+           {
+            "type": "$",
+            "start": 112,
+            "end": 113,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 113,
+            "end": 114,
+            "text": "n"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 114,
+        "end": 115,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 116,
+      "end": 126,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 116,
+        "end": 117,
+        "text": "{"
+       },
+       {
+        "type": "expression_statement",
+        "start": 118,
+        "end": 124,
+        "children": [
+         {
+          "type": "binary_expression",
+          "start": 118,
+          "end": 124,
+          "children": [
+           {
+            "type": "scalar",
+            "start": 118,
+            "end": 120,
+            "field": "left",
+            "children": [
+             {
+              "type": "$",
+              "start": 118,
+              "end": 119,
+              "text": "$"
+             },
+             {
+              "type": "varname",
+              "start": 119,
+              "end": 120,
+              "text": "n"
+             }
+            ]
+           },
+           {
+            "type": "*",
+            "start": 121,
+            "end": 122,
+            "field": "operator",
+            "text": "*"
+           },
+           {
+            "type": "number",
+            "start": 123,
+            "end": 124,
+            "field": "right",
+            "text": "2"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 125,
+        "end": 126,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 127,
+    "end": 143,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 127,
+      "end": 143,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 127,
+        "end": 139,
+        "field": "left",
+        "children": [
+         {
+          "type": "state",
+          "start": 127,
+          "end": 132,
+          "text": "state"
+         },
+         {
+          "type": "scalar",
+          "start": 133,
+          "end": 139,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 133,
+            "end": 134,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 134,
+            "end": 139,
+            "text": "calls"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 140,
+        "end": 141,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "number",
+        "start": 142,
+        "end": 143,
+        "field": "right",
+        "text": "0"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 143,
+    "end": 144,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 145,
+    "end": 153,
+    "children": [
+     {
+      "type": "postinc_expression",
+      "start": 145,
+      "end": 153,
+      "children": [
+       {
+        "type": "scalar",
+        "start": 145,
+        "end": 151,
+        "field": "operand",
+        "children": [
+         {
+          "type": "$",
+          "start": 145,
+          "end": 146,
+          "text": "$"
+         },
+         {
+          "type": "varname",
+          "start": 146,
+          "end": 151,
+          "text": "calls"
+         }
+        ]
+       },
+       {
+        "type": "++",
+        "start": 151,
+        "end": 153,
+        "field": "operator",
+        "text": "++"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 153,
+    "end": 154,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 156,
+    "end": 172,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 156,
+      "end": 172,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 156,
+        "end": 161,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 156,
+          "end": 158,
+          "text": "my"
+         },
+         {
+          "type": "hash",
+          "start": 159,
+          "end": 161,
+          "field": "variable",
+          "children": [
+           {
+            "type": "%",
+            "start": 159,
+            "end": 160,
+            "text": "%"
+           },
+           {
+            "type": "varname",
+            "start": 160,
+            "end": 161,
+            "text": "h"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 162,
+        "end": 163,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "parenthesized_expression",
+        "start": 164,
+        "end": 172,
+        "field": "right",
+        "children": [
+         {
+          "type": "(",
+          "start": 164,
+          "end": 165,
+          "text": "("
+         },
+         {
+          "type": "list_expression",
+          "start": 165,
+          "end": 171,
+          "children": [
+           {
+            "type": "autoquoted_bareword",
+            "start": 165,
+            "end": 166,
+            "text": "a"
+           },
+           {
+            "type": "=>",
+            "start": 167,
+            "end": 169,
+            "text": "=>"
+           },
+           {
+            "type": "number",
+            "start": 170,
+            "end": 171,
+            "text": "1"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 171,
+          "end": 172,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 172,
+    "end": 173,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 174,
+    "end": 193,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 174,
+      "end": 193,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 174,
+        "end": 183,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 174,
+          "end": 176,
+          "text": "my"
+         },
+         {
+          "type": "array",
+          "start": 177,
+          "end": 183,
+          "field": "variable",
+          "children": [
+           {
+            "type": "@",
+            "start": 177,
+            "end": 178,
+            "text": "@"
+           },
+           {
+            "type": "varname",
+            "start": 178,
+            "end": 183,
+            "text": "pairs"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 184,
+        "end": 185,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "keyval_expression",
+        "start": 186,
+        "end": 193,
+        "field": "right",
+        "children": [
+         {
+          "type": "keyval_container_variable",
+          "start": 186,
+          "end": 188,
+          "field": "hash",
+          "children": [
+           {
+            "type": "%",
+            "start": 186,
+            "end": 187,
+            "text": "%"
+           },
+           {
+            "type": "varname",
+            "start": 187,
+            "end": 188,
+            "text": "h"
+           }
+          ]
+         },
+         {
+          "type": "{",
+          "start": 188,
+          "end": 189,
+          "text": "{"
+         },
+         {
+          "type": "string_literal",
+          "start": 189,
+          "end": 192,
+          "children": [
+           {
+            "type": "'",
+            "start": 189,
+            "end": 190,
+            "text": "'"
+           },
+           {
+            "type": "string_content",
+            "start": 190,
+            "end": 191,
+            "field": "content",
+            "text": "a"
+           },
+           {
+            "type": "'",
+            "start": 191,
+            "end": 192,
+            "text": "'"
+           }
+          ]
+         },
+         {
+          "type": "}",
+          "start": 192,
+          "end": 193,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 193,
+    "end": 194,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 195,
+    "end": 216,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 195,
+      "end": 216,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 195,
+        "end": 204,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 195,
+          "end": 197,
+          "text": "my"
+         },
+         {
+          "type": "array",
+          "start": 198,
+          "end": 204,
+          "field": "variable",
+          "children": [
+           {
+            "type": "@",
+            "start": 198,
+            "end": 199,
+            "text": "@"
+           },
+           {
+            "type": "varname",
+            "start": 199,
+            "end": 204,
+            "text": "slice"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 205,
+        "end": 206,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "slice_expression",
+        "start": 207,
+        "end": 216,
+        "field": "right",
+        "children": [
+         {
+          "type": "slice_container_variable",
+          "start": 207,
+          "end": 209,
+          "field": "hash",
+          "children": [
+           {
+            "type": "@",
+            "start": 207,
+            "end": 208,
+            "text": "@"
+           },
+           {
+            "type": "varname",
+            "start": 208,
+            "end": 209,
+            "text": "h"
+           }
+          ]
+         },
+         {
+          "type": "{",
+          "start": 209,
+          "end": 210,
+          "text": "{"
+         },
+         {
+          "type": "quoted_word_list",
+          "start": 210,
+          "end": 215,
+          "children": [
+           {
+            "type": "qw",
+            "start": 210,
+            "end": 212,
+            "text": "qw"
+           },
+           {
+            "type": "'",
+            "start": 212,
+            "end": 213,
+            "text": "("
+           },
+           {
+            "type": "string_content",
+            "start": 213,
+            "end": 214,
+            "field": "content",
+            "text": "a"
+           },
+           {
+            "type": "'",
+            "start": 214,
+            "end": 215,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "}",
+          "start": 215,
+          "end": 216,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 216,
+    "end": 217,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 218,
+    "end": 239,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 218,
+      "end": 239,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 218,
+        "end": 229,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 218,
+          "end": 220,
+          "text": "my"
+         },
+         {
+          "type": "(",
+          "start": 221,
+          "end": 222,
+          "text": "("
+         },
+         {
+          "type": "scalar",
+          "start": 222,
+          "end": 224,
+          "field": "variables",
+          "children": [
+           {
+            "type": "$",
+            "start": 222,
+            "end": 223,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 223,
+            "end": 224,
+            "text": "k"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 224,
+          "end": 225,
+          "text": ","
+         },
+         {
+          "type": "scalar",
+          "start": 226,
+          "end": 228,
+          "field": "variables",
+          "children": [
+           {
+            "type": "$",
+            "start": 226,
+            "end": 227,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 227,
+            "end": 228,
+            "text": "v"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 228,
+          "end": 229,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 230,
+        "end": 231,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "func1op_call_expression",
+        "start": 232,
+        "end": 239,
+        "field": "right",
+        "children": [
+         {
+          "type": "each",
+          "start": 232,
+          "end": 236,
+          "field": "function",
+          "text": "each"
+         },
+         {
+          "type": "hash",
+          "start": 237,
+          "end": 239,
+          "children": [
+           {
+            "type": "%",
+            "start": 237,
+            "end": 238,
+            "text": "%"
+           },
+           {
+            "type": "varname",
+            "start": 238,
+            "end": 239,
+            "text": "h"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 239,
+    "end": 240,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 241,
+    "end": 253,
+    "children": [
+     {
+      "type": "func1op_call_expression",
+      "start": 241,
+      "end": 253,
+      "children": [
+       {
+        "type": "delete",
+        "start": 241,
+        "end": 247,
+        "field": "function",
+        "text": "delete"
+       },
+       {
+        "type": "hash_element_expression",
+        "start": 248,
+        "end": 253,
+        "children": [
+         {
+          "type": "container_variable",
+          "start": 248,
+          "end": 250,
+          "field": "hash",
+          "children": [
+           {
+            "type": "$",
+            "start": 248,
+            "end": 249,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 249,
+            "end": 250,
+            "text": "h"
+           }
+          ]
+         },
+         {
+          "type": "{",
+          "start": 250,
+          "end": 251,
+          "text": "{"
+         },
+         {
+          "type": "autoquoted_bareword",
+          "start": 251,
+          "end": 252,
+          "field": "key",
+          "text": "a"
+         },
+         {
+          "type": "}",
+          "start": 252,
+          "end": 253,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 253,
+    "end": 254,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 255,
+    "end": 273,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 255,
+      "end": 273,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 255,
+        "end": 263,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 255,
+          "end": 257,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 258,
+          "end": 263,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 258,
+            "end": 259,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 259,
+            "end": 263,
+            "text": "last"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 264,
+        "end": 265,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "arraylen",
+        "start": 266,
+        "end": 273,
+        "field": "right",
+        "children": [
+         {
+          "type": "$#",
+          "start": 266,
+          "end": 268,
+          "text": "$#"
+         },
+         {
+          "type": "varname",
+          "start": 268,
+          "end": 273,
+          "text": "pairs"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 273,
+    "end": 274,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 275,
+    "end": 329,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 275,
+      "end": 329,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 275,
+        "end": 285,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 275,
+          "end": 277,
+          "text": "my"
+         },
+         {
+          "type": "array",
+          "start": 278,
+          "end": 285,
+          "field": "variable",
+          "children": [
+           {
+            "type": "@",
+            "start": 278,
+            "end": 279,
+            "text": "@"
+           },
+           {
+            "type": "varname",
+            "start": 279,
+            "end": 285,
+            "text": "sorted"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 286,
+        "end": 287,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "sort_expression",
+        "start": 288,
+        "end": 329,
+        "field": "right",
+        "children": [
+         {
+          "type": "sort",
+          "start": 288,
+          "end": 292,
+          "text": "sort"
+         },
+         {
+          "type": "block",
+          "start": 293,
+          "end": 319,
+          "field": "callback",
+          "children": [
+           {
+            "type": "{",
+            "start": 293,
+            "end": 294,
+            "text": "{"
+           },
+           {
+            "type": "expression_statement",
+            "start": 295,
+            "end": 317,
+            "children": [
+             {
+              "type": "binary_expression",
+              "start": 295,
+              "end": 317,
+              "children": [
+               {
+                "type": "equality_expression",
+                "start": 295,
+                "end": 304,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "scalar",
+                  "start": 295,
+                  "end": 297,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "$",
+                    "start": 295,
+                    "end": 296,
+                    "text": "$"
+                   },
+                   {
+                    "type": "varname",
+                    "start": 296,
+                    "end": 297,
+                    "text": "a"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "<=>",
+                  "start": 298,
+                  "end": 301,
+                  "field": "operator",
+                  "text": "<=>"
+                 },
+                 {
+                  "type": "scalar",
+                  "start": 302,
+                  "end": 304,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "$",
+                    "start": 302,
+                    "end": 303,
+                    "text": "$"
+                   },
+                   {
+                    "type": "varname",
+                    "start": 303,
+                    "end": 304,
+                    "text": "b"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "||",
+                "start": 305,
+                "end": 307,
+                "field": "operator",
+                "text": "||"
+               },
+               {
+                "type": "equality_expression",
+                "start": 308,
+                "end": 317,
+                "field": "right",
+                "children": [
+                 {
+                  "type": "scalar",
+                  "start": 308,
+                  "end": 310,
+                  "field": "left",
+                  "children": [
+                   {
+                    "type": "$",
+                    "start": 308,
+                    "end": 309,
+                    "text": "$"
+                   },
+                   {
+                    "type": "varname",
+                    "start": 309,
+                    "end": 310,
+                    "text": "a"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "cmp",
+                  "start": 311,
+                  "end": 314,
+                  "field": "operator",
+                  "text": "cmp"
+                 },
+                 {
+                  "type": "scalar",
+                  "start": 315,
+                  "end": 317,
+                  "field": "right",
+                  "children": [
+                   {
+                    "type": "$",
+                    "start": 315,
+                    "end": 316,
+                    "text": "$"
+                   },
+                   {
+                    "type": "varname",
+                    "start": 316,
+                    "end": 317,
+                    "text": "b"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 318,
+            "end": 319,
+            "text": "}"
+           }
+          ]
+         },
+         {
+          "type": "parenthesized_expression",
+          "start": 320,
+          "end": 329,
+          "field": "list",
+          "children": [
+           {
+            "type": "(",
+            "start": 320,
+            "end": 321,
+            "text": "("
+           },
+           {
+            "type": "list_expression",
+            "start": 321,
+            "end": 328,
+            "children": [
+             {
+              "type": "number",
+              "start": 321,
+              "end": 322,
+              "text": "3"
+             },
+             {
+              "type": ",",
+              "start": 322,
+              "end": 323,
+              "text": ","
+             },
+             {
+              "type": "number",
+              "start": 324,
+              "end": 325,
+              "text": "1"
+             },
+             {
+              "type": ",",
+              "start": 325,
+              "end": 326,
+              "text": ","
+             },
+             {
+              "type": "number",
+              "start": 327,
+              "end": 328,
+              "text": "2"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 328,
+            "end": 329,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 329,
+    "end": 330,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 331,
+    "end": 356,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 331,
+      "end": 356,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 331,
+        "end": 338,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 331,
+          "end": 333,
+          "text": "my"
+         },
+         {
+          "type": "array",
+          "start": 334,
+          "end": 338,
+          "field": "variable",
+          "children": [
+           {
+            "type": "@",
+            "start": 334,
+            "end": 335,
+            "text": "@"
+           },
+           {
+            "type": "varname",
+            "start": 335,
+            "end": 338,
+            "text": "rev"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 339,
+        "end": 340,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "ambiguous_function_call_expression",
+        "start": 341,
+        "end": 356,
+        "field": "right",
+        "children": [
+         {
+          "type": "function",
+          "start": 341,
+          "end": 348,
+          "field": "function",
+          "children": [
+           {
+            "type": "reverse",
+            "start": 341,
+            "end": 348,
+            "text": "reverse"
+           }
+          ]
+         },
+         {
+          "type": "array",
+          "start": 349,
+          "end": 356,
+          "field": "arguments",
+          "children": [
+           {
+            "type": "@",
+            "start": 349,
+            "end": 350,
+            "text": "@"
+           },
+           {
+            "type": "varname",
+            "start": 350,
+            "end": 356,
+            "text": "sorted"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 356,
+    "end": 357,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 358,
+    "end": 410,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 358,
+      "end": 410,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 358,
+        "end": 369,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 358,
+          "end": 360,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 361,
+          "end": 369,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 361,
+            "end": 362,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 362,
+            "end": 369,
+            "text": "chained"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 370,
+        "end": 371,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "binary_expression",
+        "start": 372,
+        "end": 410,
+        "field": "right",
+        "children": [
+         {
+          "type": "relational_expression",
+          "start": 372,
+          "end": 389,
+          "field": "left",
+          "children": [
+           {
+            "type": "array_element_expression",
+            "start": 372,
+            "end": 382,
+            "field": "left",
+            "children": [
+             {
+              "type": "container_variable",
+              "start": 372,
+              "end": 379,
+              "field": "array",
+              "children": [
+               {
+                "type": "$",
+                "start": 372,
+                "end": 373,
+                "text": "$"
+               },
+               {
+                "type": "varname",
+                "start": 373,
+                "end": 379,
+                "text": "sorted"
+               }
+              ]
+             },
+             {
+              "type": "[",
+              "start": 379,
+              "end": 380,
+              "text": "["
+             },
+             {
+              "type": "number",
+              "start": 380,
+              "end": 381,
+              "field": "index",
+              "text": "0"
+             },
+             {
+              "type": "]",
+              "start": 381,
+              "end": 382,
+              "text": "]"
+             }
+            ]
+           },
+           {
+            "type": "lt",
+            "start": 383,
+            "end": 385,
+            "field": "operator",
+            "text": "lt"
+           },
+           {
+            "type": "string_literal",
+            "start": 386,
+            "end": 389,
+            "field": "right",
+            "children": [
+             {
+              "type": "'",
+              "start": 386,
+              "end": 387,
+              "text": "'"
+             },
+             {
+              "type": "string_content",
+              "start": 387,
+              "end": 388,
+              "field": "content",
+              "text": "z"
+             },
+             {
+              "type": "'",
+              "start": 388,
+              "end": 389,
+              "text": "'"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "&&",
+          "start": 390,
+          "end": 392,
+          "field": "operator",
+          "text": "&&"
+         },
+         {
+          "type": "equality_expression",
+          "start": 393,
+          "end": 410,
+          "field": "right",
+          "children": [
+           {
+            "type": "array_element_expression",
+            "start": 393,
+            "end": 403,
+            "field": "left",
+            "children": [
+             {
+              "type": "container_variable",
+              "start": 393,
+              "end": 400,
+              "field": "array",
+              "children": [
+               {
+                "type": "$",
+                "start": 393,
+                "end": 394,
+                "text": "$"
+               },
+               {
+                "type": "varname",
+                "start": 394,
+                "end": 400,
+                "text": "sorted"
+               }
+              ]
+             },
+             {
+              "type": "[",
+              "start": 400,
+              "end": 401,
+              "text": "["
+             },
+             {
+              "type": "number",
+              "start": 401,
+              "end": 402,
+              "field": "index",
+              "text": "1"
+             },
+             {
+              "type": "]",
+              "start": 402,
+              "end": 403,
+              "text": "]"
+             }
+            ]
+           },
+           {
+            "type": "ne",
+            "start": 404,
+            "end": 406,
+            "field": "operator",
+            "text": "ne"
+           },
+           {
+            "type": "string_literal",
+            "start": 407,
+            "end": 410,
+            "field": "right",
+            "children": [
+             {
+              "type": "'",
+              "start": 407,
+              "end": 408,
+              "text": "'"
+             },
+             {
+              "type": "string_content",
+              "start": 408,
+              "end": 409,
+              "field": "content",
+              "text": "q"
+             },
+             {
+              "type": "'",
+              "start": 409,
+              "end": 410,
+              "text": "'"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 410,
+    "end": 411,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 412,
+    "end": 444,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 412,
+      "end": 444,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 412,
+        "end": 419,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 412,
+          "end": 414,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 415,
+          "end": 419,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 415,
+            "end": 416,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 416,
+            "end": 419,
+            "text": "isa"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 420,
+        "end": 421,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "relational_expression",
+        "start": 422,
+        "end": 444,
+        "field": "right",
+        "children": [
+         {
+          "type": "scalar",
+          "start": 422,
+          "end": 428,
+          "field": "left",
+          "children": [
+           {
+            "type": "$",
+            "start": 422,
+            "end": 423,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 423,
+            "end": 428,
+            "text": "calls"
+           }
+          ]
+         },
+         {
+          "type": "isa",
+          "start": 429,
+          "end": 432,
+          "field": "operator",
+          "text": "isa"
+         },
+         {
+          "type": "bareword",
+          "start": 433,
+          "end": 444,
+          "field": "right",
+          "text": "Some::Class"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 444,
+    "end": 445,
+    "text": ";"
+   },
+   {
+    "type": "statement_label",
+    "start": 446,
+    "end": 520,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 446,
+      "end": 450,
+      "field": "label",
+      "text": "LINE"
+     },
+     {
+      "type": ":",
+      "start": 450,
+      "end": 451,
+      "text": ":"
+     },
+     {
+      "type": "for_statement",
+      "start": 452,
+      "end": 520,
+      "field": "statement",
+      "children": [
+       {
+        "type": "for",
+        "start": 452,
+        "end": 455,
+        "text": "for"
+       },
+       {
+        "type": "my",
+        "start": 456,
+        "end": 458,
+        "text": "my"
+       },
+       {
+        "type": "scalar",
+        "start": 459,
+        "end": 461,
+        "field": "variable",
+        "children": [
+         {
+          "type": "$",
+          "start": 459,
+          "end": 460,
+          "text": "$"
+         },
+         {
+          "type": "varname",
+          "start": 460,
+          "end": 461,
+          "text": "x"
+         }
+        ]
+       },
+       {
+        "type": "(",
+        "start": 462,
+        "end": 463,
+        "text": "("
+       },
+       {
+        "type": "binary_expression",
+        "start": 463,
+        "end": 469,
+        "field": "list",
+        "children": [
+         {
+          "type": "number",
+          "start": 463,
+          "end": 464,
+          "field": "left",
+          "text": "1"
+         },
+         {
+          "type": "..",
+          "start": 465,
+          "end": 467,
+          "field": "operator",
+          "text": ".."
+         },
+         {
+          "type": "number",
+          "start": 468,
+          "end": 469,
+          "field": "right",
+          "text": "5"
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 469,
+        "end": 470,
+        "text": ")"
+       },
+       {
+        "type": "block",
+        "start": 471,
+        "end": 520,
+        "field": "block",
+        "children": [
+         {
+          "type": "{",
+          "start": 471,
+          "end": 472,
+          "text": "{"
+         },
+         {
+          "type": "expression_statement",
+          "start": 477,
+          "end": 497,
+          "children": [
+           {
+            "type": "postfix_conditional_expression",
+            "start": 477,
+            "end": 497,
+            "children": [
+             {
+              "type": "loopex_expression",
+              "start": 477,
+              "end": 486,
+              "children": [
+               {
+                "type": "next",
+                "start": 477,
+                "end": 481,
+                "field": "loopex",
+                "text": "next"
+               },
+               {
+                "type": "label",
+                "start": 482,
+                "end": 486,
+                "text": "LINE"
+               }
+              ]
+             },
+             {
+              "type": "if",
+              "start": 487,
+              "end": 489,
+              "text": "if"
+             },
+             {
+              "type": "equality_expression",
+              "start": 490,
+              "end": 497,
+              "field": "condition",
+              "children": [
+               {
+                "type": "scalar",
+                "start": 490,
+                "end": 492,
+                "field": "left",
+                "children": [
+                 {
+                  "type": "$",
+                  "start": 490,
+                  "end": 491,
+                  "text": "$"
+                 },
+                 {
+                  "type": "varname",
+                  "start": 491,
+                  "end": 492,
+                  "text": "x"
+                 }
+                ]
+               },
+               {
+                "type": "==",
+                "start": 493,
+                "end": 495,
+                "field": "operator",
+                "text": "=="
+               },
+               {
+                "type": "number",
+                "start": 496,
+                "end": 497,
+                "field": "right",
+                "text": "3"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 497,
+          "end": 498,
+          "text": ";"
+         },
+         {
+          "type": "expression_statement",
+          "start": 503,
+          "end": 517,
+          "children": [
+           {
+            "type": "postfix_conditional_expression",
+            "start": 503,
+            "end": 517,
+            "children": [
+             {
+              "type": "loopex_expression",
+              "start": 503,
+              "end": 512,
+              "children": [
+               {
+                "type": "redo",
+                "start": 503,
+                "end": 507,
+                "field": "loopex",
+                "text": "redo"
+               },
+               {
+                "type": "label",
+                "start": 508,
+                "end": 512,
+                "text": "LINE"
+               }
+              ]
+             },
+             {
+              "type": "if",
+              "start": 513,
+              "end": 515,
+              "text": "if"
+             },
+             {
+              "type": "number",
+              "start": 516,
+              "end": 517,
+              "field": "condition",
+              "text": "0"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 517,
+          "end": 518,
+          "text": ";"
+         },
+         {
+          "type": "}",
+          "start": 519,
+          "end": 520,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 521,
+    "end": 548,
+    "children": [
+     {
+      "type": "postfix_loop_expression",
+      "start": 521,
+      "end": 548,
+      "children": [
+       {
+        "type": "do_expression",
+        "start": 521,
+        "end": 538,
+        "children": [
+         {
+          "type": "do",
+          "start": 521,
+          "end": 523,
+          "text": "do"
+         },
+         {
+          "type": "block",
+          "start": 524,
+          "end": 538,
+          "children": [
+           {
+            "type": "{",
+            "start": 524,
+            "end": 525,
+            "text": "{"
+           },
+           {
+            "type": "expression_statement",
+            "start": 526,
+            "end": 536,
+            "children": [
+             {
+              "type": "ambiguous_function_call_expression",
+              "start": 526,
+              "end": 536,
+              "children": [
+               {
+                "type": "function",
+                "start": 526,
+                "end": 529,
+                "field": "function",
+                "children": [
+                 {
+                  "type": "say",
+                  "start": 526,
+                  "end": 529,
+                  "text": "say"
+                 }
+                ]
+               },
+               {
+                "type": "interpolated_string_literal",
+                "start": 530,
+                "end": 536,
+                "field": "arguments",
+                "children": [
+                 {
+                  "type": "'",
+                  "start": 530,
+                  "end": 531,
+                  "text": "\""
+                 },
+                 {
+                  "type": "string_content",
+                  "start": 531,
+                  "end": 535,
+                  "field": "content",
+                  "text": "once"
+                 },
+                 {
+                  "type": "'",
+                  "start": 535,
+                  "end": 536,
+                  "text": "\""
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 537,
+            "end": 538,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "while",
+        "start": 539,
+        "end": 544,
+        "text": "while"
+       },
+       {
+        "type": "parenthesized_expression",
+        "start": 545,
+        "end": 548,
+        "field": "condition",
+        "children": [
+         {
+          "type": "(",
+          "start": 545,
+          "end": 546,
+          "text": "("
+         },
+         {
+          "type": "number",
+          "start": 546,
+          "end": 547,
+          "text": "0"
+         },
+         {
+          "type": ")",
+          "start": 547,
+          "end": 548,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 548,
+    "end": 549,
+    "text": ";"
+   },
+   {
+    "type": "expression_statement",
+    "start": 550,
+    "end": 569,
+    "children": [
+     {
+      "type": "postfix_conditional_expression",
+      "start": 550,
+      "end": 569,
+      "children": [
+       {
+        "type": "goto_expression",
+        "start": 550,
+        "end": 564,
+        "children": [
+         {
+          "type": "goto",
+          "start": 550,
+          "end": 554,
+          "text": "goto"
+         },
+         {
+          "type": "label",
+          "start": 555,
+          "end": 564,
+          "text": "END_LABEL"
+         }
+        ]
+       },
+       {
+        "type": "if",
+        "start": 565,
+        "end": 567,
+        "text": "if"
+       },
+       {
+        "type": "number",
+        "start": 568,
+        "end": 569,
+        "field": "condition",
+        "text": "0"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 569,
+    "end": 570,
+    "text": ";"
+   },
+   {
+    "type": "statement_label",
+    "start": 571,
+    "end": 608,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 571,
+      "end": 580,
+      "field": "label",
+      "text": "END_LABEL"
+     },
+     {
+      "type": ":",
+      "start": 580,
+      "end": 581,
+      "text": ":"
+     },
+     {
+      "type": "expression_statement",
+      "start": 582,
+      "end": 607,
+      "field": "statement",
+      "children": [
+       {
+        "type": "assignment_expression",
+        "start": 582,
+        "end": 607,
+        "children": [
+         {
+          "type": "variable_declaration",
+          "start": 582,
+          "end": 595,
+          "field": "left",
+          "children": [
+           {
+            "type": "my",
+            "start": 582,
+            "end": 584,
+            "text": "my"
+           },
+           {
+            "type": "scalar",
+            "start": 585,
+            "end": 595,
+            "field": "variable",
+            "children": [
+             {
+              "type": "$",
+              "start": 585,
+              "end": 586,
+              "text": "$"
+             },
+             {
+              "type": "varname",
+              "start": 586,
+              "end": 595,
+              "text": "wantarray"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 596,
+          "end": 597,
+          "field": "operator",
+          "text": "="
+         },
+         {
+          "type": "func0op_call_expression",
+          "start": 598,
+          "end": 607,
+          "field": "right",
+          "children": [
+           {
+            "type": "wantarray",
+            "start": 598,
+            "end": 607,
+            "field": "function",
+            "text": "wantarray"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 607,
+      "end": 608,
+      "field": "statement",
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 609,
+    "end": 645,
+    "children": [
+     {
+      "type": "assignment_expression",
+      "start": 609,
+      "end": 645,
+      "children": [
+       {
+        "type": "variable_declaration",
+        "start": 609,
+        "end": 617,
+        "field": "left",
+        "children": [
+         {
+          "type": "my",
+          "start": 609,
+          "end": 611,
+          "text": "my"
+         },
+         {
+          "type": "scalar",
+          "start": 612,
+          "end": 617,
+          "field": "variable",
+          "children": [
+           {
+            "type": "$",
+            "start": 612,
+            "end": 613,
+            "text": "$"
+           },
+           {
+            "type": "varname",
+            "start": 613,
+            "end": 617,
+            "text": "file"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 618,
+        "end": 619,
+        "field": "operator",
+        "text": "="
+       },
+       {
+        "type": "binary_expression",
+        "start": 620,
+        "end": 645,
+        "field": "right",
+        "children": [
+         {
+          "type": "binary_expression",
+          "start": 620,
+          "end": 634,
+          "field": "left",
+          "children": [
+           {
+            "type": "func0op_call_expression",
+            "start": 620,
+            "end": 628,
+            "field": "left",
+            "children": [
+             {
+              "type": "__FILE__",
+              "start": 620,
+              "end": 628,
+              "field": "function",
+              "text": "__FILE__"
+             }
+            ]
+           },
+           {
+            "type": ".",
+            "start": 629,
+            "end": 630,
+            "field": "operator",
+            "text": "."
+           },
+           {
+            "type": "string_literal",
+            "start": 631,
+            "end": 634,
+            "field": "right",
+            "children": [
+             {
+              "type": "'",
+              "start": 631,
+              "end": 632,
+              "text": "'"
+             },
+             {
+              "type": "string_content",
+              "start": 632,
+              "end": 633,
+              "field": "content",
+              "text": ":"
+             },
+             {
+              "type": "'",
+              "start": 633,
+              "end": 634,
+              "text": "'"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ".",
+          "start": 635,
+          "end": 636,
+          "field": "operator",
+          "text": "."
+         },
+         {
+          "type": "func0op_call_expression",
+          "start": 637,
+          "end": 645,
+          "field": "right",
+          "children": [
+           {
+            "type": "__LINE__",
+            "start": 637,
+            "end": 645,
+            "field": "function",
+            "text": "__LINE__"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 645,
+    "end": 646,
+    "text": ";"
+   },
+   {
+    "type": "format_statement",
+    "start": 647,
+    "end": 690,
+    "children": [
+     {
+      "type": "format",
+      "start": 647,
+      "end": 653,
+      "text": "format"
+     },
+     {
+      "type": "bareword",
+      "start": 654,
+      "end": 660,
+      "field": "name",
+      "text": "STDOUT"
+     },
+     {
+      "type": "=",
+      "start": 661,
+      "end": 662,
+      "text": "="
+     },
+     {
+      "type": "format_content",
+      "start": 662,
+      "end": 690,
+      "text": "\n@<<<<<< @>>>>\n$k,     $v\n.\n"
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 690,
+    "end": 695,
+    "children": [
+     {
+      "type": "func1op_call_expression",
+      "start": 690,
+      "end": 695,
+      "children": [
+       {
+        "type": "write",
+        "start": 690,
+        "end": 695,
+        "field": "function",
+        "text": "write"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 695,
+    "end": 696,
+    "text": ";"
+   }
+  ]
+ }
+}

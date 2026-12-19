@@ -1,0 +1,91 @@
+{
+ "language": "bash",
+ "source_file": "corpus/src/bash/quoting.sh",
+ "source": "echngle quotes keep $HOME and \\n literally'\necho \"double quotes expand $HOME and \\\"escape\\\" quotes\"\necho $'ANSI-C quoting: tab\\there\\nnewline \\x41'\necho $\"locale string\"\necho \"nested $(echo \"inner $(echo deepest)\") done\"\necho \"arithmetic $((1 + 2)) inside\"\necho \"it's\" 'say \"hi\"' \"mixed\"'concat'\necho plain\\ word\\ with\\ escaped\\ spaces\necho \"multi\nline string\"\nmsg=\"tab\tinside\"\nprintf '%-10s|%5d\\n' \"$msg\" 42\n",
+ "base_source": "echo 'single quotes keep $HOME and \\n literally'\necho \"double quotes expand $HOME and \\\"escape\\\" quotes\"\necho $'ANSI-C quoting: tab\\there\\nnewline \\x41'\necho $\"locale string\"\necho \"nested $(echo \"inner $(echo deepest)\") done\"\necho \"arithmetic $((1 + 2)) inside\"\necho \"it's\" 'say \"hi\"' \"mixed\"'concat'\necho plain\\ word\\ with\\ escaped\\ spaces\necho \"multi\nline string\"\nmsg=\"tab\tinside\"\nprintf '%-10s|%5d\\n' \"$msg\" 42\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 3, "old_end": 8, "new_end": 3, "removed": "o 'si", "inserted": ""},
+ "problems": {"error": 0, "missing": 1},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-bash==0.25.1",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 409, "children": [
+  {"type": "command", "start": 0, "end": 347, "children": [
+   {"type": "command_name", "start": 0, "end": 7, "field": "name", "children": [
+    {"type": "word", "start": 0, "end": 7, "text": "echngle"}
+   ]},
+   {"type": "word", "start": 8, "end": 14, "field": "argument", "text": "quotes"},
+   {"type": "word", "start": 15, "end": 19, "field": "argument", "text": "keep"},
+   {"type": "simple_expansion", "start": 20, "end": 25, "field": "argument", "children": [
+    {"type": "$", "start": 20, "end": 21, "text": "$"},
+    {"type": "variable_name", "start": 21, "end": 25, "text": "HOME"}
+   ]},
+   {"type": "word", "start": 26, "end": 29, "field": "argument", "text": "and"},
+   {"type": "word", "start": 30, "end": 32, "field": "argument", "text": "\\n"},
+   {"type": "concatenation", "start": 33, "end": 113, "field": "argument", "children": [
+    {"type": "word", "start": 33, "end": 42, "text": "literally"},
+    {"type": "raw_string", "start": 42, "end": 107, "text": "'\necho \"double quotes expand $HOME and \\\"escape\\\" quotes\"\necho $'"},
+    {"type": "word", "start": 107, "end": 113, "text": "ANSI-C"}
+   ]},
+   {"type": "word", "start": 114, "end": 122, "field": "argument", "text": "quoting:"},
+   {"type": "word", "start": 123, "end": 141, "field": "argument", "text": "tab\\there\\nnewline"},
+   {"type": "concatenation", "start": 142, "end": 347, "field": "argument", "children": [
+    {"type": "word", "start": 142, "end": 146, "text": "\\x41"},
+    {"type": "raw_string", "start": 146, "end": 266, "text": "'\necho $\"locale string\"\necho \"nested $(echo \"inner $(echo deepest)\") done\"\necho \"arithmetic $((1 + 2)) inside\"\necho \"it'"},
+    {"type": "word", "start": 266, "end": 267, "text": "s"},
+    {"type": "string", "start": 267, "end": 275, "children": [
+     {"type": "\"", "start": 267, "end": 268, "text": "\""},
+     {"type": "string_content", "start": 268, "end": 274, "text": " 'say "},
+     {"type": "\"", "start": 274, "end": 275, "text": "\""}
+    ]},
+    {"type": "word", "start": 275, "end": 277, "text": "hi"},
+    {"type": "string", "start": 277, "end": 281, "children": [
+     {"type": "\"", "start": 277, "end": 278, "text": "\""},
+     {"type": "string_content", "start": 278, "end": 280, "text": "' "},
+     {"type": "\"", "start": 280, "end": 281, "text": "\""}
+    ]},
+    {"type": "word", "start": 281, "end": 286, "text": "mixed"},
+    {"type": "string", "start": 286, "end": 342, "children": [
+     {"type": "\"", "start": 286, "end": 287, "text": "\""},
+     {"type": "string_content", "start": 287, "end": 295, "text": "'concat'"},
+     {"type": "string_content", "start": 296, "end": 335, "text": "echo plain\\ word\\ with\\ escaped\\ spaces"},
+     {"type": "string_content", "start": 336, "end": 341, "text": "echo "},
+     {"type": "\"", "start": 341, "end": 342, "text": "\""}
+    ]},
+    {"type": "word", "start": 342, "end": 347, "text": "multi"}
+   ]}
+  ]},
+  {"type": "command", "start": 348, "end": 408, "children": [
+   {"type": "command_name", "start": 348, "end": 352, "field": "name", "children": [
+    {"type": "word", "start": 348, "end": 352, "text": "line"}
+   ]},
+   {"type": "concatenation", "start": 353, "end": 369, "field": "argument", "children": [
+    {"type": "word", "start": 353, "end": 359, "text": "string"},
+    {"type": "string", "start": 359, "end": 366, "children": [
+     {"type": "\"", "start": 359, "end": 360, "text": "\""},
+     {"type": "string_content", "start": 361, "end": 365, "text": "msg="},
+     {"type": "\"", "start": 365, "end": 366, "text": "\""}
+    ]},
+    {"type": "word", "start": 366, "end": 369, "text": "tab"}
+   ]},
+   {"type": "concatenation", "start": 370, "end": 408, "field": "argument", "children": [
+    {"type": "word", "start": 370, "end": 376, "text": "inside"},
+    {"type": "string", "start": 376, "end": 400, "children": [
+     {"type": "\"", "start": 376, "end": 377, "text": "\""},
+     {"type": "string_content", "start": 378, "end": 399, "text": "printf '%-10s|%5d\\n' "},
+     {"type": "\"", "start": 399, "end": 400, "text": "\""}
+    ]},
+    {"type": "simple_expansion", "start": 400, "end": 404, "children": [
+     {"type": "$", "start": 400, "end": 401, "text": "$"},
+     {"type": "variable_name", "start": 401, "end": 404, "text": "msg"}
+    ]},
+    {"type": "string", "start": 404, "end": 408, "children": [
+     {"type": "\"", "start": 404, "end": 405, "text": "\""},
+     {"type": "string_content", "start": 405, "end": 408, "text": " 42"},
+     {"type": "\"", "start": 408, "end": 408, "text": "", "missing": true}
+    ]}
+   ]}
+  ]}
+ ]}
+}

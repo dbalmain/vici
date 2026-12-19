@@ -1,0 +1,27 @@
+# Julia. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "julia"
+extensions = [".jl"]
+
+# Live PyPI on 2026-11-30: distribution tree-sitter-julia 0.23.1 is the latest
+# of two releases (tree-sitter org). Wheels include cp39-abi3 manylinux and
+# musllinux x86_64, plus an sdist. Imported as tree_sitter_julia; language()
+# is ABI 14 with 245 node kinds. Checked by installing 0.23.1 under
+# tree-sitter 0.26.0. Its external scanner (184 lines, no state) is ported in
+# harness/scanners/julia.program.js.
+grammar = "tree-sitter-julia==0.23.1"
+grammar_module = "tree_sitter_julia"
+grammar_symbol = "language"
+
+# Linguist names the language Julia, alias `julia`, extension .jl, and
+# highlight.js adds `jl`. No other manifest claims either.
+injection_aliases = ["julia", "jl"]
+
+# `#` line comments are lexed by the grammar and `#= =#` block comments end
+# in the scanner; both are extras, so comment_kinds stays empty.
+
+# Grammar limit: a one-element destructuring with a trailing comma
+# (`x, = (1,)`) is an ERROR in 0.23.1, so the corpus leaves it out.
+
+highlight_only = true
+highlight_only_reason = "Julia formatting is deferred until a style and a reference formatter (JuliaFormatter.jl) are chosen; this manifest is the highlight corpus only"

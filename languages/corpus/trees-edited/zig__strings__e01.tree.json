@@ -1,0 +1,124 @@
+{
+ "language": "zig",
+ "source_file": "corpus/src/zig/strings.zig",
+ "source": "const plain = \"tab\\there, quote \\\" and newline\\n\";\nconst unicode = \"caf\\u{e9} \\x4\nconst ch = 'z';\nconst escaped = '\\'';\nconst multi =\n    \\\\first line\n    \\\\second line with \"quotes\"\n;\nconst numbers = .{ 42, 0x2A, 0o52, 0b101010, 1_000_000, 3.14, 1e10, 0x1p-2 };\nconst flags = .{ true, false, null, undefined };\n",
+ "base_source": "const plain = \"tab\\there, quote \\\" and newline\\n\";\nconst unicode = \"caf\\u{e9} \\x41\";\nconst ch = 'z';\nconst escaped = '\\'';\nconst multi =\n    \\\\first line\n    \\\\second line with \"quotes\"\n;\nconst numbers = .{ 42, 0x2A, 0o52, 0b101010, 1_000_000, 3.14, 1e10, 0x1p-2 };\nconst flags = .{ true, false, null, undefined };\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 81, "old_end": 84, "new_end": 81, "removed": "1\";", "inserted": ""},
+ "problems": {"error": 2, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-zig==1.1.2",
+ "seed": 0,
+ "root":
+ {"type": "source_file", "start": 0, "end": 312, "children": [
+  {"type": "variable_declaration", "start": 0, "end": 50, "children": [
+   {"type": "const", "start": 0, "end": 5, "text": "const"},
+   {"type": "identifier", "start": 6, "end": 11, "text": "plain"},
+   {"type": "=", "start": 12, "end": 13, "text": "="},
+   {"type": "string", "start": 14, "end": 49, "children": [
+    {"type": "\"", "start": 14, "end": 15, "text": "\""},
+    {"type": "string_content", "start": 15, "end": 18, "text": "tab"},
+    {"type": "escape_sequence", "start": 18, "end": 20, "text": "\\t"},
+    {"type": "string_content", "start": 20, "end": 32, "text": "here, quote "},
+    {"type": "escape_sequence", "start": 32, "end": 34, "text": "\\\""},
+    {"type": "string_content", "start": 34, "end": 46, "text": " and newline"},
+    {"type": "escape_sequence", "start": 46, "end": 48, "text": "\\n"},
+    {"type": "\"", "start": 48, "end": 49, "text": "\""}
+   ]},
+   {"type": ";", "start": 49, "end": 50, "text": ";"}
+  ]},
+  {"type": "variable_declaration", "start": 51, "end": 97, "children": [
+   {"type": "const", "start": 51, "end": 56, "text": "const"},
+   {"type": "identifier", "start": 57, "end": 64, "text": "unicode"},
+   {"type": "=", "start": 65, "end": 66, "text": "="},
+   {"type": "ERROR", "start": 67, "end": 87, "children": [
+    {"type": "\"", "start": 67, "end": 68, "text": "\""},
+    {"type": "string_content", "start": 68, "end": 71, "text": "caf"},
+    {"type": "escape_sequence", "start": 71, "end": 77, "text": "\\u{e9}"},
+    {"type": "string_content", "start": 77, "end": 78, "text": " "},
+    {"type": "ERROR", "start": 78, "end": 81, "text": "\\x4"},
+    {"type": "const", "start": 82, "end": 87, "text": "const"}
+   ]},
+   {"type": "assignment_expression", "start": 88, "end": 96, "children": [
+    {"type": "identifier", "start": 88, "end": 90, "field": "left", "text": "ch"},
+    {"type": "=", "start": 91, "end": 92, "field": "operator", "text": "="},
+    {"type": "character", "start": 93, "end": 96, "field": "right", "children": [
+     {"type": "'", "start": 93, "end": 94, "text": "'"},
+     {"type": "character_content", "start": 94, "end": 95, "text": "z"},
+     {"type": "'", "start": 95, "end": 96, "text": "'"}
+    ]}
+   ]},
+   {"type": ";", "start": 96, "end": 97, "text": ";"}
+  ]},
+  {"type": "variable_declaration", "start": 98, "end": 119, "children": [
+   {"type": "const", "start": 98, "end": 103, "text": "const"},
+   {"type": "identifier", "start": 104, "end": 111, "text": "escaped"},
+   {"type": "=", "start": 112, "end": 113, "text": "="},
+   {"type": "character", "start": 114, "end": 118, "children": [
+    {"type": "'", "start": 114, "end": 115, "text": "'"},
+    {"type": "escape_sequence", "start": 115, "end": 117, "text": "\\'"},
+    {"type": "'", "start": 117, "end": 118, "text": "'"}
+   ]},
+   {"type": ";", "start": 118, "end": 119, "text": ";"}
+  ]},
+  {"type": "variable_declaration", "start": 120, "end": 184, "children": [
+   {"type": "const", "start": 120, "end": 125, "text": "const"},
+   {"type": "identifier", "start": 126, "end": 131, "text": "multi"},
+   {"type": "=", "start": 132, "end": 133, "text": "="},
+   {"type": "multiline_string", "start": 138, "end": 182, "text": "\\\\first line\n    \\\\second line with \"quotes\""},
+   {"type": ";", "start": 183, "end": 184, "text": ";"}
+  ]},
+  {"type": "variable_declaration", "start": 185, "end": 262, "children": [
+   {"type": "const", "start": 185, "end": 190, "text": "const"},
+   {"type": "identifier", "start": 191, "end": 198, "text": "numbers"},
+   {"type": "=", "start": 199, "end": 200, "text": "="},
+   {"type": "anonymous_struct_initializer", "start": 201, "end": 261, "children": [
+    {"type": ".", "start": 201, "end": 202, "text": "."},
+    {"type": "initializer_list", "start": 202, "end": 261, "children": [
+     {"type": "{", "start": 202, "end": 203, "text": "{"},
+     {"type": "integer", "start": 204, "end": 206, "text": "42"},
+     {"type": ",", "start": 206, "end": 207, "text": ","},
+     {"type": "integer", "start": 208, "end": 212, "text": "0x2A"},
+     {"type": ",", "start": 212, "end": 213, "text": ","},
+     {"type": "integer", "start": 214, "end": 218, "text": "0o52"},
+     {"type": ",", "start": 218, "end": 219, "text": ","},
+     {"type": "integer", "start": 220, "end": 228, "text": "0b101010"},
+     {"type": ",", "start": 228, "end": 229, "text": ","},
+     {"type": "integer", "start": 230, "end": 239, "text": "1_000_000"},
+     {"type": ",", "start": 239, "end": 240, "text": ","},
+     {"type": "float", "start": 241, "end": 245, "text": "3.14"},
+     {"type": ",", "start": 245, "end": 246, "text": ","},
+     {"type": "float", "start": 247, "end": 251, "text": "1e10"},
+     {"type": ",", "start": 251, "end": 252, "text": ","},
+     {"type": "float", "start": 253, "end": 259, "text": "0x1p-2"},
+     {"type": "}", "start": 260, "end": 261, "text": "}"}
+    ]}
+   ]},
+   {"type": ";", "start": 261, "end": 262, "text": ";"}
+  ]},
+  {"type": "variable_declaration", "start": 263, "end": 311, "children": [
+   {"type": "const", "start": 263, "end": 268, "text": "const"},
+   {"type": "identifier", "start": 269, "end": 274, "text": "flags"},
+   {"type": "=", "start": 275, "end": 276, "text": "="},
+   {"type": "anonymous_struct_initializer", "start": 277, "end": 310, "children": [
+    {"type": ".", "start": 277, "end": 278, "text": "."},
+    {"type": "initializer_list", "start": 278, "end": 310, "children": [
+     {"type": "{", "start": 278, "end": 279, "text": "{"},
+     {"type": "boolean", "start": 280, "end": 284, "children": [
+      {"type": "true", "start": 280, "end": 284, "text": "true"}
+     ]},
+     {"type": ",", "start": 284, "end": 285, "text": ","},
+     {"type": "boolean", "start": 286, "end": 291, "children": [
+      {"type": "false", "start": 286, "end": 291, "text": "false"}
+     ]},
+     {"type": ",", "start": 291, "end": 292, "text": ","},
+     {"type": "null", "start": 293, "end": 297, "text": "null"},
+     {"type": ",", "start": 297, "end": 298, "text": ","},
+     {"type": "undefined", "start": 299, "end": 308, "text": "undefined"},
+     {"type": "}", "start": 309, "end": 310, "text": "}"}
+    ]}
+   ]},
+   {"type": ";", "start": 310, "end": 311, "text": ";"}
+  ]}
+ ]}
+}

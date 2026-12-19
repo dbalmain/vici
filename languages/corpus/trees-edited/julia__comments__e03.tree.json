@@ -1,0 +1,41 @@
+{
+ "language": "julia",
+ "source_file": "corpus/src/julia/comments.jl",
+ "source": "#ne comment.\nx = 1 # a trailing comment\n\n#= A block comment\n   spanning lines. =#\n\n#= Outer #= nested =# still outer =#\n\ny = #= inline =# 2\n\n#==#\n#= ends with equals ==#\nz = x + y\n",
+ "base_source": "# A line comment.\nx = 1 # a trailing comment\n\n#= A block comment\n   spanning lines. =#\n\n#= Outer #= nested =# still outer =#\n\ny = #= inline =# 2\n\n#==#\n#= ends with equals ==#\nz = x + y\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 1, "old_end": 6, "new_end": 1, "removed": " A li", "inserted": ""},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-julia==0.23.1",
+ "seed": 0,
+ "root":
+ {"type": "source_file", "start": 0, "end": 180, "children": [
+  {"type": "line_comment", "start": 0, "end": 12, "text": "#ne comment."},
+  {"type": "assignment", "start": 13, "end": 18, "children": [
+   {"type": "identifier", "start": 13, "end": 14, "text": "x"},
+   {"type": "operator", "start": 15, "end": 16, "text": "="},
+   {"type": "integer_literal", "start": 17, "end": 18, "text": "1"}
+  ]},
+  {"type": "line_comment", "start": 19, "end": 39, "text": "# a trailing comment"},
+  {"type": "block_comment", "start": 41, "end": 81, "text": "#= A block comment\n   spanning lines. =#"},
+  {"type": "block_comment", "start": 83, "end": 119, "text": "#= Outer #= nested =# still outer =#"},
+  {"type": "assignment", "start": 121, "end": 139, "children": [
+   {"type": "identifier", "start": 121, "end": 122, "text": "y"},
+   {"type": "operator", "start": 123, "end": 124, "text": "="},
+   {"type": "block_comment", "start": 125, "end": 137, "text": "#= inline =#"},
+   {"type": "integer_literal", "start": 138, "end": 139, "text": "2"}
+  ]},
+  {"type": "block_comment", "start": 141, "end": 145, "text": "#==#"},
+  {"type": "block_comment", "start": 146, "end": 169, "text": "#= ends with equals ==#"},
+  {"type": "assignment", "start": 170, "end": 179, "children": [
+   {"type": "identifier", "start": 170, "end": 171, "text": "z"},
+   {"type": "operator", "start": 172, "end": 173, "text": "="},
+   {"type": "binary_expression", "start": 174, "end": 179, "children": [
+    {"type": "identifier", "start": 174, "end": 175, "text": "x"},
+    {"type": "operator", "start": 176, "end": 177, "text": "+"},
+    {"type": "identifier", "start": 178, "end": 179, "text": "y"}
+   ]}
+  ]}
+ ]}
+}

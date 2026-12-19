@@ -1,0 +1,323 @@
+{
+ "language": "elixir",
+ "source_file": "corpus/src/elixir/binaries.exs",
+ "source": "bin1, 2, 3>>\nsized = <<x::size(8), rest::binary>>\nutf = <<\"héllo\"::utf8>>\n<<head, tail::binary>> = bin\npinned = ^head\ncaptured = &(&1 + &2)\ncaptured_fun = &String.upcase/1\nstruct = %Geometry.Shape{name: \"sq\", sides: 4}\nupdated = %{struct | sides: 5}\naccess = map[:key]\ndot = map.key\ncall = Mod.fun(arg)\nremote = :erlang.term_to_binary(bin)\nanon = fn x, y -> x + y end\ndefault = fn x \\\\ 1 -> x end\n\nempty = <<>>\n<<len::unsigned-big-size(16), rest::binary>> = packet\n",
+ "base_source": "bin = <<1, 2, 3>>\nsized = <<x::size(8), rest::binary>>\nutf = <<\"héllo\"::utf8>>\n<<head, tail::binary>> = bin\npinned = ^head\ncaptured = &(&1 + &2)\ncaptured_fun = &String.upcase/1\nstruct = %Geometry.Shape{name: \"sq\", sides: 4}\nupdated = %{struct | sides: 5}\naccess = map[:key]\ndot = map.key\ncall = Mod.fun(arg)\nremote = :erlang.term_to_binary(bin)\nanon = fn x, y -> x + y end\ndefault = fn x \\\\ 1 -> x end\n\nempty = <<>>\n<<len::unsigned-big-size(16), rest::binary>> = packet\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 3, "old_end": 8, "new_end": 3, "removed": " = <<", "inserted": ""},
+ "problems": {"error": 2, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-elixir==0.3.5",
+ "seed": 0,
+ "root":
+ {"type": "source", "start": 0, "end": 466, "children": [
+  {"type": "ERROR", "start": 0, "end": 8, "children": [
+   {"type": "identifier", "start": 0, "end": 4, "text": "bin1"},
+   {"type": ",", "start": 4, "end": 5, "text": ","},
+   {"type": "integer", "start": 6, "end": 7, "text": "2"},
+   {"type": ",", "start": 7, "end": 8, "text": ","}
+  ]},
+  {"type": "binary_operator", "start": 9, "end": 49, "children": [
+   {"type": "binary_operator", "start": 9, "end": 18, "field": "left", "children": [
+    {"type": "integer", "start": 9, "end": 10, "field": "left", "text": "3"},
+    {"type": ">", "start": 10, "end": 11, "field": "operator", "text": ">"},
+    {"type": "ERROR", "start": 11, "end": 12, "children": [
+     {"type": "operator_identifier", "start": 11, "end": 12, "children": [
+      {"type": ">", "start": 11, "end": 12, "text": ">"}
+     ]}
+    ]},
+    {"type": "identifier", "start": 13, "end": 18, "field": "right", "text": "sized"}
+   ]},
+   {"type": "=", "start": 19, "end": 20, "field": "operator", "text": "="},
+   {"type": "bitstring", "start": 21, "end": 49, "field": "right", "children": [
+    {"type": "<<", "start": 21, "end": 23, "text": "<<"},
+    {"type": "binary_operator", "start": 23, "end": 33, "children": [
+     {"type": "identifier", "start": 23, "end": 24, "field": "left", "text": "x"},
+     {"type": "::", "start": 24, "end": 26, "field": "operator", "text": "::"},
+     {"type": "call", "start": 26, "end": 33, "field": "right", "children": [
+      {"type": "identifier", "start": 26, "end": 30, "field": "target", "text": "size"},
+      {"type": "arguments", "start": 30, "end": 33, "children": [
+       {"type": "(", "start": 30, "end": 31, "text": "("},
+       {"type": "integer", "start": 31, "end": 32, "text": "8"},
+       {"type": ")", "start": 32, "end": 33, "text": ")"}
+      ]}
+     ]}
+    ]},
+    {"type": ",", "start": 33, "end": 34, "text": ","},
+    {"type": "binary_operator", "start": 35, "end": 47, "children": [
+     {"type": "identifier", "start": 35, "end": 39, "field": "left", "text": "rest"},
+     {"type": "::", "start": 39, "end": 41, "field": "operator", "text": "::"},
+     {"type": "identifier", "start": 41, "end": 47, "field": "right", "text": "binary"}
+    ]},
+    {"type": ">>", "start": 47, "end": 49, "text": ">>"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 50, "end": 74, "children": [
+   {"type": "identifier", "start": 50, "end": 53, "field": "left", "text": "utf"},
+   {"type": "=", "start": 54, "end": 55, "field": "operator", "text": "="},
+   {"type": "bitstring", "start": 56, "end": 74, "field": "right", "children": [
+    {"type": "<<", "start": 56, "end": 58, "text": "<<"},
+    {"type": "binary_operator", "start": 58, "end": 72, "children": [
+     {"type": "string", "start": 58, "end": 66, "field": "left", "children": [
+      {"type": "\"", "start": 58, "end": 59, "field": "quoted_start", "text": "\""},
+      {"type": "quoted_content", "start": 59, "end": 65, "text": "héllo"},
+      {"type": "\"", "start": 65, "end": 66, "field": "quoted_end", "text": "\""}
+     ]},
+     {"type": "::", "start": 66, "end": 68, "field": "operator", "text": "::"},
+     {"type": "identifier", "start": 68, "end": 72, "field": "right", "text": "utf8"}
+    ]},
+    {"type": ">>", "start": 72, "end": 74, "text": ">>"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 75, "end": 103, "children": [
+   {"type": "bitstring", "start": 75, "end": 97, "field": "left", "children": [
+    {"type": "<<", "start": 75, "end": 77, "text": "<<"},
+    {"type": "identifier", "start": 77, "end": 81, "text": "head"},
+    {"type": ",", "start": 81, "end": 82, "text": ","},
+    {"type": "binary_operator", "start": 83, "end": 95, "children": [
+     {"type": "identifier", "start": 83, "end": 87, "field": "left", "text": "tail"},
+     {"type": "::", "start": 87, "end": 89, "field": "operator", "text": "::"},
+     {"type": "identifier", "start": 89, "end": 95, "field": "right", "text": "binary"}
+    ]},
+    {"type": ">>", "start": 95, "end": 97, "text": ">>"}
+   ]},
+   {"type": "=", "start": 98, "end": 99, "field": "operator", "text": "="},
+   {"type": "identifier", "start": 100, "end": 103, "field": "right", "text": "bin"}
+  ]},
+  {"type": "binary_operator", "start": 104, "end": 118, "children": [
+   {"type": "identifier", "start": 104, "end": 110, "field": "left", "text": "pinned"},
+   {"type": "=", "start": 111, "end": 112, "field": "operator", "text": "="},
+   {"type": "unary_operator", "start": 113, "end": 118, "field": "right", "children": [
+    {"type": "^", "start": 113, "end": 114, "field": "operator", "text": "^"},
+    {"type": "identifier", "start": 114, "end": 118, "field": "operand", "text": "head"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 119, "end": 140, "children": [
+   {"type": "identifier", "start": 119, "end": 127, "field": "left", "text": "captured"},
+   {"type": "=", "start": 128, "end": 129, "field": "operator", "text": "="},
+   {"type": "unary_operator", "start": 130, "end": 140, "field": "right", "children": [
+    {"type": "&", "start": 130, "end": 131, "field": "operator", "text": "&"},
+    {"type": "(", "start": 131, "end": 132, "field": "operand", "text": "("},
+    {"type": "binary_operator", "start": 132, "end": 139, "field": "operand", "children": [
+     {"type": "unary_operator", "start": 132, "end": 134, "field": "left", "children": [
+      {"type": "&", "start": 132, "end": 133, "field": "operator", "text": "&"},
+      {"type": "integer", "start": 133, "end": 134, "field": "operand", "text": "1"}
+     ]},
+     {"type": "+", "start": 135, "end": 136, "field": "operator", "text": "+"},
+     {"type": "unary_operator", "start": 137, "end": 139, "field": "right", "children": [
+      {"type": "&", "start": 137, "end": 138, "field": "operator", "text": "&"},
+      {"type": "integer", "start": 138, "end": 139, "field": "operand", "text": "2"}
+     ]}
+    ]},
+    {"type": ")", "start": 139, "end": 140, "field": "operand", "text": ")"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 141, "end": 172, "children": [
+   {"type": "identifier", "start": 141, "end": 153, "field": "left", "text": "captured_fun"},
+   {"type": "=", "start": 154, "end": 155, "field": "operator", "text": "="},
+   {"type": "unary_operator", "start": 156, "end": 172, "field": "right", "children": [
+    {"type": "&", "start": 156, "end": 157, "field": "operator", "text": "&"},
+    {"type": "binary_operator", "start": 157, "end": 172, "field": "operand", "children": [
+     {"type": "call", "start": 157, "end": 170, "field": "left", "children": [
+      {"type": "dot", "start": 157, "end": 170, "field": "target", "children": [
+       {"type": "alias", "start": 157, "end": 163, "field": "left", "text": "String"},
+       {"type": ".", "start": 163, "end": 164, "field": "operator", "text": "."},
+       {"type": "identifier", "start": 164, "end": 170, "field": "right", "text": "upcase"}
+      ]}
+     ]},
+     {"type": "/", "start": 170, "end": 171, "field": "operator", "text": "/"},
+     {"type": "integer", "start": 171, "end": 172, "field": "right", "text": "1"}
+    ]}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 173, "end": 219, "children": [
+   {"type": "identifier", "start": 173, "end": 179, "field": "left", "text": "struct"},
+   {"type": "=", "start": 180, "end": 181, "field": "operator", "text": "="},
+   {"type": "map", "start": 182, "end": 219, "field": "right", "children": [
+    {"type": "%", "start": 182, "end": 183, "text": "%"},
+    {"type": "struct", "start": 183, "end": 197, "children": [
+     {"type": "alias", "start": 183, "end": 197, "text": "Geometry.Shape"}
+    ]},
+    {"type": "{", "start": 197, "end": 198, "text": "{"},
+    {"type": "map_content", "start": 198, "end": 218, "children": [
+     {"type": "keywords", "start": 198, "end": 218, "children": [
+      {"type": "pair", "start": 198, "end": 208, "children": [
+       {"type": "keyword", "start": 198, "end": 204, "field": "key", "text": "name: "},
+       {"type": "string", "start": 204, "end": 208, "field": "value", "children": [
+        {"type": "\"", "start": 204, "end": 205, "field": "quoted_start", "text": "\""},
+        {"type": "quoted_content", "start": 205, "end": 207, "text": "sq"},
+        {"type": "\"", "start": 207, "end": 208, "field": "quoted_end", "text": "\""}
+       ]}
+      ]},
+      {"type": ",", "start": 208, "end": 209, "text": ","},
+      {"type": "pair", "start": 210, "end": 218, "children": [
+       {"type": "keyword", "start": 210, "end": 217, "field": "key", "text": "sides: "},
+       {"type": "integer", "start": 217, "end": 218, "field": "value", "text": "4"}
+      ]}
+     ]}
+    ]},
+    {"type": "}", "start": 218, "end": 219, "text": "}"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 220, "end": 250, "children": [
+   {"type": "identifier", "start": 220, "end": 227, "field": "left", "text": "updated"},
+   {"type": "=", "start": 228, "end": 229, "field": "operator", "text": "="},
+   {"type": "map", "start": 230, "end": 250, "field": "right", "children": [
+    {"type": "%", "start": 230, "end": 231, "text": "%"},
+    {"type": "{", "start": 231, "end": 232, "text": "{"},
+    {"type": "map_content", "start": 232, "end": 249, "children": [
+     {"type": "binary_operator", "start": 232, "end": 249, "children": [
+      {"type": "identifier", "start": 232, "end": 238, "field": "left", "text": "struct"},
+      {"type": "|", "start": 239, "end": 240, "field": "operator", "text": "|"},
+      {"type": "keywords", "start": 241, "end": 249, "field": "right", "children": [
+       {"type": "pair", "start": 241, "end": 249, "children": [
+        {"type": "keyword", "start": 241, "end": 248, "field": "key", "text": "sides: "},
+        {"type": "integer", "start": 248, "end": 249, "field": "value", "text": "5"}
+       ]}
+      ]}
+     ]}
+    ]},
+    {"type": "}", "start": 249, "end": 250, "text": "}"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 251, "end": 269, "children": [
+   {"type": "identifier", "start": 251, "end": 257, "field": "left", "text": "access"},
+   {"type": "=", "start": 258, "end": 259, "field": "operator", "text": "="},
+   {"type": "access_call", "start": 260, "end": 269, "field": "right", "children": [
+    {"type": "identifier", "start": 260, "end": 263, "field": "target", "text": "map"},
+    {"type": "[", "start": 263, "end": 264, "text": "["},
+    {"type": "atom", "start": 264, "end": 268, "field": "key", "text": ":key"},
+    {"type": "]", "start": 268, "end": 269, "text": "]"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 270, "end": 283, "children": [
+   {"type": "identifier", "start": 270, "end": 273, "field": "left", "text": "dot"},
+   {"type": "=", "start": 274, "end": 275, "field": "operator", "text": "="},
+   {"type": "call", "start": 276, "end": 283, "field": "right", "children": [
+    {"type": "dot", "start": 276, "end": 283, "field": "target", "children": [
+     {"type": "identifier", "start": 276, "end": 279, "field": "left", "text": "map"},
+     {"type": ".", "start": 279, "end": 280, "field": "operator", "text": "."},
+     {"type": "identifier", "start": 280, "end": 283, "field": "right", "text": "key"}
+    ]}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 284, "end": 303, "children": [
+   {"type": "identifier", "start": 284, "end": 288, "field": "left", "text": "call"},
+   {"type": "=", "start": 289, "end": 290, "field": "operator", "text": "="},
+   {"type": "call", "start": 291, "end": 303, "field": "right", "children": [
+    {"type": "dot", "start": 291, "end": 298, "field": "target", "children": [
+     {"type": "alias", "start": 291, "end": 294, "field": "left", "text": "Mod"},
+     {"type": ".", "start": 294, "end": 295, "field": "operator", "text": "."},
+     {"type": "identifier", "start": 295, "end": 298, "field": "right", "text": "fun"}
+    ]},
+    {"type": "arguments", "start": 298, "end": 303, "children": [
+     {"type": "(", "start": 298, "end": 299, "text": "("},
+     {"type": "identifier", "start": 299, "end": 302, "text": "arg"},
+     {"type": ")", "start": 302, "end": 303, "text": ")"}
+    ]}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 304, "end": 340, "children": [
+   {"type": "identifier", "start": 304, "end": 310, "field": "left", "text": "remote"},
+   {"type": "=", "start": 311, "end": 312, "field": "operator", "text": "="},
+   {"type": "call", "start": 313, "end": 340, "field": "right", "children": [
+    {"type": "dot", "start": 313, "end": 335, "field": "target", "children": [
+     {"type": "atom", "start": 313, "end": 320, "field": "left", "text": ":erlang"},
+     {"type": ".", "start": 320, "end": 321, "field": "operator", "text": "."},
+     {"type": "identifier", "start": 321, "end": 335, "field": "right", "text": "term_to_binary"}
+    ]},
+    {"type": "arguments", "start": 335, "end": 340, "children": [
+     {"type": "(", "start": 335, "end": 336, "text": "("},
+     {"type": "identifier", "start": 336, "end": 339, "text": "bin"},
+     {"type": ")", "start": 339, "end": 340, "text": ")"}
+    ]}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 341, "end": 368, "children": [
+   {"type": "identifier", "start": 341, "end": 345, "field": "left", "text": "anon"},
+   {"type": "=", "start": 346, "end": 347, "field": "operator", "text": "="},
+   {"type": "anonymous_function", "start": 348, "end": 368, "field": "right", "children": [
+    {"type": "fn", "start": 348, "end": 350, "text": "fn"},
+    {"type": "stab_clause", "start": 351, "end": 364, "children": [
+     {"type": "arguments", "start": 351, "end": 355, "field": "left", "children": [
+      {"type": "identifier", "start": 351, "end": 352, "text": "x"},
+      {"type": ",", "start": 352, "end": 353, "text": ","},
+      {"type": "identifier", "start": 354, "end": 355, "text": "y"}
+     ]},
+     {"type": "->", "start": 356, "end": 358, "field": "operator", "text": "->"},
+     {"type": "body", "start": 359, "end": 364, "field": "right", "children": [
+      {"type": "binary_operator", "start": 359, "end": 364, "children": [
+       {"type": "identifier", "start": 359, "end": 360, "field": "left", "text": "x"},
+       {"type": "+", "start": 361, "end": 362, "field": "operator", "text": "+"},
+       {"type": "identifier", "start": 363, "end": 364, "field": "right", "text": "y"}
+      ]}
+     ]}
+    ]},
+    {"type": "end", "start": 365, "end": 368, "text": "end"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 369, "end": 397, "children": [
+   {"type": "identifier", "start": 369, "end": 376, "field": "left", "text": "default"},
+   {"type": "=", "start": 377, "end": 378, "field": "operator", "text": "="},
+   {"type": "anonymous_function", "start": 379, "end": 397, "field": "right", "children": [
+    {"type": "fn", "start": 379, "end": 381, "text": "fn"},
+    {"type": "stab_clause", "start": 382, "end": 393, "children": [
+     {"type": "arguments", "start": 382, "end": 388, "field": "left", "children": [
+      {"type": "binary_operator", "start": 382, "end": 388, "children": [
+       {"type": "identifier", "start": 382, "end": 383, "field": "left", "text": "x"},
+       {"type": "\\\\", "start": 384, "end": 386, "field": "operator", "text": "\\\\"},
+       {"type": "integer", "start": 387, "end": 388, "field": "right", "text": "1"}
+      ]}
+     ]},
+     {"type": "->", "start": 389, "end": 391, "field": "operator", "text": "->"},
+     {"type": "body", "start": 392, "end": 393, "field": "right", "children": [
+      {"type": "identifier", "start": 392, "end": 393, "text": "x"}
+     ]}
+    ]},
+    {"type": "end", "start": 394, "end": 397, "text": "end"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 399, "end": 411, "children": [
+   {"type": "identifier", "start": 399, "end": 404, "field": "left", "text": "empty"},
+   {"type": "=", "start": 405, "end": 406, "field": "operator", "text": "="},
+   {"type": "bitstring", "start": 407, "end": 411, "field": "right", "children": [
+    {"type": "<<", "start": 407, "end": 409, "text": "<<"},
+    {"type": ">>", "start": 409, "end": 411, "text": ">>"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 412, "end": 465, "children": [
+   {"type": "bitstring", "start": 412, "end": 456, "field": "left", "children": [
+    {"type": "<<", "start": 412, "end": 414, "text": "<<"},
+    {"type": "binary_operator", "start": 414, "end": 440, "children": [
+     {"type": "identifier", "start": 414, "end": 417, "field": "left", "text": "len"},
+     {"type": "::", "start": 417, "end": 419, "field": "operator", "text": "::"},
+     {"type": "binary_operator", "start": 419, "end": 440, "field": "right", "children": [
+      {"type": "binary_operator", "start": 419, "end": 431, "field": "left", "children": [
+       {"type": "identifier", "start": 419, "end": 427, "field": "left", "text": "unsigned"},
+       {"type": "-", "start": 427, "end": 428, "field": "operator", "text": "-"},
+       {"type": "identifier", "start": 428, "end": 431, "field": "right", "text": "big"}
+      ]},
+      {"type": "-", "start": 431, "end": 432, "field": "operator", "text": "-"},
+      {"type": "call", "start": 432, "end": 440, "field": "right", "children": [
+       {"type": "identifier", "start": 432, "end": 436, "field": "target", "text": "size"},
+       {"type": "arguments", "start": 436, "end": 440, "children": [
+        {"type": "(", "start": 436, "end": 437, "text": "("},
+        {"type": "integer", "start": 437, "end": 439, "text": "16"},
+        {"type": ")", "start": 439, "end": 440, "text": ")"}
+       ]}
+      ]}
+     ]}
+    ]},
+    {"type": ",", "start": 440, "end": 441, "text": ","},
+    {"type": "binary_operator", "start": 442, "end": 454, "children": [
+     {"type": "identifier", "start": 442, "end": 446, "field": "left", "text": "rest"},
+     {"type": "::", "start": 446, "end": 448, "field": "operator", "text": "::"},
+     {"type": "identifier", "start": 448, "end": 454, "field": "right", "text": "binary"}
+    ]},
+    {"type": ">>", "start": 454, "end": 456, "text": ">>"}
+   ]},
+   {"type": "=", "start": 457, "end": 458, "field": "operator", "text": "="},
+   {"type": "identifier", "start": 459, "end": 465, "field": "right", "text": "packet"}
+  ]}
+ ]}
+}

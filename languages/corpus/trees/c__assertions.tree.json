@@ -1,0 +1,987 @@
+{
+ "language": "c",
+ "source_file": "corpus/src/c/assertions.c",
+ "source": "#include <assert.h>\n#include <stdio.h>\n\n_Static_assert(sizeof(int) >= 4, \"int must be at least 32 bits\");\nstatic_assert(sizeof(long) >= sizeof(int), \"long is at least int\");\n\nstatic int thread_id;\n\n#ifdef DEBUG\n#define LOG(msg) fprintf(stderr, \"%d: %s\\n\", thread_id, msg)\n#else\n#define LOG(msg) ((void)0)\n#endif\n\n#if defined(VERSION) && !defined(NDEBUG)\nstatic const char *version = VERSION;\n#endif\n\nint main(void) {\n    thread_id = 1;\n    LOG(\"start\");\n    return 0;\n}\n",
+ "root": {
+  "type": "translation_unit",
+  "start": 0,
+  "end": 470,
+  "children": [
+   {
+    "type": "preproc_include",
+    "start": 0,
+    "end": 20,
+    "children": [
+     {
+      "type": "#include",
+      "start": 0,
+      "end": 8,
+      "text": "#include"
+     },
+     {
+      "type": "system_lib_string",
+      "start": 9,
+      "end": 19,
+      "field": "path",
+      "text": "<assert.h>"
+     }
+    ]
+   },
+   {
+    "type": "preproc_include",
+    "start": 20,
+    "end": 39,
+    "children": [
+     {
+      "type": "#include",
+      "start": 20,
+      "end": 28,
+      "text": "#include"
+     },
+     {
+      "type": "system_lib_string",
+      "start": 29,
+      "end": 38,
+      "field": "path",
+      "text": "<stdio.h>"
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 40,
+    "end": 105,
+    "children": [
+     {
+      "type": "call_expression",
+      "start": 40,
+      "end": 104,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 40,
+        "end": 54,
+        "field": "function",
+        "text": "_Static_assert"
+       },
+       {
+        "type": "argument_list",
+        "start": 54,
+        "end": 104,
+        "field": "arguments",
+        "children": [
+         {
+          "type": "(",
+          "start": 54,
+          "end": 55,
+          "text": "("
+         },
+         {
+          "type": "binary_expression",
+          "start": 55,
+          "end": 71,
+          "children": [
+           {
+            "type": "sizeof_expression",
+            "start": 55,
+            "end": 66,
+            "field": "left",
+            "children": [
+             {
+              "type": "sizeof",
+              "start": 55,
+              "end": 61,
+              "text": "sizeof"
+             },
+             {
+              "type": "(",
+              "start": 61,
+              "end": 62,
+              "text": "("
+             },
+             {
+              "type": "type_descriptor",
+              "start": 62,
+              "end": 65,
+              "field": "type",
+              "children": [
+               {
+                "type": "primitive_type",
+                "start": 62,
+                "end": 65,
+                "field": "type",
+                "text": "int"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 65,
+              "end": 66,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": ">=",
+            "start": 67,
+            "end": 69,
+            "field": "operator",
+            "text": ">="
+           },
+           {
+            "type": "number_literal",
+            "start": 70,
+            "end": 71,
+            "field": "right",
+            "text": "4"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 71,
+          "end": 72,
+          "text": ","
+         },
+         {
+          "type": "string_literal",
+          "start": 73,
+          "end": 103,
+          "children": [
+           {
+            "type": "\"",
+            "start": 73,
+            "end": 74,
+            "text": "\""
+           },
+           {
+            "type": "string_content",
+            "start": 74,
+            "end": 102,
+            "text": "int must be at least 32 bits"
+           },
+           {
+            "type": "\"",
+            "start": 102,
+            "end": 103,
+            "text": "\""
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 103,
+          "end": 104,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 104,
+      "end": 105,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "expression_statement",
+    "start": 106,
+    "end": 173,
+    "children": [
+     {
+      "type": "call_expression",
+      "start": 106,
+      "end": 172,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 106,
+        "end": 119,
+        "field": "function",
+        "text": "static_assert"
+       },
+       {
+        "type": "argument_list",
+        "start": 119,
+        "end": 172,
+        "field": "arguments",
+        "children": [
+         {
+          "type": "(",
+          "start": 119,
+          "end": 120,
+          "text": "("
+         },
+         {
+          "type": "binary_expression",
+          "start": 120,
+          "end": 147,
+          "children": [
+           {
+            "type": "sizeof_expression",
+            "start": 120,
+            "end": 132,
+            "field": "left",
+            "children": [
+             {
+              "type": "sizeof",
+              "start": 120,
+              "end": 126,
+              "text": "sizeof"
+             },
+             {
+              "type": "(",
+              "start": 126,
+              "end": 127,
+              "text": "("
+             },
+             {
+              "type": "type_descriptor",
+              "start": 127,
+              "end": 131,
+              "field": "type",
+              "children": [
+               {
+                "type": "sized_type_specifier",
+                "start": 127,
+                "end": 131,
+                "field": "type",
+                "children": [
+                 {
+                  "type": "long",
+                  "start": 127,
+                  "end": 131,
+                  "text": "long"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 131,
+              "end": 132,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": ">=",
+            "start": 133,
+            "end": 135,
+            "field": "operator",
+            "text": ">="
+           },
+           {
+            "type": "sizeof_expression",
+            "start": 136,
+            "end": 147,
+            "field": "right",
+            "children": [
+             {
+              "type": "sizeof",
+              "start": 136,
+              "end": 142,
+              "text": "sizeof"
+             },
+             {
+              "type": "(",
+              "start": 142,
+              "end": 143,
+              "text": "("
+             },
+             {
+              "type": "type_descriptor",
+              "start": 143,
+              "end": 146,
+              "field": "type",
+              "children": [
+               {
+                "type": "primitive_type",
+                "start": 143,
+                "end": 146,
+                "field": "type",
+                "text": "int"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 146,
+              "end": 147,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 147,
+          "end": 148,
+          "text": ","
+         },
+         {
+          "type": "string_literal",
+          "start": 149,
+          "end": 171,
+          "children": [
+           {
+            "type": "\"",
+            "start": 149,
+            "end": 150,
+            "text": "\""
+           },
+           {
+            "type": "string_content",
+            "start": 150,
+            "end": 170,
+            "text": "long is at least int"
+           },
+           {
+            "type": "\"",
+            "start": 170,
+            "end": 171,
+            "text": "\""
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 171,
+          "end": 172,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 172,
+      "end": 173,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "declaration",
+    "start": 175,
+    "end": 196,
+    "children": [
+     {
+      "type": "storage_class_specifier",
+      "start": 175,
+      "end": 181,
+      "children": [
+       {
+        "type": "static",
+        "start": 175,
+        "end": 181,
+        "text": "static"
+       }
+      ]
+     },
+     {
+      "type": "primitive_type",
+      "start": 182,
+      "end": 185,
+      "field": "type",
+      "text": "int"
+     },
+     {
+      "type": "identifier",
+      "start": 186,
+      "end": 195,
+      "field": "declarator",
+      "text": "thread_id"
+     },
+     {
+      "type": ";",
+      "start": 195,
+      "end": 196,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "preproc_ifdef",
+    "start": 198,
+    "end": 311,
+    "children": [
+     {
+      "type": "#ifdef",
+      "start": 198,
+      "end": 204,
+      "text": "#ifdef"
+     },
+     {
+      "type": "identifier",
+      "start": 205,
+      "end": 210,
+      "field": "name",
+      "text": "DEBUG"
+     },
+     {
+      "type": "preproc_function_def",
+      "start": 211,
+      "end": 272,
+      "children": [
+       {
+        "type": "#define",
+        "start": 211,
+        "end": 218,
+        "text": "#define"
+       },
+       {
+        "type": "identifier",
+        "start": 219,
+        "end": 222,
+        "field": "name",
+        "text": "LOG"
+       },
+       {
+        "type": "preproc_params",
+        "start": 222,
+        "end": 227,
+        "field": "parameters",
+        "children": [
+         {
+          "type": "(",
+          "start": 222,
+          "end": 223,
+          "text": "("
+         },
+         {
+          "type": "identifier",
+          "start": 223,
+          "end": 226,
+          "text": "msg"
+         },
+         {
+          "type": ")",
+          "start": 226,
+          "end": 227,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "preproc_arg",
+        "start": 228,
+        "end": 271,
+        "field": "value",
+        "text": "fprintf(stderr, \"%d: %s\\n\", thread_id, msg)"
+       }
+      ]
+     },
+     {
+      "type": "preproc_else",
+      "start": 272,
+      "end": 305,
+      "field": "alternative",
+      "children": [
+       {
+        "type": "#else",
+        "start": 272,
+        "end": 277,
+        "text": "#else"
+       },
+       {
+        "type": "preproc_function_def",
+        "start": 278,
+        "end": 305,
+        "children": [
+         {
+          "type": "#define",
+          "start": 278,
+          "end": 285,
+          "text": "#define"
+         },
+         {
+          "type": "identifier",
+          "start": 286,
+          "end": 289,
+          "field": "name",
+          "text": "LOG"
+         },
+         {
+          "type": "preproc_params",
+          "start": 289,
+          "end": 294,
+          "field": "parameters",
+          "children": [
+           {
+            "type": "(",
+            "start": 289,
+            "end": 290,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 290,
+            "end": 293,
+            "text": "msg"
+           },
+           {
+            "type": ")",
+            "start": 293,
+            "end": 294,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "preproc_arg",
+          "start": 295,
+          "end": 304,
+          "field": "value",
+          "text": "((void)0)"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "#endif",
+      "start": 305,
+      "end": 311,
+      "text": "#endif"
+     }
+    ]
+   },
+   {
+    "type": "preproc_if",
+    "start": 313,
+    "end": 398,
+    "children": [
+     {
+      "type": "#if",
+      "start": 313,
+      "end": 316,
+      "text": "#if"
+     },
+     {
+      "type": "binary_expression",
+      "start": 317,
+      "end": 353,
+      "field": "condition",
+      "children": [
+       {
+        "type": "preproc_defined",
+        "start": 317,
+        "end": 333,
+        "field": "left",
+        "children": [
+         {
+          "type": "defined",
+          "start": 317,
+          "end": 324,
+          "text": "defined"
+         },
+         {
+          "type": "(",
+          "start": 324,
+          "end": 325,
+          "text": "("
+         },
+         {
+          "type": "identifier",
+          "start": 325,
+          "end": 332,
+          "text": "VERSION"
+         },
+         {
+          "type": ")",
+          "start": 332,
+          "end": 333,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "&&",
+        "start": 334,
+        "end": 336,
+        "field": "operator",
+        "text": "&&"
+       },
+       {
+        "type": "unary_expression",
+        "start": 337,
+        "end": 353,
+        "field": "right",
+        "children": [
+         {
+          "type": "!",
+          "start": 337,
+          "end": 338,
+          "field": "operator",
+          "text": "!"
+         },
+         {
+          "type": "preproc_defined",
+          "start": 338,
+          "end": 353,
+          "field": "argument",
+          "children": [
+           {
+            "type": "defined",
+            "start": 338,
+            "end": 345,
+            "text": "defined"
+           },
+           {
+            "type": "(",
+            "start": 345,
+            "end": 346,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 346,
+            "end": 352,
+            "text": "NDEBUG"
+           },
+           {
+            "type": ")",
+            "start": 352,
+            "end": 353,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "\n",
+      "start": 353,
+      "end": 354,
+      "text": "\n"
+     },
+     {
+      "type": "declaration",
+      "start": 354,
+      "end": 391,
+      "children": [
+       {
+        "type": "storage_class_specifier",
+        "start": 354,
+        "end": 360,
+        "children": [
+         {
+          "type": "static",
+          "start": 354,
+          "end": 360,
+          "text": "static"
+         }
+        ]
+       },
+       {
+        "type": "type_qualifier",
+        "start": 361,
+        "end": 366,
+        "children": [
+         {
+          "type": "const",
+          "start": 361,
+          "end": 366,
+          "text": "const"
+         }
+        ]
+       },
+       {
+        "type": "primitive_type",
+        "start": 367,
+        "end": 371,
+        "field": "type",
+        "text": "char"
+       },
+       {
+        "type": "init_declarator",
+        "start": 372,
+        "end": 390,
+        "field": "declarator",
+        "children": [
+         {
+          "type": "pointer_declarator",
+          "start": 372,
+          "end": 380,
+          "field": "declarator",
+          "children": [
+           {
+            "type": "*",
+            "start": 372,
+            "end": 373,
+            "text": "*"
+           },
+           {
+            "type": "identifier",
+            "start": 373,
+            "end": 380,
+            "field": "declarator",
+            "text": "version"
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 381,
+          "end": 382,
+          "text": "="
+         },
+         {
+          "type": "identifier",
+          "start": 383,
+          "end": 390,
+          "field": "value",
+          "text": "VERSION"
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 390,
+        "end": 391,
+        "text": ";"
+       }
+      ]
+     },
+     {
+      "type": "#endif",
+      "start": 392,
+      "end": 398,
+      "text": "#endif"
+     }
+    ]
+   },
+   {
+    "type": "function_definition",
+    "start": 400,
+    "end": 469,
+    "children": [
+     {
+      "type": "primitive_type",
+      "start": 400,
+      "end": 403,
+      "field": "type",
+      "text": "int"
+     },
+     {
+      "type": "function_declarator",
+      "start": 404,
+      "end": 414,
+      "field": "declarator",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 404,
+        "end": 408,
+        "field": "declarator",
+        "text": "main"
+       },
+       {
+        "type": "parameter_list",
+        "start": 408,
+        "end": 414,
+        "field": "parameters",
+        "children": [
+         {
+          "type": "(",
+          "start": 408,
+          "end": 409,
+          "text": "("
+         },
+         {
+          "type": "parameter_declaration",
+          "start": 409,
+          "end": 413,
+          "children": [
+           {
+            "type": "primitive_type",
+            "start": 409,
+            "end": 413,
+            "field": "type",
+            "text": "void"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 413,
+          "end": 414,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "compound_statement",
+      "start": 415,
+      "end": 469,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 415,
+        "end": 416,
+        "text": "{"
+       },
+       {
+        "type": "expression_statement",
+        "start": 421,
+        "end": 435,
+        "children": [
+         {
+          "type": "assignment_expression",
+          "start": 421,
+          "end": 434,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 421,
+            "end": 430,
+            "field": "left",
+            "text": "thread_id"
+           },
+           {
+            "type": "=",
+            "start": 431,
+            "end": 432,
+            "field": "operator",
+            "text": "="
+           },
+           {
+            "type": "number_literal",
+            "start": 433,
+            "end": 434,
+            "field": "right",
+            "text": "1"
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 434,
+          "end": 435,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "expression_statement",
+        "start": 440,
+        "end": 453,
+        "children": [
+         {
+          "type": "call_expression",
+          "start": 440,
+          "end": 452,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 440,
+            "end": 443,
+            "field": "function",
+            "text": "LOG"
+           },
+           {
+            "type": "argument_list",
+            "start": 443,
+            "end": 452,
+            "field": "arguments",
+            "children": [
+             {
+              "type": "(",
+              "start": 443,
+              "end": 444,
+              "text": "("
+             },
+             {
+              "type": "string_literal",
+              "start": 444,
+              "end": 451,
+              "children": [
+               {
+                "type": "\"",
+                "start": 444,
+                "end": 445,
+                "text": "\""
+               },
+               {
+                "type": "string_content",
+                "start": 445,
+                "end": 450,
+                "text": "start"
+               },
+               {
+                "type": "\"",
+                "start": 450,
+                "end": 451,
+                "text": "\""
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 451,
+              "end": 452,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 452,
+          "end": 453,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "return_statement",
+        "start": 458,
+        "end": 467,
+        "children": [
+         {
+          "type": "return",
+          "start": 458,
+          "end": 464,
+          "text": "return"
+         },
+         {
+          "type": "number_literal",
+          "start": 465,
+          "end": 466,
+          "text": "0"
+         },
+         {
+          "type": ";",
+          "start": 466,
+          "end": 467,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 468,
+        "end": 469,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

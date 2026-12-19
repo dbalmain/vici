@@ -1,0 +1,1999 @@
+{
+ "language": "zig",
+ "source_file": "corpus/src/zig/errors.zig",
+ "source": "const std = @import(\"std\");\n\nconst ParseError = error{\n    Empty,\n    Overflow,\n    InvalidChar,\n};\n\nfn parseDigit(c: u8) ParseError!u8 {\n    if (c < '0' or c > '9') return error.InvalidChar;\n    return c - '0';\n}\n\nfn parse(text: []const u8) (ParseError || std.mem.Allocator.Error)!u32 {\n    if (text.len == 0) return ParseError.Empty;\n    var total: u32 = 0;\n    for (text) |c| {\n        const digit = parseDigit(c) catch |err| return err;\n        total = std.math.mul(u32, total, 10) catch return error.Overflow;\n        total += digit;\n    }\n    return total;\n}\n\nfn cleanup(allocator: std.mem.Allocator) !void {\n    const buffer = try allocator.alloc(u8, 16);\n    defer allocator.free(buffer);\n    errdefer std.log.err(\"failed\", .{});\n    _ = parse(buffer) catch unreachable;\n}\n",
+ "root": {
+  "type": "source_file",
+  "start": 0,
+  "end": 781,
+  "children": [
+   {
+    "type": "variable_declaration",
+    "start": 0,
+    "end": 27,
+    "children": [
+     {
+      "type": "const",
+      "start": 0,
+      "end": 5,
+      "text": "const"
+     },
+     {
+      "type": "identifier",
+      "start": 6,
+      "end": 9,
+      "text": "std"
+     },
+     {
+      "type": "=",
+      "start": 10,
+      "end": 11,
+      "text": "="
+     },
+     {
+      "type": "builtin_function",
+      "start": 12,
+      "end": 26,
+      "children": [
+       {
+        "type": "builtin_identifier",
+        "start": 12,
+        "end": 19,
+        "text": "@import"
+       },
+       {
+        "type": "arguments",
+        "start": 19,
+        "end": 26,
+        "children": [
+         {
+          "type": "(",
+          "start": 19,
+          "end": 20,
+          "text": "("
+         },
+         {
+          "type": "string",
+          "start": 20,
+          "end": 25,
+          "children": [
+           {
+            "type": "\"",
+            "start": 20,
+            "end": 21,
+            "text": "\""
+           },
+           {
+            "type": "string_content",
+            "start": 21,
+            "end": 24,
+            "text": "std"
+           },
+           {
+            "type": "\"",
+            "start": 24,
+            "end": 25,
+            "text": "\""
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 25,
+          "end": 26,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 26,
+      "end": 27,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "variable_declaration",
+    "start": 29,
+    "end": 99,
+    "children": [
+     {
+      "type": "const",
+      "start": 29,
+      "end": 34,
+      "text": "const"
+     },
+     {
+      "type": "identifier",
+      "start": 35,
+      "end": 45,
+      "text": "ParseError"
+     },
+     {
+      "type": "=",
+      "start": 46,
+      "end": 47,
+      "text": "="
+     },
+     {
+      "type": "error_set_declaration",
+      "start": 48,
+      "end": 98,
+      "children": [
+       {
+        "type": "error",
+        "start": 48,
+        "end": 53,
+        "text": "error"
+       },
+       {
+        "type": "{",
+        "start": 53,
+        "end": 54,
+        "text": "{"
+       },
+       {
+        "type": "identifier",
+        "start": 59,
+        "end": 64,
+        "text": "Empty"
+       },
+       {
+        "type": ",",
+        "start": 64,
+        "end": 65,
+        "text": ","
+       },
+       {
+        "type": "identifier",
+        "start": 70,
+        "end": 78,
+        "text": "Overflow"
+       },
+       {
+        "type": ",",
+        "start": 78,
+        "end": 79,
+        "text": ","
+       },
+       {
+        "type": "identifier",
+        "start": 84,
+        "end": 95,
+        "text": "InvalidChar"
+       },
+       {
+        "type": ",",
+        "start": 95,
+        "end": 96,
+        "text": ","
+       },
+       {
+        "type": "}",
+        "start": 97,
+        "end": 98,
+        "text": "}"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 98,
+      "end": 99,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 101,
+    "end": 213,
+    "children": [
+     {
+      "type": "fn",
+      "start": 101,
+      "end": 103,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 104,
+      "end": 114,
+      "field": "name",
+      "text": "parseDigit"
+     },
+     {
+      "type": "parameters",
+      "start": 114,
+      "end": 121,
+      "children": [
+       {
+        "type": "(",
+        "start": 114,
+        "end": 115,
+        "text": "("
+       },
+       {
+        "type": "parameter",
+        "start": 115,
+        "end": 120,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 115,
+          "end": 116,
+          "field": "name",
+          "text": "c"
+         },
+         {
+          "type": ":",
+          "start": 116,
+          "end": 117,
+          "text": ":"
+         },
+         {
+          "type": "builtin_type",
+          "start": 118,
+          "end": 120,
+          "field": "type",
+          "text": "u8"
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 120,
+        "end": 121,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "error_union_type",
+      "start": 122,
+      "end": 135,
+      "field": "type",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 122,
+        "end": 132,
+        "field": "error",
+        "text": "ParseError"
+       },
+       {
+        "type": "!",
+        "start": 132,
+        "end": 133,
+        "text": "!"
+       },
+       {
+        "type": "builtin_type",
+        "start": 133,
+        "end": 135,
+        "field": "ok",
+        "text": "u8"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 136,
+      "end": 213,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 136,
+        "end": 137,
+        "text": "{"
+       },
+       {
+        "type": "if_statement",
+        "start": 142,
+        "end": 191,
+        "children": [
+         {
+          "type": "if",
+          "start": 142,
+          "end": 144,
+          "text": "if"
+         },
+         {
+          "type": "(",
+          "start": 145,
+          "end": 146,
+          "text": "("
+         },
+         {
+          "type": "binary_expression",
+          "start": 146,
+          "end": 164,
+          "field": "condition",
+          "children": [
+           {
+            "type": "binary_expression",
+            "start": 146,
+            "end": 153,
+            "field": "left",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 146,
+              "end": 147,
+              "field": "left",
+              "text": "c"
+             },
+             {
+              "type": "<",
+              "start": 148,
+              "end": 149,
+              "field": "operator",
+              "text": "<"
+             },
+             {
+              "type": "character",
+              "start": 150,
+              "end": 153,
+              "field": "right",
+              "children": [
+               {
+                "type": "'",
+                "start": 150,
+                "end": 151,
+                "text": "'"
+               },
+               {
+                "type": "character_content",
+                "start": 151,
+                "end": 152,
+                "text": "0"
+               },
+               {
+                "type": "'",
+                "start": 152,
+                "end": 153,
+                "text": "'"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "or",
+            "start": 154,
+            "end": 156,
+            "field": "operator",
+            "text": "or"
+           },
+           {
+            "type": "binary_expression",
+            "start": 157,
+            "end": 164,
+            "field": "right",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 157,
+              "end": 158,
+              "field": "left",
+              "text": "c"
+             },
+             {
+              "type": ">",
+              "start": 159,
+              "end": 160,
+              "field": "operator",
+              "text": ">"
+             },
+             {
+              "type": "character",
+              "start": 161,
+              "end": 164,
+              "field": "right",
+              "children": [
+               {
+                "type": "'",
+                "start": 161,
+                "end": 162,
+                "text": "'"
+               },
+               {
+                "type": "character_content",
+                "start": 162,
+                "end": 163,
+                "text": "9"
+               },
+               {
+                "type": "'",
+                "start": 163,
+                "end": 164,
+                "text": "'"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 164,
+          "end": 165,
+          "text": ")"
+         },
+         {
+          "type": "return_expression",
+          "start": 166,
+          "end": 190,
+          "field": "body",
+          "children": [
+           {
+            "type": "return",
+            "start": 166,
+            "end": 172,
+            "text": "return"
+           },
+           {
+            "type": "error_type",
+            "start": 173,
+            "end": 190,
+            "children": [
+             {
+              "type": "error",
+              "start": 173,
+              "end": 178,
+              "text": "error"
+             },
+             {
+              "type": ".",
+              "start": 178,
+              "end": 179,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 179,
+              "end": 190,
+              "text": "InvalidChar"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 190,
+          "end": 191,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "expression_statement",
+        "start": 196,
+        "end": 211,
+        "children": [
+         {
+          "type": "return_expression",
+          "start": 196,
+          "end": 210,
+          "children": [
+           {
+            "type": "return",
+            "start": 196,
+            "end": 202,
+            "text": "return"
+           },
+           {
+            "type": "binary_expression",
+            "start": 203,
+            "end": 210,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 203,
+              "end": 204,
+              "field": "left",
+              "text": "c"
+             },
+             {
+              "type": "-",
+              "start": 205,
+              "end": 206,
+              "field": "operator",
+              "text": "-"
+             },
+             {
+              "type": "character",
+              "start": 207,
+              "end": 210,
+              "field": "right",
+              "children": [
+               {
+                "type": "'",
+                "start": 207,
+                "end": 208,
+                "text": "'"
+               },
+               {
+                "type": "character_content",
+                "start": 208,
+                "end": 209,
+                "text": "0"
+               },
+               {
+                "type": "'",
+                "start": 209,
+                "end": 210,
+                "text": "'"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 210,
+          "end": 211,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 212,
+        "end": 213,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 215,
+    "end": 564,
+    "children": [
+     {
+      "type": "fn",
+      "start": 215,
+      "end": 217,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 218,
+      "end": 223,
+      "field": "name",
+      "text": "parse"
+     },
+     {
+      "type": "parameters",
+      "start": 223,
+      "end": 241,
+      "children": [
+       {
+        "type": "(",
+        "start": 223,
+        "end": 224,
+        "text": "("
+       },
+       {
+        "type": "parameter",
+        "start": 224,
+        "end": 240,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 224,
+          "end": 228,
+          "field": "name",
+          "text": "text"
+         },
+         {
+          "type": ":",
+          "start": 228,
+          "end": 229,
+          "text": ":"
+         },
+         {
+          "type": "slice_type",
+          "start": 230,
+          "end": 240,
+          "field": "type",
+          "children": [
+           {
+            "type": "[",
+            "start": 230,
+            "end": 231,
+            "text": "["
+           },
+           {
+            "type": "]",
+            "start": 231,
+            "end": 232,
+            "text": "]"
+           },
+           {
+            "type": "const",
+            "start": 232,
+            "end": 237,
+            "text": "const"
+           },
+           {
+            "type": "builtin_type",
+            "start": 238,
+            "end": 240,
+            "text": "u8"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 240,
+        "end": 241,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "error_union_type",
+      "start": 242,
+      "end": 285,
+      "field": "type",
+      "children": [
+       {
+        "type": "parenthesized_expression",
+        "start": 242,
+        "end": 281,
+        "field": "error",
+        "children": [
+         {
+          "type": "(",
+          "start": 242,
+          "end": 243,
+          "text": "("
+         },
+         {
+          "type": "binary_expression",
+          "start": 243,
+          "end": 280,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 243,
+            "end": 253,
+            "field": "left",
+            "text": "ParseError"
+           },
+           {
+            "type": "||",
+            "start": 254,
+            "end": 256,
+            "field": "operator",
+            "text": "||"
+           },
+           {
+            "type": "field_expression",
+            "start": 257,
+            "end": 280,
+            "field": "right",
+            "children": [
+             {
+              "type": "field_expression",
+              "start": 257,
+              "end": 274,
+              "field": "object",
+              "children": [
+               {
+                "type": "field_expression",
+                "start": 257,
+                "end": 264,
+                "field": "object",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 257,
+                  "end": 260,
+                  "field": "object",
+                  "text": "std"
+                 },
+                 {
+                  "type": ".",
+                  "start": 260,
+                  "end": 261,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 261,
+                  "end": 264,
+                  "field": "member",
+                  "text": "mem"
+                 }
+                ]
+               },
+               {
+                "type": ".",
+                "start": 264,
+                "end": 265,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 265,
+                "end": 274,
+                "field": "member",
+                "text": "Allocator"
+               }
+              ]
+             },
+             {
+              "type": ".",
+              "start": 274,
+              "end": 275,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 275,
+              "end": 280,
+              "field": "member",
+              "text": "Error"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 280,
+          "end": 281,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "!",
+        "start": 281,
+        "end": 282,
+        "text": "!"
+       },
+       {
+        "type": "builtin_type",
+        "start": 282,
+        "end": 285,
+        "field": "ok",
+        "text": "u32"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 286,
+      "end": 564,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 286,
+        "end": 287,
+        "text": "{"
+       },
+       {
+        "type": "if_statement",
+        "start": 292,
+        "end": 335,
+        "children": [
+         {
+          "type": "if",
+          "start": 292,
+          "end": 294,
+          "text": "if"
+         },
+         {
+          "type": "(",
+          "start": 295,
+          "end": 296,
+          "text": "("
+         },
+         {
+          "type": "binary_expression",
+          "start": 296,
+          "end": 309,
+          "field": "condition",
+          "children": [
+           {
+            "type": "field_expression",
+            "start": 296,
+            "end": 304,
+            "field": "left",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 296,
+              "end": 300,
+              "field": "object",
+              "text": "text"
+             },
+             {
+              "type": ".",
+              "start": 300,
+              "end": 301,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 301,
+              "end": 304,
+              "field": "member",
+              "text": "len"
+             }
+            ]
+           },
+           {
+            "type": "==",
+            "start": 305,
+            "end": 307,
+            "field": "operator",
+            "text": "=="
+           },
+           {
+            "type": "integer",
+            "start": 308,
+            "end": 309,
+            "field": "right",
+            "text": "0"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 309,
+          "end": 310,
+          "text": ")"
+         },
+         {
+          "type": "return_expression",
+          "start": 311,
+          "end": 334,
+          "field": "body",
+          "children": [
+           {
+            "type": "return",
+            "start": 311,
+            "end": 317,
+            "text": "return"
+           },
+           {
+            "type": "field_expression",
+            "start": 318,
+            "end": 334,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 318,
+              "end": 328,
+              "field": "object",
+              "text": "ParseError"
+             },
+             {
+              "type": ".",
+              "start": 328,
+              "end": 329,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 329,
+              "end": 334,
+              "field": "member",
+              "text": "Empty"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 334,
+          "end": 335,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "variable_declaration",
+        "start": 340,
+        "end": 359,
+        "children": [
+         {
+          "type": "var",
+          "start": 340,
+          "end": 343,
+          "text": "var"
+         },
+         {
+          "type": "identifier",
+          "start": 344,
+          "end": 349,
+          "text": "total"
+         },
+         {
+          "type": ":",
+          "start": 349,
+          "end": 350,
+          "text": ":"
+         },
+         {
+          "type": "builtin_type",
+          "start": 351,
+          "end": 354,
+          "field": "type",
+          "text": "u32"
+         },
+         {
+          "type": "=",
+          "start": 355,
+          "end": 356,
+          "text": "="
+         },
+         {
+          "type": "integer",
+          "start": 357,
+          "end": 358,
+          "text": "0"
+         },
+         {
+          "type": ";",
+          "start": 358,
+          "end": 359,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "labeled_statement",
+        "start": 364,
+        "end": 544,
+        "children": [
+         {
+          "type": "for_statement",
+          "start": 364,
+          "end": 544,
+          "children": [
+           {
+            "type": "for",
+            "start": 364,
+            "end": 367,
+            "text": "for"
+           },
+           {
+            "type": "(",
+            "start": 368,
+            "end": 369,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 369,
+            "end": 373,
+            "text": "text"
+           },
+           {
+            "type": ")",
+            "start": 373,
+            "end": 374,
+            "text": ")"
+           },
+           {
+            "type": "payload",
+            "start": 375,
+            "end": 378,
+            "children": [
+             {
+              "type": "|",
+              "start": 375,
+              "end": 376,
+              "text": "|"
+             },
+             {
+              "type": "identifier",
+              "start": 376,
+              "end": 377,
+              "text": "c"
+             },
+             {
+              "type": "|",
+              "start": 377,
+              "end": 378,
+              "text": "|"
+             }
+            ]
+           },
+           {
+            "type": "block_expression",
+            "start": 379,
+            "end": 544,
+            "field": "body",
+            "children": [
+             {
+              "type": "block",
+              "start": 379,
+              "end": 544,
+              "children": [
+               {
+                "type": "{",
+                "start": 379,
+                "end": 380,
+                "text": "{"
+               },
+               {
+                "type": "variable_declaration",
+                "start": 389,
+                "end": 440,
+                "children": [
+                 {
+                  "type": "const",
+                  "start": 389,
+                  "end": 394,
+                  "text": "const"
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 395,
+                  "end": 400,
+                  "text": "digit"
+                 },
+                 {
+                  "type": "=",
+                  "start": 401,
+                  "end": 402,
+                  "text": "="
+                 },
+                 {
+                  "type": "catch_expression",
+                  "start": 403,
+                  "end": 439,
+                  "children": [
+                   {
+                    "type": "call_expression",
+                    "start": 403,
+                    "end": 416,
+                    "children": [
+                     {
+                      "type": "identifier",
+                      "start": 403,
+                      "end": 413,
+                      "field": "function",
+                      "text": "parseDigit"
+                     },
+                     {
+                      "type": "(",
+                      "start": 413,
+                      "end": 414,
+                      "text": "("
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 414,
+                      "end": 415,
+                      "text": "c"
+                     },
+                     {
+                      "type": ")",
+                      "start": 415,
+                      "end": 416,
+                      "text": ")"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "catch",
+                    "start": 417,
+                    "end": 422,
+                    "text": "catch"
+                   },
+                   {
+                    "type": "payload",
+                    "start": 423,
+                    "end": 428,
+                    "children": [
+                     {
+                      "type": "|",
+                      "start": 423,
+                      "end": 424,
+                      "text": "|"
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 424,
+                      "end": 427,
+                      "text": "err"
+                     },
+                     {
+                      "type": "|",
+                      "start": 427,
+                      "end": 428,
+                      "text": "|"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "return_expression",
+                    "start": 429,
+                    "end": 439,
+                    "children": [
+                     {
+                      "type": "return",
+                      "start": 429,
+                      "end": 435,
+                      "text": "return"
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 436,
+                      "end": 439,
+                      "text": "err"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ";",
+                  "start": 439,
+                  "end": 440,
+                  "text": ";"
+                 }
+                ]
+               },
+               {
+                "type": "variable_declaration",
+                "start": 449,
+                "end": 514,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 449,
+                  "end": 454,
+                  "text": "total"
+                 },
+                 {
+                  "type": "=",
+                  "start": 455,
+                  "end": 456,
+                  "text": "="
+                 },
+                 {
+                  "type": "catch_expression",
+                  "start": 457,
+                  "end": 513,
+                  "children": [
+                   {
+                    "type": "call_expression",
+                    "start": 457,
+                    "end": 485,
+                    "children": [
+                     {
+                      "type": "field_expression",
+                      "start": 457,
+                      "end": 469,
+                      "field": "function",
+                      "children": [
+                       {
+                        "type": "field_expression",
+                        "start": 457,
+                        "end": 465,
+                        "field": "object",
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 457,
+                          "end": 460,
+                          "field": "object",
+                          "text": "std"
+                         },
+                         {
+                          "type": ".",
+                          "start": 460,
+                          "end": 461,
+                          "text": "."
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 461,
+                          "end": 465,
+                          "field": "member",
+                          "text": "math"
+                         }
+                        ]
+                       },
+                       {
+                        "type": ".",
+                        "start": 465,
+                        "end": 466,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 466,
+                        "end": 469,
+                        "field": "member",
+                        "text": "mul"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "(",
+                      "start": 469,
+                      "end": 470,
+                      "text": "("
+                     },
+                     {
+                      "type": "builtin_type",
+                      "start": 470,
+                      "end": 473,
+                      "text": "u32"
+                     },
+                     {
+                      "type": ",",
+                      "start": 473,
+                      "end": 474,
+                      "text": ","
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 475,
+                      "end": 480,
+                      "text": "total"
+                     },
+                     {
+                      "type": ",",
+                      "start": 480,
+                      "end": 481,
+                      "text": ","
+                     },
+                     {
+                      "type": "integer",
+                      "start": 482,
+                      "end": 484,
+                      "text": "10"
+                     },
+                     {
+                      "type": ")",
+                      "start": 484,
+                      "end": 485,
+                      "text": ")"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "catch",
+                    "start": 486,
+                    "end": 491,
+                    "text": "catch"
+                   },
+                   {
+                    "type": "return_expression",
+                    "start": 492,
+                    "end": 513,
+                    "children": [
+                     {
+                      "type": "return",
+                      "start": 492,
+                      "end": 498,
+                      "text": "return"
+                     },
+                     {
+                      "type": "error_type",
+                      "start": 499,
+                      "end": 513,
+                      "children": [
+                       {
+                        "type": "error",
+                        "start": 499,
+                        "end": 504,
+                        "text": "error"
+                       },
+                       {
+                        "type": ".",
+                        "start": 504,
+                        "end": 505,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 505,
+                        "end": 513,
+                        "text": "Overflow"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ";",
+                  "start": 513,
+                  "end": 514,
+                  "text": ";"
+                 }
+                ]
+               },
+               {
+                "type": "variable_declaration",
+                "start": 523,
+                "end": 538,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 523,
+                  "end": 528,
+                  "text": "total"
+                 },
+                 {
+                  "type": "+=",
+                  "start": 529,
+                  "end": 531,
+                  "text": "+="
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 532,
+                  "end": 537,
+                  "text": "digit"
+                 },
+                 {
+                  "type": ";",
+                  "start": 537,
+                  "end": 538,
+                  "text": ";"
+                 }
+                ]
+               },
+               {
+                "type": "}",
+                "start": 543,
+                "end": 544,
+                "text": "}"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "expression_statement",
+        "start": 549,
+        "end": 562,
+        "children": [
+         {
+          "type": "return_expression",
+          "start": 549,
+          "end": 561,
+          "children": [
+           {
+            "type": "return",
+            "start": 549,
+            "end": 555,
+            "text": "return"
+           },
+           {
+            "type": "identifier",
+            "start": 556,
+            "end": 561,
+            "text": "total"
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 561,
+          "end": 562,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 563,
+        "end": 564,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 566,
+    "end": 780,
+    "children": [
+     {
+      "type": "fn",
+      "start": 566,
+      "end": 568,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 569,
+      "end": 576,
+      "field": "name",
+      "text": "cleanup"
+     },
+     {
+      "type": "parameters",
+      "start": 576,
+      "end": 606,
+      "children": [
+       {
+        "type": "(",
+        "start": 576,
+        "end": 577,
+        "text": "("
+       },
+       {
+        "type": "parameter",
+        "start": 577,
+        "end": 605,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 577,
+          "end": 586,
+          "field": "name",
+          "text": "allocator"
+         },
+         {
+          "type": ":",
+          "start": 586,
+          "end": 587,
+          "text": ":"
+         },
+         {
+          "type": "field_expression",
+          "start": 588,
+          "end": 605,
+          "field": "type",
+          "children": [
+           {
+            "type": "field_expression",
+            "start": 588,
+            "end": 595,
+            "field": "object",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 588,
+              "end": 591,
+              "field": "object",
+              "text": "std"
+             },
+             {
+              "type": ".",
+              "start": 591,
+              "end": 592,
+              "text": "."
+             },
+             {
+              "type": "identifier",
+              "start": 592,
+              "end": 595,
+              "field": "member",
+              "text": "mem"
+             }
+            ]
+           },
+           {
+            "type": ".",
+            "start": 595,
+            "end": 596,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 596,
+            "end": 605,
+            "field": "member",
+            "text": "Allocator"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 605,
+        "end": 606,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "error_union_type",
+      "start": 607,
+      "end": 612,
+      "field": "type",
+      "children": [
+       {
+        "type": "!",
+        "start": 607,
+        "end": 608,
+        "text": "!"
+       },
+       {
+        "type": "builtin_type",
+        "start": 608,
+        "end": 612,
+        "field": "ok",
+        "children": [
+         {
+          "type": "void",
+          "start": 608,
+          "end": 612,
+          "text": "void"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 613,
+      "end": 780,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 613,
+        "end": 614,
+        "text": "{"
+       },
+       {
+        "type": "variable_declaration",
+        "start": 619,
+        "end": 662,
+        "children": [
+         {
+          "type": "const",
+          "start": 619,
+          "end": 624,
+          "text": "const"
+         },
+         {
+          "type": "identifier",
+          "start": 625,
+          "end": 631,
+          "text": "buffer"
+         },
+         {
+          "type": "=",
+          "start": 632,
+          "end": 633,
+          "text": "="
+         },
+         {
+          "type": "try_expression",
+          "start": 634,
+          "end": 661,
+          "children": [
+           {
+            "type": "try",
+            "start": 634,
+            "end": 637,
+            "text": "try"
+           },
+           {
+            "type": "call_expression",
+            "start": 638,
+            "end": 661,
+            "children": [
+             {
+              "type": "field_expression",
+              "start": 638,
+              "end": 653,
+              "field": "function",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 638,
+                "end": 647,
+                "field": "object",
+                "text": "allocator"
+               },
+               {
+                "type": ".",
+                "start": 647,
+                "end": 648,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 648,
+                "end": 653,
+                "field": "member",
+                "text": "alloc"
+               }
+              ]
+             },
+             {
+              "type": "(",
+              "start": 653,
+              "end": 654,
+              "text": "("
+             },
+             {
+              "type": "builtin_type",
+              "start": 654,
+              "end": 656,
+              "text": "u8"
+             },
+             {
+              "type": ",",
+              "start": 656,
+              "end": 657,
+              "text": ","
+             },
+             {
+              "type": "integer",
+              "start": 658,
+              "end": 660,
+              "text": "16"
+             },
+             {
+              "type": ")",
+              "start": 660,
+              "end": 661,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 661,
+          "end": 662,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "defer_statement",
+        "start": 667,
+        "end": 696,
+        "children": [
+         {
+          "type": "defer",
+          "start": 667,
+          "end": 672,
+          "text": "defer"
+         },
+         {
+          "type": "expression_statement",
+          "start": 673,
+          "end": 696,
+          "children": [
+           {
+            "type": "call_expression",
+            "start": 673,
+            "end": 695,
+            "children": [
+             {
+              "type": "field_expression",
+              "start": 673,
+              "end": 687,
+              "field": "function",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 673,
+                "end": 682,
+                "field": "object",
+                "text": "allocator"
+               },
+               {
+                "type": ".",
+                "start": 682,
+                "end": 683,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 683,
+                "end": 687,
+                "field": "member",
+                "text": "free"
+               }
+              ]
+             },
+             {
+              "type": "(",
+              "start": 687,
+              "end": 688,
+              "text": "("
+             },
+             {
+              "type": "identifier",
+              "start": 688,
+              "end": 694,
+              "text": "buffer"
+             },
+             {
+              "type": ")",
+              "start": 694,
+              "end": 695,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": ";",
+            "start": 695,
+            "end": 696,
+            "text": ";"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "errdefer_statement",
+        "start": 701,
+        "end": 737,
+        "children": [
+         {
+          "type": "errdefer",
+          "start": 701,
+          "end": 709,
+          "text": "errdefer"
+         },
+         {
+          "type": "expression_statement",
+          "start": 710,
+          "end": 737,
+          "children": [
+           {
+            "type": "call_expression",
+            "start": 710,
+            "end": 736,
+            "children": [
+             {
+              "type": "field_expression",
+              "start": 710,
+              "end": 721,
+              "field": "function",
+              "children": [
+               {
+                "type": "field_expression",
+                "start": 710,
+                "end": 717,
+                "field": "object",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 710,
+                  "end": 713,
+                  "field": "object",
+                  "text": "std"
+                 },
+                 {
+                  "type": ".",
+                  "start": 713,
+                  "end": 714,
+                  "text": "."
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 714,
+                  "end": 717,
+                  "field": "member",
+                  "text": "log"
+                 }
+                ]
+               },
+               {
+                "type": ".",
+                "start": 717,
+                "end": 718,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 718,
+                "end": 721,
+                "field": "member",
+                "text": "err"
+               }
+              ]
+             },
+             {
+              "type": "(",
+              "start": 721,
+              "end": 722,
+              "text": "("
+             },
+             {
+              "type": "string",
+              "start": 722,
+              "end": 730,
+              "children": [
+               {
+                "type": "\"",
+                "start": 722,
+                "end": 723,
+                "text": "\""
+               },
+               {
+                "type": "string_content",
+                "start": 723,
+                "end": 729,
+                "text": "failed"
+               },
+               {
+                "type": "\"",
+                "start": 729,
+                "end": 730,
+                "text": "\""
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 730,
+              "end": 731,
+              "text": ","
+             },
+             {
+              "type": "anonymous_struct_initializer",
+              "start": 732,
+              "end": 735,
+              "children": [
+               {
+                "type": ".",
+                "start": 732,
+                "end": 733,
+                "text": "."
+               },
+               {
+                "type": "initializer_list",
+                "start": 733,
+                "end": 735,
+                "children": [
+                 {
+                  "type": "{",
+                  "start": 733,
+                  "end": 734,
+                  "text": "{"
+                 },
+                 {
+                  "type": "}",
+                  "start": 734,
+                  "end": 735,
+                  "text": "}"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 735,
+              "end": 736,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": ";",
+            "start": 736,
+            "end": 737,
+            "text": ";"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "variable_declaration",
+        "start": 742,
+        "end": 778,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 742,
+          "end": 743,
+          "text": "_"
+         },
+         {
+          "type": "=",
+          "start": 744,
+          "end": 745,
+          "text": "="
+         },
+         {
+          "type": "catch_expression",
+          "start": 746,
+          "end": 777,
+          "children": [
+           {
+            "type": "call_expression",
+            "start": 746,
+            "end": 759,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 746,
+              "end": 751,
+              "field": "function",
+              "text": "parse"
+             },
+             {
+              "type": "(",
+              "start": 751,
+              "end": 752,
+              "text": "("
+             },
+             {
+              "type": "identifier",
+              "start": 752,
+              "end": 758,
+              "text": "buffer"
+             },
+             {
+              "type": ")",
+              "start": 758,
+              "end": 759,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": "catch",
+            "start": 760,
+            "end": 765,
+            "text": "catch"
+           },
+           {
+            "type": "unreachable",
+            "start": 766,
+            "end": 777,
+            "text": "unreachable"
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 777,
+          "end": 778,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 779,
+        "end": 780,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

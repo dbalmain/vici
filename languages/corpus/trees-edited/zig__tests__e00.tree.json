@@ -1,0 +1,224 @@
+{
+ "language": "zig",
+ "source_file": "corpus/src/zig/tests.zig",
+ "source": "cond = @import(\"std\");\nconst expect = std.testing.expect;\n\ntest \"addition\" {\n    try expect(1 + 1 == 2);\n}\n\ntest addition {\n    const allocator = std.testing.allocator;\n    var list = std.ArrayList(u8).init(allocator);\n    defer list.deinit();\n    try list.append('x');\n    try std.testing.expectEqualStrings(\"x\", list.items);\n}\n\ntest {\n    std.testing.refAllDecls(@This());\n}\n",
+ "base_source": "const std = @import(\"std\");\nconst expect = std.testing.expect;\n\ntest \"addition\" {\n    try expect(1 + 1 == 2);\n}\n\ntest addition {\n    const allocator = std.testing.allocator;\n    var list = std.ArrayList(u8).init(allocator);\n    defer list.deinit();\n    try list.append('x');\n    try std.testing.expectEqualStrings(\"x\", list.items);\n}\n\ntest {\n    std.testing.refAllDecls(@This());\n}\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 3, "old_end": 8, "new_end": 3, "removed": "st st", "inserted": ""},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-zig==1.1.2",
+ "seed": 0,
+ "root":
+ {"type": "source_file", "start": 0, "end": 377, "children": [
+  {"type": "ERROR", "start": 0, "end": 22, "children": [
+   {"type": "container_field", "start": 0, "end": 21, "children": [
+    {"type": "identifier", "start": 0, "end": 4, "field": "name", "text": "cond"},
+    {"type": "=", "start": 5, "end": 6, "text": "="},
+    {"type": "builtin_function", "start": 7, "end": 21, "children": [
+     {"type": "builtin_identifier", "start": 7, "end": 14, "text": "@import"},
+     {"type": "arguments", "start": 14, "end": 21, "children": [
+      {"type": "(", "start": 14, "end": 15, "text": "("},
+      {"type": "string", "start": 15, "end": 20, "children": [
+       {"type": "\"", "start": 15, "end": 16, "text": "\""},
+       {"type": "string_content", "start": 16, "end": 19, "text": "std"},
+       {"type": "\"", "start": 19, "end": 20, "text": "\""}
+      ]},
+      {"type": ")", "start": 20, "end": 21, "text": ")"}
+     ]}
+    ]}
+   ]},
+   {"type": ";", "start": 21, "end": 22, "text": ";"}
+  ]},
+  {"type": "variable_declaration", "start": 23, "end": 57, "children": [
+   {"type": "const", "start": 23, "end": 28, "text": "const"},
+   {"type": "identifier", "start": 29, "end": 35, "text": "expect"},
+   {"type": "=", "start": 36, "end": 37, "text": "="},
+   {"type": "field_expression", "start": 38, "end": 56, "children": [
+    {"type": "field_expression", "start": 38, "end": 49, "field": "object", "children": [
+     {"type": "identifier", "start": 38, "end": 41, "field": "object", "text": "std"},
+     {"type": ".", "start": 41, "end": 42, "text": "."},
+     {"type": "identifier", "start": 42, "end": 49, "field": "member", "text": "testing"}
+    ]},
+    {"type": ".", "start": 49, "end": 50, "text": "."},
+    {"type": "identifier", "start": 50, "end": 56, "field": "member", "text": "expect"}
+   ]},
+   {"type": ";", "start": 56, "end": 57, "text": ";"}
+  ]},
+  {"type": "test_declaration", "start": 59, "end": 106, "children": [
+   {"type": "test", "start": 59, "end": 63, "text": "test"},
+   {"type": "string", "start": 64, "end": 74, "children": [
+    {"type": "\"", "start": 64, "end": 65, "text": "\""},
+    {"type": "string_content", "start": 65, "end": 73, "text": "addition"},
+    {"type": "\"", "start": 73, "end": 74, "text": "\""}
+   ]},
+   {"type": "block", "start": 75, "end": 106, "children": [
+    {"type": "{", "start": 75, "end": 76, "text": "{"},
+    {"type": "expression_statement", "start": 81, "end": 104, "children": [
+     {"type": "try_expression", "start": 81, "end": 103, "children": [
+      {"type": "try", "start": 81, "end": 84, "text": "try"},
+      {"type": "call_expression", "start": 85, "end": 103, "children": [
+       {"type": "identifier", "start": 85, "end": 91, "field": "function", "text": "expect"},
+       {"type": "(", "start": 91, "end": 92, "text": "("},
+       {"type": "binary_expression", "start": 92, "end": 102, "children": [
+        {"type": "binary_expression", "start": 92, "end": 97, "field": "left", "children": [
+         {"type": "integer", "start": 92, "end": 93, "field": "left", "text": "1"},
+         {"type": "+", "start": 94, "end": 95, "field": "operator", "text": "+"},
+         {"type": "integer", "start": 96, "end": 97, "field": "right", "text": "1"}
+        ]},
+        {"type": "==", "start": 98, "end": 100, "field": "operator", "text": "=="},
+        {"type": "integer", "start": 101, "end": 102, "field": "right", "text": "2"}
+       ]},
+       {"type": ")", "start": 102, "end": 103, "text": ")"}
+      ]}
+     ]},
+     {"type": ";", "start": 103, "end": 104, "text": ";"}
+    ]},
+    {"type": "}", "start": 105, "end": 106, "text": "}"}
+   ]}
+  ]},
+  {"type": "test_declaration", "start": 108, "end": 328, "children": [
+   {"type": "test", "start": 108, "end": 112, "text": "test"},
+   {"type": "identifier", "start": 113, "end": 121, "text": "addition"},
+   {"type": "block", "start": 122, "end": 328, "children": [
+    {"type": "{", "start": 122, "end": 123, "text": "{"},
+    {"type": "variable_declaration", "start": 128, "end": 168, "children": [
+     {"type": "const", "start": 128, "end": 133, "text": "const"},
+     {"type": "identifier", "start": 134, "end": 143, "text": "allocator"},
+     {"type": "=", "start": 144, "end": 145, "text": "="},
+     {"type": "field_expression", "start": 146, "end": 167, "children": [
+      {"type": "field_expression", "start": 146, "end": 157, "field": "object", "children": [
+       {"type": "identifier", "start": 146, "end": 149, "field": "object", "text": "std"},
+       {"type": ".", "start": 149, "end": 150, "text": "."},
+       {"type": "identifier", "start": 150, "end": 157, "field": "member", "text": "testing"}
+      ]},
+      {"type": ".", "start": 157, "end": 158, "text": "."},
+      {"type": "identifier", "start": 158, "end": 167, "field": "member", "text": "allocator"}
+     ]},
+     {"type": ";", "start": 167, "end": 168, "text": ";"}
+    ]},
+    {"type": "variable_declaration", "start": 173, "end": 218, "children": [
+     {"type": "var", "start": 173, "end": 176, "text": "var"},
+     {"type": "identifier", "start": 177, "end": 181, "text": "list"},
+     {"type": "=", "start": 182, "end": 183, "text": "="},
+     {"type": "call_expression", "start": 184, "end": 217, "children": [
+      {"type": "field_expression", "start": 184, "end": 206, "field": "function", "children": [
+       {"type": "call_expression", "start": 184, "end": 201, "field": "object", "children": [
+        {"type": "field_expression", "start": 184, "end": 197, "field": "function", "children": [
+         {"type": "identifier", "start": 184, "end": 187, "field": "object", "text": "std"},
+         {"type": ".", "start": 187, "end": 188, "text": "."},
+         {"type": "identifier", "start": 188, "end": 197, "field": "member", "text": "ArrayList"}
+        ]},
+        {"type": "(", "start": 197, "end": 198, "text": "("},
+        {"type": "builtin_type", "start": 198, "end": 200, "text": "u8"},
+        {"type": ")", "start": 200, "end": 201, "text": ")"}
+       ]},
+       {"type": ".", "start": 201, "end": 202, "text": "."},
+       {"type": "identifier", "start": 202, "end": 206, "field": "member", "text": "init"}
+      ]},
+      {"type": "(", "start": 206, "end": 207, "text": "("},
+      {"type": "identifier", "start": 207, "end": 216, "text": "allocator"},
+      {"type": ")", "start": 216, "end": 217, "text": ")"}
+     ]},
+     {"type": ";", "start": 217, "end": 218, "text": ";"}
+    ]},
+    {"type": "defer_statement", "start": 223, "end": 243, "children": [
+     {"type": "defer", "start": 223, "end": 228, "text": "defer"},
+     {"type": "expression_statement", "start": 229, "end": 243, "children": [
+      {"type": "call_expression", "start": 229, "end": 242, "children": [
+       {"type": "field_expression", "start": 229, "end": 240, "field": "function", "children": [
+        {"type": "identifier", "start": 229, "end": 233, "field": "object", "text": "list"},
+        {"type": ".", "start": 233, "end": 234, "text": "."},
+        {"type": "identifier", "start": 234, "end": 240, "field": "member", "text": "deinit"}
+       ]},
+       {"type": "(", "start": 240, "end": 241, "text": "("},
+       {"type": ")", "start": 241, "end": 242, "text": ")"}
+      ]},
+      {"type": ";", "start": 242, "end": 243, "text": ";"}
+     ]}
+    ]},
+    {"type": "expression_statement", "start": 248, "end": 269, "children": [
+     {"type": "try_expression", "start": 248, "end": 268, "children": [
+      {"type": "try", "start": 248, "end": 251, "text": "try"},
+      {"type": "call_expression", "start": 252, "end": 268, "children": [
+       {"type": "field_expression", "start": 252, "end": 263, "field": "function", "children": [
+        {"type": "identifier", "start": 252, "end": 256, "field": "object", "text": "list"},
+        {"type": ".", "start": 256, "end": 257, "text": "."},
+        {"type": "identifier", "start": 257, "end": 263, "field": "member", "text": "append"}
+       ]},
+       {"type": "(", "start": 263, "end": 264, "text": "("},
+       {"type": "character", "start": 264, "end": 267, "children": [
+        {"type": "'", "start": 264, "end": 265, "text": "'"},
+        {"type": "character_content", "start": 265, "end": 266, "text": "x"},
+        {"type": "'", "start": 266, "end": 267, "text": "'"}
+       ]},
+       {"type": ")", "start": 267, "end": 268, "text": ")"}
+      ]}
+     ]},
+     {"type": ";", "start": 268, "end": 269, "text": ";"}
+    ]},
+    {"type": "expression_statement", "start": 274, "end": 326, "children": [
+     {"type": "try_expression", "start": 274, "end": 325, "children": [
+      {"type": "try", "start": 274, "end": 277, "text": "try"},
+      {"type": "call_expression", "start": 278, "end": 325, "children": [
+       {"type": "field_expression", "start": 278, "end": 308, "field": "function", "children": [
+        {"type": "field_expression", "start": 278, "end": 289, "field": "object", "children": [
+         {"type": "identifier", "start": 278, "end": 281, "field": "object", "text": "std"},
+         {"type": ".", "start": 281, "end": 282, "text": "."},
+         {"type": "identifier", "start": 282, "end": 289, "field": "member", "text": "testing"}
+        ]},
+        {"type": ".", "start": 289, "end": 290, "text": "."},
+        {"type": "identifier", "start": 290, "end": 308, "field": "member", "text": "expectEqualStrings"}
+       ]},
+       {"type": "(", "start": 308, "end": 309, "text": "("},
+       {"type": "string", "start": 309, "end": 312, "children": [
+        {"type": "\"", "start": 309, "end": 310, "text": "\""},
+        {"type": "string_content", "start": 310, "end": 311, "text": "x"},
+        {"type": "\"", "start": 311, "end": 312, "text": "\""}
+       ]},
+       {"type": ",", "start": 312, "end": 313, "text": ","},
+       {"type": "field_expression", "start": 314, "end": 324, "children": [
+        {"type": "identifier", "start": 314, "end": 318, "field": "object", "text": "list"},
+        {"type": ".", "start": 318, "end": 319, "text": "."},
+        {"type": "identifier", "start": 319, "end": 324, "field": "member", "text": "items"}
+       ]},
+       {"type": ")", "start": 324, "end": 325, "text": ")"}
+      ]}
+     ]},
+     {"type": ";", "start": 325, "end": 326, "text": ";"}
+    ]},
+    {"type": "}", "start": 327, "end": 328, "text": "}"}
+   ]}
+  ]},
+  {"type": "test_declaration", "start": 330, "end": 376, "children": [
+   {"type": "test", "start": 330, "end": 334, "text": "test"},
+   {"type": "block", "start": 335, "end": 376, "children": [
+    {"type": "{", "start": 335, "end": 336, "text": "{"},
+    {"type": "expression_statement", "start": 341, "end": 374, "children": [
+     {"type": "call_expression", "start": 341, "end": 373, "children": [
+      {"type": "field_expression", "start": 341, "end": 364, "field": "function", "children": [
+       {"type": "field_expression", "start": 341, "end": 352, "field": "object", "children": [
+        {"type": "identifier", "start": 341, "end": 344, "field": "object", "text": "std"},
+        {"type": ".", "start": 344, "end": 345, "text": "."},
+        {"type": "identifier", "start": 345, "end": 352, "field": "member", "text": "testing"}
+       ]},
+       {"type": ".", "start": 352, "end": 353, "text": "."},
+       {"type": "identifier", "start": 353, "end": 364, "field": "member", "text": "refAllDecls"}
+      ]},
+      {"type": "(", "start": 364, "end": 365, "text": "("},
+      {"type": "builtin_function", "start": 365, "end": 372, "children": [
+       {"type": "builtin_identifier", "start": 365, "end": 370, "text": "@This"},
+       {"type": "arguments", "start": 370, "end": 372, "children": [
+        {"type": "(", "start": 370, "end": 371, "text": "("},
+        {"type": ")", "start": 371, "end": 372, "text": ")"}
+       ]}
+      ]},
+      {"type": ")", "start": 372, "end": 373, "text": ")"}
+     ]},
+     {"type": ";", "start": 373, "end": 374, "text": ";"}
+    ]},
+    {"type": "}", "start": 375, "end": 376, "text": "}"}
+   ]}
+  ]}
+ ]}
+}

@@ -1,0 +1,243 @@
+{
+ "language": "nix",
+ "source_file": "corpus/src/nix/flake.nix",
+ "source": "{\n  detion = \"Widgets flake\";\n\n  inputs.nixpkgs.url = \"github:NixOS/nixpkgs/nixos-unstable\";\n\n  outputs = { self, nixpkgs, ... }@inputs:\n    let\n      system = \"x86_64-linux\";\n      pkgs = import nixpkgs { inherit system; };\n    in {\n      packages.${system}.default = pkgs.callPackage ./package.nix { };\n      devShells.${system}.default = pkgs.mkShell {\n        packages = with pkgs; [ cmake ninja ];\n        shellHook = ''\n          echo \"entering ${system} shell\"\n          export PATH=$PWD/bin:$PATH\n        '';\n      };\n    };\n}\n",
+ "base_source": "{\n  description = \"Widgets flake\";\n\n  inputs.nixpkgs.url = \"github:NixOS/nixpkgs/nixos-unstable\";\n\n  outputs = { self, nixpkgs, ... }@inputs:\n    let\n      system = \"x86_64-linux\";\n      pkgs = import nixpkgs { inherit system; };\n    in {\n      packages.${system}.default = pkgs.callPackage ./package.nix { };\n      devShells.${system}.default = pkgs.mkShell {\n        packages = with pkgs; [ cmake ninja ];\n        shellHook = ''\n          echo \"entering ${system} shell\"\n          export PATH=$PWD/bin:$PATH\n        '';\n      };\n    };\n}\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 6, "old_end": 11, "new_end": 6, "removed": "scrip", "inserted": ""},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-nix==0.1.0",
+ "seed": 0,
+ "root":
+ {"type": "source_code", "start": 0, "end": 535, "children": [
+  {"type": "attrset_expression", "start": 0, "end": 534, "field": "expression", "children": [
+   {"type": "{", "start": 0, "end": 1, "text": "{"},
+   {"type": "binding_set", "start": 4, "end": 532, "children": [
+    {"type": "binding", "start": 4, "end": 29, "field": "binding", "children": [
+     {"type": "attrpath", "start": 4, "end": 10, "field": "attrpath", "children": [
+      {"type": "identifier", "start": 4, "end": 10, "field": "attr", "text": "detion"}
+     ]},
+     {"type": "=", "start": 11, "end": 12, "text": "="},
+     {"type": "string_expression", "start": 13, "end": 28, "field": "expression", "children": [
+      {"type": "\"", "start": 13, "end": 14, "text": "\""},
+      {"type": "string_fragment", "start": 14, "end": 27, "text": "Widgets flake"},
+      {"type": "\"", "start": 27, "end": 28, "text": "\""}
+     ]},
+     {"type": ";", "start": 28, "end": 29, "text": ";"}
+    ]},
+    {"type": "binding", "start": 33, "end": 92, "field": "binding", "children": [
+     {"type": "attrpath", "start": 33, "end": 51, "field": "attrpath", "children": [
+      {"type": "identifier", "start": 33, "end": 39, "field": "attr", "text": "inputs"},
+      {"type": ".", "start": 39, "end": 40, "text": "."},
+      {"type": "identifier", "start": 40, "end": 47, "field": "attr", "text": "nixpkgs"},
+      {"type": ".", "start": 47, "end": 48, "text": "."},
+      {"type": "identifier", "start": 48, "end": 51, "field": "attr", "text": "url"}
+     ]},
+     {"type": "=", "start": 52, "end": 53, "text": "="},
+     {"type": "string_expression", "start": 54, "end": 91, "field": "expression", "children": [
+      {"type": "\"", "start": 54, "end": 55, "text": "\""},
+      {"type": "string_fragment", "start": 55, "end": 90, "text": "github:NixOS/nixpkgs/nixos-unstable"},
+      {"type": "\"", "start": 90, "end": 91, "text": "\""}
+     ]},
+     {"type": ";", "start": 91, "end": 92, "text": ";"}
+    ]},
+    {"type": "binding", "start": 96, "end": 532, "field": "binding", "children": [
+     {"type": "attrpath", "start": 96, "end": 103, "field": "attrpath", "children": [
+      {"type": "identifier", "start": 96, "end": 103, "field": "attr", "text": "outputs"}
+     ]},
+     {"type": "=", "start": 104, "end": 105, "text": "="},
+     {"type": "function_expression", "start": 106, "end": 531, "field": "expression", "children": [
+      {"type": "formals", "start": 106, "end": 128, "field": "formals", "children": [
+       {"type": "{", "start": 106, "end": 107, "text": "{"},
+       {"type": "formal", "start": 108, "end": 112, "field": "formal", "children": [
+        {"type": "identifier", "start": 108, "end": 112, "field": "name", "text": "self"}
+       ]},
+       {"type": ",", "start": 112, "end": 113, "text": ","},
+       {"type": "formal", "start": 114, "end": 121, "field": "formal", "children": [
+        {"type": "identifier", "start": 114, "end": 121, "field": "name", "text": "nixpkgs"}
+       ]},
+       {"type": ",", "start": 121, "end": 122, "text": ","},
+       {"type": "ellipses", "start": 123, "end": 126, "field": "ellipses", "text": "..."},
+       {"type": "}", "start": 127, "end": 128, "text": "}"}
+      ]},
+      {"type": "@", "start": 128, "end": 129, "text": "@"},
+      {"type": "identifier", "start": 129, "end": 135, "field": "universal", "text": "inputs"},
+      {"type": ":", "start": 135, "end": 136, "text": ":"},
+      {"type": "let_expression", "start": 141, "end": 531, "field": "body", "children": [
+       {"type": "let", "start": 141, "end": 144, "text": "let"},
+       {"type": "binding_set", "start": 151, "end": 224, "children": [
+        {"type": "binding", "start": 151, "end": 175, "field": "binding", "children": [
+         {"type": "attrpath", "start": 151, "end": 157, "field": "attrpath", "children": [
+          {"type": "identifier", "start": 151, "end": 157, "field": "attr", "text": "system"}
+         ]},
+         {"type": "=", "start": 158, "end": 159, "text": "="},
+         {"type": "string_expression", "start": 160, "end": 174, "field": "expression", "children": [
+          {"type": "\"", "start": 160, "end": 161, "text": "\""},
+          {"type": "string_fragment", "start": 161, "end": 173, "text": "x86_64-linux"},
+          {"type": "\"", "start": 173, "end": 174, "text": "\""}
+         ]},
+         {"type": ";", "start": 174, "end": 175, "text": ";"}
+        ]},
+        {"type": "binding", "start": 182, "end": 224, "field": "binding", "children": [
+         {"type": "attrpath", "start": 182, "end": 186, "field": "attrpath", "children": [
+          {"type": "identifier", "start": 182, "end": 186, "field": "attr", "text": "pkgs"}
+         ]},
+         {"type": "=", "start": 187, "end": 188, "text": "="},
+         {"type": "apply_expression", "start": 189, "end": 223, "field": "expression", "children": [
+          {"type": "apply_expression", "start": 189, "end": 203, "field": "function", "children": [
+           {"type": "variable_expression", "start": 189, "end": 195, "field": "function", "children": [
+            {"type": "identifier", "start": 189, "end": 195, "field": "name", "text": "import"}
+           ]},
+           {"type": "variable_expression", "start": 196, "end": 203, "field": "argument", "children": [
+            {"type": "identifier", "start": 196, "end": 203, "field": "name", "text": "nixpkgs"}
+           ]}
+          ]},
+          {"type": "attrset_expression", "start": 204, "end": 223, "field": "argument", "children": [
+           {"type": "{", "start": 204, "end": 205, "text": "{"},
+           {"type": "binding_set", "start": 206, "end": 221, "children": [
+            {"type": "inherit", "start": 206, "end": 221, "field": "binding", "children": [
+             {"type": "inherit", "start": 206, "end": 213, "text": "inherit"},
+             {"type": "inherited_attrs", "start": 214, "end": 220, "field": "attrs", "children": [
+              {"type": "identifier", "start": 214, "end": 220, "field": "attr", "text": "system"}
+             ]},
+             {"type": ";", "start": 220, "end": 221, "text": ";"}
+            ]}
+           ]},
+           {"type": "}", "start": 222, "end": 223, "text": "}"}
+          ]}
+         ]},
+         {"type": ";", "start": 223, "end": 224, "text": ";"}
+        ]}
+       ]},
+       {"type": "in", "start": 229, "end": 231, "text": "in"},
+       {"type": "attrset_expression", "start": 232, "end": 531, "field": "body", "children": [
+        {"type": "{", "start": 232, "end": 233, "text": "{"},
+        {"type": "binding_set", "start": 240, "end": 525, "children": [
+         {"type": "binding", "start": 240, "end": 304, "field": "binding", "children": [
+          {"type": "attrpath", "start": 240, "end": 266, "field": "attrpath", "children": [
+           {"type": "identifier", "start": 240, "end": 248, "field": "attr", "text": "packages"},
+           {"type": ".", "start": 248, "end": 249, "text": "."},
+           {"type": "interpolation", "start": 249, "end": 258, "field": "attr", "children": [
+            {"type": "${", "start": 249, "end": 251, "text": "${"},
+            {"type": "variable_expression", "start": 251, "end": 257, "field": "expression", "children": [
+             {"type": "identifier", "start": 251, "end": 257, "field": "name", "text": "system"}
+            ]},
+            {"type": "}", "start": 257, "end": 258, "text": "}"}
+           ]},
+           {"type": ".", "start": 258, "end": 259, "text": "."},
+           {"type": "identifier", "start": 259, "end": 266, "field": "attr", "text": "default"}
+          ]},
+          {"type": "=", "start": 267, "end": 268, "text": "="},
+          {"type": "apply_expression", "start": 269, "end": 303, "field": "expression", "children": [
+           {"type": "apply_expression", "start": 269, "end": 299, "field": "function", "children": [
+            {"type": "select_expression", "start": 269, "end": 285, "field": "function", "children": [
+             {"type": "variable_expression", "start": 269, "end": 273, "field": "expression", "children": [
+              {"type": "identifier", "start": 269, "end": 273, "field": "name", "text": "pkgs"}
+             ]},
+             {"type": ".", "start": 273, "end": 274, "text": "."},
+             {"type": "attrpath", "start": 274, "end": 285, "field": "attrpath", "children": [
+              {"type": "identifier", "start": 274, "end": 285, "field": "attr", "text": "callPackage"}
+             ]}
+            ]},
+            {"type": "path_expression", "start": 286, "end": 299, "field": "argument", "children": [
+             {"type": "path_fragment", "start": 286, "end": 299, "text": "./package.nix"}
+            ]}
+           ]},
+           {"type": "attrset_expression", "start": 300, "end": 303, "field": "argument", "children": [
+            {"type": "{", "start": 300, "end": 301, "text": "{"},
+            {"type": "}", "start": 302, "end": 303, "text": "}"}
+           ]}
+          ]},
+          {"type": ";", "start": 303, "end": 304, "text": ";"}
+         ]},
+         {"type": "binding", "start": 311, "end": 525, "field": "binding", "children": [
+          {"type": "attrpath", "start": 311, "end": 338, "field": "attrpath", "children": [
+           {"type": "identifier", "start": 311, "end": 320, "field": "attr", "text": "devShells"},
+           {"type": ".", "start": 320, "end": 321, "text": "."},
+           {"type": "interpolation", "start": 321, "end": 330, "field": "attr", "children": [
+            {"type": "${", "start": 321, "end": 323, "text": "${"},
+            {"type": "variable_expression", "start": 323, "end": 329, "field": "expression", "children": [
+             {"type": "identifier", "start": 323, "end": 329, "field": "name", "text": "system"}
+            ]},
+            {"type": "}", "start": 329, "end": 330, "text": "}"}
+           ]},
+           {"type": ".", "start": 330, "end": 331, "text": "."},
+           {"type": "identifier", "start": 331, "end": 338, "field": "attr", "text": "default"}
+          ]},
+          {"type": "=", "start": 339, "end": 340, "text": "="},
+          {"type": "apply_expression", "start": 341, "end": 524, "field": "expression", "children": [
+           {"type": "select_expression", "start": 341, "end": 353, "field": "function", "children": [
+            {"type": "variable_expression", "start": 341, "end": 345, "field": "expression", "children": [
+             {"type": "identifier", "start": 341, "end": 345, "field": "name", "text": "pkgs"}
+            ]},
+            {"type": ".", "start": 345, "end": 346, "text": "."},
+            {"type": "attrpath", "start": 346, "end": 353, "field": "attrpath", "children": [
+             {"type": "identifier", "start": 346, "end": 353, "field": "attr", "text": "mkShell"}
+            ]}
+           ]},
+           {"type": "attrset_expression", "start": 354, "end": 524, "field": "argument", "children": [
+            {"type": "{", "start": 354, "end": 355, "text": "{"},
+            {"type": "binding_set", "start": 364, "end": 516, "children": [
+             {"type": "binding", "start": 364, "end": 402, "field": "binding", "children": [
+              {"type": "attrpath", "start": 364, "end": 372, "field": "attrpath", "children": [
+               {"type": "identifier", "start": 364, "end": 372, "field": "attr", "text": "packages"}
+              ]},
+              {"type": "=", "start": 373, "end": 374, "text": "="},
+              {"type": "with_expression", "start": 375, "end": 401, "field": "expression", "children": [
+               {"type": "with", "start": 375, "end": 379, "text": "with"},
+               {"type": "variable_expression", "start": 380, "end": 384, "field": "environment", "children": [
+                {"type": "identifier", "start": 380, "end": 384, "field": "name", "text": "pkgs"}
+               ]},
+               {"type": ";", "start": 384, "end": 385, "text": ";"},
+               {"type": "list_expression", "start": 386, "end": 401, "field": "body", "children": [
+                {"type": "[", "start": 386, "end": 387, "text": "["},
+                {"type": "variable_expression", "start": 388, "end": 393, "field": "element", "children": [
+                 {"type": "identifier", "start": 388, "end": 393, "field": "name", "text": "cmake"}
+                ]},
+                {"type": "variable_expression", "start": 394, "end": 399, "field": "element", "children": [
+                 {"type": "identifier", "start": 394, "end": 399, "field": "name", "text": "ninja"}
+                ]},
+                {"type": "]", "start": 400, "end": 401, "text": "]"}
+               ]}
+              ]},
+              {"type": ";", "start": 401, "end": 402, "text": ";"}
+             ]},
+             {"type": "binding", "start": 411, "end": 516, "field": "binding", "children": [
+              {"type": "attrpath", "start": 411, "end": 420, "field": "attrpath", "children": [
+               {"type": "identifier", "start": 411, "end": 420, "field": "attr", "text": "shellHook"}
+              ]},
+              {"type": "=", "start": 421, "end": 422, "text": "="},
+              {"type": "indented_string_expression", "start": 423, "end": 515, "field": "expression", "children": [
+               {"type": "''", "start": 423, "end": 425, "text": "''"},
+               {"type": "string_fragment", "start": 425, "end": 451, "text": "\n          echo \"entering "},
+               {"type": "interpolation", "start": 451, "end": 460, "children": [
+                {"type": "${", "start": 451, "end": 453, "text": "${"},
+                {"type": "variable_expression", "start": 453, "end": 459, "field": "expression", "children": [
+                 {"type": "identifier", "start": 453, "end": 459, "field": "name", "text": "system"}
+                ]},
+                {"type": "}", "start": 459, "end": 460, "text": "}"}
+               ]},
+               {"type": "string_fragment", "start": 460, "end": 513, "text": " shell\"\n          export PATH=$PWD/bin:$PATH\n        "},
+               {"type": "''", "start": 513, "end": 515, "text": "''"}
+              ]},
+              {"type": ";", "start": 515, "end": 516, "text": ";"}
+             ]}
+            ]},
+            {"type": "}", "start": 523, "end": 524, "text": "}"}
+           ]}
+          ]},
+          {"type": ";", "start": 524, "end": 525, "text": ";"}
+         ]}
+        ]},
+        {"type": "}", "start": 530, "end": 531, "text": "}"}
+       ]}
+      ]}
+     ]},
+     {"type": ";", "start": 531, "end": 532, "text": ";"}
+    ]}
+   ]},
+   {"type": "}", "start": 533, "end": 534, "text": "}"}
+  ]}
+ ]}
+}

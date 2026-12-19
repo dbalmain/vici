@@ -1,0 +1,98 @@
+{
+ "language": "hcl",
+ "source_file": "corpus/src/hcl/heredocs.tf",
+ "source": "locals {\n  plain = <<EOT\nline one\n  indented ${var.region}\nEOT\n\n  stripped = <<-PCY\n    {\n      \"Version\": \"2012-10-17\",\n      \"Statement\": [{ \"Effect\": \"Allow\", \"Action\": \"s3:*\" }]\n    }\n  POLICY\n\n  directive = <<EOF2\n%{ if var.enable_logging }\nlogging = on\n%{ endif }\nEOF2\n\n  json = jsonencode({\n    name = \"acme\"\n    tags = [\"a\", \"b\"]\n  })\n}\n",
+ "base_source": "locals {\n  plain = <<EOT\nline one\n  indented ${var.region}\nEOT\n\n  stripped = <<-POLICY\n    {\n      \"Version\": \"2012-10-17\",\n      \"Statement\": [{ \"Effect\": \"Allow\", \"Action\": \"s3:*\" }]\n    }\n  POLICY\n\n  directive = <<EOF2\n%{ if var.enable_logging }\nlogging = on\n%{ endif }\nEOF2\n\n  json = jsonencode({\n    name = \"acme\"\n    tags = [\"a\", \"b\"]\n  })\n}\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 81, "old_end": 84, "new_end": 81, "removed": "OLI", "inserted": ""},
+ "problems": {"error": 0, "missing": 2},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "en_AU.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-hcl==1.2.0",
+ "seed": 0,
+ "root":
+ {"type": "config_file", "start": 0, "end": 345, "children": [
+  {"type": "body", "start": 0, "end": 345, "children": [
+   {"type": "block", "start": 0, "end": 345, "children": [
+    {"type": "identifier", "start": 0, "end": 6, "text": "locals"},
+    {"type": "block_start", "start": 7, "end": 8, "children": [
+     {"type": "{", "start": 7, "end": 8, "text": "{"}
+    ]},
+    {"type": "body", "start": 11, "end": 345, "children": [
+     {"type": "attribute", "start": 11, "end": 62, "children": [
+      {"type": "identifier", "start": 11, "end": 16, "text": "plain"},
+      {"type": "=", "start": 17, "end": 18, "text": "="},
+      {"type": "expression", "start": 19, "end": 62, "children": [
+       {"type": "template_expr", "start": 19, "end": 62, "children": [
+        {"type": "heredoc_template", "start": 19, "end": 62, "children": [
+         {"type": "heredoc_start", "start": 19, "end": 21, "children": [
+          {"type": "<<", "start": 19, "end": 21, "text": "<<"}
+         ]},
+         {"type": "heredoc_identifier", "start": 21, "end": 24, "text": "EOT"},
+         {"type": "template_literal", "start": 25, "end": 44, "text": "line one\n  indented"},
+         {"type": "template_interpolation", "start": 45, "end": 58, "children": [
+          {"type": "template_interpolation_start", "start": 45, "end": 47, "text": "${"},
+          {"type": "expression", "start": 47, "end": 57, "children": [
+           {"type": "variable_expr", "start": 47, "end": 50, "children": [
+            {"type": "identifier", "start": 47, "end": 50, "text": "var"}
+           ]},
+           {"type": "get_attr", "start": 50, "end": 57, "children": [
+            {"type": ".", "start": 50, "end": 51, "text": "."},
+            {"type": "identifier", "start": 51, "end": 57, "text": "region"}
+           ]}
+          ]},
+          {"type": "template_interpolation_end", "start": 57, "end": 58, "text": "}"}
+         ]},
+         {"type": "heredoc_identifier", "start": 59, "end": 62, "text": "EOT"}
+        ]}
+       ]}
+      ]}
+     ]},
+     {"type": "attribute", "start": 66, "end": 345, "children": [
+      {"type": "identifier", "start": 66, "end": 74, "text": "stripped"},
+      {"type": "=", "start": 75, "end": 76, "text": "="},
+      {"type": "expression", "start": 77, "end": 345, "children": [
+       {"type": "template_expr", "start": 77, "end": 345, "children": [
+        {"type": "heredoc_template", "start": 77, "end": 345, "children": [
+         {"type": "heredoc_start", "start": 77, "end": 80, "children": [
+          {"type": "<<-", "start": 77, "end": 80, "text": "<<-"}
+         ]},
+         {"type": "heredoc_identifier", "start": 80, "end": 83, "text": "PCY"},
+         {"type": "template_literal", "start": 88, "end": 218, "text": "{\n      \"Version\": \"2012-10-17\",\n      \"Statement\": [{ \"Effect\": \"Allow\", \"Action\": \"s3:*\" }]\n    }\n  POLICY\n\n  directive = <<EOF2"},
+         {"type": "template_directive", "start": 219, "end": 269, "children": [
+          {"type": "template_if", "start": 219, "end": 269, "children": [
+           {"type": "template_if_intro", "start": 219, "end": 245, "children": [
+            {"type": "template_directive_start", "start": 219, "end": 221, "text": "%{"},
+            {"type": "if", "start": 222, "end": 224, "text": "if"},
+            {"type": "expression", "start": 225, "end": 243, "children": [
+             {"type": "variable_expr", "start": 225, "end": 228, "children": [
+              {"type": "identifier", "start": 225, "end": 228, "text": "var"}
+             ]},
+             {"type": "get_attr", "start": 228, "end": 243, "children": [
+              {"type": ".", "start": 228, "end": 229, "text": "."},
+              {"type": "identifier", "start": 229, "end": 243, "text": "enable_logging"}
+             ]}
+            ]},
+            {"type": "template_directive_end", "start": 244, "end": 245, "text": "}"}
+           ]},
+           {"type": "template_literal", "start": 246, "end": 258, "text": "logging = on"},
+           {"type": "template_if_end", "start": 259, "end": 269, "children": [
+            {"type": "template_directive_start", "start": 259, "end": 261, "text": "%{"},
+            {"type": "endif", "start": 262, "end": 267, "text": "endif"},
+            {"type": "template_directive_end", "start": 268, "end": 269, "text": "}"}
+           ]}
+          ]}
+         ]},
+         {"type": "template_literal", "start": 270, "end": 344, "text": "EOF2\n\n  json = jsonencode({\n    name = \"acme\"\n    tags = [\"a\", \"b\"]\n  })\n}"},
+         {"type": "heredoc_identifier", "start": 345, "end": 345, "text": "", "missing": true}
+        ]}
+       ]}
+      ]}
+     ]}
+    ]},
+    {"type": "block_end", "start": 345, "end": 345, "children": [
+     {"type": "}", "start": 345, "end": 345, "text": "", "missing": true}
+    ]}
+   ]}
+  ]}
+ ]}
+}

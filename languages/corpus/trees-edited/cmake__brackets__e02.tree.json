@@ -1,0 +1,140 @@
+{
+ "language": "cmake",
+ "source_file": "corpus/src/cmake/brackets.cmake",
+ "source": "# A line comment.\nset(x 1) # a trailing comment\n\n#[[ A bracket comment\nspanning lines. ]]\n#[==[ A level-2 bracket comment with ]] and ]=] inside. ]==]\nmessage(STATUS #[[inline]] \"after an inline bracket comment\")\n\nset(script [[\necho \"no ${expansion} here\"\n]])\nset(level1 [=[ contains ]] but ends here ]=])\nset(empty [[]])\nf,WRITE out.txt [==[\nline one ]=]\nline two\n]==])\n#not a [[bracket]] comment because the hash is not followed by brackets\n#[=x not a bracket opener either\nset(x#[[inline]] 1)\n",
+ "base_source": "# A line comment.\nset(x 1) # a trailing comment\n\n#[[ A bracket comment\nspanning lines. ]]\n#[==[ A level-2 bracket comment with ]] and ]=] inside. ]==]\nmessage(STATUS #[[inline]] \"after an inline bracket comment\")\n\nset(script [[\necho \"no ${expansion} here\"\n]])\nset(level1 [=[ contains ]] but ends here ]=])\nset(empty [[]])\nfile(WRITE out.txt [==[\nline one ]=]\nline two\n]==])\n#not a [[bracket]] comment because the hash is not followed by brackets\n#[=x not a bracket opener either\nset(x#[[inline]] 1)\n",
+ "edit": {"kind": "replace", "label": "replace with ','", "start": 323, "old_end": 327, "new_end": 324, "removed": "ile(", "inserted": ","},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-cmake==0.7.2.post1",
+ "seed": 0,
+ "root":
+ {"type": "source_file", "start": 0, "end": 496, "children": [
+  {"type": "line_comment", "start": 0, "end": 17, "text": "# A line comment."},
+  {"type": "normal_command", "start": 18, "end": 26, "children": [
+   {"type": "identifier", "start": 18, "end": 21, "text": "set"},
+   {"type": "(", "start": 21, "end": 22, "text": "("},
+   {"type": "argument_list", "start": 22, "end": 25, "children": [
+    {"type": "argument", "start": 22, "end": 23, "children": [
+     {"type": "unquoted_argument", "start": 22, "end": 23, "text": "x"}
+    ]},
+    {"type": "argument", "start": 24, "end": 25, "children": [
+     {"type": "unquoted_argument", "start": 24, "end": 25, "text": "1"}
+    ]}
+   ]},
+   {"type": ")", "start": 25, "end": 26, "text": ")"}
+  ]},
+  {"type": "line_comment", "start": 27, "end": 47, "text": "# a trailing comment"},
+  {"type": "bracket_comment", "start": 49, "end": 89, "children": [
+   {"type": "bracket_comment_open", "start": 49, "end": 52, "text": "#[["},
+   {"type": "bracket_comment_content", "start": 53, "end": 87, "text": "A bracket comment\nspanning lines. "},
+   {"type": "bracket_comment_close", "start": 87, "end": 89, "text": "]]"}
+  ]},
+  {"type": "bracket_comment", "start": 90, "end": 150, "children": [
+   {"type": "bracket_comment_open", "start": 90, "end": 95, "text": "#[==["},
+   {"type": "bracket_comment_content", "start": 96, "end": 146, "text": "A level-2 bracket comment with ]] and ]=] inside. "},
+   {"type": "bracket_comment_close", "start": 146, "end": 150, "text": "]==]"}
+  ]},
+  {"type": "normal_command", "start": 151, "end": 212, "children": [
+   {"type": "identifier", "start": 151, "end": 158, "text": "message"},
+   {"type": "(", "start": 158, "end": 159, "text": "("},
+   {"type": "argument_list", "start": 159, "end": 211, "children": [
+    {"type": "argument", "start": 159, "end": 165, "children": [
+     {"type": "unquoted_argument", "start": 159, "end": 165, "text": "STATUS"}
+    ]},
+    {"type": "bracket_comment", "start": 166, "end": 177, "children": [
+     {"type": "bracket_comment_open", "start": 166, "end": 169, "text": "#[["},
+     {"type": "bracket_comment_content", "start": 169, "end": 175, "text": "inline"},
+     {"type": "bracket_comment_close", "start": 175, "end": 177, "text": "]]"}
+    ]},
+    {"type": "argument", "start": 178, "end": 211, "children": [
+     {"type": "quoted_argument", "start": 178, "end": 211, "children": [
+      {"type": "\"", "start": 178, "end": 179, "text": "\""},
+      {"type": "quoted_element", "start": 179, "end": 210, "text": "after an inline bracket comment"},
+      {"type": "\"", "start": 210, "end": 211, "text": "\""}
+     ]}
+    ]}
+   ]},
+   {"type": ")", "start": 211, "end": 212, "text": ")"}
+  ]},
+  {"type": "normal_command", "start": 214, "end": 259, "children": [
+   {"type": "identifier", "start": 214, "end": 217, "text": "set"},
+   {"type": "(", "start": 217, "end": 218, "text": "("},
+   {"type": "argument_list", "start": 218, "end": 258, "children": [
+    {"type": "argument", "start": 218, "end": 224, "children": [
+     {"type": "unquoted_argument", "start": 218, "end": 224, "text": "script"}
+    ]},
+    {"type": "argument", "start": 225, "end": 258, "children": [
+     {"type": "bracket_argument", "start": 225, "end": 258, "children": [
+      {"type": "bracket_argument_open", "start": 225, "end": 227, "text": "[["},
+      {"type": "bracket_argument_content", "start": 228, "end": 256, "text": "echo \"no ${expansion} here\"\n"},
+      {"type": "bracket_argument_close", "start": 256, "end": 258, "text": "]]"}
+     ]}
+    ]}
+   ]},
+   {"type": ")", "start": 258, "end": 259, "text": ")"}
+  ]},
+  {"type": "normal_command", "start": 260, "end": 305, "children": [
+   {"type": "identifier", "start": 260, "end": 263, "text": "set"},
+   {"type": "(", "start": 263, "end": 264, "text": "("},
+   {"type": "argument_list", "start": 264, "end": 304, "children": [
+    {"type": "argument", "start": 264, "end": 270, "children": [
+     {"type": "unquoted_argument", "start": 264, "end": 270, "text": "level1"}
+    ]},
+    {"type": "argument", "start": 271, "end": 304, "children": [
+     {"type": "bracket_argument", "start": 271, "end": 304, "children": [
+      {"type": "bracket_argument_open", "start": 271, "end": 274, "text": "[=["},
+      {"type": "bracket_argument_content", "start": 275, "end": 301, "text": "contains ]] but ends here "},
+      {"type": "bracket_argument_close", "start": 301, "end": 304, "text": "]=]"}
+     ]}
+    ]}
+   ]},
+   {"type": ")", "start": 304, "end": 305, "text": ")"}
+  ]},
+  {"type": "normal_command", "start": 306, "end": 321, "children": [
+   {"type": "identifier", "start": 306, "end": 309, "text": "set"},
+   {"type": "(", "start": 309, "end": 310, "text": "("},
+   {"type": "argument_list", "start": 310, "end": 320, "children": [
+    {"type": "argument", "start": 310, "end": 315, "children": [
+     {"type": "unquoted_argument", "start": 310, "end": 315, "text": "empty"}
+    ]},
+    {"type": "argument", "start": 316, "end": 320, "children": [
+     {"type": "bracket_argument", "start": 316, "end": 320, "children": [
+      {"type": "bracket_argument_open", "start": 316, "end": 318, "text": "[["},
+      {"type": "bracket_argument_content", "start": 318, "end": 318, "text": ""},
+      {"type": "bracket_argument_close", "start": 318, "end": 320, "text": "]]"}
+     ]}
+    ]}
+   ]},
+   {"type": ")", "start": 320, "end": 321, "text": ")"}
+  ]},
+  {"type": "ERROR", "start": 322, "end": 370, "children": [
+   {"type": "identifier", "start": 322, "end": 323, "text": "f"},
+   {"type": "bracket_argument_open", "start": 338, "end": 342, "text": "[==["},
+   {"type": "bracket_argument_content", "start": 343, "end": 365, "text": "line one ]=]\nline two\n"},
+   {"type": "bracket_argument_close", "start": 365, "end": 369, "text": "]==]"},
+   {"type": ")", "start": 369, "end": 370, "text": ")"}
+  ]},
+  {"type": "line_comment", "start": 371, "end": 442, "text": "#not a [[bracket]] comment because the hash is not followed by brackets"},
+  {"type": "line_comment", "start": 443, "end": 475, "text": "#[=x not a bracket opener either"},
+  {"type": "normal_command", "start": 476, "end": 495, "children": [
+   {"type": "identifier", "start": 476, "end": 479, "text": "set"},
+   {"type": "(", "start": 479, "end": 480, "text": "("},
+   {"type": "argument_list", "start": 480, "end": 494, "children": [
+    {"type": "argument", "start": 480, "end": 481, "children": [
+     {"type": "unquoted_argument", "start": 480, "end": 481, "text": "x"}
+    ]},
+    {"type": "bracket_comment", "start": 481, "end": 492, "children": [
+     {"type": "bracket_comment_open", "start": 481, "end": 484, "text": "#[["},
+     {"type": "bracket_comment_content", "start": 484, "end": 490, "text": "inline"},
+     {"type": "bracket_comment_close", "start": 490, "end": 492, "text": "]]"}
+    ]},
+    {"type": "argument", "start": 493, "end": 494, "children": [
+     {"type": "unquoted_argument", "start": 493, "end": 494, "text": "1"}
+    ]}
+   ]},
+   {"type": ")", "start": 494, "end": 495, "text": ")"}
+  ]}
+ ]}
+}

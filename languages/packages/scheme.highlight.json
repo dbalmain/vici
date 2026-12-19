@@ -1,0 +1,80 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-scheme" },
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "variable",
+    "punctuation",
+    "error"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    "'",
+    "`",
+    ",",
+    ",@",
+    "#(",
+    "#vu8(",
+    "#'",
+    "#`",
+    "#,",
+    "#,@"
+  ],
+  "leaf": {
+    "symbol": "variable",
+    "number": "number",
+    "boolean": "constant",
+    "character": "constant",
+    "keyword": "constant",
+    "\"": "string",
+    "escape_sequence": "string.escape",
+    "comment": "comment",
+    "directive": "comment",
+    "#;": "comment",
+    "#!": "comment",
+    "#|": "comment",
+    "|#": "comment"
+  },
+  "background": {
+    "string": "string",
+    "block_comment": "comment",
+    "directive": "comment"
+  },
+  "context": [
+    { "ancestor": "comment", "scope": "comment" },
+    { "parent": "directive", "scope": "comment" },
+    { "ancestor": "quote", "type": "symbol", "scope": "constant" },
+    {
+      "ancestor": "unquote",
+      "type": "symbol",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "unquote_splicing",
+      "type": "symbol",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "unsyntax",
+      "type": "symbol",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "unsyntax_splicing",
+      "type": "symbol",
+      "scope": "variable"
+    },
+    { "ancestor": "quasiquote", "type": "symbol", "scope": "constant" },
+    { "ancestor": "syntax", "type": "symbol", "scope": "constant" },
+    { "ancestor": "quasisyntax", "type": "symbol", "scope": "constant" }
+  ]
+}

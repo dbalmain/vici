@@ -1,0 +1,32 @@
+# Java. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "java"
+extensions = [".java"]
+
+# Live PyPI on 2026-11-28: distribution tree-sitter-java 0.23.5 is the latest
+# release (uploaded 2024-12-21, maintainer amaanq). requires-python >=3.9.
+# Wheels include cp39-abi3 manylinux x86_64 and musllinux x86_64, so this
+# machine (linux x86_64, CPython 3.13) can install it. There is no musllinux
+# aarch64 wheel. Imported as tree_sitter_java. The module exports language(),
+# HIGHLIGHTS_QUERY, and TAGS_QUERY. language() returns a tree_sitter.Language
+# capsule, same shape as the other pins. Checked by installing 0.23.5 and
+# calling language() under tree-sitter 0.27.0.
+grammar = "tree-sitter-java==0.23.5"
+grammar_module = "tree_sitter_java"
+grammar_symbol = "language"
+
+# Markdown info strings that select this grammar for a fenced region.
+# Linguist names the language Java and lists no extra aliases (the implicit
+# alias is `java`; extensions .java .jav .jsh). highlight.js's alias list is
+# `jsp`, which Linguist files as Java Server Pages, a separate language
+# (text.html.jsp). A JSP fence is not a Java compilation unit, so it is not
+# an alias here. `java` collides with no other manifest.
+injection_aliases = ["java"]
+
+# `//` and `/* */` are both extras (line_comment and block_comment). A Javadoc
+# comment is a block_comment; the grammar has no doc-comment node. Extras, so
+# comment_kinds (non-extra comment nodes) stays empty. The highlight package
+# paints both.
+
+highlight_only = true
+highlight_only_reason = "Java formatting is deferred until a style and a reference formatter are chosen; this manifest is the highlight corpus only"

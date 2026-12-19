@@ -1,0 +1,3 @@
+CREATE FUNCTION z() RETURNS integer AS $Ā$
+  SELECT 1;
+$Āx$ LANGUAGE sql;

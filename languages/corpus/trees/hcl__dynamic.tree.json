@@ -1,0 +1,1123 @@
+{
+ "language": "hcl",
+ "source_file": "corpus/src/hcl/dynamic.tf",
+ "source": "resource \"aws_security_group\" \"web\" {\n  name   = \"web\"\n  vpc_id = aws_vpc.main.id\n\n  dynamic \"ingress\" {\n    for_each = toset([80, 443])\n    iterator = port\n    content {\n      from_port   = port.value\n      to_port     = port.value\n      protocol    = \"tcp\"\n      cidr_blocks = [\"0.0.0.0/0\"]\n    }\n  }\n\n  egress {\n    from_port   = 0\n    to_port     = 0\n    protocol    = \"-1\"\n    cidr_blocks = [\"0.0.0.0/0\"]\n  }\n}\n",
+ "root": {
+  "type": "config_file",
+  "start": 0,
+  "end": 416,
+  "children": [
+   {
+    "type": "body",
+    "start": 0,
+    "end": 415,
+    "children": [
+     {
+      "type": "block",
+      "start": 0,
+      "end": 415,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 0,
+        "end": 8,
+        "text": "resource"
+       },
+       {
+        "type": "string_lit",
+        "start": 9,
+        "end": 29,
+        "children": [
+         {
+          "type": "quoted_template_start",
+          "start": 9,
+          "end": 10,
+          "text": "\""
+         },
+         {
+          "type": "template_literal",
+          "start": 10,
+          "end": 28,
+          "text": "aws_security_group"
+         },
+         {
+          "type": "quoted_template_end",
+          "start": 28,
+          "end": 29,
+          "text": "\""
+         }
+        ]
+       },
+       {
+        "type": "string_lit",
+        "start": 30,
+        "end": 35,
+        "children": [
+         {
+          "type": "quoted_template_start",
+          "start": 30,
+          "end": 31,
+          "text": "\""
+         },
+         {
+          "type": "template_literal",
+          "start": 31,
+          "end": 34,
+          "text": "web"
+         },
+         {
+          "type": "quoted_template_end",
+          "start": 34,
+          "end": 35,
+          "text": "\""
+         }
+        ]
+       },
+       {
+        "type": "block_start",
+        "start": 36,
+        "end": 37,
+        "children": [
+         {
+          "type": "{",
+          "start": 36,
+          "end": 37,
+          "text": "{"
+         }
+        ]
+       },
+       {
+        "type": "body",
+        "start": 40,
+        "end": 413,
+        "children": [
+         {
+          "type": "attribute",
+          "start": 40,
+          "end": 54,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 40,
+            "end": 44,
+            "text": "name"
+           },
+           {
+            "type": "=",
+            "start": 47,
+            "end": 48,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 49,
+            "end": 54,
+            "children": [
+             {
+              "type": "literal_value",
+              "start": 49,
+              "end": 54,
+              "children": [
+               {
+                "type": "string_lit",
+                "start": 49,
+                "end": 54,
+                "children": [
+                 {
+                  "type": "quoted_template_start",
+                  "start": 49,
+                  "end": 50,
+                  "text": "\""
+                 },
+                 {
+                  "type": "template_literal",
+                  "start": 50,
+                  "end": 53,
+                  "text": "web"
+                 },
+                 {
+                  "type": "quoted_template_end",
+                  "start": 53,
+                  "end": 54,
+                  "text": "\""
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "attribute",
+          "start": 57,
+          "end": 81,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 57,
+            "end": 63,
+            "text": "vpc_id"
+           },
+           {
+            "type": "=",
+            "start": 64,
+            "end": 65,
+            "text": "="
+           },
+           {
+            "type": "expression",
+            "start": 66,
+            "end": 81,
+            "children": [
+             {
+              "type": "variable_expr",
+              "start": 66,
+              "end": 73,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 66,
+                "end": 73,
+                "text": "aws_vpc"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 73,
+              "end": 78,
+              "children": [
+               {
+                "type": ".",
+                "start": 73,
+                "end": 74,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 74,
+                "end": 78,
+                "text": "main"
+               }
+              ]
+             },
+             {
+              "type": "get_attr",
+              "start": 78,
+              "end": 81,
+              "children": [
+               {
+                "type": ".",
+                "start": 78,
+                "end": 79,
+                "text": "."
+               },
+               {
+                "type": "identifier",
+                "start": 79,
+                "end": 81,
+                "text": "id"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "block",
+          "start": 85,
+          "end": 302,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 85,
+            "end": 92,
+            "text": "dynamic"
+           },
+           {
+            "type": "string_lit",
+            "start": 93,
+            "end": 102,
+            "children": [
+             {
+              "type": "quoted_template_start",
+              "start": 93,
+              "end": 94,
+              "text": "\""
+             },
+             {
+              "type": "template_literal",
+              "start": 94,
+              "end": 101,
+              "text": "ingress"
+             },
+             {
+              "type": "quoted_template_end",
+              "start": 101,
+              "end": 102,
+              "text": "\""
+             }
+            ]
+           },
+           {
+            "type": "block_start",
+            "start": 103,
+            "end": 104,
+            "children": [
+             {
+              "type": "{",
+              "start": 103,
+              "end": 104,
+              "text": "{"
+             }
+            ]
+           },
+           {
+            "type": "body",
+            "start": 109,
+            "end": 298,
+            "children": [
+             {
+              "type": "attribute",
+              "start": 109,
+              "end": 136,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 109,
+                "end": 117,
+                "text": "for_each"
+               },
+               {
+                "type": "=",
+                "start": 118,
+                "end": 119,
+                "text": "="
+               },
+               {
+                "type": "expression",
+                "start": 120,
+                "end": 136,
+                "children": [
+                 {
+                  "type": "function_call",
+                  "start": 120,
+                  "end": 136,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 120,
+                    "end": 125,
+                    "text": "toset"
+                   },
+                   {
+                    "type": "(",
+                    "start": 125,
+                    "end": 126,
+                    "text": "("
+                   },
+                   {
+                    "type": "function_arguments",
+                    "start": 126,
+                    "end": 135,
+                    "children": [
+                     {
+                      "type": "expression",
+                      "start": 126,
+                      "end": 135,
+                      "children": [
+                       {
+                        "type": "collection_value",
+                        "start": 126,
+                        "end": 135,
+                        "children": [
+                         {
+                          "type": "tuple",
+                          "start": 126,
+                          "end": 135,
+                          "children": [
+                           {
+                            "type": "tuple_start",
+                            "start": 126,
+                            "end": 127,
+                            "children": [
+                             {
+                              "type": "[",
+                              "start": 126,
+                              "end": 127,
+                              "text": "["
+                             }
+                            ]
+                           },
+                           {
+                            "type": "expression",
+                            "start": 127,
+                            "end": 129,
+                            "children": [
+                             {
+                              "type": "literal_value",
+                              "start": 127,
+                              "end": 129,
+                              "children": [
+                               {
+                                "type": "numeric_lit",
+                                "start": 127,
+                                "end": 129,
+                                "text": "80"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": ",",
+                            "start": 129,
+                            "end": 130,
+                            "text": ","
+                           },
+                           {
+                            "type": "expression",
+                            "start": 131,
+                            "end": 134,
+                            "children": [
+                             {
+                              "type": "literal_value",
+                              "start": 131,
+                              "end": 134,
+                              "children": [
+                               {
+                                "type": "numeric_lit",
+                                "start": 131,
+                                "end": 134,
+                                "text": "443"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": "tuple_end",
+                            "start": 134,
+                            "end": 135,
+                            "children": [
+                             {
+                              "type": "]",
+                              "start": 134,
+                              "end": 135,
+                              "text": "]"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ")",
+                    "start": 135,
+                    "end": 136,
+                    "text": ")"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "attribute",
+              "start": 141,
+              "end": 156,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 141,
+                "end": 149,
+                "text": "iterator"
+               },
+               {
+                "type": "=",
+                "start": 150,
+                "end": 151,
+                "text": "="
+               },
+               {
+                "type": "expression",
+                "start": 152,
+                "end": 156,
+                "children": [
+                 {
+                  "type": "variable_expr",
+                  "start": 152,
+                  "end": 156,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 152,
+                    "end": 156,
+                    "text": "port"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "block",
+              "start": 161,
+              "end": 298,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 161,
+                "end": 168,
+                "text": "content"
+               },
+               {
+                "type": "block_start",
+                "start": 169,
+                "end": 170,
+                "children": [
+                 {
+                  "type": "{",
+                  "start": 169,
+                  "end": 170,
+                  "text": "{"
+                 }
+                ]
+               },
+               {
+                "type": "body",
+                "start": 177,
+                "end": 292,
+                "children": [
+                 {
+                  "type": "attribute",
+                  "start": 177,
+                  "end": 201,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 177,
+                    "end": 186,
+                    "text": "from_port"
+                   },
+                   {
+                    "type": "=",
+                    "start": 189,
+                    "end": 190,
+                    "text": "="
+                   },
+                   {
+                    "type": "expression",
+                    "start": 191,
+                    "end": 201,
+                    "children": [
+                     {
+                      "type": "variable_expr",
+                      "start": 191,
+                      "end": 195,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 191,
+                        "end": 195,
+                        "text": "port"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "get_attr",
+                      "start": 195,
+                      "end": 201,
+                      "children": [
+                       {
+                        "type": ".",
+                        "start": 195,
+                        "end": 196,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 196,
+                        "end": 201,
+                        "text": "value"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "attribute",
+                  "start": 208,
+                  "end": 232,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 208,
+                    "end": 215,
+                    "text": "to_port"
+                   },
+                   {
+                    "type": "=",
+                    "start": 220,
+                    "end": 221,
+                    "text": "="
+                   },
+                   {
+                    "type": "expression",
+                    "start": 222,
+                    "end": 232,
+                    "children": [
+                     {
+                      "type": "variable_expr",
+                      "start": 222,
+                      "end": 226,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 222,
+                        "end": 226,
+                        "text": "port"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "get_attr",
+                      "start": 226,
+                      "end": 232,
+                      "children": [
+                       {
+                        "type": ".",
+                        "start": 226,
+                        "end": 227,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 227,
+                        "end": 232,
+                        "text": "value"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "attribute",
+                  "start": 239,
+                  "end": 258,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 239,
+                    "end": 247,
+                    "text": "protocol"
+                   },
+                   {
+                    "type": "=",
+                    "start": 251,
+                    "end": 252,
+                    "text": "="
+                   },
+                   {
+                    "type": "expression",
+                    "start": 253,
+                    "end": 258,
+                    "children": [
+                     {
+                      "type": "literal_value",
+                      "start": 253,
+                      "end": 258,
+                      "children": [
+                       {
+                        "type": "string_lit",
+                        "start": 253,
+                        "end": 258,
+                        "children": [
+                         {
+                          "type": "quoted_template_start",
+                          "start": 253,
+                          "end": 254,
+                          "text": "\""
+                         },
+                         {
+                          "type": "template_literal",
+                          "start": 254,
+                          "end": 257,
+                          "text": "tcp"
+                         },
+                         {
+                          "type": "quoted_template_end",
+                          "start": 257,
+                          "end": 258,
+                          "text": "\""
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "attribute",
+                  "start": 265,
+                  "end": 292,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 265,
+                    "end": 276,
+                    "text": "cidr_blocks"
+                   },
+                   {
+                    "type": "=",
+                    "start": 277,
+                    "end": 278,
+                    "text": "="
+                   },
+                   {
+                    "type": "expression",
+                    "start": 279,
+                    "end": 292,
+                    "children": [
+                     {
+                      "type": "collection_value",
+                      "start": 279,
+                      "end": 292,
+                      "children": [
+                       {
+                        "type": "tuple",
+                        "start": 279,
+                        "end": 292,
+                        "children": [
+                         {
+                          "type": "tuple_start",
+                          "start": 279,
+                          "end": 280,
+                          "children": [
+                           {
+                            "type": "[",
+                            "start": 279,
+                            "end": 280,
+                            "text": "["
+                           }
+                          ]
+                         },
+                         {
+                          "type": "expression",
+                          "start": 280,
+                          "end": 291,
+                          "children": [
+                           {
+                            "type": "literal_value",
+                            "start": 280,
+                            "end": 291,
+                            "children": [
+                             {
+                              "type": "string_lit",
+                              "start": 280,
+                              "end": 291,
+                              "children": [
+                               {
+                                "type": "quoted_template_start",
+                                "start": 280,
+                                "end": 281,
+                                "text": "\""
+                               },
+                               {
+                                "type": "template_literal",
+                                "start": 281,
+                                "end": 290,
+                                "text": "0.0.0.0/0"
+                               },
+                               {
+                                "type": "quoted_template_end",
+                                "start": 290,
+                                "end": 291,
+                                "text": "\""
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": "tuple_end",
+                          "start": 291,
+                          "end": 292,
+                          "children": [
+                           {
+                            "type": "]",
+                            "start": 291,
+                            "end": 292,
+                            "text": "]"
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "block_end",
+                "start": 297,
+                "end": 298,
+                "children": [
+                 {
+                  "type": "}",
+                  "start": 297,
+                  "end": 298,
+                  "text": "}"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "block_end",
+            "start": 301,
+            "end": 302,
+            "children": [
+             {
+              "type": "}",
+              "start": 301,
+              "end": 302,
+              "text": "}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "block",
+          "start": 306,
+          "end": 413,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 306,
+            "end": 312,
+            "text": "egress"
+           },
+           {
+            "type": "block_start",
+            "start": 313,
+            "end": 314,
+            "children": [
+             {
+              "type": "{",
+              "start": 313,
+              "end": 314,
+              "text": "{"
+             }
+            ]
+           },
+           {
+            "type": "body",
+            "start": 319,
+            "end": 409,
+            "children": [
+             {
+              "type": "attribute",
+              "start": 319,
+              "end": 334,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 319,
+                "end": 328,
+                "text": "from_port"
+               },
+               {
+                "type": "=",
+                "start": 331,
+                "end": 332,
+                "text": "="
+               },
+               {
+                "type": "expression",
+                "start": 333,
+                "end": 334,
+                "children": [
+                 {
+                  "type": "literal_value",
+                  "start": 333,
+                  "end": 334,
+                  "children": [
+                   {
+                    "type": "numeric_lit",
+                    "start": 333,
+                    "end": 334,
+                    "text": "0"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "attribute",
+              "start": 339,
+              "end": 354,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 339,
+                "end": 346,
+                "text": "to_port"
+               },
+               {
+                "type": "=",
+                "start": 351,
+                "end": 352,
+                "text": "="
+               },
+               {
+                "type": "expression",
+                "start": 353,
+                "end": 354,
+                "children": [
+                 {
+                  "type": "literal_value",
+                  "start": 353,
+                  "end": 354,
+                  "children": [
+                   {
+                    "type": "numeric_lit",
+                    "start": 353,
+                    "end": 354,
+                    "text": "0"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "attribute",
+              "start": 359,
+              "end": 377,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 359,
+                "end": 367,
+                "text": "protocol"
+               },
+               {
+                "type": "=",
+                "start": 371,
+                "end": 372,
+                "text": "="
+               },
+               {
+                "type": "expression",
+                "start": 373,
+                "end": 377,
+                "children": [
+                 {
+                  "type": "literal_value",
+                  "start": 373,
+                  "end": 377,
+                  "children": [
+                   {
+                    "type": "string_lit",
+                    "start": 373,
+                    "end": 377,
+                    "children": [
+                     {
+                      "type": "quoted_template_start",
+                      "start": 373,
+                      "end": 374,
+                      "text": "\""
+                     },
+                     {
+                      "type": "template_literal",
+                      "start": 374,
+                      "end": 376,
+                      "text": "-1"
+                     },
+                     {
+                      "type": "quoted_template_end",
+                      "start": 376,
+                      "end": 377,
+                      "text": "\""
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "attribute",
+              "start": 382,
+              "end": 409,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 382,
+                "end": 393,
+                "text": "cidr_blocks"
+               },
+               {
+                "type": "=",
+                "start": 394,
+                "end": 395,
+                "text": "="
+               },
+               {
+                "type": "expression",
+                "start": 396,
+                "end": 409,
+                "children": [
+                 {
+                  "type": "collection_value",
+                  "start": 396,
+                  "end": 409,
+                  "children": [
+                   {
+                    "type": "tuple",
+                    "start": 396,
+                    "end": 409,
+                    "children": [
+                     {
+                      "type": "tuple_start",
+                      "start": 396,
+                      "end": 397,
+                      "children": [
+                       {
+                        "type": "[",
+                        "start": 396,
+                        "end": 397,
+                        "text": "["
+                       }
+                      ]
+                     },
+                     {
+                      "type": "expression",
+                      "start": 397,
+                      "end": 408,
+                      "children": [
+                       {
+                        "type": "literal_value",
+                        "start": 397,
+                        "end": 408,
+                        "children": [
+                         {
+                          "type": "string_lit",
+                          "start": 397,
+                          "end": 408,
+                          "children": [
+                           {
+                            "type": "quoted_template_start",
+                            "start": 397,
+                            "end": 398,
+                            "text": "\""
+                           },
+                           {
+                            "type": "template_literal",
+                            "start": 398,
+                            "end": 407,
+                            "text": "0.0.0.0/0"
+                           },
+                           {
+                            "type": "quoted_template_end",
+                            "start": 407,
+                            "end": 408,
+                            "text": "\""
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "tuple_end",
+                      "start": 408,
+                      "end": 409,
+                      "children": [
+                       {
+                        "type": "]",
+                        "start": 408,
+                        "end": 409,
+                        "text": "]"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "block_end",
+            "start": 412,
+            "end": 413,
+            "children": [
+             {
+              "type": "}",
+              "start": 412,
+              "end": 413,
+              "text": "}"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "block_end",
+        "start": 414,
+        "end": 415,
+        "children": [
+         {
+          "type": "}",
+          "start": 414,
+          "end": 415,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

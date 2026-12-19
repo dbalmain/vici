@@ -1,0 +1,194 @@
+{
+ "language": "cpp",
+ "source_file": "corpus/src/cpp/lambdas.cpp",
+ "source": "// Captures, a trailing return, and a template lambda.\n\nint total = 0;\n\nauto accumulate = [n = 1, &total](int x) mutable -> int {\n    total += x;\n    return n x;\n};\n\nauto identity = []<typename T>(T value) {\n    return value;\n};\n\nauto call = [](int (*fn)(int), int value) {\n    return fn(value);\n};\n",
+ "base_source": "// Captures, a trailing return, and a template lambda.\n\nint total = 0;\n\nauto accumulate = [n = 1, &total](int x) mutable -> int {\n    total += x;\n    return n + x;\n};\n\nauto identity = []<typename T>(T value) {\n    return value;\n};\n\nauto call = [](int (*fn)(int), int value) {\n    return fn(value);\n};\n",
+ "edit": {"kind": "delete", "label": "delete 2B", "start": 158, "old_end": 160, "new_end": 158, "removed": " +", "inserted": ""},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-cpp==0.23.4",
+ "seed": 0,
+ "root":
+ {"type": "translation_unit", "start": 0, "end": 299, "children": [
+  {"type": "comment", "start": 0, "end": 54, "text": "// Captures, a trailing return, and a template lambda."},
+  {"type": "declaration", "start": 56, "end": 70, "children": [
+   {"type": "primitive_type", "start": 56, "end": 59, "field": "type", "text": "int"},
+   {"type": "init_declarator", "start": 60, "end": 69, "field": "declarator", "children": [
+    {"type": "identifier", "start": 60, "end": 65, "field": "declarator", "text": "total"},
+    {"type": "=", "start": 66, "end": 67, "text": "="},
+    {"type": "number_literal", "start": 68, "end": 69, "field": "value", "text": "0"}
+   ]},
+   {"type": ";", "start": 69, "end": 70, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 72, "end": 164, "children": [
+   {"type": "placeholder_type_specifier", "start": 72, "end": 76, "field": "type", "children": [
+    {"type": "auto", "start": 72, "end": 76, "text": "auto"}
+   ]},
+   {"type": "init_declarator", "start": 77, "end": 163, "field": "declarator", "children": [
+    {"type": "identifier", "start": 77, "end": 87, "field": "declarator", "text": "accumulate"},
+    {"type": "=", "start": 88, "end": 89, "text": "="},
+    {"type": "lambda_expression", "start": 90, "end": 163, "field": "value", "children": [
+     {"type": "lambda_capture_specifier", "start": 90, "end": 105, "field": "captures", "children": [
+      {"type": "[", "start": 90, "end": 91, "text": "["},
+      {"type": "lambda_capture_initializer", "start": 91, "end": 96, "children": [
+       {"type": "identifier", "start": 91, "end": 92, "field": "left", "text": "n"},
+       {"type": "=", "start": 93, "end": 94, "text": "="},
+       {"type": "number_literal", "start": 95, "end": 96, "field": "right", "text": "1"}
+      ]},
+      {"type": ",", "start": 96, "end": 97, "text": ","},
+      {"type": "&", "start": 98, "end": 99, "text": "&"},
+      {"type": "identifier", "start": 99, "end": 104, "text": "total"},
+      {"type": "]", "start": 104, "end": 105, "text": "]"}
+     ]},
+     {"type": "abstract_function_declarator", "start": 105, "end": 127, "field": "declarator", "children": [
+      {"type": "parameter_list", "start": 105, "end": 112, "field": "parameters", "children": [
+       {"type": "(", "start": 105, "end": 106, "text": "("},
+       {"type": "parameter_declaration", "start": 106, "end": 111, "children": [
+        {"type": "primitive_type", "start": 106, "end": 109, "field": "type", "text": "int"},
+        {"type": "identifier", "start": 110, "end": 111, "field": "declarator", "text": "x"}
+       ]},
+       {"type": ")", "start": 111, "end": 112, "text": ")"}
+      ]},
+      {"type": "type_qualifier", "start": 113, "end": 120, "children": [
+       {"type": "mutable", "start": 113, "end": 120, "text": "mutable"}
+      ]},
+      {"type": "trailing_return_type", "start": 121, "end": 127, "children": [
+       {"type": "->", "start": 121, "end": 123, "text": "->"},
+       {"type": "type_descriptor", "start": 124, "end": 127, "children": [
+        {"type": "primitive_type", "start": 124, "end": 127, "field": "type", "text": "int"}
+       ]}
+      ]}
+     ]},
+     {"type": "compound_statement", "start": 128, "end": 163, "field": "body", "children": [
+      {"type": "{", "start": 128, "end": 129, "text": "{"},
+      {"type": "expression_statement", "start": 134, "end": 145, "children": [
+       {"type": "assignment_expression", "start": 134, "end": 144, "children": [
+        {"type": "identifier", "start": 134, "end": 139, "field": "left", "text": "total"},
+        {"type": "+=", "start": 140, "end": 142, "field": "operator", "text": "+="},
+        {"type": "identifier", "start": 143, "end": 144, "field": "right", "text": "x"}
+       ]},
+       {"type": ";", "start": 144, "end": 145, "text": ";"}
+      ]},
+      {"type": "return_statement", "start": 150, "end": 161, "children": [
+       {"type": "return", "start": 150, "end": 156, "text": "return"},
+       {"type": "identifier", "start": 157, "end": 158, "text": "n"},
+       {"type": "ERROR", "start": 159, "end": 160, "children": [
+        {"type": "identifier", "start": 159, "end": 160, "text": "x"}
+       ]},
+       {"type": ";", "start": 160, "end": 161, "text": ";"}
+      ]},
+      {"type": "}", "start": 162, "end": 163, "text": "}"}
+     ]}
+    ]}
+   ]},
+   {"type": ";", "start": 163, "end": 164, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 166, "end": 228, "children": [
+   {"type": "placeholder_type_specifier", "start": 166, "end": 170, "field": "type", "children": [
+    {"type": "auto", "start": 166, "end": 170, "text": "auto"}
+   ]},
+   {"type": "init_declarator", "start": 171, "end": 227, "field": "declarator", "children": [
+    {"type": "identifier", "start": 171, "end": 179, "field": "declarator", "text": "identity"},
+    {"type": "=", "start": 180, "end": 181, "text": "="},
+    {"type": "lambda_expression", "start": 182, "end": 227, "field": "value", "children": [
+     {"type": "lambda_capture_specifier", "start": 182, "end": 184, "field": "captures", "children": [
+      {"type": "[", "start": 182, "end": 183, "text": "["},
+      {"type": "]", "start": 183, "end": 184, "text": "]"}
+     ]},
+     {"type": "template_parameter_list", "start": 184, "end": 196, "field": "template_parameters", "children": [
+      {"type": "<", "start": 184, "end": 185, "text": "<"},
+      {"type": "type_parameter_declaration", "start": 185, "end": 195, "children": [
+       {"type": "typename", "start": 185, "end": 193, "text": "typename"},
+       {"type": "type_identifier", "start": 194, "end": 195, "text": "T"}
+      ]},
+      {"type": ">", "start": 195, "end": 196, "text": ">"}
+     ]},
+     {"type": "abstract_function_declarator", "start": 196, "end": 205, "field": "declarator", "children": [
+      {"type": "parameter_list", "start": 196, "end": 205, "field": "parameters", "children": [
+       {"type": "(", "start": 196, "end": 197, "text": "("},
+       {"type": "parameter_declaration", "start": 197, "end": 204, "children": [
+        {"type": "type_identifier", "start": 197, "end": 198, "field": "type", "text": "T"},
+        {"type": "identifier", "start": 199, "end": 204, "field": "declarator", "text": "value"}
+       ]},
+       {"type": ")", "start": 204, "end": 205, "text": ")"}
+      ]}
+     ]},
+     {"type": "compound_statement", "start": 206, "end": 227, "field": "body", "children": [
+      {"type": "{", "start": 206, "end": 207, "text": "{"},
+      {"type": "return_statement", "start": 212, "end": 225, "children": [
+       {"type": "return", "start": 212, "end": 218, "text": "return"},
+       {"type": "identifier", "start": 219, "end": 224, "text": "value"},
+       {"type": ";", "start": 224, "end": 225, "text": ";"}
+      ]},
+      {"type": "}", "start": 226, "end": 227, "text": "}"}
+     ]}
+    ]}
+   ]},
+   {"type": ";", "start": 227, "end": 228, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 230, "end": 298, "children": [
+   {"type": "placeholder_type_specifier", "start": 230, "end": 234, "field": "type", "children": [
+    {"type": "auto", "start": 230, "end": 234, "text": "auto"}
+   ]},
+   {"type": "init_declarator", "start": 235, "end": 297, "field": "declarator", "children": [
+    {"type": "identifier", "start": 235, "end": 239, "field": "declarator", "text": "call"},
+    {"type": "=", "start": 240, "end": 241, "text": "="},
+    {"type": "lambda_expression", "start": 242, "end": 297, "field": "value", "children": [
+     {"type": "lambda_capture_specifier", "start": 242, "end": 244, "field": "captures", "children": [
+      {"type": "[", "start": 242, "end": 243, "text": "["},
+      {"type": "]", "start": 243, "end": 244, "text": "]"}
+     ]},
+     {"type": "abstract_function_declarator", "start": 244, "end": 271, "field": "declarator", "children": [
+      {"type": "parameter_list", "start": 244, "end": 271, "field": "parameters", "children": [
+       {"type": "(", "start": 244, "end": 245, "text": "("},
+       {"type": "parameter_declaration", "start": 245, "end": 259, "children": [
+        {"type": "primitive_type", "start": 245, "end": 248, "field": "type", "text": "int"},
+        {"type": "function_declarator", "start": 249, "end": 259, "field": "declarator", "children": [
+         {"type": "parenthesized_declarator", "start": 249, "end": 254, "field": "declarator", "children": [
+          {"type": "(", "start": 249, "end": 250, "text": "("},
+          {"type": "pointer_declarator", "start": 250, "end": 253, "children": [
+           {"type": "*", "start": 250, "end": 251, "text": "*"},
+           {"type": "identifier", "start": 251, "end": 253, "field": "declarator", "text": "fn"}
+          ]},
+          {"type": ")", "start": 253, "end": 254, "text": ")"}
+         ]},
+         {"type": "parameter_list", "start": 254, "end": 259, "field": "parameters", "children": [
+          {"type": "(", "start": 254, "end": 255, "text": "("},
+          {"type": "parameter_declaration", "start": 255, "end": 258, "children": [
+           {"type": "primitive_type", "start": 255, "end": 258, "field": "type", "text": "int"}
+          ]},
+          {"type": ")", "start": 258, "end": 259, "text": ")"}
+         ]}
+        ]}
+       ]},
+       {"type": ",", "start": 259, "end": 260, "text": ","},
+       {"type": "parameter_declaration", "start": 261, "end": 270, "children": [
+        {"type": "primitive_type", "start": 261, "end": 264, "field": "type", "text": "int"},
+        {"type": "identifier", "start": 265, "end": 270, "field": "declarator", "text": "value"}
+       ]},
+       {"type": ")", "start": 270, "end": 271, "text": ")"}
+      ]}
+     ]},
+     {"type": "compound_statement", "start": 272, "end": 297, "field": "body", "children": [
+      {"type": "{", "start": 272, "end": 273, "text": "{"},
+      {"type": "return_statement", "start": 278, "end": 295, "children": [
+       {"type": "return", "start": 278, "end": 284, "text": "return"},
+       {"type": "call_expression", "start": 285, "end": 294, "children": [
+        {"type": "identifier", "start": 285, "end": 287, "field": "function", "text": "fn"},
+        {"type": "argument_list", "start": 287, "end": 294, "field": "arguments", "children": [
+         {"type": "(", "start": 287, "end": 288, "text": "("},
+         {"type": "identifier", "start": 288, "end": 293, "text": "value"},
+         {"type": ")", "start": 293, "end": 294, "text": ")"}
+        ]}
+       ]},
+       {"type": ";", "start": 294, "end": 295, "text": ";"}
+      ]},
+      {"type": "}", "start": 296, "end": 297, "text": "}"}
+     ]}
+    ]}
+   ]},
+   {"type": ";", "start": 297, "end": 298, "text": ";"}
+  ]}
+ ]}
+}

@@ -1,0 +1,38 @@
+{
+ "language": "sql",
+ "source_file": "corpus/src/sql/signed_literals.sql",
+ "source": "t -1, -.5, +2, DATE '2024-01-01', E'line\\n';\nselect e'line\\n';\n",
+ "base_source": "select -1, -.5, +2, DATE '2024-01-01', E'line\\n';\nselect e'line\\n';\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 0, "old_end": 5, "new_end": 0, "removed": "selec", "inserted": ""},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-sql==0.3.11",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 63, "children": [
+  {"type": "ERROR", "start": 0, "end": 44, "children": [
+   {"type": "-", "start": 2, "end": 3, "text": "-"},
+   {"type": ",", "start": 4, "end": 5, "text": ","},
+   {"type": "-", "start": 6, "end": 7, "text": "-"},
+   {"type": ".", "start": 7, "end": 8, "text": "."},
+   {"type": ",", "start": 9, "end": 10, "text": ","},
+   {"type": "+", "start": 11, "end": 12, "text": "+"},
+   {"type": ",", "start": 13, "end": 14, "text": ","},
+   {"type": "keyword_date", "start": 15, "end": 19, "text": "DATE"},
+   {"type": ",", "start": 32, "end": 33, "text": ","},
+   {"type": ";", "start": 43, "end": 44, "text": ";"}
+  ]},
+  {"type": "statement", "start": 45, "end": 61, "children": [
+   {"type": "select", "start": 45, "end": 61, "children": [
+    {"type": "keyword_select", "start": 45, "end": 51, "text": "select"},
+    {"type": "select_expression", "start": 52, "end": 61, "children": [
+     {"type": "term", "start": 52, "end": 61, "children": [
+      {"type": "literal", "start": 52, "end": 61, "field": "value", "text": "e'line\\n'"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": ";", "start": 61, "end": 62, "text": ";"}
+ ]}
+}

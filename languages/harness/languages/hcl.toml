@@ -1,0 +1,26 @@
+# HCL, the HashiCorp configuration language (Terraform, Packer, Nomad,
+# Vault). Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "hcl"
+extensions = [".hcl", ".tf", ".tfvars"]
+
+# Live PyPI on 2026-11-29: distribution tree-sitter-hcl 1.2.0 (uploaded
+# 2025-06-16) from github.com/tree-sitter-grammars/tree-sitter-hcl.
+# requires-python >=3.10, cp310-abi3 wheels for manylinux and musllinux
+# x86_64, and an sdist. Imported as tree_sitter_hcl; language() is the base
+# HCL grammar (the repo's terraform dialect is not in the wheel), ABI 14 with
+# 121 node kinds. Checked by installing 1.2.0 under tree-sitter 0.26.0.
+grammar = "tree-sitter-hcl==1.2.0"
+grammar_module = "tree_sitter_hcl"
+grammar_symbol = "language"
+
+# Markdown info strings that select this grammar for a fenced region.
+# Linguist names it `hcl` with aliases `terraform` and `tf`; GitHub renders
+# all three. No collision with another manifest.
+injection_aliases = ["hcl", "terraform", "tf"]
+
+# `#`, `//` and `/* */` comments are one `comment` extra, so comment_kinds
+# stays empty.
+
+highlight_only = true
+highlight_only_reason = "HCL formatting is deferred until a reference formatter (terraform fmt) is wired in; this manifest is the highlight corpus only"

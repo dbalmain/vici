@@ -1,0 +1,252 @@
+{
+ "language": "julia",
+ "source_file": "corpus/src/julia/macros.jl",
+ "source": "macro sayhello(name)\n    return :(println(\"Hello, \", $name))\nend\n\n@sx) = x + 1\n@viewhello \"macro\"\n\n@time sleep(0.1)\n@assert 1 + 1 == 2 \"arithmetic\"\n\nex = quote\n    a = 1\n    b = a + 1\nend\n\nsym = :symbol\nexpr = Meta.parse(\"1 + 2\")\neval(expr)\n\n@inline fast(x) = x + 1\n@views slice = m[1, :]\n\nfunction gen(x)\n    @nospecialize x\n    x\nend\n",
+ "base_source": "macro sayhello(name)\n    return :(println(\"Hello, \", $name))\nend\n\n@sayhello \"macro\"\n\n@time sleep(0.1)\n@assert 1 + 1 == 2 \"arithmetic\"\n\nex = quote\n    a = 1\n    b = a + 1\nend\n\nsym = :symbol\nexpr = Meta.parse(\"1 + 2\")\neval(expr)\n\n@inline fast(x) = x + 1\n@views slice = m[1, :]\n\nfunction gen(x)\n    @nospecialize x\n    x\nend\n",
+ "edit": {"kind": "replace", "label": "splice 241..257", "start": 68, "old_end": 70, "new_end": 84, "removed": "ay", "inserted": "x) = x + 1\n@view"},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-julia==0.23.1",
+ "seed": 0,
+ "root":
+ {"type": "source_file", "start": 0, "end": 336, "children": [
+  {"type": "macro_definition", "start": 0, "end": 64, "children": [
+   {"type": "macro", "start": 0, "end": 5, "text": "macro"},
+   {"type": "signature", "start": 6, "end": 20, "children": [
+    {"type": "call_expression", "start": 6, "end": 20, "children": [
+     {"type": "identifier", "start": 6, "end": 14, "text": "sayhello"},
+     {"type": "argument_list", "start": 14, "end": 20, "children": [
+      {"type": "(", "start": 14, "end": 15, "text": "("},
+      {"type": "identifier", "start": 15, "end": 19, "text": "name"},
+      {"type": ")", "start": 19, "end": 20, "text": ")"}
+     ]}
+    ]}
+   ]},
+   {"type": "return_statement", "start": 25, "end": 60, "children": [
+    {"type": "return", "start": 25, "end": 31, "text": "return"},
+    {"type": "quote_expression", "start": 32, "end": 60, "children": [
+     {"type": ":", "start": 32, "end": 33, "text": ":"},
+     {"type": "parenthesized_expression", "start": 33, "end": 60, "children": [
+      {"type": "(", "start": 33, "end": 34, "text": "("},
+      {"type": "call_expression", "start": 34, "end": 59, "children": [
+       {"type": "identifier", "start": 34, "end": 41, "text": "println"},
+       {"type": "argument_list", "start": 41, "end": 59, "children": [
+        {"type": "(", "start": 41, "end": 42, "text": "("},
+        {"type": "string_literal", "start": 42, "end": 51, "children": [
+         {"type": "\"", "start": 42, "end": 43, "text": "\""},
+         {"type": "content", "start": 43, "end": 50, "text": "Hello, "}
+        ]},
+        {"type": ",", "start": 51, "end": 52, "text": ","},
+        {"type": "interpolation_expression", "start": 53, "end": 58, "children": [
+         {"type": "$", "start": 53, "end": 54, "text": "$"},
+         {"type": "identifier", "start": 54, "end": 58, "text": "name"}
+        ]},
+        {"type": ")", "start": 58, "end": 59, "text": ")"}
+       ]}
+      ]},
+      {"type": ")", "start": 59, "end": 60, "text": ")"}
+     ]}
+    ]}
+   ]},
+   {"type": "end", "start": 61, "end": 64, "text": "end"}
+  ]},
+  {"type": "macrocall_expression", "start": 66, "end": 78, "children": [
+   {"type": "macro_identifier", "start": 66, "end": 69, "children": [
+    {"type": "@", "start": 66, "end": 67, "text": "@"},
+    {"type": "identifier", "start": 67, "end": 69, "text": "sx"}
+   ]},
+   {"type": "ERROR", "start": 69, "end": 72, "children": [
+    {"type": ")", "start": 69, "end": 70, "text": ")"},
+    {"type": "=", "start": 71, "end": 72, "text": "="}
+   ]},
+   {"type": "macro_argument_list", "start": 73, "end": 78, "children": [
+    {"type": "binary_expression", "start": 73, "end": 78, "children": [
+     {"type": "identifier", "start": 73, "end": 74, "text": "x"},
+     {"type": "operator", "start": 75, "end": 76, "text": "+"},
+     {"type": "integer_literal", "start": 77, "end": 78, "text": "1"}
+    ]}
+   ]}
+  ]},
+  {"type": "macrocall_expression", "start": 79, "end": 97, "children": [
+   {"type": "macro_identifier", "start": 79, "end": 89, "children": [
+    {"type": "@", "start": 79, "end": 80, "text": "@"},
+    {"type": "identifier", "start": 80, "end": 89, "text": "viewhello"}
+   ]},
+   {"type": "macro_argument_list", "start": 90, "end": 97, "children": [
+    {"type": "string_literal", "start": 90, "end": 97, "children": [
+     {"type": "\"", "start": 90, "end": 91, "text": "\""},
+     {"type": "content", "start": 91, "end": 96, "text": "macro"}
+    ]}
+   ]}
+  ]},
+  {"type": "macrocall_expression", "start": 99, "end": 115, "children": [
+   {"type": "macro_identifier", "start": 99, "end": 104, "children": [
+    {"type": "@", "start": 99, "end": 100, "text": "@"},
+    {"type": "identifier", "start": 100, "end": 104, "text": "time"}
+   ]},
+   {"type": "macro_argument_list", "start": 105, "end": 115, "children": [
+    {"type": "call_expression", "start": 105, "end": 115, "children": [
+     {"type": "identifier", "start": 105, "end": 110, "text": "sleep"},
+     {"type": "argument_list", "start": 110, "end": 115, "children": [
+      {"type": "(", "start": 110, "end": 111, "text": "("},
+      {"type": "float_literal", "start": 111, "end": 114, "text": "0.1"},
+      {"type": ")", "start": 114, "end": 115, "text": ")"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "macrocall_expression", "start": 116, "end": 147, "children": [
+   {"type": "macro_identifier", "start": 116, "end": 123, "children": [
+    {"type": "@", "start": 116, "end": 117, "text": "@"},
+    {"type": "identifier", "start": 117, "end": 123, "text": "assert"}
+   ]},
+   {"type": "macro_argument_list", "start": 124, "end": 147, "children": [
+    {"type": "binary_expression", "start": 124, "end": 147, "children": [
+     {"type": "binary_expression", "start": 124, "end": 129, "children": [
+      {"type": "integer_literal", "start": 124, "end": 125, "text": "1"},
+      {"type": "operator", "start": 126, "end": 127, "text": "+"},
+      {"type": "integer_literal", "start": 128, "end": 129, "text": "1"}
+     ]},
+     {"type": "operator", "start": 130, "end": 132, "text": "=="},
+     {"type": "juxtaposition_expression", "start": 133, "end": 147, "children": [
+      {"type": "integer_literal", "start": 133, "end": 134, "text": "2"},
+      {"type": "string_literal", "start": 135, "end": 147, "children": [
+       {"type": "\"", "start": 135, "end": 136, "text": "\""},
+       {"type": "content", "start": 136, "end": 146, "text": "arithmetic"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "assignment", "start": 149, "end": 187, "children": [
+   {"type": "identifier", "start": 149, "end": 151, "text": "ex"},
+   {"type": "operator", "start": 152, "end": 153, "text": "="},
+   {"type": "quote_statement", "start": 154, "end": 187, "children": [
+    {"type": "quote", "start": 154, "end": 159, "text": "quote"},
+    {"type": "assignment", "start": 164, "end": 169, "children": [
+     {"type": "identifier", "start": 164, "end": 165, "text": "a"},
+     {"type": "operator", "start": 166, "end": 167, "text": "="},
+     {"type": "integer_literal", "start": 168, "end": 169, "text": "1"}
+    ]},
+    {"type": "assignment", "start": 174, "end": 183, "children": [
+     {"type": "identifier", "start": 174, "end": 175, "text": "b"},
+     {"type": "operator", "start": 176, "end": 177, "text": "="},
+     {"type": "binary_expression", "start": 178, "end": 183, "children": [
+      {"type": "identifier", "start": 178, "end": 179, "text": "a"},
+      {"type": "operator", "start": 180, "end": 181, "text": "+"},
+      {"type": "integer_literal", "start": 182, "end": 183, "text": "1"}
+     ]}
+    ]},
+    {"type": "end", "start": 184, "end": 187, "text": "end"}
+   ]}
+  ]},
+  {"type": "assignment", "start": 189, "end": 202, "children": [
+   {"type": "identifier", "start": 189, "end": 192, "text": "sym"},
+   {"type": "operator", "start": 193, "end": 194, "text": "="},
+   {"type": "quote_expression", "start": 195, "end": 202, "children": [
+    {"type": ":", "start": 195, "end": 196, "text": ":"},
+    {"type": "identifier", "start": 196, "end": 202, "text": "symbol"}
+   ]}
+  ]},
+  {"type": "assignment", "start": 203, "end": 229, "children": [
+   {"type": "identifier", "start": 203, "end": 207, "text": "expr"},
+   {"type": "operator", "start": 208, "end": 209, "text": "="},
+   {"type": "call_expression", "start": 210, "end": 229, "children": [
+    {"type": "field_expression", "start": 210, "end": 220, "children": [
+     {"type": "identifier", "start": 210, "end": 214, "field": "value", "text": "Meta"},
+     {"type": ".", "start": 214, "end": 215, "text": "."},
+     {"type": "identifier", "start": 215, "end": 220, "text": "parse"}
+    ]},
+    {"type": "argument_list", "start": 220, "end": 229, "children": [
+     {"type": "(", "start": 220, "end": 221, "text": "("},
+     {"type": "string_literal", "start": 221, "end": 228, "children": [
+      {"type": "\"", "start": 221, "end": 222, "text": "\""},
+      {"type": "content", "start": 222, "end": 227, "text": "1 + 2"}
+     ]},
+     {"type": ")", "start": 228, "end": 229, "text": ")"}
+    ]}
+   ]}
+  ]},
+  {"type": "call_expression", "start": 230, "end": 240, "children": [
+   {"type": "identifier", "start": 230, "end": 234, "text": "eval"},
+   {"type": "argument_list", "start": 234, "end": 240, "children": [
+    {"type": "(", "start": 234, "end": 235, "text": "("},
+    {"type": "identifier", "start": 235, "end": 239, "text": "expr"},
+    {"type": ")", "start": 239, "end": 240, "text": ")"}
+   ]}
+  ]},
+  {"type": "macrocall_expression", "start": 242, "end": 265, "children": [
+   {"type": "macro_identifier", "start": 242, "end": 249, "children": [
+    {"type": "@", "start": 242, "end": 243, "text": "@"},
+    {"type": "identifier", "start": 243, "end": 249, "text": "inline"}
+   ]},
+   {"type": "macro_argument_list", "start": 250, "end": 265, "children": [
+    {"type": "assignment", "start": 250, "end": 265, "children": [
+     {"type": "call_expression", "start": 250, "end": 257, "children": [
+      {"type": "identifier", "start": 250, "end": 254, "text": "fast"},
+      {"type": "argument_list", "start": 254, "end": 257, "children": [
+       {"type": "(", "start": 254, "end": 255, "text": "("},
+       {"type": "identifier", "start": 255, "end": 256, "text": "x"},
+       {"type": ")", "start": 256, "end": 257, "text": ")"}
+      ]}
+     ]},
+     {"type": "operator", "start": 258, "end": 259, "text": "="},
+     {"type": "binary_expression", "start": 260, "end": 265, "children": [
+      {"type": "identifier", "start": 260, "end": 261, "text": "x"},
+      {"type": "operator", "start": 262, "end": 263, "text": "+"},
+      {"type": "integer_literal", "start": 264, "end": 265, "text": "1"}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "macrocall_expression", "start": 266, "end": 288, "children": [
+   {"type": "macro_identifier", "start": 266, "end": 272, "children": [
+    {"type": "@", "start": 266, "end": 267, "text": "@"},
+    {"type": "identifier", "start": 267, "end": 272, "text": "views"}
+   ]},
+   {"type": "macro_argument_list", "start": 273, "end": 288, "children": [
+    {"type": "assignment", "start": 273, "end": 288, "children": [
+     {"type": "identifier", "start": 273, "end": 278, "text": "slice"},
+     {"type": "operator", "start": 279, "end": 280, "text": "="},
+     {"type": "index_expression", "start": 281, "end": 288, "children": [
+      {"type": "identifier", "start": 281, "end": 282, "text": "m"},
+      {"type": "vector_expression", "start": 282, "end": 288, "children": [
+       {"type": "[", "start": 282, "end": 283, "text": "["},
+       {"type": "integer_literal", "start": 283, "end": 284, "text": "1"},
+       {"type": ",", "start": 284, "end": 285, "text": ","},
+       {"type": "operator", "start": 286, "end": 287, "children": [
+        {"type": ":", "start": 286, "end": 287, "text": ":"}
+       ]},
+       {"type": "]", "start": 287, "end": 288, "text": "]"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "function_definition", "start": 290, "end": 335, "children": [
+   {"type": "function", "start": 290, "end": 298, "text": "function"},
+   {"type": "signature", "start": 299, "end": 305, "children": [
+    {"type": "call_expression", "start": 299, "end": 305, "children": [
+     {"type": "identifier", "start": 299, "end": 302, "text": "gen"},
+     {"type": "argument_list", "start": 302, "end": 305, "children": [
+      {"type": "(", "start": 302, "end": 303, "text": "("},
+      {"type": "identifier", "start": 303, "end": 304, "text": "x"},
+      {"type": ")", "start": 304, "end": 305, "text": ")"}
+     ]}
+    ]}
+   ]},
+   {"type": "macrocall_expression", "start": 310, "end": 325, "children": [
+    {"type": "macro_identifier", "start": 310, "end": 323, "children": [
+     {"type": "@", "start": 310, "end": 311, "text": "@"},
+     {"type": "identifier", "start": 311, "end": 323, "text": "nospecialize"}
+    ]},
+    {"type": "macro_argument_list", "start": 324, "end": 325, "children": [
+     {"type": "identifier", "start": 324, "end": 325, "text": "x"}
+    ]}
+   ]},
+   {"type": "identifier", "start": 330, "end": 331, "text": "x"},
+   {"type": "end", "start": 332, "end": 335, "text": "end"}
+  ]}
+ ]}
+}

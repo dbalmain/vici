@@ -1,0 +1,120 @@
+{
+  "template": {
+    "format": "et-doc-rules/4",
+    "indent": 2,
+    "tokens": ["(", ")", ","],
+    "rules": {
+      "list": [
+        "group",
+        ["tok", "("],
+        [
+          "indent",
+          ["soft"],
+          ["each", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["soft"],
+        ["tok", ")"]
+      ]
+    }
+  },
+  "root": {
+    "type": "list",
+    "start": 0,
+    "end": 0,
+    "children": [
+      {"type": "(", "start": 0, "end": 0, "text": "("},
+      {"type": "name", "start": 0, "end": 0, "text": "aaaaaa"},
+      {"type": ")", "start": 0, "end": 0, "text": ")"}
+    ]
+  },
+  "width": 4,
+  "stdout": {
+    "none": "(\n  aaaaaa\n)\n",
+    "comma": "(\n  aaaaaa,\n)\n"
+  },
+  "cases": [
+    {"name": "absent", "expect": "none"},
+    {"name": "absent on format 1", "format": "et-doc-rules/1", "expect": "none"},
+    {"name": "0", "raw": "0", "expect": "comma"},
+    {"name": "1", "raw": "1", "expect": "comma"},
+    {"name": "2", "raw": "2", "expect": "none"},
+    {"name": "9007199254740991", "raw": "9007199254740991", "expect": "none"},
+    {"name": "null", "raw": "null", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "1.0", "raw": "1.0", "expect": "comma"},
+    {"name": "1e0", "raw": "1e0", "expect": "comma"},
+    {"name": "-0", "raw": "-0", "expect": "comma"},
+    {"name": "9007199254740992", "raw": "9007199254740992", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "18446744073709551616", "raw": "18446744073709551616", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "string", "raw": "\"1\"", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "array", "raw": "[]", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "object", "raw": "{}", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "-1", "raw": "-1", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "1.5", "raw": "1.5", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "true", "raw": "true", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "1e100", "raw": "1e100", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "-1.0", "raw": "-1.0", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "9007199254740993", "raw": "9007199254740993", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "9007199254740992.0", "raw": "9007199254740992.0", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "1e-6", "raw": "1e-6", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "18446744073709551615", "raw": "18446744073709551615", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "object key order", "raw": "{\"b\":1,\"a\":2}", "error": "`trail_min` must be a non-negative safe integer"},
+    {"name": "array of -1.0", "raw": "[-1.0]", "error": "`trail_min` must be a non-negative safe integer"},
+    {
+      "name": "explicit null on format 1",
+      "format": "et-doc-rules/1",
+      "raw": "null",
+      "error": "`trail_min` requires package format et-doc-rules/4"
+    },
+    {
+      "name": "whitespace_nodes before trail_min",
+      "package": "{\"format\":\"et-doc-rules/1\",\"indent\":2,\"tokens\":[],\"rules\":{},\"trail_min\":1,\"whitespace_nodes\":[]}",
+      "root": {"type": "file", "start": 0, "end": 0},
+      "width": 80,
+      "error": "`whitespace_nodes` requires package format et-doc-rules/2 or later"
+    },
+    {
+      "name": "source_partitions before trail_min",
+      "package": "{\"format\":\"et-doc-rules/2\",\"indent\":2,\"tokens\":[],\"rules\":{},\"trail_min\":1,\"source_partitions\":[]}",
+      "root": {"type": "file", "start": 0, "end": 0},
+      "width": 80,
+      "error": "`source_partitions` requires package format et-doc-rules/3"
+    },
+    {
+      "name": "trail_min gate before its value",
+      "package": "{\"format\":\"et-doc-rules/3\",\"indent\":2,\"tokens\":[],\"rules\":{},\"whitespace_nodes\":[],\"source_partitions\":[],\"trail_min\":null}",
+      "root": {"type": "file", "start": 0, "end": 0},
+      "width": 80,
+      "error": "`trail_min` requires package format et-doc-rules/4"
+    },
+    {
+      "name": "overlap before trail_min",
+      "package": "{\"format\":\"et-doc-rules/4\",\"indent\":2,\"tokens\":[],\"rules\":{},\"comments\":[\"c\"],\"whitespace_nodes\":[\"c\"],\"trail_min\":null}",
+      "root": {"type": "file", "start": 0, "end": 0},
+      "width": 80,
+      "error": "`whitespace_nodes` and `comments` must not overlap"
+    },
+    {
+      "name": "trail_min before tab conflict",
+      "package": "{\"format\":\"et-doc-rules/4\",\"indent\":2,\"tokens\":[],\"rules\":{},\"tab_stop\":1,\"tab_indent\":true,\"trail_min\":null}",
+      "root": {"type": "file", "start": 0, "end": 0},
+      "width": 80,
+      "error": "`trail_min` must be a non-negative safe integer"
+    },
+    {
+      "name": "zero synthesises on an empty list",
+      "raw": "0",
+      "width": 0,
+      "root": {
+        "type": "list",
+        "start": 0,
+        "end": 0,
+        "children": [
+          {"type": "(", "start": 0, "end": 0, "text": "("},
+          {"type": ")", "start": 0, "end": 0, "text": ")"}
+        ]
+      },
+      "expect_text": "(\n  ,\n)\n"
+    }
+  ]
+}

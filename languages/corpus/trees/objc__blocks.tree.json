@@ -1,0 +1,2076 @@
+{
+ "language": "objc",
+ "source_file": "corpus/src/objc/blocks.m",
+ "source": "#import <Foundation/Foundation.h>\n\ntypedef void (^Completion)(BOOL success, NSError *_Nullable error);\ntypedef NSInteger (^Transform)(NSInteger);\n\n@interface Loader : NSObject\n- (void)loadURL:(NSURL *)url completion:(Completion)completion;\n@end\n\n@implementation Loader\n\n- (void)loadURL:(NSURL *)url completion:(Completion)completion {\n    __weak typeof(self) weakSelf = self;\n    __block NSInteger attempts = 0;\n    dispatch_async(dispatch_get_main_queue(), ^{\n        __strong typeof(weakSelf) strongSelf = weakSelf;\n        attempts += 1;\n        if (strongSelf == nil) {\n            completion(NO, nil);\n            return;\n        }\n        completion(YES, nil);\n    });\n}\n\n@end\n\nNSArray *mapAll(NSArray<NSNumber *> *input, Transform transform) {\n    NSMutableArray *output = [NSMutableArray arrayWithCapacity:input.count];\n    [input enumerateObjectsUsingBlock:^(NSNumber *obj, NSUInteger idx, BOOL *stop) {\n        [output addObject:@(transform(obj.integerValue))];\n    }];\n    return output;\n}\n",
+ "root": {
+  "type": "translation_unit",
+  "start": 0,
+  "end": 1001,
+  "children": [
+   {
+    "type": "preproc_include",
+    "start": 0,
+    "end": 34,
+    "children": [
+     {
+      "type": "#import",
+      "start": 0,
+      "end": 7,
+      "field": "directive",
+      "text": "#import"
+     },
+     {
+      "type": "system_lib_string",
+      "start": 8,
+      "end": 33,
+      "field": "path",
+      "text": "<Foundation/Foundation.h>"
+     }
+    ]
+   },
+   {
+    "type": "type_definition",
+    "start": 35,
+    "end": 102,
+    "children": [
+     {
+      "type": "typedef",
+      "start": 35,
+      "end": 42,
+      "text": "typedef"
+     },
+     {
+      "type": "primitive_type",
+      "start": 43,
+      "end": 47,
+      "field": "type",
+      "text": "void"
+     },
+     {
+      "type": "function_declarator",
+      "start": 48,
+      "end": 101,
+      "field": "declarator",
+      "children": [
+       {
+        "type": "parenthesized_declarator",
+        "start": 48,
+        "end": 61,
+        "field": "declarator",
+        "children": [
+         {
+          "type": "(",
+          "start": 48,
+          "end": 49,
+          "text": "("
+         },
+         {
+          "type": "block_pointer_declarator",
+          "start": 49,
+          "end": 60,
+          "children": [
+           {
+            "type": "^",
+            "start": 49,
+            "end": 50,
+            "text": "^"
+           },
+           {
+            "type": "type_identifier",
+            "start": 50,
+            "end": 60,
+            "field": "declarator",
+            "text": "Completion"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 60,
+          "end": 61,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "parameter_list",
+        "start": 61,
+        "end": 101,
+        "field": "parameters",
+        "children": [
+         {
+          "type": "(",
+          "start": 61,
+          "end": 62,
+          "text": "("
+         },
+         {
+          "type": "parameter_declaration",
+          "start": 62,
+          "end": 74,
+          "children": [
+           {
+            "type": "typedefed_specifier",
+            "start": 62,
+            "end": 66,
+            "field": "type",
+            "children": [
+             {
+              "type": "BOOL",
+              "start": 62,
+              "end": 66,
+              "text": "BOOL"
+             }
+            ]
+           },
+           {
+            "type": "identifier",
+            "start": 67,
+            "end": 74,
+            "field": "declarator",
+            "text": "success"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 74,
+          "end": 75,
+          "text": ","
+         },
+         {
+          "type": "parameter_declaration",
+          "start": 76,
+          "end": 100,
+          "children": [
+           {
+            "type": "type_identifier",
+            "start": 76,
+            "end": 83,
+            "field": "type",
+            "text": "NSError"
+           },
+           {
+            "type": "pointer_declarator",
+            "start": 84,
+            "end": 100,
+            "field": "declarator",
+            "children": [
+             {
+              "type": "*",
+              "start": 84,
+              "end": 85,
+              "text": "*"
+             },
+             {
+              "type": "type_qualifier",
+              "start": 85,
+              "end": 94,
+              "children": [
+               {
+                "type": "_Nullable",
+                "start": 85,
+                "end": 94,
+                "text": "_Nullable"
+               }
+              ]
+             },
+             {
+              "type": "identifier",
+              "start": 95,
+              "end": 100,
+              "field": "declarator",
+              "text": "error"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 100,
+          "end": 101,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 101,
+      "end": 102,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "type_definition",
+    "start": 103,
+    "end": 145,
+    "children": [
+     {
+      "type": "typedef",
+      "start": 103,
+      "end": 110,
+      "text": "typedef"
+     },
+     {
+      "type": "type_identifier",
+      "start": 111,
+      "end": 120,
+      "field": "type",
+      "text": "NSInteger"
+     },
+     {
+      "type": "function_declarator",
+      "start": 121,
+      "end": 144,
+      "field": "declarator",
+      "children": [
+       {
+        "type": "parenthesized_declarator",
+        "start": 121,
+        "end": 133,
+        "field": "declarator",
+        "children": [
+         {
+          "type": "(",
+          "start": 121,
+          "end": 122,
+          "text": "("
+         },
+         {
+          "type": "block_pointer_declarator",
+          "start": 122,
+          "end": 132,
+          "children": [
+           {
+            "type": "^",
+            "start": 122,
+            "end": 123,
+            "text": "^"
+           },
+           {
+            "type": "type_identifier",
+            "start": 123,
+            "end": 132,
+            "field": "declarator",
+            "text": "Transform"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 132,
+          "end": 133,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "parameter_list",
+        "start": 133,
+        "end": 144,
+        "field": "parameters",
+        "children": [
+         {
+          "type": "(",
+          "start": 133,
+          "end": 134,
+          "text": "("
+         },
+         {
+          "type": "parameter_declaration",
+          "start": 134,
+          "end": 143,
+          "children": [
+           {
+            "type": "type_identifier",
+            "start": 134,
+            "end": 143,
+            "field": "type",
+            "text": "NSInteger"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 143,
+          "end": 144,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 144,
+      "end": 145,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "class_interface",
+    "start": 147,
+    "end": 244,
+    "children": [
+     {
+      "type": "@interface",
+      "start": 147,
+      "end": 157,
+      "text": "@interface"
+     },
+     {
+      "type": "identifier",
+      "start": 158,
+      "end": 164,
+      "text": "Loader"
+     },
+     {
+      "type": ":",
+      "start": 165,
+      "end": 166,
+      "text": ":"
+     },
+     {
+      "type": "identifier",
+      "start": 167,
+      "end": 175,
+      "field": "superclass",
+      "text": "NSObject"
+     },
+     {
+      "type": "method_declaration",
+      "start": 176,
+      "end": 239,
+      "children": [
+       {
+        "type": "-",
+        "start": 176,
+        "end": 177,
+        "text": "-"
+       },
+       {
+        "type": "method_type",
+        "start": 178,
+        "end": 184,
+        "children": [
+         {
+          "type": "(",
+          "start": 178,
+          "end": 179,
+          "text": "("
+         },
+         {
+          "type": "type_name",
+          "start": 179,
+          "end": 183,
+          "children": [
+           {
+            "type": "primitive_type",
+            "start": 179,
+            "end": 183,
+            "text": "void"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 183,
+          "end": 184,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "identifier",
+        "start": 184,
+        "end": 191,
+        "text": "loadURL"
+       },
+       {
+        "type": "method_parameter",
+        "start": 191,
+        "end": 204,
+        "children": [
+         {
+          "type": ":",
+          "start": 191,
+          "end": 192,
+          "text": ":"
+         },
+         {
+          "type": "method_type",
+          "start": 192,
+          "end": 201,
+          "children": [
+           {
+            "type": "(",
+            "start": 192,
+            "end": 193,
+            "text": "("
+           },
+           {
+            "type": "type_name",
+            "start": 193,
+            "end": 200,
+            "children": [
+             {
+              "type": "type_identifier",
+              "start": 193,
+              "end": 198,
+              "text": "NSURL"
+             },
+             {
+              "type": "abstract_pointer_declarator",
+              "start": 199,
+              "end": 200,
+              "children": [
+               {
+                "type": "*",
+                "start": 199,
+                "end": 200,
+                "text": "*"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 200,
+            "end": 201,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "identifier",
+          "start": 201,
+          "end": 204,
+          "text": "url"
+         }
+        ]
+       },
+       {
+        "type": "identifier",
+        "start": 205,
+        "end": 215,
+        "text": "completion"
+       },
+       {
+        "type": "method_parameter",
+        "start": 215,
+        "end": 238,
+        "children": [
+         {
+          "type": ":",
+          "start": 215,
+          "end": 216,
+          "text": ":"
+         },
+         {
+          "type": "method_type",
+          "start": 216,
+          "end": 228,
+          "children": [
+           {
+            "type": "(",
+            "start": 216,
+            "end": 217,
+            "text": "("
+           },
+           {
+            "type": "type_name",
+            "start": 217,
+            "end": 227,
+            "children": [
+             {
+              "type": "type_identifier",
+              "start": 217,
+              "end": 227,
+              "text": "Completion"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 227,
+            "end": 228,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "identifier",
+          "start": 228,
+          "end": 238,
+          "text": "completion"
+         }
+        ]
+       },
+       {
+        "type": ";",
+        "start": 238,
+        "end": 239,
+        "text": ";"
+       }
+      ]
+     },
+     {
+      "type": "@end",
+      "start": 240,
+      "end": 244,
+      "text": "@end"
+     }
+    ]
+   },
+   {
+    "type": "class_implementation",
+    "start": 246,
+    "end": 682,
+    "children": [
+     {
+      "type": "@implementation",
+      "start": 246,
+      "end": 261,
+      "text": "@implementation"
+     },
+     {
+      "type": "identifier",
+      "start": 262,
+      "end": 268,
+      "text": "Loader"
+     },
+     {
+      "type": "implementation_definition",
+      "start": 270,
+      "end": 676,
+      "children": [
+       {
+        "type": "method_definition",
+        "start": 270,
+        "end": 676,
+        "children": [
+         {
+          "type": "-",
+          "start": 270,
+          "end": 271,
+          "text": "-"
+         },
+         {
+          "type": "method_type",
+          "start": 272,
+          "end": 278,
+          "children": [
+           {
+            "type": "(",
+            "start": 272,
+            "end": 273,
+            "text": "("
+           },
+           {
+            "type": "type_name",
+            "start": 273,
+            "end": 277,
+            "children": [
+             {
+              "type": "primitive_type",
+              "start": 273,
+              "end": 277,
+              "text": "void"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 277,
+            "end": 278,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "identifier",
+          "start": 278,
+          "end": 285,
+          "text": "loadURL"
+         },
+         {
+          "type": "method_parameter",
+          "start": 285,
+          "end": 298,
+          "children": [
+           {
+            "type": ":",
+            "start": 285,
+            "end": 286,
+            "text": ":"
+           },
+           {
+            "type": "method_type",
+            "start": 286,
+            "end": 295,
+            "children": [
+             {
+              "type": "(",
+              "start": 286,
+              "end": 287,
+              "text": "("
+             },
+             {
+              "type": "type_name",
+              "start": 287,
+              "end": 294,
+              "children": [
+               {
+                "type": "type_identifier",
+                "start": 287,
+                "end": 292,
+                "text": "NSURL"
+               },
+               {
+                "type": "abstract_pointer_declarator",
+                "start": 293,
+                "end": 294,
+                "children": [
+                 {
+                  "type": "*",
+                  "start": 293,
+                  "end": 294,
+                  "text": "*"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 294,
+              "end": 295,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": "identifier",
+            "start": 295,
+            "end": 298,
+            "text": "url"
+           }
+          ]
+         },
+         {
+          "type": "identifier",
+          "start": 299,
+          "end": 309,
+          "text": "completion"
+         },
+         {
+          "type": "method_parameter",
+          "start": 309,
+          "end": 332,
+          "children": [
+           {
+            "type": ":",
+            "start": 309,
+            "end": 310,
+            "text": ":"
+           },
+           {
+            "type": "method_type",
+            "start": 310,
+            "end": 322,
+            "children": [
+             {
+              "type": "(",
+              "start": 310,
+              "end": 311,
+              "text": "("
+             },
+             {
+              "type": "type_name",
+              "start": 311,
+              "end": 321,
+              "children": [
+               {
+                "type": "type_identifier",
+                "start": 311,
+                "end": 321,
+                "text": "Completion"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 321,
+              "end": 322,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": "identifier",
+            "start": 322,
+            "end": 332,
+            "text": "completion"
+           }
+          ]
+         },
+         {
+          "type": "compound_statement",
+          "start": 333,
+          "end": 676,
+          "children": [
+           {
+            "type": "{",
+            "start": 333,
+            "end": 334,
+            "text": "{"
+           },
+           {
+            "type": "declaration",
+            "start": 339,
+            "end": 375,
+            "children": [
+             {
+              "type": "type_qualifier",
+              "start": 339,
+              "end": 345,
+              "children": [
+               {
+                "type": "__weak",
+                "start": 339,
+                "end": 345,
+                "text": "__weak"
+               }
+              ]
+             },
+             {
+              "type": "typeof_specifier",
+              "start": 346,
+              "end": 358,
+              "field": "type",
+              "children": [
+               {
+                "type": "typeof",
+                "start": 346,
+                "end": 352,
+                "text": "typeof"
+               },
+               {
+                "type": "(",
+                "start": 352,
+                "end": 353,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 353,
+                "end": 357,
+                "text": "self"
+               },
+               {
+                "type": ")",
+                "start": 357,
+                "end": 358,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": "init_declarator",
+              "start": 359,
+              "end": 374,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 359,
+                "end": 367,
+                "field": "declarator",
+                "text": "weakSelf"
+               },
+               {
+                "type": "=",
+                "start": 368,
+                "end": 369,
+                "text": "="
+               },
+               {
+                "type": "identifier",
+                "start": 370,
+                "end": 374,
+                "field": "value",
+                "text": "self"
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 374,
+              "end": 375,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "declaration",
+            "start": 380,
+            "end": 411,
+            "children": [
+             {
+              "type": "type_qualifier",
+              "start": 380,
+              "end": 387,
+              "children": [
+               {
+                "type": "__block",
+                "start": 380,
+                "end": 387,
+                "text": "__block"
+               }
+              ]
+             },
+             {
+              "type": "type_identifier",
+              "start": 388,
+              "end": 397,
+              "field": "type",
+              "text": "NSInteger"
+             },
+             {
+              "type": "init_declarator",
+              "start": 398,
+              "end": 410,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 398,
+                "end": 406,
+                "field": "declarator",
+                "text": "attempts"
+               },
+               {
+                "type": "=",
+                "start": 407,
+                "end": 408,
+                "text": "="
+               },
+               {
+                "type": "number_literal",
+                "start": 409,
+                "end": 410,
+                "field": "value",
+                "text": "0"
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 410,
+              "end": 411,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "expression_statement",
+            "start": 416,
+            "end": 674,
+            "children": [
+             {
+              "type": "call_expression",
+              "start": 416,
+              "end": 673,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 416,
+                "end": 430,
+                "field": "function",
+                "text": "dispatch_async"
+               },
+               {
+                "type": "argument_list",
+                "start": 430,
+                "end": 673,
+                "field": "arguments",
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 430,
+                  "end": 431,
+                  "text": "("
+                 },
+                 {
+                  "type": "call_expression",
+                  "start": 431,
+                  "end": 456,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 431,
+                    "end": 454,
+                    "field": "function",
+                    "text": "dispatch_get_main_queue"
+                   },
+                   {
+                    "type": "argument_list",
+                    "start": 454,
+                    "end": 456,
+                    "field": "arguments",
+                    "children": [
+                     {
+                      "type": "(",
+                      "start": 454,
+                      "end": 455,
+                      "text": "("
+                     },
+                     {
+                      "type": ")",
+                      "start": 455,
+                      "end": 456,
+                      "text": ")"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ",",
+                  "start": 456,
+                  "end": 457,
+                  "text": ","
+                 },
+                 {
+                  "type": "block_literal",
+                  "start": 458,
+                  "end": 672,
+                  "children": [
+                   {
+                    "type": "^",
+                    "start": 458,
+                    "end": 459,
+                    "text": "^"
+                   },
+                   {
+                    "type": "compound_statement",
+                    "start": 459,
+                    "end": 672,
+                    "children": [
+                     {
+                      "type": "{",
+                      "start": 459,
+                      "end": 460,
+                      "text": "{"
+                     },
+                     {
+                      "type": "declaration",
+                      "start": 469,
+                      "end": 517,
+                      "children": [
+                       {
+                        "type": "type_qualifier",
+                        "start": 469,
+                        "end": 477,
+                        "children": [
+                         {
+                          "type": "__strong",
+                          "start": 469,
+                          "end": 477,
+                          "text": "__strong"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "typeof_specifier",
+                        "start": 478,
+                        "end": 494,
+                        "field": "type",
+                        "children": [
+                         {
+                          "type": "typeof",
+                          "start": 478,
+                          "end": 484,
+                          "text": "typeof"
+                         },
+                         {
+                          "type": "(",
+                          "start": 484,
+                          "end": 485,
+                          "text": "("
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 485,
+                          "end": 493,
+                          "text": "weakSelf"
+                         },
+                         {
+                          "type": ")",
+                          "start": 493,
+                          "end": 494,
+                          "text": ")"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "init_declarator",
+                        "start": 495,
+                        "end": 516,
+                        "field": "declarator",
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 495,
+                          "end": 505,
+                          "field": "declarator",
+                          "text": "strongSelf"
+                         },
+                         {
+                          "type": "=",
+                          "start": 506,
+                          "end": 507,
+                          "text": "="
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 508,
+                          "end": 516,
+                          "field": "value",
+                          "text": "weakSelf"
+                         }
+                        ]
+                       },
+                       {
+                        "type": ";",
+                        "start": 516,
+                        "end": 517,
+                        "text": ";"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "expression_statement",
+                      "start": 526,
+                      "end": 540,
+                      "children": [
+                       {
+                        "type": "assignment_expression",
+                        "start": 526,
+                        "end": 539,
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 526,
+                          "end": 534,
+                          "field": "left",
+                          "text": "attempts"
+                         },
+                         {
+                          "type": "+=",
+                          "start": 535,
+                          "end": 537,
+                          "field": "operator",
+                          "text": "+="
+                         },
+                         {
+                          "type": "number_literal",
+                          "start": 538,
+                          "end": 539,
+                          "field": "right",
+                          "text": "1"
+                         }
+                        ]
+                       },
+                       {
+                        "type": ";",
+                        "start": 539,
+                        "end": 540,
+                        "text": ";"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "if_statement",
+                      "start": 549,
+                      "end": 636,
+                      "children": [
+                       {
+                        "type": "if",
+                        "start": 549,
+                        "end": 551,
+                        "text": "if"
+                       },
+                       {
+                        "type": "parenthesized_expression",
+                        "start": 552,
+                        "end": 571,
+                        "field": "condition",
+                        "children": [
+                         {
+                          "type": "(",
+                          "start": 552,
+                          "end": 553,
+                          "text": "("
+                         },
+                         {
+                          "type": "binary_expression",
+                          "start": 553,
+                          "end": 570,
+                          "children": [
+                           {
+                            "type": "identifier",
+                            "start": 553,
+                            "end": 563,
+                            "field": "left",
+                            "text": "strongSelf"
+                           },
+                           {
+                            "type": "==",
+                            "start": 564,
+                            "end": 566,
+                            "field": "operator",
+                            "text": "=="
+                           },
+                           {
+                            "type": "identifier",
+                            "start": 567,
+                            "end": 570,
+                            "field": "right",
+                            "text": "nil"
+                           }
+                          ]
+                         },
+                         {
+                          "type": ")",
+                          "start": 570,
+                          "end": 571,
+                          "text": ")"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "compound_statement",
+                        "start": 572,
+                        "end": 636,
+                        "field": "consequence",
+                        "children": [
+                         {
+                          "type": "{",
+                          "start": 572,
+                          "end": 573,
+                          "text": "{"
+                         },
+                         {
+                          "type": "expression_statement",
+                          "start": 586,
+                          "end": 606,
+                          "children": [
+                           {
+                            "type": "call_expression",
+                            "start": 586,
+                            "end": 605,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 586,
+                              "end": 596,
+                              "field": "function",
+                              "text": "completion"
+                             },
+                             {
+                              "type": "argument_list",
+                              "start": 596,
+                              "end": 605,
+                              "field": "arguments",
+                              "children": [
+                               {
+                                "type": "(",
+                                "start": 596,
+                                "end": 597,
+                                "text": "("
+                               },
+                               {
+                                "type": "identifier",
+                                "start": 597,
+                                "end": 599,
+                                "text": "NO"
+                               },
+                               {
+                                "type": ",",
+                                "start": 599,
+                                "end": 600,
+                                "text": ","
+                               },
+                               {
+                                "type": "identifier",
+                                "start": 601,
+                                "end": 604,
+                                "text": "nil"
+                               },
+                               {
+                                "type": ")",
+                                "start": 604,
+                                "end": 605,
+                                "text": ")"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": ";",
+                            "start": 605,
+                            "end": 606,
+                            "text": ";"
+                           }
+                          ]
+                         },
+                         {
+                          "type": "return_statement",
+                          "start": 619,
+                          "end": 626,
+                          "children": [
+                           {
+                            "type": "return",
+                            "start": 619,
+                            "end": 625,
+                            "text": "return"
+                           },
+                           {
+                            "type": ";",
+                            "start": 625,
+                            "end": 626,
+                            "text": ";"
+                           }
+                          ]
+                         },
+                         {
+                          "type": "}",
+                          "start": 635,
+                          "end": 636,
+                          "text": "}"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "expression_statement",
+                      "start": 645,
+                      "end": 666,
+                      "children": [
+                       {
+                        "type": "call_expression",
+                        "start": 645,
+                        "end": 665,
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 645,
+                          "end": 655,
+                          "field": "function",
+                          "text": "completion"
+                         },
+                         {
+                          "type": "argument_list",
+                          "start": 655,
+                          "end": 665,
+                          "field": "arguments",
+                          "children": [
+                           {
+                            "type": "(",
+                            "start": 655,
+                            "end": 656,
+                            "text": "("
+                           },
+                           {
+                            "type": "identifier",
+                            "start": 656,
+                            "end": 659,
+                            "text": "YES"
+                           },
+                           {
+                            "type": ",",
+                            "start": 659,
+                            "end": 660,
+                            "text": ","
+                           },
+                           {
+                            "type": "identifier",
+                            "start": 661,
+                            "end": 664,
+                            "text": "nil"
+                           },
+                           {
+                            "type": ")",
+                            "start": 664,
+                            "end": 665,
+                            "text": ")"
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "type": ";",
+                        "start": 665,
+                        "end": 666,
+                        "text": ";"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "}",
+                      "start": 671,
+                      "end": 672,
+                      "text": "}"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 672,
+                  "end": 673,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ";",
+              "start": 673,
+              "end": 674,
+              "text": ";"
+             }
+            ]
+           },
+           {
+            "type": "}",
+            "start": 675,
+            "end": 676,
+            "text": "}"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "@end",
+      "start": 678,
+      "end": 682,
+      "text": "@end"
+     }
+    ]
+   },
+   {
+    "type": "function_definition",
+    "start": 684,
+    "end": 1000,
+    "children": [
+     {
+      "type": "type_identifier",
+      "start": 684,
+      "end": 691,
+      "field": "type",
+      "text": "NSArray"
+     },
+     {
+      "type": "pointer_declarator",
+      "start": 692,
+      "end": 748,
+      "field": "declarator",
+      "children": [
+       {
+        "type": "*",
+        "start": 692,
+        "end": 693,
+        "text": "*"
+       },
+       {
+        "type": "function_declarator",
+        "start": 693,
+        "end": 748,
+        "field": "declarator",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 693,
+          "end": 699,
+          "field": "declarator",
+          "text": "mapAll"
+         },
+         {
+          "type": "parameter_list",
+          "start": 699,
+          "end": 748,
+          "field": "parameters",
+          "children": [
+           {
+            "type": "(",
+            "start": 699,
+            "end": 700,
+            "text": "("
+           },
+           {
+            "type": "parameter_declaration",
+            "start": 700,
+            "end": 726,
+            "children": [
+             {
+              "type": "generic_specifier",
+              "start": 700,
+              "end": 719,
+              "field": "type",
+              "children": [
+               {
+                "type": "type_identifier",
+                "start": 700,
+                "end": 707,
+                "text": "NSArray"
+               },
+               {
+                "type": "<",
+                "start": 707,
+                "end": 708,
+                "text": "<"
+               },
+               {
+                "type": "type_name",
+                "start": 708,
+                "end": 718,
+                "children": [
+                 {
+                  "type": "type_identifier",
+                  "start": 708,
+                  "end": 716,
+                  "text": "NSNumber"
+                 },
+                 {
+                  "type": "abstract_pointer_declarator",
+                  "start": 717,
+                  "end": 718,
+                  "children": [
+                   {
+                    "type": "*",
+                    "start": 717,
+                    "end": 718,
+                    "text": "*"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ">",
+                "start": 718,
+                "end": 719,
+                "text": ">"
+               }
+              ]
+             },
+             {
+              "type": "pointer_declarator",
+              "start": 720,
+              "end": 726,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "*",
+                "start": 720,
+                "end": 721,
+                "text": "*"
+               },
+               {
+                "type": "identifier",
+                "start": 721,
+                "end": 726,
+                "field": "declarator",
+                "text": "input"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": ",",
+            "start": 726,
+            "end": 727,
+            "text": ","
+           },
+           {
+            "type": "parameter_declaration",
+            "start": 728,
+            "end": 747,
+            "children": [
+             {
+              "type": "type_identifier",
+              "start": 728,
+              "end": 737,
+              "field": "type",
+              "text": "Transform"
+             },
+             {
+              "type": "identifier",
+              "start": 738,
+              "end": 747,
+              "field": "declarator",
+              "text": "transform"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 747,
+            "end": 748,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "compound_statement",
+      "start": 749,
+      "end": 1000,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 749,
+        "end": 750,
+        "text": "{"
+       },
+       {
+        "type": "declaration",
+        "start": 755,
+        "end": 827,
+        "children": [
+         {
+          "type": "type_identifier",
+          "start": 755,
+          "end": 769,
+          "field": "type",
+          "text": "NSMutableArray"
+         },
+         {
+          "type": "init_declarator",
+          "start": 770,
+          "end": 826,
+          "field": "declarator",
+          "children": [
+           {
+            "type": "pointer_declarator",
+            "start": 770,
+            "end": 777,
+            "field": "declarator",
+            "children": [
+             {
+              "type": "*",
+              "start": 770,
+              "end": 771,
+              "text": "*"
+             },
+             {
+              "type": "identifier",
+              "start": 771,
+              "end": 777,
+              "field": "declarator",
+              "text": "output"
+             }
+            ]
+           },
+           {
+            "type": "=",
+            "start": 778,
+            "end": 779,
+            "text": "="
+           },
+           {
+            "type": "message_expression",
+            "start": 780,
+            "end": 826,
+            "field": "value",
+            "children": [
+             {
+              "type": "[",
+              "start": 780,
+              "end": 781,
+              "text": "["
+             },
+             {
+              "type": "identifier",
+              "start": 781,
+              "end": 795,
+              "field": "receiver",
+              "text": "NSMutableArray"
+             },
+             {
+              "type": "identifier",
+              "start": 796,
+              "end": 813,
+              "field": "method",
+              "text": "arrayWithCapacity"
+             },
+             {
+              "type": ":",
+              "start": 813,
+              "end": 814,
+              "text": ":"
+             },
+             {
+              "type": "field_expression",
+              "start": 814,
+              "end": 825,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 814,
+                "end": 819,
+                "field": "argument",
+                "text": "input"
+               },
+               {
+                "type": ".",
+                "start": 819,
+                "end": 820,
+                "field": "operator",
+                "text": "."
+               },
+               {
+                "type": "field_identifier",
+                "start": 820,
+                "end": 825,
+                "field": "field",
+                "text": "count"
+               }
+              ]
+             },
+             {
+              "type": "]",
+              "start": 825,
+              "end": 826,
+              "text": "]"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 826,
+          "end": 827,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "expression_statement",
+        "start": 832,
+        "end": 979,
+        "children": [
+         {
+          "type": "message_expression",
+          "start": 832,
+          "end": 978,
+          "children": [
+           {
+            "type": "[",
+            "start": 832,
+            "end": 833,
+            "text": "["
+           },
+           {
+            "type": "identifier",
+            "start": 833,
+            "end": 838,
+            "field": "receiver",
+            "text": "input"
+           },
+           {
+            "type": "identifier",
+            "start": 839,
+            "end": 865,
+            "field": "method",
+            "text": "enumerateObjectsUsingBlock"
+           },
+           {
+            "type": ":",
+            "start": 865,
+            "end": 866,
+            "text": ":"
+           },
+           {
+            "type": "block_literal",
+            "start": 866,
+            "end": 977,
+            "children": [
+             {
+              "type": "^",
+              "start": 866,
+              "end": 867,
+              "text": "^"
+             },
+             {
+              "type": "parameter_list",
+              "start": 867,
+              "end": 910,
+              "children": [
+               {
+                "type": "(",
+                "start": 867,
+                "end": 868,
+                "text": "("
+               },
+               {
+                "type": "parameter_declaration",
+                "start": 868,
+                "end": 881,
+                "children": [
+                 {
+                  "type": "type_identifier",
+                  "start": 868,
+                  "end": 876,
+                  "field": "type",
+                  "text": "NSNumber"
+                 },
+                 {
+                  "type": "pointer_declarator",
+                  "start": 877,
+                  "end": 881,
+                  "field": "declarator",
+                  "children": [
+                   {
+                    "type": "*",
+                    "start": 877,
+                    "end": 878,
+                    "text": "*"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 878,
+                    "end": 881,
+                    "field": "declarator",
+                    "text": "obj"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 881,
+                "end": 882,
+                "text": ","
+               },
+               {
+                "type": "parameter_declaration",
+                "start": 883,
+                "end": 897,
+                "children": [
+                 {
+                  "type": "type_identifier",
+                  "start": 883,
+                  "end": 893,
+                  "field": "type",
+                  "text": "NSUInteger"
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 894,
+                  "end": 897,
+                  "field": "declarator",
+                  "text": "idx"
+                 }
+                ]
+               },
+               {
+                "type": ",",
+                "start": 897,
+                "end": 898,
+                "text": ","
+               },
+               {
+                "type": "parameter_declaration",
+                "start": 899,
+                "end": 909,
+                "children": [
+                 {
+                  "type": "typedefed_specifier",
+                  "start": 899,
+                  "end": 903,
+                  "field": "type",
+                  "children": [
+                   {
+                    "type": "BOOL",
+                    "start": 899,
+                    "end": 903,
+                    "text": "BOOL"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "pointer_declarator",
+                  "start": 904,
+                  "end": 909,
+                  "field": "declarator",
+                  "children": [
+                   {
+                    "type": "*",
+                    "start": 904,
+                    "end": 905,
+                    "text": "*"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 905,
+                    "end": 909,
+                    "field": "declarator",
+                    "text": "stop"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 909,
+                "end": 910,
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": "compound_statement",
+              "start": 911,
+              "end": 977,
+              "children": [
+               {
+                "type": "{",
+                "start": 911,
+                "end": 912,
+                "text": "{"
+               },
+               {
+                "type": "expression_statement",
+                "start": 921,
+                "end": 971,
+                "children": [
+                 {
+                  "type": "message_expression",
+                  "start": 921,
+                  "end": 970,
+                  "children": [
+                   {
+                    "type": "[",
+                    "start": 921,
+                    "end": 922,
+                    "text": "["
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 922,
+                    "end": 928,
+                    "field": "receiver",
+                    "text": "output"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 929,
+                    "end": 938,
+                    "field": "method",
+                    "text": "addObject"
+                   },
+                   {
+                    "type": ":",
+                    "start": 938,
+                    "end": 939,
+                    "text": ":"
+                   },
+                   {
+                    "type": "at_expression",
+                    "start": 939,
+                    "end": 969,
+                    "children": [
+                     {
+                      "type": "@",
+                      "start": 939,
+                      "end": 940,
+                      "text": "@"
+                     },
+                     {
+                      "type": "parenthesized_expression",
+                      "start": 940,
+                      "end": 969,
+                      "children": [
+                       {
+                        "type": "(",
+                        "start": 940,
+                        "end": 941,
+                        "text": "("
+                       },
+                       {
+                        "type": "call_expression",
+                        "start": 941,
+                        "end": 968,
+                        "children": [
+                         {
+                          "type": "identifier",
+                          "start": 941,
+                          "end": 950,
+                          "field": "function",
+                          "text": "transform"
+                         },
+                         {
+                          "type": "argument_list",
+                          "start": 950,
+                          "end": 968,
+                          "field": "arguments",
+                          "children": [
+                           {
+                            "type": "(",
+                            "start": 950,
+                            "end": 951,
+                            "text": "("
+                           },
+                           {
+                            "type": "field_expression",
+                            "start": 951,
+                            "end": 967,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 951,
+                              "end": 954,
+                              "field": "argument",
+                              "text": "obj"
+                             },
+                             {
+                              "type": ".",
+                              "start": 954,
+                              "end": 955,
+                              "field": "operator",
+                              "text": "."
+                             },
+                             {
+                              "type": "field_identifier",
+                              "start": 955,
+                              "end": 967,
+                              "field": "field",
+                              "text": "integerValue"
+                             }
+                            ]
+                           },
+                           {
+                            "type": ")",
+                            "start": 967,
+                            "end": 968,
+                            "text": ")"
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "type": ")",
+                        "start": 968,
+                        "end": 969,
+                        "text": ")"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "]",
+                    "start": 969,
+                    "end": 970,
+                    "text": "]"
+                   }
+                  ]
+                 },
+                 {
+                  "type": ";",
+                  "start": 970,
+                  "end": 971,
+                  "text": ";"
+                 }
+                ]
+               },
+               {
+                "type": "}",
+                "start": 976,
+                "end": 977,
+                "text": "}"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "]",
+            "start": 977,
+            "end": 978,
+            "text": "]"
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 978,
+          "end": 979,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "return_statement",
+        "start": 984,
+        "end": 998,
+        "children": [
+         {
+          "type": "return",
+          "start": 984,
+          "end": 990,
+          "text": "return"
+         },
+         {
+          "type": "identifier",
+          "start": 991,
+          "end": 997,
+          "text": "output"
+         },
+         {
+          "type": ";",
+          "start": 997,
+          "end": 998,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 999,
+        "end": 1000,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

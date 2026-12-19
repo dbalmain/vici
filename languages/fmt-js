@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const { format, Refusal } = require(path.join(__dirname, "runtime-js", "bundle.js"));
+
+function treeLanguages(tree) {
+  const languages = new Set([tree.language]);
+  const visit = (node) => {
+    // An opaque region is emitted from source. Its own package, and any
+    // package a descendant names, is not loaded: a host must not depend
+    // on shipping one. Only a stamped node is a region, as in evaluation.
+    if (node.opaque === true && node.language !== undefined) return;
+    if (node.language !== undefined) languages.add(node.language);
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(tree.root);
+  return languages;
+}
+
+const [treePath, width] = process.argv.slice(2);
+try {
+  const tree = JSON.parse(fs.readFileSync(treePath, "utf8"));
+  const dir = process.env.FMT_PACKAGES || path.join(__dirname, "packages");
+  const packages = new Map();
+  for (const language of treeLanguages(tree)) {
+    const packagePath = path.join(dir, `${language}.json`);
+    let raw;
+    try {
+      raw = fs.readFileSync(packagePath, "utf8");
+    } catch (e) {
+      throw new Refusal(`no package for language \`${language}\`: ${e.message}`);
+    }
+    packages.set(language, JSON.parse(raw));
+  }
+  process.stdout.write(format(tree, packages, Number(width)));
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}

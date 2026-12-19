@@ -1,0 +1,240 @@
+{
+ "language": "csharp",
+ "source_file": "corpus/src/csharp/qualified_generics.cs",
+ "source": "using System;\n\nclass Probe\n{\n    int Size() => new System.Collections.Generic.Lisnt>().Count;\n\n    T Get<T>(object obj) => (T)obj;\n\n    void Run(Probe obj)\n    {\n        var n = obj.Get<int>(this);\n        var m = System.Linq.Enumerable.Empty<int>();\n        bool flag = n > 0;\n        if (!flag) return;\n#if DEBUG && !TRACE\n        Console.WriteLine(n);\n#endif\n    }\n}\n",
+ "base_source": "using System;\n\nclass Probe\n{\n    int Size() => new System.Collections.Generic.List<int>().Count;\n\n    T Get<T>(object obj) => (T)obj;\n\n    void Run(Probe obj)\n    {\n        var n = obj.Get<int>(this);\n        var m = System.Linq.Enumerable.Empty<int>();\n        bool flag = n > 0;\n        if (!flag) return;\n#if DEBUG && !TRACE\n        Console.WriteLine(n);\n#endif\n    }\n}\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 81, "old_end": 84, "new_end": 81, "removed": "t<i", "inserted": ""},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-c-sharp==0.24.0",
+ "seed": 0,
+ "root":
+ {"type": "compilation_unit", "start": 0, "end": 370, "children": [
+  {"type": "using_directive", "start": 0, "end": 13, "children": [
+   {"type": "using", "start": 0, "end": 5, "text": "using"},
+   {"type": "identifier", "start": 6, "end": 12, "text": "System"},
+   {"type": ";", "start": 12, "end": 13, "text": ";"}
+  ]},
+  {"type": "class_declaration", "start": 15, "end": 369, "children": [
+   {"type": "class", "start": 15, "end": 20, "text": "class"},
+   {"type": "identifier", "start": 21, "end": 26, "field": "name", "text": "Probe"},
+   {"type": "declaration_list", "start": 27, "end": 369, "field": "body", "children": [
+    {"type": "{", "start": 27, "end": 28, "text": "{"},
+    {"type": "method_declaration", "start": 33, "end": 93, "children": [
+     {"type": "predefined_type", "start": 33, "end": 36, "field": "returns", "text": "int"},
+     {"type": "identifier", "start": 37, "end": 41, "field": "name", "text": "Size"},
+     {"type": "parameter_list", "start": 41, "end": 43, "field": "parameters", "children": [
+      {"type": "(", "start": 41, "end": 42, "text": "("},
+      {"type": ")", "start": 42, "end": 43, "text": ")"}
+     ]},
+     {"type": "arrow_expression_clause", "start": 44, "end": 92, "field": "body", "children": [
+      {"type": "=>", "start": 44, "end": 46, "text": "=>"},
+      {"type": "member_access_expression", "start": 47, "end": 92, "children": [
+       {"type": "object_creation_expression", "start": 47, "end": 83, "field": "expression", "children": [
+        {"type": "new", "start": 47, "end": 50, "text": "new"},
+        {"type": "qualified_name", "start": 51, "end": 83, "field": "type", "children": [
+         {"type": "qualified_name", "start": 51, "end": 77, "field": "qualifier", "children": [
+          {"type": "qualified_name", "start": 51, "end": 69, "field": "qualifier", "children": [
+           {"type": "identifier", "start": 51, "end": 57, "field": "qualifier", "text": "System"},
+           {"type": ".", "start": 57, "end": 58, "text": "."},
+           {"type": "identifier", "start": 58, "end": 69, "field": "name", "text": "Collections"}
+          ]},
+          {"type": ".", "start": 69, "end": 70, "text": "."},
+          {"type": "identifier", "start": 70, "end": 77, "field": "name", "text": "Generic"}
+         ]},
+         {"type": ".", "start": 77, "end": 78, "text": "."},
+         {"type": "identifier", "start": 78, "end": 83, "field": "name", "text": "Lisnt"}
+        ]}
+       ]},
+       {"type": "ERROR", "start": 83, "end": 86, "children": [
+        {"type": ">", "start": 83, "end": 84, "text": ">"},
+        {"type": "parameter_list", "start": 84, "end": 86, "children": [
+         {"type": "(", "start": 84, "end": 85, "text": "("},
+         {"type": ")", "start": 85, "end": 86, "text": ")"}
+        ]}
+       ]},
+       {"type": ".", "start": 86, "end": 87, "text": "."},
+       {"type": "identifier", "start": 87, "end": 92, "field": "name", "text": "Count"}
+      ]}
+     ]},
+     {"type": ";", "start": 92, "end": 93, "text": ";"}
+    ]},
+    {"type": "method_declaration", "start": 99, "end": 130, "children": [
+     {"type": "identifier", "start": 99, "end": 100, "field": "returns", "text": "T"},
+     {"type": "identifier", "start": 101, "end": 104, "field": "name", "text": "Get"},
+     {"type": "type_parameter_list", "start": 104, "end": 107, "field": "type_parameters", "children": [
+      {"type": "<", "start": 104, "end": 105, "text": "<"},
+      {"type": "type_parameter", "start": 105, "end": 106, "children": [
+       {"type": "identifier", "start": 105, "end": 106, "field": "name", "text": "T"}
+      ]},
+      {"type": ">", "start": 106, "end": 107, "text": ">"}
+     ]},
+     {"type": "parameter_list", "start": 107, "end": 119, "field": "parameters", "children": [
+      {"type": "(", "start": 107, "end": 108, "text": "("},
+      {"type": "parameter", "start": 108, "end": 118, "children": [
+       {"type": "predefined_type", "start": 108, "end": 114, "field": "type", "text": "object"},
+       {"type": "identifier", "start": 115, "end": 118, "field": "name", "text": "obj"}
+      ]},
+      {"type": ")", "start": 118, "end": 119, "text": ")"}
+     ]},
+     {"type": "arrow_expression_clause", "start": 120, "end": 129, "field": "body", "children": [
+      {"type": "=>", "start": 120, "end": 122, "text": "=>"},
+      {"type": "cast_expression", "start": 123, "end": 129, "children": [
+       {"type": "(", "start": 123, "end": 124, "text": "("},
+       {"type": "identifier", "start": 124, "end": 125, "field": "type", "text": "T"},
+       {"type": ")", "start": 125, "end": 126, "text": ")"},
+       {"type": "identifier", "start": 126, "end": 129, "field": "value", "text": "obj"}
+      ]}
+     ]},
+     {"type": ";", "start": 129, "end": 130, "text": ";"}
+    ]},
+    {"type": "method_declaration", "start": 136, "end": 367, "children": [
+     {"type": "predefined_type", "start": 136, "end": 140, "field": "returns", "text": "void"},
+     {"type": "identifier", "start": 141, "end": 144, "field": "name", "text": "Run"},
+     {"type": "parameter_list", "start": 144, "end": 155, "field": "parameters", "children": [
+      {"type": "(", "start": 144, "end": 145, "text": "("},
+      {"type": "parameter", "start": 145, "end": 154, "children": [
+       {"type": "identifier", "start": 145, "end": 150, "field": "type", "text": "Probe"},
+       {"type": "identifier", "start": 151, "end": 154, "field": "name", "text": "obj"}
+      ]},
+      {"type": ")", "start": 154, "end": 155, "text": ")"}
+     ]},
+     {"type": "block", "start": 160, "end": 367, "field": "body", "children": [
+      {"type": "{", "start": 160, "end": 161, "text": "{"},
+      {"type": "local_declaration_statement", "start": 170, "end": 197, "children": [
+       {"type": "variable_declaration", "start": 170, "end": 196, "children": [
+        {"type": "implicit_type", "start": 170, "end": 173, "field": "type", "children": [
+         {"type": "var", "start": 170, "end": 173, "text": "var"}
+        ]},
+        {"type": "variable_declarator", "start": 174, "end": 196, "children": [
+         {"type": "identifier", "start": 174, "end": 175, "field": "name", "text": "n"},
+         {"type": "=", "start": 176, "end": 177, "text": "="},
+         {"type": "invocation_expression", "start": 178, "end": 196, "children": [
+          {"type": "member_access_expression", "start": 178, "end": 190, "field": "function", "children": [
+           {"type": "identifier", "start": 178, "end": 181, "field": "expression", "text": "obj"},
+           {"type": ".", "start": 181, "end": 182, "text": "."},
+           {"type": "generic_name", "start": 182, "end": 190, "field": "name", "children": [
+            {"type": "identifier", "start": 182, "end": 185, "text": "Get"},
+            {"type": "type_argument_list", "start": 185, "end": 190, "children": [
+             {"type": "<", "start": 185, "end": 186, "text": "<"},
+             {"type": "predefined_type", "start": 186, "end": 189, "text": "int"},
+             {"type": ">", "start": 189, "end": 190, "text": ">"}
+            ]}
+           ]}
+          ]},
+          {"type": "argument_list", "start": 190, "end": 196, "field": "arguments", "children": [
+           {"type": "(", "start": 190, "end": 191, "text": "("},
+           {"type": "argument", "start": 191, "end": 195, "children": [
+            {"type": "this", "start": 191, "end": 195, "text": "this"}
+           ]},
+           {"type": ")", "start": 195, "end": 196, "text": ")"}
+          ]}
+         ]}
+        ]}
+       ]},
+       {"type": ";", "start": 196, "end": 197, "text": ";"}
+      ]},
+      {"type": "local_declaration_statement", "start": 206, "end": 250, "children": [
+       {"type": "variable_declaration", "start": 206, "end": 249, "children": [
+        {"type": "implicit_type", "start": 206, "end": 209, "field": "type", "children": [
+         {"type": "var", "start": 206, "end": 209, "text": "var"}
+        ]},
+        {"type": "variable_declarator", "start": 210, "end": 249, "children": [
+         {"type": "identifier", "start": 210, "end": 211, "field": "name", "text": "m"},
+         {"type": "=", "start": 212, "end": 213, "text": "="},
+         {"type": "invocation_expression", "start": 214, "end": 249, "children": [
+          {"type": "member_access_expression", "start": 214, "end": 247, "field": "function", "children": [
+           {"type": "member_access_expression", "start": 214, "end": 236, "field": "expression", "children": [
+            {"type": "member_access_expression", "start": 214, "end": 225, "field": "expression", "children": [
+             {"type": "identifier", "start": 214, "end": 220, "field": "expression", "text": "System"},
+             {"type": ".", "start": 220, "end": 221, "text": "."},
+             {"type": "identifier", "start": 221, "end": 225, "field": "name", "text": "Linq"}
+            ]},
+            {"type": ".", "start": 225, "end": 226, "text": "."},
+            {"type": "identifier", "start": 226, "end": 236, "field": "name", "text": "Enumerable"}
+           ]},
+           {"type": ".", "start": 236, "end": 237, "text": "."},
+           {"type": "generic_name", "start": 237, "end": 247, "field": "name", "children": [
+            {"type": "identifier", "start": 237, "end": 242, "text": "Empty"},
+            {"type": "type_argument_list", "start": 242, "end": 247, "children": [
+             {"type": "<", "start": 242, "end": 243, "text": "<"},
+             {"type": "predefined_type", "start": 243, "end": 246, "text": "int"},
+             {"type": ">", "start": 246, "end": 247, "text": ">"}
+            ]}
+           ]}
+          ]},
+          {"type": "argument_list", "start": 247, "end": 249, "field": "arguments", "children": [
+           {"type": "(", "start": 247, "end": 248, "text": "("},
+           {"type": ")", "start": 248, "end": 249, "text": ")"}
+          ]}
+         ]}
+        ]}
+       ]},
+       {"type": ";", "start": 249, "end": 250, "text": ";"}
+      ]},
+      {"type": "local_declaration_statement", "start": 259, "end": 277, "children": [
+       {"type": "variable_declaration", "start": 259, "end": 276, "children": [
+        {"type": "predefined_type", "start": 259, "end": 263, "field": "type", "text": "bool"},
+        {"type": "variable_declarator", "start": 264, "end": 276, "children": [
+         {"type": "identifier", "start": 264, "end": 268, "field": "name", "text": "flag"},
+         {"type": "=", "start": 269, "end": 270, "text": "="},
+         {"type": "binary_expression", "start": 271, "end": 276, "children": [
+          {"type": "identifier", "start": 271, "end": 272, "field": "left", "text": "n"},
+          {"type": ">", "start": 273, "end": 274, "field": "operator", "text": ">"},
+          {"type": "integer_literal", "start": 275, "end": 276, "field": "right", "text": "0"}
+         ]}
+        ]}
+       ]},
+       {"type": ";", "start": 276, "end": 277, "text": ";"}
+      ]},
+      {"type": "if_statement", "start": 286, "end": 304, "children": [
+       {"type": "if", "start": 286, "end": 288, "text": "if"},
+       {"type": "(", "start": 289, "end": 290, "text": "("},
+       {"type": "prefix_unary_expression", "start": 290, "end": 295, "field": "condition", "children": [
+        {"type": "!", "start": 290, "end": 291, "text": "!"},
+        {"type": "identifier", "start": 291, "end": 295, "text": "flag"}
+       ]},
+       {"type": ")", "start": 295, "end": 296, "text": ")"},
+       {"type": "return_statement", "start": 297, "end": 304, "field": "consequence", "children": [
+        {"type": "return", "start": 297, "end": 303, "text": "return"},
+        {"type": ";", "start": 303, "end": 304, "text": ";"}
+       ]}
+      ]},
+      {"type": "preproc_if", "start": 305, "end": 361, "children": [
+       {"type": "#if", "start": 305, "end": 308, "text": "#if"},
+       {"type": "binary_expression", "start": 309, "end": 324, "field": "condition", "children": [
+        {"type": "identifier", "start": 309, "end": 314, "field": "left", "text": "DEBUG"},
+        {"type": "&&", "start": 315, "end": 317, "field": "operator", "text": "&&"},
+        {"type": "unary_expression", "start": 318, "end": 324, "field": "right", "children": [
+         {"type": "!", "start": 318, "end": 319, "field": "operator", "text": "!"},
+         {"type": "identifier", "start": 319, "end": 324, "field": "argument", "text": "TRACE"}
+        ]}
+       ]},
+       {"type": "expression_statement", "start": 333, "end": 354, "children": [
+        {"type": "invocation_expression", "start": 333, "end": 353, "children": [
+         {"type": "member_access_expression", "start": 333, "end": 350, "field": "function", "children": [
+          {"type": "identifier", "start": 333, "end": 340, "field": "expression", "text": "Console"},
+          {"type": ".", "start": 340, "end": 341, "text": "."},
+          {"type": "identifier", "start": 341, "end": 350, "field": "name", "text": "WriteLine"}
+         ]},
+         {"type": "argument_list", "start": 350, "end": 353, "field": "arguments", "children": [
+          {"type": "(", "start": 350, "end": 351, "text": "("},
+          {"type": "argument", "start": 351, "end": 352, "children": [
+           {"type": "identifier", "start": 351, "end": 352, "text": "n"}
+          ]},
+          {"type": ")", "start": 352, "end": 353, "text": ")"}
+         ]}
+        ]},
+        {"type": ";", "start": 353, "end": 354, "text": ";"}
+       ]},
+       {"type": "#endif", "start": 355, "end": 361, "text": "#endif"}
+      ]},
+      {"type": "}", "start": 366, "end": 367, "text": "}"}
+     ]}
+    ]},
+    {"type": "}", "start": 368, "end": 369, "text": "}"}
+   ]}
+  ]}
+ ]}
+}

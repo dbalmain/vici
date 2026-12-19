@@ -1,0 +1,813 @@
+{
+  "format": "et-doc-rules/4",
+  "indent": 4,
+
+  "comment_gap": 1,
+  "blank_cap": 1,
+  "trail_min": 1,
+
+  "comment_cells": "block",
+
+  "tokens": [
+    "(", ")", "[", "]", "{", "}",
+    ",", ";", ".", ":", "::", "=", "->", "=>",
+    "+", "-", "*", "/", "%",
+    "&", "&&", "|", "||", "^", "!", "?",
+    "<", ">", "<=", ">=", "==", "!=",
+    "'", "\"", "#",
+    "fn", "let", "if", "else", "for", "in", "match",
+    "struct", "enum", "trait", "impl", "use", "as", "mod",
+    "pub", "async", "await", "where",
+    "type", "mut", "const", "unsafe", "static", "ref",
+    "macro_rules!",
+    "//", "/*", "*/"
+  ],
+
+  "comments": ["line_comment", "block_comment"],
+  "descend": ["block", "declaration_list", "match_block"],
+  "optional_parens": [],
+  "precedence": {
+    "||": 1, "&&": 2,
+    "==": 3, "!=": 3, "<": 3, ">": 3, "<=": 3, ">=": 3,
+    "|": 4, "^": 5, "&": 6,
+    "<<": 7, ">>": 7,
+    "+": 8, "-": 8,
+    "*": 9, "/": 9, "%": 9
+  },
+
+  "defs": {
+    "paren_list": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", ["$", 0]], ["tok", ["$", 1]]],
+      [
+        "group",
+        ["tok", ["$", 0]],
+        [
+          "indent",
+          ["soft"],
+          ["each", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["soft"],
+        ["tok", ["$", 1]]
+      ]
+    ],
+    "paren_capped": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", ["$", 0]], ["tok", ["$", 1]]],
+      [
+        "group", ["$", 2],
+        ["tok", ["$", 0]],
+        [
+          "indent",
+          ["soft"],
+          ["each", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["soft"],
+        ["tok", ["$", 1]]
+      ]
+    ],
+    "brace_group": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", "{"], ["tok", "}"]],
+      [
+        "group", 0.18,
+        ["tok", "{"],
+        [
+          "indent",
+          ["line"],
+          ["each", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["line"],
+        ["tok", "}"]
+      ]
+    ],
+    "paren_fill": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", ["$", 0]], ["tok", ["$", 1]]],
+      [
+        "group",
+        ["tok", ["$", 0]],
+        [
+          "indent",
+          ["soft"],
+          ["fill", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["soft"],
+        ["tok", ["$", 1]]
+      ]
+    ],
+    "fill_capped": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", ["$", 0]], ["tok", ["$", 1]]],
+      [
+        "group", "ignore-suffix", ["$", 2],
+        ["tok", ["$", 0]],
+        [
+          "indent",
+          ["soft"],
+          ["fill", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["soft"],
+        ["tok", ["$", 1]]
+      ]
+    ],
+    "array_capped": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", ["$", 0]], ["tok", ["$", 1]]],
+      [
+        "group", "ignore-suffix", ["$", 2],
+        ["tok", ["$", 0]],
+        [
+          "indent",
+          ["soft"],
+          ["each", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["soft"],
+        ["tok", ["$", 1]]
+      ]
+    ],
+    "paren_open": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", ["$", 0]], ["tok", ["$", 1]]],
+      [
+        "seq",
+        ["tok", ["$", 0]],
+        [
+          "indent",
+          ["soft"],
+          ["each", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named", false]
+        ],
+        ["soft"],
+        ["tok", ["$", 1]]
+      ]
+    ],
+    "brace_items": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", "{"], ["tok", "}"]],
+      [
+        "seq",
+        ["tok", "{"],
+        [
+          "indent",
+          ["hard"],
+          ["each", "named", ["seq", ["hard"], ["blank", 1]]]
+        ],
+        ["hard"],
+        ["tok", "}"]
+      ]
+    ],
+    "brace_comma": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", "{"], ["tok", "}"]],
+      [
+        "seq",
+        ["tok", "{"],
+        [
+          "indent",
+          ["hard"],
+          ["each", "named", ["seq", ["tok", ","], ["hard"]]],
+          ["trail", ",", "named"]
+        ],
+        ["hard"],
+        ["tok", "}"]
+      ]
+    ],
+    "vis": [
+      "opt",
+      "t:visibility_modifier",
+      ["seq", ["child", "t:visibility_modifier"], ["sp"]]
+    ]
+  },
+
+  "rules": {
+    "source_file": [
+      "each",
+      "named",
+      ["seq", ["hard"], ["blank", 1]]
+    ],
+
+    "function_item": [
+      "seq",
+      [
+        "group",
+        ["use", "vis"],
+        ["opt", "t:function_modifiers", ["seq", ["child", "t:function_modifiers"], ["sp"]]],
+        ["tok", "fn"],
+        ["sp"],
+        ["child", "f:name"],
+        ["opt", "f:type_parameters", ["child", "f:type_parameters"]],
+        ["child", "f:parameters"],
+        [
+          "opt",
+          "t:->",
+          ["seq", ["sp"], ["tok", "->"], ["sp"], ["child", "f:return_type"]]
+        ]
+      ],
+      [
+        "when",
+        ["count", "t:where_clause", 1],
+        ["seq", ["child", "t:where_clause"], ["hard"], ["child", "f:body"]],
+        ["seq", ["sp"], ["child", "f:body"]]
+      ]
+    ],
+
+    "function_signature_item": [
+      "group",
+      ["tok", "fn"],
+      ["sp"],
+      ["child", "f:name"],
+      ["opt", "f:type_parameters", ["child", "f:type_parameters"]],
+      ["child", "f:parameters"],
+      [
+        "opt",
+        "t:->",
+        ["seq", ["sp"], ["tok", "->"], ["sp"], ["child", "f:return_type"]]
+      ],
+      ["tok", ";"]
+    ],
+
+    "function_modifiers": ["each", "*", ["sp"]],
+    "visibility_modifier": ["each", "*", ["seq"]],
+
+    "parameters": ["use", "paren_open", "(", ")"],
+    "arguments": ["use", "paren_capped", "(", ")", 0.6],
+
+    "parameter": [
+      "seq",
+      ["opt", "t:mutable_specifier", ["seq", ["child", "t:mutable_specifier"], ["sp"]]],
+      ["child", "f:pattern"],
+      ["tok", ":"],
+      ["sp"],
+      ["child", "f:type"]
+    ],
+
+    "self_parameter": [
+      "seq",
+      ["opt", "t:&", ["tok", "&"]],
+      ["opt", "t:lifetime", ["child", "t:lifetime"]],
+      ["opt", "t:mutable_specifier", ["seq", ["child", "t:mutable_specifier"], ["sp"]]],
+      ["tok", "self"]
+    ],
+
+    "block": ["use", "brace_items"],
+    "declaration_list": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", "{"], ["hard"], ["tok", "}"]],
+      ["use", "brace_items"]
+    ],
+    "match_block": ["cellblock", ["use", "brace_items"]],
+
+    "let_declaration": [
+      "seq",
+      ["tok", "let"],
+      ["sp"],
+      ["opt", "t:mutable_specifier", ["seq", ["child", "t:mutable_specifier"], ["sp"]]],
+      ["child", "f:pattern"],
+      ["opt", "t::", ["seq", ["tok", ":"], ["sp"], ["child", "named"]]],
+      ["opt", "t:=", ["seq", ["sp"], ["tok", "="], ["sp"], ["child", "f:value"]]],
+      ["tok", ";"]
+    ],
+
+    "expression_statement": [
+      "seq",
+      ["child", "named"],
+      ["opt", "t:;", ["tok", ";"]]
+    ],
+
+    "array_expression": [
+      "when",
+      ["all", "named", ["identifier", "integer_literal"]],
+      ["use", "fill_capped", "[", "]", 0.6],
+      ["use", "array_capped", "[", "]", 0.6]
+    ],
+
+    "tuple_expression": [
+      "when",
+      ["count", "named", 1],
+      ["seq", ["tok", "("], ["child", "named"], ["tok", ","], ["tok", ")"]],
+      ["use", "paren_list", "(", ")"]
+    ],
+
+    "unit_expression": ["seq", ["tok", "("], ["tok", ")"]],
+    "unit_type": ["seq", ["tok", "("], ["tok", ")"]],
+    "tuple_type": ["use", "paren_list", "(", ")"],
+    "tuple_pattern": [
+      "seq",
+      ["tok", "("],
+      ["each", "named", ["seq", ["tok", ","], ["sp"]]],
+      ["tok", ")"]
+    ],
+
+    "call_expression": [
+      "seq",
+      ["child", "f:function"],
+      ["child", "f:arguments"]
+    ],
+
+    "field_expression": [
+      "seq",
+      ["child", "f:value"],
+      ["tok", "."],
+      ["child", "f:field"]
+    ],
+
+    "generic_function": [
+      "seq",
+      ["child", "f:function"],
+      ["tok", "::"],
+      ["child", "f:type_arguments"]
+    ],
+
+    "if_expression": [
+      "seq",
+      ["tok", "if"],
+      ["sp"],
+      ["child", "f:condition"],
+      ["sp"],
+      ["child", "f:consequence"],
+      ["opt", "t:else", ["seq", ["sp"], ["tok", "else"], ["sp"], ["child", "named"]]]
+    ],
+
+    "let_condition": [
+      "seq",
+      ["tok", "let"],
+      ["sp"],
+      ["child", "f:pattern"],
+      ["sp"],
+      ["tok", "="],
+      ["sp"],
+      ["child", "f:value"]
+    ],
+
+    "for_expression": [
+      "seq",
+      ["tok", "for"],
+      ["sp"],
+      ["child", "f:pattern"],
+      ["sp"],
+      ["tok", "in"],
+      ["sp"],
+      ["child", "f:value"],
+      ["sp"],
+      ["child", "f:body"]
+    ],
+
+    "match_expression": [
+      "seq",
+      ["tok", "match"],
+      ["sp"],
+      ["child", "f:value"],
+      ["sp"],
+      ["child", "f:body"]
+    ],
+
+    "match_arm": [
+      "seq",
+      ["child", "f:pattern"],
+      ["sp"],
+      ["tok", "=>"],
+      ["sp"],
+      ["child", "f:value"],
+      ["opt", "t:,", ["tok", ","]]
+    ],
+
+    "match_pattern": [
+      "seq",
+      ["child", "*"],
+      [
+        "opt",
+        "t:if",
+        [
+          "group",
+          ["indent", ["line"], ["tok", "if"], ["sp"], ["child", "f:condition"]]
+        ]
+      ]
+    ],
+
+    "or_pattern": [
+      "seq",
+      ["opt", "t:|", ["seq", ["tok", "|"], ["sp"]]],
+      ["each", "named", ["seq", ["sp"], ["tok", "|"], ["sp"]]]
+    ],
+
+    "binary_expression": [
+      "group",
+      [
+        "flatten",
+        "binary_expression",
+        ["seq", ["indent", ["line"], ["child", "f:operator"], ["sp"]]]
+      ]
+    ],
+
+    "unary_expression": [
+      "seq",
+      ["child", "*"],
+      ["child", "named"]
+    ],
+
+    "await_expression": [
+      "seq",
+      ["child", "named"],
+      ["tok", "."],
+      ["tok", "await"]
+    ],
+
+    "try_expression": [
+      "seq",
+      ["child", "named"],
+      ["tok", "?"]
+    ],
+
+    "reference_expression": [
+      "seq",
+      ["tok", "&"],
+      ["opt", "t:mutable_specifier", ["seq", ["child", "t:mutable_specifier"], ["sp"]]],
+      ["child", "f:value"]
+    ],
+
+    "reference_type": [
+      "seq",
+      ["tok", "&"],
+      ["opt", "t:lifetime", ["seq", ["child", "t:lifetime"], ["sp"]]],
+      ["opt", "t:mutable_specifier", ["seq", ["child", "t:mutable_specifier"], ["sp"]]],
+      ["child", "f:type"]
+    ],
+
+    "lifetime": ["seq", ["tok", "'"], ["child", "t:identifier"]],
+
+    "array_type": [
+      "seq",
+      ["tok", "["],
+      ["child", "f:element"],
+      ["opt", "t:;", ["seq", ["tok", ";"], ["sp"], ["child", "f:length"]]],
+      ["tok", "]"]
+    ],
+
+    "generic_type": [
+      "seq",
+      ["child", "f:type"],
+      ["child", "f:type_arguments"]
+    ],
+
+    "type_arguments": ["use", "paren_list", "<", ">"],
+    "type_parameters": ["use", "paren_list", "<", ">"],
+    "type_parameter": ["child", "f:name"],
+
+    "function_type": [
+      "group",
+      ["child", "f:trait"],
+      ["child", "f:parameters"],
+      [
+        "opt",
+        "t:->",
+        ["seq", ["sp"], ["tok", "->"], ["sp"], ["child", "f:return_type"]]
+      ]
+    ],
+
+    "scoped_identifier": [
+      "seq",
+      ["child", "f:path"],
+      ["tok", "::"],
+      ["child", "f:name"]
+    ],
+
+    "scoped_type_identifier": [
+      "seq",
+      ["child", "f:path"],
+      ["tok", "::"],
+      ["child", "f:name"]
+    ],
+
+    "struct_item": [
+      "seq",
+      ["use", "vis"],
+      ["tok", "struct"],
+      ["sp"],
+      ["child", "f:name"],
+      ["opt", "f:type_parameters", ["child", "f:type_parameters"]],
+      ["sp"],
+      ["child", "f:body"]
+    ],
+
+    "enum_item": [
+      "seq",
+      ["use", "vis"],
+      ["tok", "enum"],
+      ["sp"],
+      ["child", "f:name"],
+      ["opt", "f:type_parameters", ["child", "f:type_parameters"]],
+      ["sp"],
+      ["child", "f:body"]
+    ],
+
+    "trait_item": [
+      "seq",
+      ["use", "vis"],
+      ["tok", "trait"],
+      ["sp"],
+      ["child", "f:name"],
+      ["opt", "f:bounds", ["child", "f:bounds"]],
+      [
+        "when",
+        ["count", "t:where_clause", 1],
+        ["seq", ["child", "t:where_clause"], ["hard"], ["child", "f:body"]],
+        ["seq", ["sp"], ["child", "f:body"]]
+      ]
+    ],
+
+    "impl_item": [
+      "seq",
+      ["tok", "impl"],
+      ["opt", "f:type_parameters", ["child", "f:type_parameters"]],
+      ["sp"],
+      ["opt", "f:trait", ["seq", ["child", "f:trait"], ["sp"], ["tok", "for"], ["sp"]]],
+      ["child", "f:type"],
+      [
+        "when",
+        ["count", "t:where_clause", 1],
+        ["seq", ["child", "t:where_clause"], ["hard"], ["child", "f:body"]],
+        ["seq", ["sp"], ["child", "f:body"]]
+      ]
+    ],
+
+    "mod_item": [
+      "seq",
+      ["use", "vis"],
+      ["tok", "mod"],
+      ["sp"],
+      ["child", "f:name"],
+      ["sp"],
+      ["child", "f:body"]
+    ],
+
+    "field_declaration_list": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", "{"], ["tok", "}"]],
+      [
+        "group",
+        ["tok", "{"],
+        [
+          "cellblock",
+          [
+            "indent",
+            ["line"],
+            ["each", "named", ["seq", ["tok", ","], ["line"]]],
+            ["trail", ",", "named"]
+          ]
+        ],
+        ["line"],
+        ["tok", "}"]
+      ]
+    ],
+    "enum_variant_list": ["cellblock", ["use", "brace_comma"]],
+
+    "field_declaration": [
+      "seq",
+      ["use", "vis"],
+      ["child", "f:name"],
+      ["tok", ":"],
+      ["sp"],
+      ["child", "f:type"]
+    ],
+
+    "enum_variant": [
+      "seq",
+      ["child", "f:name"],
+      [
+        "opt",
+        "f:body",
+        [
+          "when",
+          ["count", "t:field_declaration_list", 1],
+          ["seq", ["sp"], ["child", "f:body"]],
+          ["child", "f:body"]
+        ]
+      ]
+    ],
+
+    "ordered_field_declaration_list": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", "("], ["tok", ")"]],
+      [
+        "group",
+        ["tok", "("],
+        [
+          "indent",
+          ["soft"],
+          ["each", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["soft"],
+        ["tok", ")"]
+      ]
+    ],
+
+    "struct_expression": [
+      "seq",
+      ["child", "f:name"],
+      ["sp"],
+      ["child", "f:body"]
+    ],
+
+    "field_initializer_list": ["use", "brace_group"],
+
+    "field_initializer": [
+      "seq",
+      ["child", "f:field"],
+      ["tok", ":"],
+      ["sp"],
+      ["child", "f:value"]
+    ],
+
+    "shorthand_field_initializer": ["child", "named"],
+
+    "struct_pattern": [
+      "seq",
+      ["child", "f:type"],
+      ["sp"],
+      [
+        "group",
+        ["tok", "{"],
+        ["sp"],
+        ["each", "named", ["seq", ["tok", ","], ["sp"]]],
+        ["sp"],
+        ["tok", "}"]
+      ]
+    ],
+
+    "tuple_struct_pattern": [
+      "seq",
+      ["child", "f:type"],
+      ["tok", "("],
+      ["each", "named", ["seq", ["tok", ","], ["sp"]]],
+      ["tok", ")"]
+    ],
+
+    "field_pattern": ["child", "f:name"],
+
+    "where_clause": [
+      "seq",
+      ["hard"],
+      ["tok", "where"],
+      [
+        "indent",
+        ["hard"],
+        ["each", "named", ["seq", ["tok", ","], ["hard"]]],
+        ["trail", ",", "named"]
+      ]
+    ],
+
+    "where_predicate": [
+      "seq",
+      ["child", "f:left"],
+      ["child", "f:bounds"]
+    ],
+
+    "trait_bounds": [
+      "seq",
+      ["tok", ":"],
+      ["sp"],
+      ["each", "named", ["seq", ["sp"], ["tok", "+"], ["sp"]]]
+    ],
+
+    "associated_type": [
+      "seq",
+      ["tok", "type"],
+      ["sp"],
+      ["child", "f:name"],
+      ["opt", "t:trait_bounds", ["child", "t:trait_bounds"]],
+      ["tok", ";"]
+    ],
+
+    "use_declaration": [
+      "seq",
+      ["use", "vis"],
+      ["tok", "use"],
+      ["sp"],
+      ["child", "f:argument"],
+      ["tok", ";"]
+    ],
+
+    "use_as_clause": [
+      "seq",
+      ["child", "f:path"],
+      ["sp"],
+      ["tok", "as"],
+      ["sp"],
+      ["child", "f:alias"]
+    ],
+
+    "use_list": [
+      "group",
+      ["tok", "{"],
+      [
+        "indent",
+        ["soft"],
+        ["fill", "named", ["seq", ["tok", ","], ["line"]]],
+        ["trail", ",", "named"]
+      ],
+      ["soft"],
+      ["tok", "}"]
+    ],
+
+    "scoped_use_list": [
+      "seq",
+      ["child", "f:path"],
+      ["tok", "::"],
+      ["child", "f:list"]
+    ],
+
+    "use_wildcard": [
+      "seq",
+      ["opt", "named", ["seq", ["child", "named"], ["tok", "::"]]],
+      ["tok", "*"]
+    ],
+
+    "attribute_item": [
+      "seq",
+      ["tok", "#"],
+      ["tok", "["],
+      ["child", "named"],
+      ["tok", "]"]
+    ],
+
+    "attribute": [
+      "seq",
+      ["child", "named"],
+      ["opt", "f:arguments", ["child", "f:arguments"]]
+    ],
+
+    "closure_expression": [
+      "seq",
+      ["child", "f:parameters"],
+      ["sp"],
+      ["child", "f:body"]
+    ],
+
+    "closure_parameters": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", "|"], ["tok", "|"]],
+      [
+        "seq",
+        ["tok", "|"],
+        ["each", "named", ["seq", ["tok", ","], ["sp"]]],
+        ["tok", "|"]
+      ]
+    ],
+
+    "string_literal": ["verbatim"],
+    "raw_string_literal": ["verbatim"],
+    "boolean_literal": ["child", "named"],
+
+    "macro_invocation": ["verbatim"],
+
+    "token_tree": [
+      "when",
+      [
+        "all",
+        "*",
+        [
+          "identifier", "integer_literal", "string_literal", "self", "metavariable",
+          ",", "(", ")", "[", "]", "{", "}"
+        ]
+      ],
+      [
+        "when",
+        ["count", "t:[", 1],
+        ["use", "paren_list", "[", "]"],
+        [
+          "when",
+          ["count", "t:(", 1],
+          ["use", "paren_list", "(", ")"],
+          ["use", "paren_list", "{", "}"]
+        ]
+      ],
+      ["verbatim"]
+    ],
+    "macro_definition": ["verbatim"],
+    "macro_rule": ["verbatim"],
+    "token_tree_pattern": ["verbatim"],
+    "token_binding_pattern": ["verbatim"],
+    "fragment_specifier": ["verbatim"]
+  }
+}

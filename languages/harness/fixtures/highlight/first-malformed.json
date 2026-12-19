@@ -1,0 +1,69 @@
+{
+  "format": "et-highlight/2",
+  "scopes": ["string", "number"],
+  "valid_row": { "type": "literal", "first": "'", "scope": "string" },
+  "cases": [
+    {
+      "row": 0,
+      "first": null,
+      "error": "context row 0: `first` must be a string of ASCII bytes"
+    },
+    {
+      "row": 0,
+      "first": "",
+      "error": "context row 0: `first` must be a non-empty set of ASCII bytes"
+    },
+    {
+      "row": 1,
+      "first": "é",
+      "error": "context row 1: `first` must contain only ASCII bytes"
+    },
+    {
+      "row": 0,
+      "first": "aéb",
+      "error": "context row 0: `first` must contain only ASCII bytes"
+    },
+    {
+      "row": 0,
+      "first": true,
+      "error": "context row 0: `first` must be a string of ASCII bytes"
+    },
+    {
+      "row": 0,
+      "first": 39,
+      "error": "context row 0: `first` must be a string of ASCII bytes"
+    },
+    {
+      "row": 0,
+      "first": ["'"],
+      "error": "context row 0: `first` must be a string of ASCII bytes"
+    }
+  ],
+  "unknown_keys": [
+    {
+      "format": "et-highlight/1",
+      "row": { "type": "literal", "firts": "0", "scope": "number" },
+      "error": "context row 0: unknown key `firts`"
+    },
+    {
+      "format": "et-highlight/1",
+      "row": { "type": "literal", "first": "0", "scope": "number" },
+      "error": "context row 0: unknown key `first`"
+    },
+    {
+      "format": "et-highlight/2",
+      "row": { "type": "literal", "firts": "0", "scope": "number" },
+      "error": "context row 0: unknown key `firts`"
+    },
+    {
+      "format": "et-highlight/2",
+      "row": {
+        "type": "literal",
+        "scope": "number",
+        "\uE000": "a",
+        "\uD800\uDC00": "b"
+      },
+      "error": "context row 0: unknown key `\uE000`"
+    }
+  ]
+}

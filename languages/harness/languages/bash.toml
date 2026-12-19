@@ -1,0 +1,29 @@
+# Bash. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "bash"
+extensions = [".sh", ".bash"]
+
+# Live PyPI on 2026-11-29: distribution tree-sitter-bash 0.25.1 (uploaded
+# 2025-12-02) from github.com/tree-sitter/tree-sitter-bash. Wheels for
+# manylinux x86_64 and an sdist. Imported as tree_sitter_bash; language() is
+# ABI 15 with 280 node kinds. Checked by installing 0.25.1 under
+# tree-sitter 0.26.0.
+grammar = "tree-sitter-bash==0.25.1"
+grammar_module = "tree_sitter_bash"
+grammar_symbol = "language"
+
+# Markdown info strings that select this grammar for a fenced region.
+# Linguist names the language `shell` with aliases bash, sh, shell-script
+# and zsh; highlight.js names it `bash` with `sh` and `zsh`. `console` and
+# `shellsession` are transcripts (a prompt, then output), not scripts, so
+# they stay unclaimed.
+# Claiming them stamps corpus/src/markdown/sections.md's `sh` fence as bash,
+# which changes that file's highlight golden. They are held back until that
+# golden is regenerated with Dave's say-so; the intended set is
+# ["bash", "sh", "shell", "zsh"].
+injection_aliases = []
+
+# Comments are lexed by the grammar as extras, so comment_kinds stays empty.
+
+highlight_only = true
+highlight_only_reason = "Shell formatting is deferred until a style and a reference formatter (shfmt) are chosen; this manifest is the highlight corpus only"

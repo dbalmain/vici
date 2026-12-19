@@ -1,0 +1,193 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-python" },
+  "notes": [
+    "list_splat_pattern and dictionary_splat_pattern paint parameter only with an ancestor of parameters or lambda_parameters. first, *rest = xs and for first, *rest in rows have neither, so rest is variable. A star in a default value is list_splat, not list_splat_pattern, so def f(a=(first, *rest)) and lambda a=(first, *rest) leave rest variable even though parameters is an ancestor. lambda *rest inside a default stays parameter: its parent is list_splat_pattern under lambda_parameters. Limitation: a comprehension target inside a default, def f(a=[rest for first, *rest in rows]), is list_splat_pattern with parameters as an ancestor, so its rest still paints parameter."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "lambda",
+    "match",
+    "case",
+    "nonlocal",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "operator": [
+    "+",
+    "-",
+    "*",
+    "**",
+    "/",
+    "//",
+    "%",
+    "@",
+    "<<",
+    ">>",
+    "&",
+    "|",
+    "^",
+    "~",
+    "=",
+    "+=",
+    "-=",
+    "*=",
+    "/=",
+    "//=",
+    "%=",
+    "&=",
+    "|=",
+    "^=",
+    "<<=",
+    ">>=",
+    "==",
+    "!=",
+    "<",
+    ">",
+    "<=",
+    ">=",
+    ":=",
+    "->",
+    "and",
+    "or",
+    "not",
+    "in",
+    "is"
+  ],
+  "punctuation": ["(", ")", "[", "]", "{", "}", ",", ":", ".", ";"],
+  "leaf": {
+    "identifier": "variable",
+    "comment": "comment",
+    "string_start": "string",
+    "string_end": "string",
+    "escape_sequence": "string.escape",
+    "integer": "number",
+    "float": "number",
+    "true": "constant",
+    "false": "constant",
+    "none": "constant",
+    "ellipsis": "punctuation",
+    "type_conversion": "operator"
+  },
+  "background": {
+    "string_content": "string",
+    "is not": "operator",
+    "not in": "operator"
+  },
+  "context": [
+    {
+      "parent": "call",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "attribute",
+      "field": "attribute",
+      "parent_field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "class_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    { "parent": "decorator", "type": "identifier", "scope": "function" },
+    { "ancestor": "type", "type": "identifier", "scope": "type" },
+    { "parent": "parameters", "type": "identifier", "scope": "parameter" },
+    {
+      "parent": "lambda_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    { "parent": "typed_parameter", "type": "identifier", "scope": "parameter" },
+    {
+      "parent": "default_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "list_splat_pattern",
+      "ancestor": "parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "list_splat_pattern",
+      "ancestor": "lambda_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "dictionary_splat_pattern",
+      "ancestor": "parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "dictionary_splat_pattern",
+      "ancestor": "lambda_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "keyword_argument",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "attribute",
+      "field": "attribute",
+      "type": "identifier",
+      "scope": "property"
+    }
+  ]
+}

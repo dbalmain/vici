@@ -1,0 +1,293 @@
+{
+ "language": "ocaml",
+ "source_file": "corpus/src/ocaml/strings.ml",
+ "source": "let plain = \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\nt utf8 = \"naïve café — ünïcödé\"\n               continued\"\nlet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\nlet percent = \"100% done\"\n",
+ "base_source": "let plain = \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\n                 continued\"\nlet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\nlet percent = \"100% done\"\n",
+ "edit": {"kind": "replace", "label": "splice 483..523", "start": 136, "old_end": 138, "new_end": 176, "removed": "  ", "inserted": "t utf8 = \"naïve café — ünïcödé\"\n"},
+ "problems": {"error": 2, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-ocaml==0.26.0",
+ "seed": 0,
+ "root":
+ {"type": "compilation_unit", "start": 0, "end": 661, "children": [
+  {"type": "value_definition", "start": 0, "end": 61, "children": [
+   {"type": "let", "start": 0, "end": 3, "text": "let"},
+   {"type": "let_binding", "start": 4, "end": 61, "children": [
+    {"type": "value_name", "start": 4, "end": 9, "field": "pattern", "text": "plain"},
+    {"type": "=", "start": 10, "end": 11, "text": "="},
+    {"type": "string", "start": 12, "end": 61, "field": "body", "children": [
+     {"type": "\"", "start": 12, "end": 13, "text": "\""},
+     {"type": "string_content", "start": 13, "end": 60, "children": [
+      {"type": "escape_sequence", "start": 16, "end": 18, "text": "\\t"},
+      {"type": "escape_sequence", "start": 31, "end": 33, "text": "\\n"},
+      {"type": "escape_sequence", "start": 41, "end": 43, "text": "\\\""},
+      {"type": "escape_sequence", "start": 58, "end": 60, "text": "\\\\"}
+     ]},
+     {"type": "\"", "start": 60, "end": 61, "text": "\""}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 62, "end": 105, "children": [
+   {"type": "let", "start": 62, "end": 65, "text": "let"},
+   {"type": "let_binding", "start": 66, "end": 105, "children": [
+    {"type": "value_name", "start": 66, "end": 73, "field": "pattern", "text": "numeric"},
+    {"type": "=", "start": 74, "end": 75, "text": "="},
+    {"type": "string", "start": 76, "end": 105, "field": "body", "children": [
+     {"type": "\"", "start": 76, "end": 77, "text": "\""},
+     {"type": "string_content", "start": 77, "end": 104, "children": [
+      {"type": "escape_sequence", "start": 77, "end": 81, "text": "\\065"},
+      {"type": "escape_sequence", "start": 81, "end": 85, "text": "\\x42"},
+      {"type": "escape_sequence", "start": 85, "end": 90, "text": "\\o103"},
+      {"type": "escape_sequence", "start": 95, "end": 104, "text": "\\u{1F600}"}
+     ]},
+     {"type": "\"", "start": 104, "end": 105, "text": "\""}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 106, "end": 201, "children": [
+   {"type": "let", "start": 106, "end": 109, "text": "let"},
+   {"type": "let_binding", "start": 110, "end": 201, "children": [
+    {"type": "value_name", "start": 110, "end": 119, "field": "pattern", "text": "continued"},
+    {"type": "=", "start": 120, "end": 121, "text": "="},
+    {"type": "application_expression", "start": 122, "end": 201, "field": "body", "children": [
+     {"type": "string", "start": 122, "end": 146, "field": "function", "children": [
+      {"type": "\"", "start": 122, "end": 123, "text": "\""},
+      {"type": "string_content", "start": 123, "end": 145, "children": [
+       {"type": "escape_sequence", "start": 134, "end": 136, "text": "\\\n"}
+      ]},
+      {"type": "\"", "start": 145, "end": 146, "text": "\""}
+     ]},
+     {"type": "value_path", "start": 146, "end": 152, "field": "argument", "children": [
+      {"type": "value_name", "start": 146, "end": 152, "text": "naïve"}
+     ]},
+     {"type": "value_path", "start": 153, "end": 158, "field": "argument", "children": [
+      {"type": "value_name", "start": 153, "end": 158, "text": "café"}
+     ]},
+     {"type": "ERROR", "start": 159, "end": 162, "children": [
+      {"type": "ERROR", "start": 159, "end": 162, "text": "—"}
+     ]},
+     {"type": "value_path", "start": 163, "end": 174, "field": "argument", "children": [
+      {"type": "value_name", "start": 163, "end": 174, "text": "ünïcödé"}
+     ]},
+     {"type": "string", "start": 174, "end": 201, "field": "argument", "children": [
+      {"type": "\"", "start": 174, "end": 175, "text": "\""},
+      {"type": "string_content", "start": 175, "end": 200, "text": "\n               continued"},
+      {"type": "\"", "start": 200, "end": 201, "text": "\""}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 202, "end": 269, "children": [
+   {"type": "let", "start": 202, "end": 205, "text": "let"},
+   {"type": "let_binding", "start": 206, "end": 269, "children": [
+    {"type": "value_name", "start": 206, "end": 211, "field": "pattern", "text": "chars"},
+    {"type": "=", "start": 212, "end": 213, "text": "="},
+    {"type": "list_expression", "start": 214, "end": 269, "field": "body", "children": [
+     {"type": "[", "start": 214, "end": 215, "text": "["},
+     {"type": "character", "start": 216, "end": 219, "children": [
+      {"type": "'", "start": 216, "end": 217, "text": "'"},
+      {"type": "character_content", "start": 217, "end": 218, "text": "a"},
+      {"type": "'", "start": 218, "end": 219, "text": "'"}
+     ]},
+     {"type": ";", "start": 219, "end": 220, "text": ";"},
+     {"type": "character", "start": 221, "end": 225, "children": [
+      {"type": "'", "start": 221, "end": 222, "text": "'"},
+      {"type": "character_content", "start": 222, "end": 224, "children": [
+       {"type": "escape_sequence", "start": 222, "end": 224, "text": "\\n"}
+      ]},
+      {"type": "'", "start": 224, "end": 225, "text": "'"}
+     ]},
+     {"type": ";", "start": 225, "end": 226, "text": ";"},
+     {"type": "character", "start": 227, "end": 231, "children": [
+      {"type": "'", "start": 227, "end": 228, "text": "'"},
+      {"type": "character_content", "start": 228, "end": 230, "children": [
+       {"type": "escape_sequence", "start": 228, "end": 230, "text": "\\'"}
+      ]},
+      {"type": "'", "start": 230, "end": 231, "text": "'"}
+     ]},
+     {"type": ";", "start": 231, "end": 232, "text": ";"},
+     {"type": "character", "start": 233, "end": 237, "children": [
+      {"type": "'", "start": 233, "end": 234, "text": "'"},
+      {"type": "character_content", "start": 234, "end": 236, "children": [
+       {"type": "escape_sequence", "start": 234, "end": 236, "text": "\\\\"}
+      ]},
+      {"type": "'", "start": 236, "end": 237, "text": "'"}
+     ]},
+     {"type": ";", "start": 237, "end": 238, "text": ";"},
+     {"type": "character", "start": 239, "end": 245, "children": [
+      {"type": "'", "start": 239, "end": 240, "text": "'"},
+      {"type": "character_content", "start": 240, "end": 244, "children": [
+       {"type": "escape_sequence", "start": 240, "end": 244, "text": "\\065"}
+      ]},
+      {"type": "'", "start": 244, "end": 245, "text": "'"}
+     ]},
+     {"type": ";", "start": 245, "end": 246, "text": ";"},
+     {"type": "character", "start": 247, "end": 253, "children": [
+      {"type": "'", "start": 247, "end": 248, "text": "'"},
+      {"type": "character_content", "start": 248, "end": 252, "children": [
+       {"type": "escape_sequence", "start": 248, "end": 252, "text": "\\x41"}
+      ]},
+      {"type": "'", "start": 252, "end": 253, "text": "'"}
+     ]},
+     {"type": ";", "start": 253, "end": 254, "text": ";"},
+     {"type": "character", "start": 255, "end": 262, "children": [
+      {"type": "'", "start": 255, "end": 256, "text": "'"},
+      {"type": "character_content", "start": 256, "end": 261, "children": [
+       {"type": "escape_sequence", "start": 256, "end": 261, "text": "\\o101"}
+      ]},
+      {"type": "'", "start": 261, "end": 262, "text": "'"}
+     ]},
+     {"type": ";", "start": 262, "end": 263, "text": ";"},
+     {"type": "character", "start": 264, "end": 267, "children": [
+      {"type": "'", "start": 264, "end": 265, "text": "'"},
+      {"type": "character_content", "start": 265, "end": 266, "text": " "},
+      {"type": "'", "start": 266, "end": 267, "text": "'"}
+     ]},
+     {"type": "]", "start": 268, "end": 269, "text": "]"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 270, "end": 316, "children": [
+   {"type": "let", "start": 270, "end": 273, "text": "let"},
+   {"type": "let_binding", "start": 274, "end": 316, "children": [
+    {"type": "value_name", "start": 274, "end": 280, "field": "pattern", "text": "quoted"},
+    {"type": "=", "start": 281, "end": 282, "text": "="},
+    {"type": "quoted_string", "start": 283, "end": 316, "field": "body", "children": [
+     {"type": "{", "start": 283, "end": 284, "text": "{"},
+     {"type": "quoted_string_content", "start": 285, "end": 314, "text": "raw \"text\" with \\n no escapes"},
+     {"type": "}", "start": 315, "end": 316, "text": "}"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 317, "end": 376, "children": [
+   {"type": "let", "start": 317, "end": 320, "text": "let"},
+   {"type": "let_binding", "start": 321, "end": 376, "children": [
+    {"type": "value_name", "start": 321, "end": 327, "field": "pattern", "text": "tagged"},
+    {"type": "=", "start": 328, "end": 329, "text": "="},
+    {"type": "quoted_string", "start": 330, "end": 376, "field": "body", "children": [
+     {"type": "{", "start": 330, "end": 331, "text": "{"},
+     {"type": "quoted_string_content", "start": 335, "end": 371, "text": "SELECT * FROM t WHERE name = 'x' | 1"},
+     {"type": "}", "start": 375, "end": 376, "text": "}"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 377, "end": 418, "children": [
+   {"type": "let", "start": 377, "end": 380, "text": "let"},
+   {"type": "let_binding", "start": 381, "end": 418, "children": [
+    {"type": "value_name", "start": 381, "end": 391, "field": "pattern", "text": "nested_bar"},
+    {"type": "=", "start": 392, "end": 393, "text": "="},
+    {"type": "quoted_string", "start": 394, "end": 418, "field": "body", "children": [
+     {"type": "{", "start": 394, "end": 395, "text": "{"},
+     {"type": "quoted_string_content", "start": 400, "end": 412, "text": "<p>a | b</p>"},
+     {"type": "}", "start": 417, "end": 418, "text": "}"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 419, "end": 442, "children": [
+   {"type": "let", "start": 419, "end": 422, "text": "let"},
+   {"type": "let_binding", "start": 423, "end": 442, "children": [
+    {"type": "value_name", "start": 423, "end": 435, "field": "pattern", "text": "empty_quoted"},
+    {"type": "=", "start": 436, "end": 437, "text": "="},
+    {"type": "quoted_string", "start": 438, "end": 442, "field": "body", "children": [
+     {"type": "{", "start": 438, "end": 439, "text": "{"},
+     {"type": "}", "start": 441, "end": 442, "text": "}"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 443, "end": 477, "children": [
+   {"type": "let", "start": 443, "end": 446, "text": "let"},
+   {"type": "let_binding", "start": 447, "end": 477, "children": [
+    {"type": "value_name", "start": 447, "end": 456, "field": "pattern", "text": "extension"},
+    {"type": "=", "start": 457, "end": 458, "text": "="},
+    {"type": "quoted_extension", "start": 459, "end": 477, "field": "body", "children": [
+     {"type": "{%", "start": 459, "end": 461, "text": "{%"},
+     {"type": "attribute_id", "start": 461, "end": 464, "text": "sql"},
+     {"type": "quoted_string_content", "start": 465, "end": 475, "text": " SELECT 1 "},
+     {"type": "}", "start": 476, "end": 477, "text": "}"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 478, "end": 518, "children": [
+   {"type": "let", "start": 478, "end": 481, "text": "let"},
+   {"type": "let_binding", "start": 482, "end": 518, "children": [
+    {"type": "value_name", "start": 482, "end": 492, "field": "pattern", "text": "ext_tagged"},
+    {"type": "=", "start": 493, "end": 494, "text": "="},
+    {"type": "quoted_extension", "start": 495, "end": 518, "field": "body", "children": [
+     {"type": "{%", "start": 495, "end": 497, "text": "{%"},
+     {"type": "attribute_id", "start": 497, "end": 501, "text": "html"},
+     {"type": "quoted_string_content", "start": 504, "end": 515, "text": "<b>bold</b>"},
+     {"type": "}", "start": 517, "end": 518, "text": "}"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 519, "end": 560, "children": [
+   {"type": "let", "start": 519, "end": 522, "text": "let"},
+   {"type": "let_binding", "start": 523, "end": 560, "children": [
+    {"type": "value_name", "start": 523, "end": 527, "field": "pattern", "text": "utf8"},
+    {"type": "=", "start": 528, "end": 529, "text": "="},
+    {"type": "string", "start": 530, "end": 560, "field": "body", "children": [
+     {"type": "\"", "start": 530, "end": 531, "text": "\""},
+     {"type": "string_content", "start": 531, "end": 559, "text": "naïve café — ünïcödé"},
+     {"type": "\"", "start": 559, "end": 560, "text": "\""}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 561, "end": 595, "children": [
+   {"type": "let", "start": 561, "end": 564, "text": "let"},
+   {"type": "let_binding", "start": 565, "end": 595, "children": [
+    {"type": "value_name", "start": 565, "end": 573, "field": "pattern", "text": "accented"},
+    {"type": "=", "start": 574, "end": 575, "text": "="},
+    {"type": "quoted_string", "start": 576, "end": 595, "field": "body", "children": [
+     {"type": "{", "start": 576, "end": 577, "text": "{"},
+     {"type": "quoted_string_content", "start": 580, "end": 591, "text": "accented id"},
+     {"type": "}", "start": 594, "end": 595, "text": "}"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 596, "end": 634, "children": [
+   {"type": "let", "start": 596, "end": 599, "text": "let"},
+   {"type": "let_binding", "start": 600, "end": 634, "children": [
+    {"type": "value_name", "start": 600, "end": 603, "field": "pattern", "text": "fmt"},
+    {"type": "=", "start": 604, "end": 605, "text": "="},
+    {"type": "application_expression", "start": 606, "end": 634, "field": "body", "children": [
+     {"type": "value_path", "start": 606, "end": 620, "field": "function", "children": [
+      {"type": "module_path", "start": 606, "end": 612, "children": [
+       {"type": "module_name", "start": 606, "end": 612, "text": "Printf"}
+      ]},
+      {"type": ".", "start": 612, "end": 613, "text": "."},
+      {"type": "value_name", "start": 613, "end": 620, "text": "sprintf"}
+     ]},
+     {"type": "string", "start": 621, "end": 628, "field": "argument", "children": [
+      {"type": "\"", "start": 621, "end": 622, "text": "\""},
+      {"type": "string_content", "start": 622, "end": 627, "children": [
+       {"type": "conversion_specification", "start": 622, "end": 624, "text": "%s"},
+       {"type": "conversion_specification", "start": 625, "end": 627, "text": "%d"}
+      ]},
+      {"type": "\"", "start": 627, "end": 628, "text": "\""}
+     ]},
+     {"type": "string", "start": 629, "end": 632, "field": "argument", "children": [
+      {"type": "\"", "start": 629, "end": 630, "text": "\""},
+      {"type": "string_content", "start": 630, "end": 631, "text": "k"},
+      {"type": "\"", "start": 631, "end": 632, "text": "\""}
+     ]},
+     {"type": "number", "start": 633, "end": 634, "field": "argument", "text": "1"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 635, "end": 660, "children": [
+   {"type": "let", "start": 635, "end": 638, "text": "let"},
+   {"type": "let_binding", "start": 639, "end": 660, "children": [
+    {"type": "value_name", "start": 639, "end": 646, "field": "pattern", "text": "percent"},
+    {"type": "=", "start": 647, "end": 648, "text": "="},
+    {"type": "string", "start": 649, "end": 660, "field": "body", "children": [
+     {"type": "\"", "start": 649, "end": 650, "text": "\""},
+     {"type": "string_content", "start": 650, "end": 659, "children": [
+      {"type": "conversion_specification", "start": 653, "end": 656, "text": "% d"}
+     ]},
+     {"type": "\"", "start": 659, "end": 660, "text": "\""}
+    ]}
+   ]}
+  ]}
+ ]}
+}

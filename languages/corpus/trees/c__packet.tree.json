@@ -1,0 +1,1134 @@
+{
+ "language": "c",
+ "source_file": "corpus/src/c/packet.c",
+ "source": "#include <stddef.h>\n\ntypedef struct Header {\n    unsigned version : 4;\n    unsigned kind : 4;\n    unsigned length : 24;\n} Header;\n\ntypedef union Word {\n    unsigned u;\n    unsigned char bytes[4];\n    float f;\n} Word;\n\ntypedef struct Packet {\n    Header header;\n    Word body;\n} Packet;\n\nint header_size(void) {\n    return (int)sizeof(Header);\n}\n\nint body_offset(void) {\n    return (int)offsetof(Packet, body);\n}\n\nunsigned read_version(const Packet *packet) {\n    return packet->header.version;\n}\n",
+ "root": {
+  "type": "translation_unit",
+  "start": 0,
+  "end": 496,
+  "children": [
+   {
+    "type": "preproc_include",
+    "start": 0,
+    "end": 20,
+    "children": [
+     {
+      "type": "#include",
+      "start": 0,
+      "end": 8,
+      "text": "#include"
+     },
+     {
+      "type": "system_lib_string",
+      "start": 9,
+      "end": 19,
+      "field": "path",
+      "text": "<stddef.h>"
+     }
+    ]
+   },
+   {
+    "type": "type_definition",
+    "start": 21,
+    "end": 129,
+    "children": [
+     {
+      "type": "typedef",
+      "start": 21,
+      "end": 28,
+      "text": "typedef"
+     },
+     {
+      "type": "struct_specifier",
+      "start": 29,
+      "end": 121,
+      "field": "type",
+      "children": [
+       {
+        "type": "struct",
+        "start": 29,
+        "end": 35,
+        "text": "struct"
+       },
+       {
+        "type": "type_identifier",
+        "start": 36,
+        "end": 42,
+        "field": "name",
+        "text": "Header"
+       },
+       {
+        "type": "field_declaration_list",
+        "start": 43,
+        "end": 121,
+        "field": "body",
+        "children": [
+         {
+          "type": "{",
+          "start": 43,
+          "end": 44,
+          "text": "{"
+         },
+         {
+          "type": "field_declaration",
+          "start": 49,
+          "end": 70,
+          "children": [
+           {
+            "type": "sized_type_specifier",
+            "start": 49,
+            "end": 57,
+            "field": "type",
+            "children": [
+             {
+              "type": "unsigned",
+              "start": 49,
+              "end": 57,
+              "text": "unsigned"
+             }
+            ]
+           },
+           {
+            "type": "field_identifier",
+            "start": 58,
+            "end": 65,
+            "field": "declarator",
+            "text": "version"
+           },
+           {
+            "type": "bitfield_clause",
+            "start": 66,
+            "end": 69,
+            "children": [
+             {
+              "type": ":",
+              "start": 66,
+              "end": 67,
+              "text": ":"
+             },
+             {
+              "type": "number_literal",
+              "start": 68,
+              "end": 69,
+              "text": "4"
+             }
+            ]
+           },
+           {
+            "type": ";",
+            "start": 69,
+            "end": 70,
+            "text": ";"
+           }
+          ]
+         },
+         {
+          "type": "field_declaration",
+          "start": 75,
+          "end": 93,
+          "children": [
+           {
+            "type": "sized_type_specifier",
+            "start": 75,
+            "end": 83,
+            "field": "type",
+            "children": [
+             {
+              "type": "unsigned",
+              "start": 75,
+              "end": 83,
+              "text": "unsigned"
+             }
+            ]
+           },
+           {
+            "type": "field_identifier",
+            "start": 84,
+            "end": 88,
+            "field": "declarator",
+            "text": "kind"
+           },
+           {
+            "type": "bitfield_clause",
+            "start": 89,
+            "end": 92,
+            "children": [
+             {
+              "type": ":",
+              "start": 89,
+              "end": 90,
+              "text": ":"
+             },
+             {
+              "type": "number_literal",
+              "start": 91,
+              "end": 92,
+              "text": "4"
+             }
+            ]
+           },
+           {
+            "type": ";",
+            "start": 92,
+            "end": 93,
+            "text": ";"
+           }
+          ]
+         },
+         {
+          "type": "field_declaration",
+          "start": 98,
+          "end": 119,
+          "children": [
+           {
+            "type": "sized_type_specifier",
+            "start": 98,
+            "end": 106,
+            "field": "type",
+            "children": [
+             {
+              "type": "unsigned",
+              "start": 98,
+              "end": 106,
+              "text": "unsigned"
+             }
+            ]
+           },
+           {
+            "type": "field_identifier",
+            "start": 107,
+            "end": 113,
+            "field": "declarator",
+            "text": "length"
+           },
+           {
+            "type": "bitfield_clause",
+            "start": 114,
+            "end": 118,
+            "children": [
+             {
+              "type": ":",
+              "start": 114,
+              "end": 115,
+              "text": ":"
+             },
+             {
+              "type": "number_literal",
+              "start": 116,
+              "end": 118,
+              "text": "24"
+             }
+            ]
+           },
+           {
+            "type": ";",
+            "start": 118,
+            "end": 119,
+            "text": ";"
+           }
+          ]
+         },
+         {
+          "type": "}",
+          "start": 120,
+          "end": 121,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "type_identifier",
+      "start": 122,
+      "end": 128,
+      "field": "declarator",
+      "text": "Header"
+     },
+     {
+      "type": ";",
+      "start": 128,
+      "end": 129,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "type_definition",
+    "start": 131,
+    "end": 216,
+    "children": [
+     {
+      "type": "typedef",
+      "start": 131,
+      "end": 138,
+      "text": "typedef"
+     },
+     {
+      "type": "union_specifier",
+      "start": 139,
+      "end": 210,
+      "field": "type",
+      "children": [
+       {
+        "type": "union",
+        "start": 139,
+        "end": 144,
+        "text": "union"
+       },
+       {
+        "type": "type_identifier",
+        "start": 145,
+        "end": 149,
+        "field": "name",
+        "text": "Word"
+       },
+       {
+        "type": "field_declaration_list",
+        "start": 150,
+        "end": 210,
+        "field": "body",
+        "children": [
+         {
+          "type": "{",
+          "start": 150,
+          "end": 151,
+          "text": "{"
+         },
+         {
+          "type": "field_declaration",
+          "start": 156,
+          "end": 167,
+          "children": [
+           {
+            "type": "sized_type_specifier",
+            "start": 156,
+            "end": 164,
+            "field": "type",
+            "children": [
+             {
+              "type": "unsigned",
+              "start": 156,
+              "end": 164,
+              "text": "unsigned"
+             }
+            ]
+           },
+           {
+            "type": "field_identifier",
+            "start": 165,
+            "end": 166,
+            "field": "declarator",
+            "text": "u"
+           },
+           {
+            "type": ";",
+            "start": 166,
+            "end": 167,
+            "text": ";"
+           }
+          ]
+         },
+         {
+          "type": "field_declaration",
+          "start": 172,
+          "end": 195,
+          "children": [
+           {
+            "type": "sized_type_specifier",
+            "start": 172,
+            "end": 185,
+            "field": "type",
+            "children": [
+             {
+              "type": "unsigned",
+              "start": 172,
+              "end": 180,
+              "text": "unsigned"
+             },
+             {
+              "type": "primitive_type",
+              "start": 181,
+              "end": 185,
+              "field": "type",
+              "text": "char"
+             }
+            ]
+           },
+           {
+            "type": "array_declarator",
+            "start": 186,
+            "end": 194,
+            "field": "declarator",
+            "children": [
+             {
+              "type": "field_identifier",
+              "start": 186,
+              "end": 191,
+              "field": "declarator",
+              "text": "bytes"
+             },
+             {
+              "type": "[",
+              "start": 191,
+              "end": 192,
+              "text": "["
+             },
+             {
+              "type": "number_literal",
+              "start": 192,
+              "end": 193,
+              "field": "size",
+              "text": "4"
+             },
+             {
+              "type": "]",
+              "start": 193,
+              "end": 194,
+              "text": "]"
+             }
+            ]
+           },
+           {
+            "type": ";",
+            "start": 194,
+            "end": 195,
+            "text": ";"
+           }
+          ]
+         },
+         {
+          "type": "field_declaration",
+          "start": 200,
+          "end": 208,
+          "children": [
+           {
+            "type": "primitive_type",
+            "start": 200,
+            "end": 205,
+            "field": "type",
+            "text": "float"
+           },
+           {
+            "type": "field_identifier",
+            "start": 206,
+            "end": 207,
+            "field": "declarator",
+            "text": "f"
+           },
+           {
+            "type": ";",
+            "start": 207,
+            "end": 208,
+            "text": ";"
+           }
+          ]
+         },
+         {
+          "type": "}",
+          "start": 209,
+          "end": 210,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "type_identifier",
+      "start": 211,
+      "end": 215,
+      "field": "declarator",
+      "text": "Word"
+     },
+     {
+      "type": ";",
+      "start": 215,
+      "end": 216,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "type_definition",
+    "start": 218,
+    "end": 285,
+    "children": [
+     {
+      "type": "typedef",
+      "start": 218,
+      "end": 225,
+      "text": "typedef"
+     },
+     {
+      "type": "struct_specifier",
+      "start": 226,
+      "end": 277,
+      "field": "type",
+      "children": [
+       {
+        "type": "struct",
+        "start": 226,
+        "end": 232,
+        "text": "struct"
+       },
+       {
+        "type": "type_identifier",
+        "start": 233,
+        "end": 239,
+        "field": "name",
+        "text": "Packet"
+       },
+       {
+        "type": "field_declaration_list",
+        "start": 240,
+        "end": 277,
+        "field": "body",
+        "children": [
+         {
+          "type": "{",
+          "start": 240,
+          "end": 241,
+          "text": "{"
+         },
+         {
+          "type": "field_declaration",
+          "start": 246,
+          "end": 260,
+          "children": [
+           {
+            "type": "type_identifier",
+            "start": 246,
+            "end": 252,
+            "field": "type",
+            "text": "Header"
+           },
+           {
+            "type": "field_identifier",
+            "start": 253,
+            "end": 259,
+            "field": "declarator",
+            "text": "header"
+           },
+           {
+            "type": ";",
+            "start": 259,
+            "end": 260,
+            "text": ";"
+           }
+          ]
+         },
+         {
+          "type": "field_declaration",
+          "start": 265,
+          "end": 275,
+          "children": [
+           {
+            "type": "type_identifier",
+            "start": 265,
+            "end": 269,
+            "field": "type",
+            "text": "Word"
+           },
+           {
+            "type": "field_identifier",
+            "start": 270,
+            "end": 274,
+            "field": "declarator",
+            "text": "body"
+           },
+           {
+            "type": ";",
+            "start": 274,
+            "end": 275,
+            "text": ";"
+           }
+          ]
+         },
+         {
+          "type": "}",
+          "start": 276,
+          "end": 277,
+          "text": "}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "type_identifier",
+      "start": 278,
+      "end": 284,
+      "field": "declarator",
+      "text": "Packet"
+     },
+     {
+      "type": ";",
+      "start": 284,
+      "end": 285,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "function_definition",
+    "start": 287,
+    "end": 344,
+    "children": [
+     {
+      "type": "primitive_type",
+      "start": 287,
+      "end": 290,
+      "field": "type",
+      "text": "int"
+     },
+     {
+      "type": "function_declarator",
+      "start": 291,
+      "end": 308,
+      "field": "declarator",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 291,
+        "end": 302,
+        "field": "declarator",
+        "text": "header_size"
+       },
+       {
+        "type": "parameter_list",
+        "start": 302,
+        "end": 308,
+        "field": "parameters",
+        "children": [
+         {
+          "type": "(",
+          "start": 302,
+          "end": 303,
+          "text": "("
+         },
+         {
+          "type": "parameter_declaration",
+          "start": 303,
+          "end": 307,
+          "children": [
+           {
+            "type": "primitive_type",
+            "start": 303,
+            "end": 307,
+            "field": "type",
+            "text": "void"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 307,
+          "end": 308,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "compound_statement",
+      "start": 309,
+      "end": 344,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 309,
+        "end": 310,
+        "text": "{"
+       },
+       {
+        "type": "return_statement",
+        "start": 315,
+        "end": 342,
+        "children": [
+         {
+          "type": "return",
+          "start": 315,
+          "end": 321,
+          "text": "return"
+         },
+         {
+          "type": "cast_expression",
+          "start": 322,
+          "end": 341,
+          "children": [
+           {
+            "type": "(",
+            "start": 322,
+            "end": 323,
+            "text": "("
+           },
+           {
+            "type": "type_descriptor",
+            "start": 323,
+            "end": 326,
+            "field": "type",
+            "children": [
+             {
+              "type": "primitive_type",
+              "start": 323,
+              "end": 326,
+              "field": "type",
+              "text": "int"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 326,
+            "end": 327,
+            "text": ")"
+           },
+           {
+            "type": "sizeof_expression",
+            "start": 327,
+            "end": 341,
+            "field": "value",
+            "children": [
+             {
+              "type": "sizeof",
+              "start": 327,
+              "end": 333,
+              "text": "sizeof"
+             },
+             {
+              "type": "parenthesized_expression",
+              "start": 333,
+              "end": 341,
+              "field": "value",
+              "children": [
+               {
+                "type": "(",
+                "start": 333,
+                "end": 334,
+                "text": "("
+               },
+               {
+                "type": "identifier",
+                "start": 334,
+                "end": 340,
+                "text": "Header"
+               },
+               {
+                "type": ")",
+                "start": 340,
+                "end": 341,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 341,
+          "end": 342,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 343,
+        "end": 344,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_definition",
+    "start": 346,
+    "end": 411,
+    "children": [
+     {
+      "type": "primitive_type",
+      "start": 346,
+      "end": 349,
+      "field": "type",
+      "text": "int"
+     },
+     {
+      "type": "function_declarator",
+      "start": 350,
+      "end": 367,
+      "field": "declarator",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 350,
+        "end": 361,
+        "field": "declarator",
+        "text": "body_offset"
+       },
+       {
+        "type": "parameter_list",
+        "start": 361,
+        "end": 367,
+        "field": "parameters",
+        "children": [
+         {
+          "type": "(",
+          "start": 361,
+          "end": 362,
+          "text": "("
+         },
+         {
+          "type": "parameter_declaration",
+          "start": 362,
+          "end": 366,
+          "children": [
+           {
+            "type": "primitive_type",
+            "start": 362,
+            "end": 366,
+            "field": "type",
+            "text": "void"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 366,
+          "end": 367,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "compound_statement",
+      "start": 368,
+      "end": 411,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 368,
+        "end": 369,
+        "text": "{"
+       },
+       {
+        "type": "return_statement",
+        "start": 374,
+        "end": 409,
+        "children": [
+         {
+          "type": "return",
+          "start": 374,
+          "end": 380,
+          "text": "return"
+         },
+         {
+          "type": "cast_expression",
+          "start": 381,
+          "end": 408,
+          "children": [
+           {
+            "type": "(",
+            "start": 381,
+            "end": 382,
+            "text": "("
+           },
+           {
+            "type": "type_descriptor",
+            "start": 382,
+            "end": 385,
+            "field": "type",
+            "children": [
+             {
+              "type": "primitive_type",
+              "start": 382,
+              "end": 385,
+              "field": "type",
+              "text": "int"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 385,
+            "end": 386,
+            "text": ")"
+           },
+           {
+            "type": "offsetof_expression",
+            "start": 386,
+            "end": 408,
+            "field": "value",
+            "children": [
+             {
+              "type": "offsetof",
+              "start": 386,
+              "end": 394,
+              "text": "offsetof"
+             },
+             {
+              "type": "(",
+              "start": 394,
+              "end": 395,
+              "text": "("
+             },
+             {
+              "type": "type_descriptor",
+              "start": 395,
+              "end": 401,
+              "field": "type",
+              "children": [
+               {
+                "type": "type_identifier",
+                "start": 395,
+                "end": 401,
+                "field": "type",
+                "text": "Packet"
+               }
+              ]
+             },
+             {
+              "type": ",",
+              "start": 401,
+              "end": 402,
+              "text": ","
+             },
+             {
+              "type": "field_identifier",
+              "start": 403,
+              "end": 407,
+              "field": "member",
+              "text": "body"
+             },
+             {
+              "type": ")",
+              "start": 407,
+              "end": 408,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 408,
+          "end": 409,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 410,
+        "end": 411,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_definition",
+    "start": 413,
+    "end": 495,
+    "children": [
+     {
+      "type": "sized_type_specifier",
+      "start": 413,
+      "end": 421,
+      "field": "type",
+      "children": [
+       {
+        "type": "unsigned",
+        "start": 413,
+        "end": 421,
+        "text": "unsigned"
+       }
+      ]
+     },
+     {
+      "type": "function_declarator",
+      "start": 422,
+      "end": 456,
+      "field": "declarator",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 422,
+        "end": 434,
+        "field": "declarator",
+        "text": "read_version"
+       },
+       {
+        "type": "parameter_list",
+        "start": 434,
+        "end": 456,
+        "field": "parameters",
+        "children": [
+         {
+          "type": "(",
+          "start": 434,
+          "end": 435,
+          "text": "("
+         },
+         {
+          "type": "parameter_declaration",
+          "start": 435,
+          "end": 455,
+          "children": [
+           {
+            "type": "type_qualifier",
+            "start": 435,
+            "end": 440,
+            "children": [
+             {
+              "type": "const",
+              "start": 435,
+              "end": 440,
+              "text": "const"
+             }
+            ]
+           },
+           {
+            "type": "type_identifier",
+            "start": 441,
+            "end": 447,
+            "field": "type",
+            "text": "Packet"
+           },
+           {
+            "type": "pointer_declarator",
+            "start": 448,
+            "end": 455,
+            "field": "declarator",
+            "children": [
+             {
+              "type": "*",
+              "start": 448,
+              "end": 449,
+              "text": "*"
+             },
+             {
+              "type": "identifier",
+              "start": 449,
+              "end": 455,
+              "field": "declarator",
+              "text": "packet"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 455,
+          "end": 456,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "compound_statement",
+      "start": 457,
+      "end": 495,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 457,
+        "end": 458,
+        "text": "{"
+       },
+       {
+        "type": "return_statement",
+        "start": 463,
+        "end": 493,
+        "children": [
+         {
+          "type": "return",
+          "start": 463,
+          "end": 469,
+          "text": "return"
+         },
+         {
+          "type": "field_expression",
+          "start": 470,
+          "end": 492,
+          "children": [
+           {
+            "type": "field_expression",
+            "start": 470,
+            "end": 484,
+            "field": "argument",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 470,
+              "end": 476,
+              "field": "argument",
+              "text": "packet"
+             },
+             {
+              "type": "->",
+              "start": 476,
+              "end": 478,
+              "field": "operator",
+              "text": "->"
+             },
+             {
+              "type": "field_identifier",
+              "start": 478,
+              "end": 484,
+              "field": "field",
+              "text": "header"
+             }
+            ]
+           },
+           {
+            "type": ".",
+            "start": 484,
+            "end": 485,
+            "field": "operator",
+            "text": "."
+           },
+           {
+            "type": "field_identifier",
+            "start": 485,
+            "end": 492,
+            "field": "field",
+            "text": "version"
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 492,
+          "end": 493,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 494,
+        "end": 495,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

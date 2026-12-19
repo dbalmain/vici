@@ -1,0 +1,271 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-rust" },
+  "notes": [
+    "A tuple or or-pattern under let_declaration is also a real parameter nested in that initializer: let v = { fn f((x, _): (i32, i32)) {} 0 }. Both identifiers have parent tuple_pattern, parent_field pattern, and ancestors let_declaration and parameter. ancestor cannot tell which parameter is closer, so there is no let exception. fn f(_: [u8; { let (n, _) = (1, 2); n }]) paints the binding n parameter. A bare let name has parent let_declaration, not tuple_pattern, and stays variable. if-let and for patterns inside a parameter type are the same limitation."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "macro",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "namespace",
+    "error"
+  ],
+  "keyword": [
+    "as",
+    "async",
+    "await",
+    "break",
+    "const",
+    "continue",
+    "default",
+    "dyn",
+    "else",
+    "enum",
+    "extern",
+    "fn",
+    "for",
+    "gen",
+    "if",
+    "impl",
+    "in",
+    "let",
+    "loop",
+    "macro_rules!",
+    "match",
+    "mod",
+    "move",
+    "pub",
+    "raw",
+    "ref",
+    "return",
+    "static",
+    "struct",
+    "trait",
+    "try",
+    "type",
+    "union",
+    "unsafe",
+    "use",
+    "where",
+    "while",
+    "yield"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "%",
+    "%=",
+    "&",
+    "&&",
+    "&=",
+    "*",
+    "*=",
+    "+",
+    "+=",
+    "-",
+    "-=",
+    "->",
+    "..",
+    "...",
+    "..=",
+    "/",
+    "/=",
+    "<",
+    "<<",
+    "<<=",
+    "<=",
+    "=",
+    "==",
+    "=>",
+    ">",
+    ">=",
+    ">>",
+    ">>=",
+    "?",
+    "@",
+    "^",
+    "^=",
+    "|",
+    "|=",
+    "||"
+  ],
+  "punctuation": ["(", ")", "[", "]", "{", "}", ",", ";", ":", "::", "."],
+  "leaf": {
+    "identifier": "variable",
+    "type_identifier": "type",
+    "primitive_type": "type",
+    "field_identifier": "property",
+    "shorthand_field_identifier": "property",
+    "self": "variable",
+    "crate": "keyword",
+    "super": "keyword",
+    "mutable_specifier": "keyword",
+    "string_content": "string",
+    "escape_sequence": "string.escape",
+    "char_literal": "string",
+    "integer_literal": "number",
+    "float_literal": "number",
+    "doc_comment": "comment",
+    "outer_doc_comment_marker": "comment",
+    "inner_doc_comment_marker": "comment",
+    "metavariable": "variable",
+    "true": "constant",
+    "false": "constant",
+    "\"": "string",
+    "//": "comment",
+    "/*": "comment",
+    "*/": "comment",
+    "#": "punctuation",
+    "_": "punctuation"
+  },
+  "background": {
+    "line_comment": "comment",
+    "block_comment": "comment",
+    "raw_string_literal": "string"
+  },
+  "context": [
+    {
+      "parent": "macro_invocation",
+      "field": "macro",
+      "type": "identifier",
+      "scope": "macro"
+    },
+    { "parent": "macro_invocation", "type": "!", "scope": "macro" },
+    { "parent": "macro_definition", "field": "name", "type": "identifier", "scope": "macro" },
+    { "parent": "inner_doc_comment_marker", "scope": "comment" },
+    { "parent": "outer_doc_comment_marker", "scope": "comment" },
+    {
+      "parent": "call_expression",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "field_expression",
+      "field": "field",
+      "parent_field": "function",
+      "type": "field_identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "scoped_identifier",
+      "field": "name",
+      "parent_field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "generic_function",
+      "field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_item",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_signature_item",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "parameter",
+      "field": "pattern",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    { "parent": "self_parameter", "type": "self", "scope": "parameter" },
+    { "parent": "closure_parameters", "type": "identifier", "scope": "parameter" },
+    {
+      "parent": "tuple_pattern",
+      "ancestor": "parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "or_pattern",
+      "ancestor": "parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    { "parent": "lifetime", "scope": "type" },
+    { "parent": "type_arguments", "type": "<", "scope": "punctuation" },
+    { "parent": "type_arguments", "type": ">", "scope": "punctuation" },
+    { "parent": "type_parameters", "type": "<", "scope": "punctuation" },
+    { "parent": "type_parameters", "type": ">", "scope": "punctuation" },
+    { "parent": "scoped_type_identifier", "type": "identifier", "scope": "type" },
+    {
+      "parent": "enum_variant",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "tuple_struct_pattern",
+      "field": "type",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "scoped_identifier",
+      "field": "path",
+      "parent_field": "type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "scoped_identifier",
+      "field": "name",
+      "parent_field": "type",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "scoped_identifier",
+      "ancestor": "match_pattern",
+      "field": "path",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "scoped_identifier",
+      "ancestor": "match_pattern",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "mod_item",
+      "field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "shorthand_field_initializer",
+      "type": "identifier",
+      "scope": "property"
+    },
+    { "parent": "use_list", "type": "self", "scope": "keyword" },
+    { "parent": "scoped_use_list", "type": "self", "scope": "keyword" },
+    { "parent": "scoped_identifier", "type": "self", "scope": "keyword" },
+    { "parent": "attribute", "type": "identifier", "scope": "function" },
+    { "parent": "fragment_specifier", "scope": "type" },
+    { "parent": "use_wildcard", "type": "*", "scope": "punctuation" }
+  ]
+}

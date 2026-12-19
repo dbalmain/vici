@@ -1,0 +1,39 @@
+# PHP. Highlight only: the formatter's style and reference are not chosen yet.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "php"
+extensions = [".php"]
+
+# Live PyPI on 2026-11-28: distribution tree-sitter-php 0.25.2, uploaded
+# 2026-11-19, maintainers Max Brunsfeld and Amaan Qureshi. requires-python
+# >=3.10. The linux x86_64 wheel is abi3 cp310
+# (manylinux2014 / manylinux_2_17 / manylinux_2_28), and it loads on this
+# machine's CPython 3.13. Imported as tree_sitter_php. The module exports
+# language_php and language_php_only, plus HIGHLIGHTS_QUERY, INJECTIONS_QUERY,
+# and TAGS_QUERY. There is no language().
+#
+# Both symbols are one grammar with two program rules (define-grammar.js at
+# tag v0.25.2). language_php is optional HTML text, then one <?php tag and
+# statements. A fenced block with no tag is a single text node: no ERROR, and
+# no PHP syntax. language_php_only is optional <?php, then statements, then
+# optional ?>. A fenced block of PHP, with or without the open tag, parses as
+# statements. HTML around the tag is ERROR on language_php_only and clean on
+# language_php. The fence is what this package highlights, so the symbol is
+# language_php_only. Checked by parsing both shapes with the installed module.
+grammar = "tree-sitter-php==0.25.2"
+grammar_module = "tree_sitter_php"
+grammar_symbol = "language_php_only"
+
+# Markdown info strings that select this grammar for a fenced region.
+# highlight.js lists php, and a separate language php-template that is not an
+# alias of php. GitHub linguist lists the alias inc beside the lowercased
+# name php. inc is an extension linguist also gives Assembly, BitBake, and
+# C++, and it is not a fence tag, so it is not claimed here. No existing
+# manifest uses php or inc.
+injection_aliases = ["php"]
+
+# //, #, and /* */ (including doc blocks) are one `comment` token, and that
+# token is an extra. comment_kinds (non-extra comment nodes) stays empty.
+# The highlight package paints the extra.
+
+highlight_only = true
+highlight_only_reason = "PHP formatting is deferred until a style and a reference formatter are chosen; this manifest is the highlight corpus only"

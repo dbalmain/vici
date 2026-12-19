@@ -1,0 +1,218 @@
+{
+ "language": "cpp",
+ "source_file": "corpus/src/cpp/qualified_defaults.cpp",
+ "source": "name app::defaults {\nconstexpr int value = 3;\nint make();\n}\n\nvoid f(int x = app::defaults::value);\nvoid g(int x = app::defaults::make());\nint app::defaults::make() { return value; }\nvoid sized(int a[app::defaults::size]);\nvoid guarded() noexcept(app::defaults::flag);\nauto declared() -> decltype(app::defaults::value);\n",
+ "base_source": "namespace app::defaults {\nconstexpr int value = 3;\nint make();\n}\n\nvoid f(int x = app::defaults::value);\nvoid g(int x = app::defaults::make());\nint app::defaults::make() { return value; }\nvoid sized(int a[app::defaults::size]);\nvoid guarded() noexcept(app::defaults::flag);\nauto declared() -> decltype(app::defaults::value);\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 3, "old_end": 8, "new_end": 3, "removed": "espac", "inserted": ""},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-cpp==0.23.4",
+ "seed": 0,
+ "root":
+ {"type": "translation_unit", "start": 0, "end": 319, "children": [
+  {"type": "function_definition", "start": 0, "end": 59, "children": [
+   {"type": "type_identifier", "start": 0, "end": 4, "field": "type", "text": "name"},
+   {"type": "qualified_identifier", "start": 5, "end": 18, "field": "declarator", "children": [
+    {"type": "namespace_identifier", "start": 5, "end": 8, "field": "scope", "text": "app"},
+    {"type": "::", "start": 8, "end": 10, "text": "::"},
+    {"type": "identifier", "start": 10, "end": 18, "field": "name", "text": "defaults"}
+   ]},
+   {"type": "compound_statement", "start": 19, "end": 59, "field": "body", "children": [
+    {"type": "{", "start": 19, "end": 20, "text": "{"},
+    {"type": "declaration", "start": 21, "end": 45, "children": [
+     {"type": "type_qualifier", "start": 21, "end": 30, "children": [
+      {"type": "constexpr", "start": 21, "end": 30, "text": "constexpr"}
+     ]},
+     {"type": "primitive_type", "start": 31, "end": 34, "field": "type", "text": "int"},
+     {"type": "init_declarator", "start": 35, "end": 44, "field": "declarator", "children": [
+      {"type": "identifier", "start": 35, "end": 40, "field": "declarator", "text": "value"},
+      {"type": "=", "start": 41, "end": 42, "text": "="},
+      {"type": "number_literal", "start": 43, "end": 44, "field": "value", "text": "3"}
+     ]},
+     {"type": ";", "start": 44, "end": 45, "text": ";"}
+    ]},
+    {"type": "declaration", "start": 46, "end": 57, "children": [
+     {"type": "primitive_type", "start": 46, "end": 49, "field": "type", "text": "int"},
+     {"type": "function_declarator", "start": 50, "end": 56, "field": "declarator", "children": [
+      {"type": "identifier", "start": 50, "end": 54, "field": "declarator", "text": "make"},
+      {"type": "parameter_list", "start": 54, "end": 56, "field": "parameters", "children": [
+       {"type": "(", "start": 54, "end": 55, "text": "("},
+       {"type": ")", "start": 55, "end": 56, "text": ")"}
+      ]}
+     ]},
+     {"type": ";", "start": 56, "end": 57, "text": ";"}
+    ]},
+    {"type": "}", "start": 58, "end": 59, "text": "}"}
+   ]}
+  ]},
+  {"type": "declaration", "start": 61, "end": 98, "children": [
+   {"type": "primitive_type", "start": 61, "end": 65, "field": "type", "text": "void"},
+   {"type": "function_declarator", "start": 66, "end": 97, "field": "declarator", "children": [
+    {"type": "identifier", "start": 66, "end": 67, "field": "declarator", "text": "f"},
+    {"type": "parameter_list", "start": 67, "end": 97, "field": "parameters", "children": [
+     {"type": "(", "start": 67, "end": 68, "text": "("},
+     {"type": "optional_parameter_declaration", "start": 68, "end": 96, "children": [
+      {"type": "primitive_type", "start": 68, "end": 71, "field": "type", "text": "int"},
+      {"type": "identifier", "start": 72, "end": 73, "field": "declarator", "text": "x"},
+      {"type": "=", "start": 74, "end": 75, "text": "="},
+      {"type": "qualified_identifier", "start": 76, "end": 96, "field": "default_value", "children": [
+       {"type": "namespace_identifier", "start": 76, "end": 79, "field": "scope", "text": "app"},
+       {"type": "::", "start": 79, "end": 81, "text": "::"},
+       {"type": "qualified_identifier", "start": 81, "end": 96, "field": "name", "children": [
+        {"type": "namespace_identifier", "start": 81, "end": 89, "field": "scope", "text": "defaults"},
+        {"type": "::", "start": 89, "end": 91, "text": "::"},
+        {"type": "identifier", "start": 91, "end": 96, "field": "name", "text": "value"}
+       ]}
+      ]}
+     ]},
+     {"type": ")", "start": 96, "end": 97, "text": ")"}
+    ]}
+   ]},
+   {"type": ";", "start": 97, "end": 98, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 99, "end": 137, "children": [
+   {"type": "primitive_type", "start": 99, "end": 103, "field": "type", "text": "void"},
+   {"type": "function_declarator", "start": 104, "end": 136, "field": "declarator", "children": [
+    {"type": "identifier", "start": 104, "end": 105, "field": "declarator", "text": "g"},
+    {"type": "parameter_list", "start": 105, "end": 136, "field": "parameters", "children": [
+     {"type": "(", "start": 105, "end": 106, "text": "("},
+     {"type": "optional_parameter_declaration", "start": 106, "end": 135, "children": [
+      {"type": "primitive_type", "start": 106, "end": 109, "field": "type", "text": "int"},
+      {"type": "identifier", "start": 110, "end": 111, "field": "declarator", "text": "x"},
+      {"type": "=", "start": 112, "end": 113, "text": "="},
+      {"type": "call_expression", "start": 114, "end": 135, "field": "default_value", "children": [
+       {"type": "qualified_identifier", "start": 114, "end": 133, "field": "function", "children": [
+        {"type": "namespace_identifier", "start": 114, "end": 117, "field": "scope", "text": "app"},
+        {"type": "::", "start": 117, "end": 119, "text": "::"},
+        {"type": "qualified_identifier", "start": 119, "end": 133, "field": "name", "children": [
+         {"type": "namespace_identifier", "start": 119, "end": 127, "field": "scope", "text": "defaults"},
+         {"type": "::", "start": 127, "end": 129, "text": "::"},
+         {"type": "identifier", "start": 129, "end": 133, "field": "name", "text": "make"}
+        ]}
+       ]},
+       {"type": "argument_list", "start": 133, "end": 135, "field": "arguments", "children": [
+        {"type": "(", "start": 133, "end": 134, "text": "("},
+        {"type": ")", "start": 134, "end": 135, "text": ")"}
+       ]}
+      ]}
+     ]},
+     {"type": ")", "start": 135, "end": 136, "text": ")"}
+    ]}
+   ]},
+   {"type": ";", "start": 136, "end": 137, "text": ";"}
+  ]},
+  {"type": "function_definition", "start": 138, "end": 181, "children": [
+   {"type": "primitive_type", "start": 138, "end": 141, "field": "type", "text": "int"},
+   {"type": "function_declarator", "start": 142, "end": 163, "field": "declarator", "children": [
+    {"type": "qualified_identifier", "start": 142, "end": 161, "field": "declarator", "children": [
+     {"type": "namespace_identifier", "start": 142, "end": 145, "field": "scope", "text": "app"},
+     {"type": "::", "start": 145, "end": 147, "text": "::"},
+     {"type": "qualified_identifier", "start": 147, "end": 161, "field": "name", "children": [
+      {"type": "namespace_identifier", "start": 147, "end": 155, "field": "scope", "text": "defaults"},
+      {"type": "::", "start": 155, "end": 157, "text": "::"},
+      {"type": "identifier", "start": 157, "end": 161, "field": "name", "text": "make"}
+     ]}
+    ]},
+    {"type": "parameter_list", "start": 161, "end": 163, "field": "parameters", "children": [
+     {"type": "(", "start": 161, "end": 162, "text": "("},
+     {"type": ")", "start": 162, "end": 163, "text": ")"}
+    ]}
+   ]},
+   {"type": "compound_statement", "start": 164, "end": 181, "field": "body", "children": [
+    {"type": "{", "start": 164, "end": 165, "text": "{"},
+    {"type": "return_statement", "start": 166, "end": 179, "children": [
+     {"type": "return", "start": 166, "end": 172, "text": "return"},
+     {"type": "identifier", "start": 173, "end": 178, "text": "value"},
+     {"type": ";", "start": 178, "end": 179, "text": ";"}
+    ]},
+    {"type": "}", "start": 180, "end": 181, "text": "}"}
+   ]}
+  ]},
+  {"type": "declaration", "start": 182, "end": 221, "children": [
+   {"type": "primitive_type", "start": 182, "end": 186, "field": "type", "text": "void"},
+   {"type": "function_declarator", "start": 187, "end": 220, "field": "declarator", "children": [
+    {"type": "identifier", "start": 187, "end": 192, "field": "declarator", "text": "sized"},
+    {"type": "parameter_list", "start": 192, "end": 220, "field": "parameters", "children": [
+     {"type": "(", "start": 192, "end": 193, "text": "("},
+     {"type": "parameter_declaration", "start": 193, "end": 219, "children": [
+      {"type": "primitive_type", "start": 193, "end": 196, "field": "type", "text": "int"},
+      {"type": "array_declarator", "start": 197, "end": 219, "field": "declarator", "children": [
+       {"type": "identifier", "start": 197, "end": 198, "field": "declarator", "text": "a"},
+       {"type": "[", "start": 198, "end": 199, "text": "["},
+       {"type": "qualified_identifier", "start": 199, "end": 218, "field": "size", "children": [
+        {"type": "namespace_identifier", "start": 199, "end": 202, "field": "scope", "text": "app"},
+        {"type": "::", "start": 202, "end": 204, "text": "::"},
+        {"type": "qualified_identifier", "start": 204, "end": 218, "field": "name", "children": [
+         {"type": "namespace_identifier", "start": 204, "end": 212, "field": "scope", "text": "defaults"},
+         {"type": "::", "start": 212, "end": 214, "text": "::"},
+         {"type": "identifier", "start": 214, "end": 218, "field": "name", "text": "size"}
+        ]}
+       ]},
+       {"type": "]", "start": 218, "end": 219, "text": "]"}
+      ]}
+     ]},
+     {"type": ")", "start": 219, "end": 220, "text": ")"}
+    ]}
+   ]},
+   {"type": ";", "start": 220, "end": 221, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 222, "end": 267, "children": [
+   {"type": "primitive_type", "start": 222, "end": 226, "field": "type", "text": "void"},
+   {"type": "function_declarator", "start": 227, "end": 266, "field": "declarator", "children": [
+    {"type": "identifier", "start": 227, "end": 234, "field": "declarator", "text": "guarded"},
+    {"type": "parameter_list", "start": 234, "end": 236, "field": "parameters", "children": [
+     {"type": "(", "start": 234, "end": 235, "text": "("},
+     {"type": ")", "start": 235, "end": 236, "text": ")"}
+    ]},
+    {"type": "noexcept", "start": 237, "end": 266, "children": [
+     {"type": "noexcept", "start": 237, "end": 245, "text": "noexcept"},
+     {"type": "(", "start": 245, "end": 246, "text": "("},
+     {"type": "qualified_identifier", "start": 246, "end": 265, "children": [
+      {"type": "namespace_identifier", "start": 246, "end": 249, "field": "scope", "text": "app"},
+      {"type": "::", "start": 249, "end": 251, "text": "::"},
+      {"type": "qualified_identifier", "start": 251, "end": 265, "field": "name", "children": [
+       {"type": "namespace_identifier", "start": 251, "end": 259, "field": "scope", "text": "defaults"},
+       {"type": "::", "start": 259, "end": 261, "text": "::"},
+       {"type": "identifier", "start": 261, "end": 265, "field": "name", "text": "flag"}
+      ]}
+     ]},
+     {"type": ")", "start": 265, "end": 266, "text": ")"}
+    ]}
+   ]},
+   {"type": ";", "start": 266, "end": 267, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 268, "end": 318, "children": [
+   {"type": "placeholder_type_specifier", "start": 268, "end": 272, "field": "type", "children": [
+    {"type": "auto", "start": 268, "end": 272, "text": "auto"}
+   ]},
+   {"type": "function_declarator", "start": 273, "end": 317, "field": "declarator", "children": [
+    {"type": "identifier", "start": 273, "end": 281, "field": "declarator", "text": "declared"},
+    {"type": "parameter_list", "start": 281, "end": 283, "field": "parameters", "children": [
+     {"type": "(", "start": 281, "end": 282, "text": "("},
+     {"type": ")", "start": 282, "end": 283, "text": ")"}
+    ]},
+    {"type": "trailing_return_type", "start": 284, "end": 317, "children": [
+     {"type": "->", "start": 284, "end": 286, "text": "->"},
+     {"type": "type_descriptor", "start": 287, "end": 317, "children": [
+      {"type": "decltype", "start": 287, "end": 317, "field": "type", "children": [
+       {"type": "decltype", "start": 287, "end": 295, "text": "decltype"},
+       {"type": "(", "start": 295, "end": 296, "text": "("},
+       {"type": "qualified_identifier", "start": 296, "end": 316, "children": [
+        {"type": "namespace_identifier", "start": 296, "end": 299, "field": "scope", "text": "app"},
+        {"type": "::", "start": 299, "end": 301, "text": "::"},
+        {"type": "qualified_identifier", "start": 301, "end": 316, "field": "name", "children": [
+         {"type": "namespace_identifier", "start": 301, "end": 309, "field": "scope", "text": "defaults"},
+         {"type": "::", "start": 309, "end": 311, "text": "::"},
+         {"type": "identifier", "start": 311, "end": 316, "field": "name", "text": "value"}
+        ]}
+       ]},
+       {"type": ")", "start": 316, "end": 317, "text": ")"}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": ";", "start": 317, "end": 318, "text": ";"}
+  ]}
+ ]}
+}
