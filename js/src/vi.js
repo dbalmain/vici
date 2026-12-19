@@ -420,6 +420,10 @@ export class Vi {
     // keymap never answers.
     if (CTRL_I.test(key)) key = '<Tab>';
     else if (CTRL_BRACKET.test(key)) key = '<Esc>';
+    // Browser hosts hand vi Ctrl+> as `<C->>` (`viKey`), after their hooks
+    // have seen it so; the keymap is bound on the canonical `<C-gt>`, the key
+    // `coreKey` reads for the same press.
+    else if (key === '<C->>') key = '<C-gt>';
     // A bare `q` stops recording, so it must be caught before the parser can
     // treat it as "await a register". Recording is editor state, which is why
     // the parser cannot decide this.

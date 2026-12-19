@@ -300,6 +300,23 @@ test("an interpreter receives every modifier, while vi's hooks see the keys spel
   await assertState("editor", "normal", initial);
 });
 
+test("Ctrl+> reaches a hook as <C->> and still fires a <C-gt> binding", async () => {
+  // The hook keeps the spelling browser hosts have always had; the core reads
+  // the canonical `<C-gt>` its keymap is bound on. Both on the same keydown.
+  await page(`(() => {
+    const { vici } = window.modules;
+    mount({ text: "abc" });
+    const moveRight = editor.editor.keymap.layers[vici.L_NORMAL].get("l");
+    editor.editor.keymap.bind(vici.L_NORMAL, "<C-gt>", moveRight);
+    window.hooked = [];
+    editor.addHook({ onKey(key) { hooked.push(key); } });
+    editor.focus();
+  })()`);
+  await key(">", "Period", 190, undefined, CTRL | SHIFT);
+  assert.deepEqual(await page("hooked"), ["<C->>"]);
+  assert.equal(await page("editor.editor.cursor"), 1);
+});
+
 test("Ctrl+I is not Tab to completion: it neither accepts an item nor opens the popup", async () => {
   await page(`(() => {
     const { attachCompletion } = window.modules.completion;
