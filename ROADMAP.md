@@ -3,7 +3,27 @@
 Written 2026-08-02, at `c27f95e`. Safe to read cold: it says where things stand,
 what was decided and why, and what to build next in enough detail to start.
 
-## Where things stand
+## Todo (2026-12-20)
+
+The sections after this one were written in August and are kept as history;
+this list is the current one.
+
+- **The keymap split** ([plan](docs/plans/keymap-split.md)): an editing
+  surface plus a replaceable input interpreter, vi by default and a non-modal
+  `Plain` with VS Code-style keys. Steps 1 to 4 are being written on branch
+  `keymap-impl`. Plain's undo grouping waits on a survey of what VS Code, Zed
+  and similar editors do.
+- **Selection on undo.** History will store the selection before and after
+  each step, for Plain, which restores it on undo. vi keeps Vim's behaviour,
+  where undo moves only the cursor, and `gv` straight after an undo reselects
+  exactly what the undone change had selected.
+- **Later: try vi without the `gv` rule**, plain Vim behaviour, and compare it
+  with the rule above in use.
+- **Later, each its own piece:** markdown's extension contract, an
+  instance-scoped language service in place of the module-wide data URL (see
+  `docs/ARCHITECTURE-LOG.md`), and an emacs interpreter.
+
+## Where things stand (August 2026)
 
 226 tests. `cargo fmt --all --check`,
 `cargo clippy --workspace --all-targets -- -D warnings` and
