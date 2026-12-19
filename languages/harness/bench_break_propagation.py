@@ -20,10 +20,11 @@ import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from cargo_target import target_dir
 
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
+RUST_TARGET = target_dir()
 RUNTIMES = (("rust", ROOT / "fmt-rust"), ("js", ROOT / "fmt-js"))
 BENCH_DRIVERS = (
     ("rust", RUST_TARGET / "release-lang" / "bench_format"),

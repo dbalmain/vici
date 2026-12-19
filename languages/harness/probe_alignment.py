@@ -58,9 +58,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_trees  # noqa: E402
 import manifest as mf  # noqa: E402
+from cargo_target import target_dir
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
+RUST_TARGET = target_dir()
 RUST_BIN = RUST_TARGET / "release-lang" / "docfmt"
 # What the probe runs: the wrapper, which execs RUST_BIN with FMT_PACKAGES at
 # this checkout's packages/, rather than the checkout the binary was built

@@ -21,9 +21,10 @@ import gate3  # noqa: E402
 import injection  # noqa: E402
 import manifest as mf  # noqa: E402
 import score  # noqa: E402
+from cargo_target import target_dir
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
+RUST_TARGET = target_dir()
 FIXTURES = ROOT / "harness" / "fixtures" / "injection"
 SOURCE = FIXTURES / "regions.md"
 MARKDOWN_MANIFEST = FIXTURES / "markdown.toml"

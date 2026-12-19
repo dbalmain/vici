@@ -14,9 +14,10 @@ test('every form of import is read', () => {
     "export * from './d.js';",
     "import './e.css';",
     "const f = await import('./f.js');",
+    "const h = await import('./h.json', { with: { type: 'json' } });",
     "const g = require('./g.js');",
   ].join('\n');
-  assert.deepEqual(specifiers(text).sort(), ['./a.js', './b.js', './c.js', './d.js', './e.css', './f.js', './g.js']);
+  assert.deepEqual(specifiers(text).sort(), ['./a.js', './b.js', './c.js', './d.js', './e.css', './f.js', './g.js', './h.json']);
 });
 
 test('the core may not import the editor, by name or by path', () => {

@@ -36,9 +36,10 @@ import sys
 import tempfile
 import unicodedata
 from pathlib import Path
+from cargo_target import target_dir
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
+RUST_TARGET = target_dir()
 FMT_JS = ROOT / "fmt-js"
 FMT_RUST = ROOT / "fmt-rust"
 

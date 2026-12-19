@@ -332,7 +332,12 @@ layout gate and the docs that name its paths in the same step.
    reads, executables run as subprocesses, browser-page imports) are exercised
    by the suites that use them, named beside each edge.
 7. **Release.** After the registry bootstrap, tag; the workflow packs, installs
-   the tarballs together, and publishes in order.
+   the tarballs together, and publishes in order. Before tagging, run the
+   markdown README's branch recipe in an empty project and load the editor
+   from `node_modules` in a browser: a fenced block must highlight. Done once
+   at 9eaee45's successor (10 highlighted spans in a JSON fence; 0 with the
+   data directory missing), which also found that a bare `pnpm add` of the
+   tarballs goes to the registry for the sibling packages.
 8. **Docs.** The root README introduces the parts; a new architecture document,
    organised by layer (buffer, history, commands, keymap, editor and plugins,
    language), replaces edit-tools' `editor-architecture.md` and its four

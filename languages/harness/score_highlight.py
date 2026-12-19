@@ -21,7 +21,6 @@ import argparse
 import gzip
 import hashlib
 import json
-import os
 import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
@@ -29,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_ledger  # noqa: E402
+from cargo_target import target_dir
 
 ROOT = Path(__file__).resolve().parent.parent
 TREE_DIRS = (
@@ -240,7 +240,7 @@ def score(submission: Path, only: str | None, update: bool, verbose: bool) -> Re
     if submission.resolve() == ROOT:
         # In-tree, the executable is the workspace's, built by ./build.sh with
         # the size-optimised profile; another submission carries its own.
-        target = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT.parent / "target")
+        target = target_dir()
         rust = target / "release-lang" / "hl-rust"
         if not rust.is_file():
             raise SystemExit(f"{rust} is missing; run ./build.sh")

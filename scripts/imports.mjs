@@ -55,7 +55,8 @@ const SPECIFIER = [
   /<script\b[^>]*\bsrc\s*=\s*['"]([^'"]+)['"]/g,
   /\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g,
   /\bimport\s*['"]([^'"]+)['"]/g,
-  /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+  // A literal dynamic import, with or without an options argument.
+  /\bimport\s*\(\s*['"]([^'"]+)['"]\s*[,)]/g,
   /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
 ];
 

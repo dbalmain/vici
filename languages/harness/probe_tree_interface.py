@@ -30,9 +30,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import json_cst  # noqa: E402
+from cargo_target import target_dir
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT.parent / "target"
+RUST_TARGET = target_dir()
 SRC = ROOT / "corpus" / "src" / "json"
 TREES = ROOT / "corpus" / "trees"
 WIDTHS = (88, 60)

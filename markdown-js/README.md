@@ -47,8 +47,24 @@ and serve it beside your page:
 cd /path/to/vici && pnpm install
 pnpm -r --filter ./js --filter ./editor-js --filter ./lang-js --filter ./markdown-js pack --pack-destination /tmp/vici-packs
 languages/build.sh && languages/web/gen.py    # writes languages/web/data/
-cd /path/to/project && pnpm add /tmp/vici-packs/*.tgz
 ```
+
+The packages depend on each other by version, so pnpm looks the other three
+up in the registry unless the project overrides them. pnpm 10 and later read
+overrides from `pnpm-workspace.yaml`:
+
+```sh
+cd /path/to/project
+version=0.5.0    # the version in the tarball names
+echo overrides: >> pnpm-workspace.yaml
+for name in vici vici-editor vici-lang vici-markdown; do
+  echo "  \"@dbalmain/$name\": file:/tmp/vici-packs/dbalmain-$name-$version.tgz" >> pnpm-workspace.yaml
+done
+pnpm add /tmp/vici-packs/*.tgz
+```
+
+Then copy the generated `data` directory, beside `gen.py`, to the URL the
+page passes to `setDataUrl`.
 
 ## Styling
 

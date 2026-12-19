@@ -2,4 +2,9 @@
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 # Honour an override so an experiment can point both CLIs at its own packages;
 # fmt-js already does. Unset, this is the shipped directory as before.
-FMT_PACKAGES="${FMT_PACKAGES:-$here/packages}" exec "${CARGO_TARGET_DIR:-$here/../target}/release-lang/docfmt" "$@"
+# A relative CARGO_TARGET_DIR is the repo root's, as in build.sh.
+case "${CARGO_TARGET_DIR:-target}" in
+  /*) target=$CARGO_TARGET_DIR ;;
+  *) target="$here/../${CARGO_TARGET_DIR:-target}" ;;
+esac
+FMT_PACKAGES="${FMT_PACKAGES:-$here/packages}" exec "$target/release-lang/docfmt" "$@"
