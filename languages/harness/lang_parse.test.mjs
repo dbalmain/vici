@@ -319,6 +319,24 @@ test("setDataUrl: a string is normalised before it is compared", async () => {
   assert.throws(() => adapter.setDataUrl("https://shop.example/web/data/x/../../other/"), /cannot change/);
 });
 
+test("setDataUrl: an empty query or fragment delimiter is the same directory", async () => {
+  const adapter = await fresh();
+  adapter.setDataUrl("https://shop.example/data/?");
+  adapter.setDataUrl("https://shop.example/data/#");
+  adapter.setDataUrl("https://shop.example/data/");
+  assert.equal(String(adapter.dataUrl("languages.json")), "https://shop.example/data/languages.json");
+});
+
+test("setDataUrl: a URL object from another realm is a URL", async () => {
+  // What another window's URL looks like from here: the URL brand, and not
+  // this realm's prototype.
+  const foreign = { href: "https://shop.example/data/", [Symbol.toStringTag]: "URL" };
+  assert.equal(foreign instanceof URL, false);
+  const adapter = await fresh();
+  adapter.setDataUrl(foreign);
+  assert.equal(String(adapter.dataUrl("x.json")), "https://shop.example/data/x.json");
+});
+
 test("setDataUrl: a relative URL resolves against the page", async () => {
   const adapter = await fresh();
   globalThis.location = { href: "https://shop.example/cart/checkout.html" };
@@ -340,6 +358,8 @@ test("setDataUrl: refuses what is not a directory URL", async () => {
   assert.throws(() => adapter.setDataUrl("https://shop.example/data/?v=1"), /query or fragment/);
   assert.throws(() => adapter.setDataUrl("https://shop.example/data/#top"), /query or fragment/);
   assert.throws(() => adapter.setDataUrl("data:text/plain,x"), /not a directory URL/);
+  assert.throws(() => adapter.setDataUrl("   "), /non-empty string/);
+  assert.throws(() => adapter.setDataUrl("https://shopper:pw@shop.example/data/"), /credentials/);
   // None of those took: the module is still unset.
   assert.throws(() => adapter.dataUrl("x.json"), /call setDataUrl/);
 });

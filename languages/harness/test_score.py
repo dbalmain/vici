@@ -1,5 +1,6 @@
 import json
 import tempfile
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -274,10 +275,20 @@ class SizeScoreTests(unittest.TestCase):
     def test_the_in_tree_runtime_is_the_lang_js_formatter(self):
         # The in-tree submission has no runtime-js/ of its own; measuring it
         # there would score zero bytes.
-        bundle = score.ROOT.parent / "lang-js" / "src" / "bundle.js"
+        src = score.ROOT.parent / "lang-js" / "src"
         measured = score.sizes(score.ROOT, {})
-        self.assertGreater(measured["js-runtime"], 0)
-        self.assertEqual(measured["js-runtime"], score.gzipped_tree(bundle))
+        self.assertGreater(measured["js-runtime"], score.gzipped(src / "bundle.js"))
+        self.assertEqual(
+            measured["js-runtime"],
+            score.gzipped_files([src / name for name in score.FORMATTER_FILES]),
+        )
+
+    def test_the_formatter_files_are_bundle_js_and_what_it_imports(self):
+        src = score.ROOT.parent / "lang-js" / "src"
+        imported = set(
+            re.findall(r'from\s+"\./([^"]+)"', (src / "bundle.js").read_text())
+        )
+        self.assertEqual(set(score.FORMATTER_FILES), {"bundle.js"} | imported)
 
     def test_a_missing_in_tree_runtime_fails_rather_than_scoring_zero(self):
         tmp = tempfile.TemporaryDirectory()

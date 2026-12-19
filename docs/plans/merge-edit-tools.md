@@ -286,8 +286,11 @@ layout gate and the docs that name its paths in the same step.
      `/lang-js/package.json` is not. The benchmark drivers (`bench_format_js.mjs`,
      `bench_secondary_cost`'s modules) import the moved sources, and
      `bench_secondary_cost.py`'s check that `gen.py` copied the parser goes.
-     `test.sh`'s two runtime suites run from `lang-js/`, with package and corpus
-     reads rebased to `languages/`.
+     `test.sh` runs the two runtime suites in `lang-js/test/` from
+     `languages/`, with package and corpus reads rebased to `languages/`. A
+     relative `CARGO_TARGET_DIR` means the repo root everywhere: `build.sh` and
+     `test.sh` make it absolute before running anything, and the suites'
+     resolver reads it that way when run on their own.
    - `lang.js` splits. Its runtime half (parse, format, highlight, the language
      registry) moves to `lang-js/` and imports the modules beside it, so
      `web/vendor/` is no longer needed for code. Its review half (formatter

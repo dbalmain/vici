@@ -16,7 +16,9 @@ Node 24 or later, or any browser with ES modules.
 | `@dbalmain/vici-lang/highlight` | `highlight(tree, packages)`, `loadPackage` and `Refusal`                               |
 | `@dbalmain/vici-lang/parse`     | `parseDoc(blob, name, source)`: a parse table and UTF-8 bytes to a tree; `Unsupported` |
 
-Every entry point throws the same `Refusal` class when it declines its input.
+The adapter, the formatter and the highlighter throw the same `Refusal` class
+when they decline their input. The parser throws `Unsupported` for a parse
+table feature it does not implement.
 
 The adapter's exports:
 

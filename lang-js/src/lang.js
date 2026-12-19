@@ -36,17 +36,26 @@ let DATA = null;
  * @param {string | URL} url absolute, or relative to the page in a browser
  */
 export function setDataUrl(url) {
-  if (!(url instanceof URL) && (typeof url !== "string" || url === "")) {
+  // A URL from another window fails `instanceof URL`, so ask its brand.
+  const isUrl = Object.prototype.toString.call(url) === "[object URL]";
+  if (!isUrl && (typeof url !== "string" || url.trim() === "")) {
     throw new TypeError(`setDataUrl: expected a URL or a non-empty string, not ${String(url)}`);
   }
   let next;
   try {
-    next = new URL(url, globalThis.location?.href);
+    next = new URL(isUrl ? url.href : url, globalThis.location?.href);
   } catch {
     throw new TypeError(`setDataUrl: ${String(url)} is not absolute, and there is no page to resolve it against`);
   }
   if (next.search !== "" || next.hash !== "") {
     throw new TypeError(`setDataUrl: ${next.href} has a query or fragment, which the asset URLs would drop`);
+  }
+  // A bare `?` or `#` leaves search and hash empty but stays in href, where it
+  // would make the same directory compare unequal.
+  next.search = "";
+  next.hash = "";
+  if (next.username !== "" || next.password !== "") {
+    throw new TypeError("setDataUrl: the URL carries credentials, which fetch refuses");
   }
   if (!next.pathname.startsWith("/")) throw new TypeError(`setDataUrl: ${next.href} is not a directory URL`);
   if (!next.pathname.endsWith("/")) next.pathname += "/";

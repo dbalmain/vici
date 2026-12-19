@@ -103,13 +103,13 @@ async function key(key, code, windowsVirtualKeyCode, text, modifiers = 0) {
 }
 
 /** The fixture is bare; a test about looks loads the stylesheet itself. */
-async function loadSheet() {
+async function loadSheet(href = "../../src/editor.css") {
   await page(`new Promise((resolve, reject) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "../../src/editor.css";
+    link.href = ${JSON.stringify(href)};
     link.onload = resolve;
-    link.onerror = () => reject(new Error("editor.css did not load"));
+    link.onerror = () => reject(new Error(${JSON.stringify(href)} + " did not load"));
     document.head.append(link);
   })`);
 }
@@ -1143,7 +1143,7 @@ test("a stale highlight result for the same text loses to a newer one (Finding 4
 test("diagnostics render wavy underlines composed with highlights and show a cursor-line message bar", async () => {
   const source = "def ok = 200\nbad line\nthird";
   await page(`(async () => {
-    const { attachDiagnostics } = await import("../../src/completion.js");
+    const { attachDiagnostics } = window.modules.completion;
     mount({ text: ${JSON.stringify(source)} });
     editor.setSpans([
       { start: 0, end: 3, scope: "keyword" },
@@ -1184,7 +1184,7 @@ test("diagnostics render wavy underlines composed with highlights and show a cur
 
 test("completion popup triggers on typing and vi keys, accepts with Enter/Tab preserving undo, and dismisses with Esc", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "" });
     const items = [
       { label: "status", kind: 5, detail: "HTTP code" },
@@ -1274,8 +1274,8 @@ test("LspClient + attachLsp drive a real browser Web Worker for semantic tokens,
   // Strip `export ` so the worker runs as a classic Blob Worker even from a file:// page.
   const classicWorkerSrc = workerSrc.replace(/^export\s+/gm, "");
   await page(`(async () => {
-    const { LspClient } = await import("../../src/lsp-client.js");
-    const { attachLsp } = await import("../../src/completion.js");
+    const { LspClient } = window.modules.lspClient;
+    const { attachLsp } = window.modules.completion;
     mount({ text: 'def q = status:500 # TODO\\n' });
     const blob = new Blob([${JSON.stringify(classicWorkerSrc)}], { type: "text/javascript" });
     const url = URL.createObjectURL(blob);
@@ -1316,8 +1316,8 @@ test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.
   // `{ type: "module" }` Worker (the shipped page over HTTP is also covered
   // below via loopback HTTP).
   await page(`(async () => {
-    const { LspClient } = await import("../../src/lsp-client.js");
-    const { attachLsp } = await import("../../src/completion.js");
+    const { LspClient } = window.modules.lspClient;
+    const { attachLsp } = window.modules.completion;
     mount({ text: 'def q = status:500 # TODO\\n' });
     const src = await (await fetch("../../../languages/web/js/lsp-demo-worker.js")).text();
     const blob = new Blob([src], { type: "text/javascript" });
@@ -1415,7 +1415,7 @@ test("the shipped lsp.html demo runs over HTTP in a real module Web Worker witho
 
 test("completion textEdit replaces arbitrary prefix ranges and onChange fires once per edit in both surfaces", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     window.changes = [];
     mount({ text: "FO", onChange: (t) => window.changes.push(t) });
     window.comp = attachCompletion(editor, {
@@ -1497,7 +1497,7 @@ test("an imperative setSpans is not overwritten by an in-flight highlight (Findi
 
 test("a mid-surrogate zero-width diagnostic does not wipe out every decoration (Finding 2.1.2)", async () => {
   await page(`(async () => {
-    const { diagnosticsToByteSpans } = await import("../../src/lsp-client.js");
+    const { diagnosticsToByteSpans } = window.modules.lspClient;
     mount({ text: "a😀b" });
     editor.setSpans([{ start: 0, end: 1, scope: "keyword" }]);
     editor.setDiagnostics(diagnosticsToByteSpans(editor.text(), [{
@@ -1512,7 +1512,7 @@ test("a mid-surrogate zero-width diagnostic does not wipe out every decoration (
 test("a zero-width diagnostic is drawn, on the character before it or as a marker on an empty line, and its own range is unchanged (B10)", async () => {
   await loadSheet();
   await page(`(async () => {
-    const { attachDiagnostics } = await import("../../src/completion.js");
+    const { attachDiagnostics } = window.modules.completion;
     mount({ text: "a =\\n\\nb" });
     window.diagnostics = attachDiagnostics(editor);
   })()`);
@@ -1561,7 +1561,7 @@ test("the insert-mode EOF caret is drawn outside the final decorated span (Findi
 
 test("an astral trigger character opens completion (Finding 2.1.3)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "" });
     window.sawTrigger = null;
     window.comp = attachCompletion(editor, {
@@ -1578,8 +1578,8 @@ test("an astral trigger character opens completion (Finding 2.1.3)", async () =>
 
 test("delayed publishDiagnostics for an older version are dropped (Finding 2.2.1)", async () => {
   await page(`(async () => {
-    const { LspClient } = await import("../../src/lsp-client.js");
-    const { attachLsp } = await import("../../src/completion.js");
+    const { LspClient } = window.modules.lspClient;
+    const { attachLsp } = window.modules.completion;
     mount({ text: "unknown" });
     const ch = new MessageChannel();
     window.serverPort = ch.port2;
@@ -1631,7 +1631,7 @@ test("typing with the popup open re-filters it synchronously; stale items cannot
       complete: () => [{ label: "status" }, { label: "service" }],
     });
     editor.focus(); editor.handle("i"); editor.handle("s");`;
-  await page(`(async () => { const { attachCompletion } = await import("../../src/completion.js"); window.attachCompletion = attachCompletion; })()`);
+  await page(`(async () => { const { attachCompletion } = window.modules.completion; window.attachCompletion = attachCompletion; })()`);
   await page(setup);
   await waitFor("comp.isOpen");
   await page('editor.handle("e")');
@@ -1650,7 +1650,7 @@ test("typing with the popup open re-filters it synchronously; stale items cannot
 
 test("a multi-line textEdit replaces exactly its range and undoes with the insert session (Finding 2.2.4)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "foo\\nbar" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1672,7 +1672,7 @@ test("a multi-line textEdit replaces exactly its range and undoes with the inser
 
 test("a textEdit ending before the cursor leaves the text after it alone (Finding 2.2.4)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "abcdef" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1692,7 +1692,7 @@ test("a textEdit ending before the cursor leaves the text after it alone (Findin
 
 test("dot-repeat after a slow-path textEdit does not corrupt other lines (Finding 3.1)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "fooBAR\\nbaz" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1717,7 +1717,7 @@ test("dot-repeat after a slow-path textEdit does not corrupt other lines (Findin
 
 test("a server advertising only semanticTokens range is never sent full (Finding 2.3.4)", async () => {
   await page(`(async () => {
-    const { attachLsp } = await import("../../src/completion.js");
+    const { attachLsp } = window.modules.completion;
     mount({ text: "def x" });
     window.tokenCalls = 0;
     const stubClient = {
@@ -1750,7 +1750,7 @@ test("a server advertising only semanticTokens range is never sent full (Finding
 
 test("Enter inserts a newline on an auto-opened popup until the user selects (Finding 3.3)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1775,7 +1775,7 @@ test("Enter inserts a newline on an auto-opened popup until the user selects (Fi
 
 test("dot-repeat and counts still replay a fast-path completion exactly", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "a\\nb\\nc" });
     window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "status" }] });
     editor.focus();
@@ -1792,7 +1792,7 @@ test("dot-repeat and counts still replay a fast-path completion exactly", async 
 
 test("Tab inserts a literal tab and renders it when completion finds nothing or throws (Findings 3.4, 2.1)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     window.attachCompletion = attachCompletion;
     mount({ text: "" });
     window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [] });
@@ -1895,7 +1895,7 @@ test("replaceRange never throws out of a key handler: it orders, clamps and wide
 
 test("an accepted completion's edit joins the insert session: typing before and after it undoes as one step", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "foo\\nbar" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1917,7 +1917,7 @@ test("an accepted completion's edit joins the insert session: typing before and 
 
 test("refilterOpenItems closes on empty prefix/trigger with minPrefix: 0 and keeps selectedIndex consistent across debounce (Finding 2.4)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     window.attachCompletion = attachCompletion;
   })()`);
 
@@ -1965,7 +1965,7 @@ test("refilterOpenItems closes on empty prefix/trigger with minPrefix: 0 and kee
 
 test("debounced refresh preserves the nth duplicate-label item the user selected (report-03 Finding 2.1)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     window.attachCompletion = attachCompletion;
   })()`);
 
@@ -2002,7 +2002,7 @@ test("debounced refresh preserves the nth duplicate-label item the user selected
 
 test("debounced refresh selects nothing when the selected label is gone, but preserves a surviving unique label (report-03 Finding 2.1)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     window.attachCompletion = attachCompletion;
   })()`);
 
@@ -2044,7 +2044,7 @@ test("debounced refresh selects nothing when the selected label is gone, but pre
 
 test("completion accept normalizes reversed textEdit ranges (Finding 2.5)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "abcd" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -2067,7 +2067,7 @@ test("completion accept normalizes reversed textEdit ranges (Finding 2.5)", asyn
 
 test("case-insensitive prefix completion without textEdit preserves dot-repeat and single onChange (Finding 2.6)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     window.changes = [];
     mount({ text: "a\\nb\\nc", onChange: (t) => window.changes.push(t) });
     window.comp = attachCompletion(editor, {
@@ -2238,7 +2238,7 @@ test("mode names every vi mode, and onModeChange fires once per change whatever 
 
 test("onModeChange reports leaving insert mode through the completion popup's Esc", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "" });
     window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "login" }, { label: "logout" }] });
     window.changes = [];
@@ -2397,7 +2397,7 @@ const FORMAT_LSP = `
   window.settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   window.press = (...keys) => { for (const k of keys) editor.handle(k); };
   window.attachFormatLsp = async (capable = true) => {
-    const { attachLsp } = await import("../../src/completion.js");
+    const { attachLsp } = window.modules.completion;
     const client = {
       initialized: true,
       capabilities: capable ? { documentFormattingProvider: true } : {},
@@ -2671,6 +2671,21 @@ test("jumpTo moves and redraws the cursor, clamps, joins the jump list, and leav
   assert.equal(await page("editor.code.querySelector('.vici-cursor').textContent"), "ñ");
 });
 
+test("with only the two package stylesheets, the markdown view fits a narrow host", async () => {
+  // A host's own stylesheet may set no box-sizing at all; the view's padding
+  // must not push it past the host.
+  await loadSheet();
+  await loadSheet("../../../markdown-js/src/markdown.css");
+  await page(`(() => {
+    host.className = "md";
+    host.style.width = "300px";
+    mount({ markdown: true, text: "# Cart\\n\\nOne line of prose.\\n" });
+  })()`);
+  const [hostWidth, viewWidth] = await page(`[host.getBoundingClientRect().width, editor.view.getBoundingClientRect().width]`);
+  assert.equal(hostWidth, 300);
+  assert.ok(viewWidth <= hostWidth, `the view is ${viewWidth}px in a ${hostWidth}px host`);
+});
+
 test("editor.css sizes and colours the editor from --editor-* variables a host sets, on an ancestor or on :root in dark mode", async () => {
   await loadSheet();
   await page(`mount({ text: "cart qty sku if", spans: [
@@ -2746,8 +2761,8 @@ test("a live editor and its attach handles have every member types/index.d.ts de
   // DOM, so instance fields and the handles' shapes are checked here.
   const { members } = declared();
   const missing = await page(`(async () => {
-    const { attachCompletion, attachDiagnostics, attachLsp, LspClient } = await import("../../src/index.js");
-    const { attachToyLspServer } = await import("../../../languages/web/js/lsp-demo-worker.js");
+    const { attachCompletion, attachDiagnostics, attachLsp, LspClient } = window.modules.index;
+    const { attachToyLspServer } = window.modules.toyLsp;
     const members = ${JSON.stringify(members)};
     mount();
     const lack = (name, object) => members[name].filter((m) => !(m in object)).map((m) => name + "." + m);
@@ -2773,7 +2788,7 @@ test("a live editor and its attach handles have every member types/index.d.ts de
 
 test("filter: false keeps the popup visible as stale on typing, never commits stale items, and closes on empty fresh response (B5)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "" });
     window.pendingResolve = null;
     window.comp = attachCompletion(editor, {
@@ -2819,7 +2834,7 @@ test("filter: false keeps the popup visible as stale on typing, never commits st
 
 test("Tab and Ctrl-Y while a completion request is pending send at once and accept top item; another key cancels deferred accept without waiting (B5)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     window.attachCompletion = attachCompletion;
   })()`);
 
@@ -2888,7 +2903,7 @@ test("Tab and Ctrl-Y while a completion request is pending send at once and acce
 /** Mount with a completion source the test answers by hand: `asks[i]({ text, resolve })`. */
 async function mountAsks(options = "{}") {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     mount({ text: "" });
     window.asks = [];
     window.comp = attachCompletion(editor, {
@@ -3178,7 +3193,7 @@ test("Ctrl-[ is Escape to the host: it closes the list, cancels a pending reques
 
 test("Ctrl-E cancels debounced and in-flight completion requests, stays closed until next edit, and passes through when idle (B4)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../src/completion.js");
+    const { attachCompletion } = window.modules.completion;
     window.attachCompletion = attachCompletion;
   })()`);
 
@@ -3236,7 +3251,7 @@ test("Ctrl-E cancels debounced and in-flight completion requests, stays closed u
 
 test("accepting a completion ending in a trigger character re-triggers completion, and server-declared space triggers only when declared (B2)", async () => {
   await page(`(async () => {
-    const { attachLsp, LspClient } = await import("../../src/index.js");
+    const { attachLsp, LspClient } = window.modules.index;
     window.attachLsp = attachLsp;
     window.LspClient = LspClient;
   })()`);

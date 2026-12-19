@@ -154,6 +154,16 @@ def gzipped(path: Path) -> int:
     return len(gzip.compress(path.read_bytes(), 9))
 
 
+# The in-tree formatter: `bundle.js` and the module it imports. A test checks
+# this list against the imports, so a new one cannot go uncounted.
+FORMATTER_FILES = ("bundle.js", "refusal.js")
+
+
+def gzipped_files(paths: list[Path]) -> int:
+    """Gzip files as one concatenation, in the order given."""
+    return len(gzip.compress(b"".join(p.read_bytes() for p in paths), 9))
+
+
 def gzipped_tree(path: Path) -> int:
     """Gzip a directory as the concatenation of its files, sorted for stability."""
     if path.is_file():
@@ -331,12 +341,13 @@ def sizes(submission: Path, manifests: dict[str, mf.Manifest]) -> dict:
     """
     if submission.resolve() == ROOT:
         # In-tree, the runtime is the published package's formatter.
-        bundle = ROOT.parent / "lang-js" / "src" / "bundle.js"
-        if not bundle.is_file():
-            raise SystemExit(f"{bundle} is missing; the size score would be zero")
+        files = [ROOT.parent / "lang-js" / "src" / name for name in FORMATTER_FILES]
+        for path in files:
+            if not path.is_file():
+                raise SystemExit(f"{path} is missing; the size score would be zero")
+        js_bytes = gzipped_files(files)
     else:
-        bundle = submission / "runtime-js" / "bundle.js"
-    js_bytes = gzipped_tree(bundle)
+        js_bytes = gzipped_tree(submission / "runtime-js" / "bundle.js")
     per_language = {}
     for name in sorted(manifests):
         path = submission / "packages" / f"{name}.json"

@@ -39,6 +39,17 @@ const editor = new MarkdownEditor(document.getElementById("editor"), {
 `MarkdownEditor` takes every `VimEditor` option. Importing the module builds
 nothing; each `new MarkdownEditor` is one editor.
 
+To try an unreleased commit, pack the four packages from a vici checkout and
+install the tarballs together, then build the language data the adapter reads
+and serve it beside your page:
+
+```sh
+cd /path/to/vici && pnpm install
+pnpm -r --filter ./js --filter ./editor-js --filter ./lang-js --filter ./markdown-js pack --pack-destination /tmp/vici-packs
+languages/build.sh && languages/web/gen.py    # writes languages/web/data/
+cd /path/to/project && pnpm add /tmp/vici-packs/*.tgz
+```
+
 ## Styling
 
 Give the host element the `md` class: `markdown.css` scopes its surface rules
@@ -57,7 +68,8 @@ members are not in `@dbalmain/vici-editor`'s `types/index.d.ts`, so a change to
 any of them in the editor can break this package without failing the editor's
 own type check:
 
-- read: `editor` (the core buffer), `caret`, `ex`, `leaderPending`;
+- read: `editor` (the core buffer), `code` (the element it draws into), `caret`,
+  `ex`, `leaderPending`;
 - called: `drawText`, `drawStatus`;
 - overridden, calling the editor's version: `draw`, `syntax`, `replaceAll`,
   `onEdited`, `dispatch`, `autoIndent`;

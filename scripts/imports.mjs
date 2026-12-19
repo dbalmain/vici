@@ -10,7 +10,7 @@
 //
 //   node scripts/imports.mjs        # exit 1 and list each edge not allowed
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,10 +26,11 @@ export const PACKAGES = {
 
 /**
  * What a package's tests may import beyond what its `src/` may: other
- * packages, single files elsewhere in the repository, and, for a suite that
- * runs code inside a page, the page whose URL that code's relative imports
- * resolve against.
- * @type {Record<string, {packages?: string[], paths?: string[], pages?: Record<string, string>}>}
+ * packages, and single files elsewhere in the repository. Code a browser
+ * suite runs inside a page takes its modules from the page (the fixture
+ * imports them), so every relative path is read against the file it is
+ * written in.
+ * @type {Record<string, {packages?: string[], paths?: string[]}>}
  */
 export const TEST_EDGES = {
   'editor-js': {
@@ -38,7 +39,6 @@ export const TEST_EDGES = {
     packages: ['markdown-js', 'lang-js'],
     // The Node and browser suites both drive the toy language server.
     paths: ['languages/web/js/lsp-demo-worker.js'],
-    pages: { 'editor-js/test/editor.browser.test.mjs': 'editor-js/test/fixtures/' },
   },
 };
 
@@ -52,6 +52,7 @@ export const CRATES = {
 };
 
 const SPECIFIER = [
+  /<script\b[^>]*\bsrc\s*=\s*['"]([^'"]+)['"]/g,
   /\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g,
   /\bimport\s*['"]([^'"]+)['"]/g,
   /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
@@ -79,20 +80,30 @@ function owner(path) {
   return path.startsWith('languages/') ? 'languages' : undefined;
 }
 
-/** @param {string} from repo-relative directory @param {string} spec */
+/**
+ * The repo-relative path a specifier names: relative to the file's
+ * directory, or, starting with `/`, to the repo root, which is where the demo
+ * server and the browser suite serve from. A query or fragment is dropped.
+ * @param {string} from repo-relative directory
+ * @param {string} spec
+ */
 function repoPath(from, spec) {
-  return relative(ROOT, resolve(ROOT, from, spec)).split(sep).join('/');
+  const bare = spec.replace(/[?#].*$/, '');
+  const base = bare.startsWith('/') ? ROOT : resolve(ROOT, from);
+  return relative(ROOT, resolve(base, bare.replace(/^\/+/, ''))).split(sep).join('/');
 }
 
 /**
  * Edges from one package's files that the table does not allow.
  * @param {string} dir package directory, repo-relative
  * @param {Record<string, string>} files repo-relative path -> source text
- * @param {{packages?: string[], paths?: string[], pages?: Record<string, string>}} [extra]
+ * @param {{packages?: string[], paths?: string[]}} [extra]
  *   what tests may import besides; see TEST_EDGES
+ * @param {(path: string) => boolean} [exists] whether a repo-relative file
+ *   exists; a path that does not is reported
  * @returns {string[]}
  */
-export function badImports(dir, files, extra = {}) {
+export function badImports(dir, files, extra = {}, exists = () => true) {
   const allowed = new Set([dir, ...PACKAGES[dir].may, ...(extra.packages ?? [])]);
   const paths = new Set(extra.paths ?? []);
   const byName = Object.fromEntries(Object.entries(PACKAGES).map(([d, p]) => [p.name, d]));
@@ -100,12 +111,12 @@ export function badImports(dir, files, extra = {}) {
   for (const [file, text] of Object.entries(files)) {
     for (const spec of specifiers(text)) {
       let target;
-      if (spec.startsWith('.')) {
-        let path = repoPath(dirname(file), spec);
-        const page = extra.pages?.[file];
-        // Code run inside the page: a path no package owns from the file's own
-        // directory is that code's, relative to the page.
-        if (owner(path) === undefined && page !== undefined) path = repoPath(page, spec);
+      if (spec.startsWith('.') || spec.startsWith('/')) {
+        const path = repoPath(dirname(file), spec);
+        if (!path.startsWith('../') && !exists(path)) {
+          bad.push(`${file}: imports ${spec}, which is not there (${path})`);
+          continue;
+        }
         if (paths.has(path)) continue;
         target = owner(path);
         if (target === undefined) target = `outside the packages (${spec})`;
@@ -166,15 +177,17 @@ function sources(dir, pattern) {
   );
 }
 
+const present = (path) => existsSync(join(ROOT, path));
+
 function main() {
   const problems = [];
   let tests = 0;
   for (const dir of Object.keys(PACKAGES)) {
-    problems.push(...badImports(dir, sources(join(dir, 'src'), /\.[cm]?js$/)));
+    problems.push(...badImports(dir, sources(join(dir, 'src'), /\.[cm]?js$/), {}, present));
     // Module scripts in a test page, and type tests, import too.
     const testFiles = sources(join(dir, 'test'), /\.([cm]?js|ts|html)$/);
     tests += Object.keys(testFiles).length;
-    problems.push(...badImports(dir, testFiles, TEST_EDGES[dir]));
+    problems.push(...badImports(dir, testFiles, TEST_EDGES[dir], present));
     problems.push(...badDependencies(dir, JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8'))));
   }
   for (const crate of Object.keys(CRATES)) {

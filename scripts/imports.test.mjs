@@ -77,23 +77,43 @@ test("the editor's tests may use their listed edges and nothing else under langu
   assert.equal(badImports('editor-js', { 'editor-js/src/x.js': files['editor-js/test/x.test.js'] }).length, 3);
 });
 
-test('code run in the browser fixture resolves against the page, not the test file', () => {
-  // From editor-js/test/ these name src/completion.js at the root and a
-  // directory above the repository; from the fixture page they name the
-  // editor's own source and the toy server.
-  const file = 'editor-js/test/editor.browser.test.mjs';
-  const files = {
-    [file]: [
-      "await page.evaluate(async () => { await import('../../src/completion.js'); });",
-      "await page.evaluate(async () => { await import('../../../languages/web/js/lsp-demo-worker.js'); });",
+test('every path is read against the file it is written in', () => {
+  const edges = TEST_EDGES['editor-js'];
+  const fixture = 'editor-js/test/fixtures/page.html';
+  // From the fixture these name the editor's source and the toy server.
+  const page = {
+    [fixture]: [
+      '<script type="module">',
+      'import * as completion from "../../src/completion.js";',
+      'import * as toyLsp from "../../../languages/web/js/lsp-demo-worker.js?fixture";',
+      '</script>',
     ].join('\n'),
   };
-  assert.deepEqual(badImports('editor-js', files, TEST_EDGES['editor-js']), []);
-  const { pages, ...withoutPage } = TEST_EDGES['editor-js'];
-  assert.equal(badImports('editor-js', files, withoutPage).length, 2);
-  // The page does not widen what may be imported.
-  const reach = { [file]: "await import('../../../languages/web/js/lang.js');" };
-  assert.deepEqual(badImports('editor-js', reach, TEST_EDGES['editor-js']), [
-    `${file}: imports ../../../languages/web/js/lang.js (languages)`,
+  assert.deepEqual(badImports('editor-js', page, edges), []);
+  // The same text in the test file names other things, and is refused: there
+  // is no second base to try.
+  const suite = 'editor-js/test/editor.browser.test.mjs';
+  assert.equal(badImports('editor-js', { [suite]: page[fixture] }, edges).length, 2);
+});
+
+test('a test may not reach a file outside its edges by any spelling', () => {
+  const edges = TEST_EDGES['editor-js'];
+  const files = {
+    'editor-js/test/a.test.mjs': "import '../../scripts/imports.mjs';",
+    'editor-js/test/b.test.mjs': "await import('/languages/web/js/lang.js');",
+    'editor-js/test/fixtures/c.html': '<script type="module" src="../../../languages/web/js/lang.js"></script>',
+  };
+  assert.deepEqual(badImports('editor-js', files, edges), [
+    'editor-js/test/a.test.mjs: imports ../../scripts/imports.mjs (outside the packages (../../scripts/imports.mjs))',
+    'editor-js/test/b.test.mjs: imports /languages/web/js/lang.js (languages)',
+    'editor-js/test/fixtures/c.html: imports ../../../languages/web/js/lang.js (languages)',
   ]);
+});
+
+test('an import of a file that is not there is reported', () => {
+  const files = { 'editor-js/test/a.test.mjs': "import { x } from './helpers.js';" };
+  assert.deepEqual(badImports('editor-js', files, {}, () => false), [
+    'editor-js/test/a.test.mjs: imports ./helpers.js, which is not there (editor-js/test/helpers.js)',
+  ]);
+  assert.deepEqual(badImports('editor-js', files, {}, () => true), []);
 });

@@ -17,6 +17,13 @@
 # Fail here, before the rest of the suite, if those tables are missing.
 set -e
 cd "$(dirname "$0")"
+# A relative CARGO_TARGET_DIR is relative to the repo root everywhere in this
+# repo (cargo, the lang-js suites, the probes), so make it absolute before
+# anything runs from here.
+case "${CARGO_TARGET_DIR:-}" in
+  '' | /*) ;;
+  *) CARGO_TARGET_DIR="$(cd .. && pwd)/$CARGO_TARGET_DIR"; export CARGO_TARGET_DIR ;;
+esac
 missing=0
 for path in \
     web/data/blobs/markdown.blob.json \
