@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { Editor, EditError, editsBetween } from '../src/index.js';
+import { Editor, EditError, Plain, editsBetween } from '../src/index.js';
 import * as C from '../src/command.js';
 import { render } from '../src/keys.js';
 
@@ -18,6 +18,8 @@ const ROOT = fileURLToPath(new URL('../../crates/vici/tests/', import.meta.url))
 
 export const FIXTURE = `${ROOT}fixtures/editor.vici`;
 export const SNAPSHOT = `${ROOT}snapshots/editor_cases__editor_cases.snap`;
+export const PLAIN_FIXTURE = `${ROOT}fixtures/plain.vici`;
+export const PLAIN_SNAPSHOT = `${ROOT}snapshots/plain_cases__plain_cases.snap`;
 
 /**
  * A step after a case's first key script: more keys, outside edits, or a
@@ -290,5 +292,215 @@ export function cases() {
 /** The insta snapshot with its YAML header stripped. @returns {string} */
 export function snapshot() {
   const raw = readFileSync(SNAPSHOT, 'utf8');
+  return raw.slice(raw.indexOf('\n---\n') + 5);
+}
+
+// ---------------------------------------------------------------------------
+// Plain fixtures (`plain.vici`)
+// ---------------------------------------------------------------------------
+
+/** @typedef {import('../src/plain.js').PlainOp} PlainOp */
+/**
+ * @typedef {{ action: PlainOp, count: number } | { diff: string } | { jump: number } |
+ *   { setText: string } |
+ *   { edits: import('../src/editor.js').TextEdit[], options: { cursorAfter?: number, joinInsert?: boolean } }} PlainStep
+ */
+/** @typedef {{ name: string, text: string, steps: PlainStep[], viewport: any, indent: any }} PlainCase */
+
+/** @type {Record<string, PlainOp>} */
+const PLAIN_OPS = {
+  left: { op: 'moveLeft', extend: false },
+  'select-left': { op: 'moveLeft', extend: true },
+  right: { op: 'moveRight', extend: false },
+  'select-right': { op: 'moveRight', extend: true },
+  up: { op: 'moveUp', extend: false },
+  'select-up': { op: 'moveUp', extend: true },
+  down: { op: 'moveDown', extend: false },
+  'select-down': { op: 'moveDown', extend: true },
+  'word-left': { op: 'moveWordLeft', extend: false },
+  'select-word-left': { op: 'moveWordLeft', extend: true },
+  'word-right': { op: 'moveWordRight', extend: false },
+  'select-word-right': { op: 'moveWordRight', extend: true },
+  home: { op: 'moveRowStart', extend: false },
+  'select-home': { op: 'moveRowStart', extend: true },
+  end: { op: 'moveRowEnd', extend: false },
+  'select-end': { op: 'moveRowEnd', extend: true },
+  'doc-start': { op: 'moveDocStart', extend: false },
+  'select-doc-start': { op: 'moveDocStart', extend: true },
+  'doc-end': { op: 'moveDocEnd', extend: false },
+  'select-doc-end': { op: 'moveDocEnd', extend: true },
+  'page-up': { op: 'pageUp', extend: false },
+  'select-page-up': { op: 'pageUp', extend: true },
+  'page-down': { op: 'pageDown', extend: false },
+  'select-page-down': { op: 'pageDown', extend: true },
+  'select-all': { op: 'selectAll' },
+  enter: { op: 'insertNewline' },
+  backspace: { op: 'deleteBack' },
+  delete: { op: 'deleteForward' },
+  'delete-word-back': { op: 'deleteWordBack' },
+  'delete-word-forward': { op: 'deleteWordForward' },
+  indent: { op: 'indent' },
+  dedent: { op: 'dedent' },
+  undo: { op: 'undo' },
+  redo: { op: 'redo' },
+};
+
+/**
+ * @param {string} value
+ * @param {string} name
+ * @returns {PlainStep}
+ */
+function parsePlainDo(value, name) {
+  if (value === 'insert') return { action: { op: 'insertText', text: '' }, count: 1 };
+  if (value.startsWith('insert ')) {
+    return { action: { op: 'insertText', text: unescape(value.slice(7), name) }, count: 1 };
+  }
+  const space = value.indexOf(' ');
+  const word = space < 0 ? value : value.slice(0, space);
+  const count = space < 0 ? 1 : Number(value.slice(space + 1));
+  if (!Number.isSafeInteger(count) || count < 1) {
+    throw new Error(`${name}: invalid repeat count in do ${value}`);
+  }
+  const action = PLAIN_OPS[word];
+  if (action === undefined) throw new Error(`${name}: unknown plain op: ${word}`);
+  return { action, count };
+}
+
+/**
+ * @param {string} fixture
+ * @returns {PlainCase[]}
+ */
+export function parsePlainCases(fixture) {
+  /** @type {PlainCase[]} */
+  const out = [];
+  const seen = new Set();
+  let fileInputPlain = false;
+  for (const chunk of fixture.split('\n---\n')) {
+    const lines = chunk.split('\n').filter((line) => line !== '' && !line.startsWith('#'));
+    if (lines.length === 0) continue;
+    if (lines[0] === 'input plain') {
+      fileInputPlain = true;
+      lines.shift();
+      if (lines.length === 0) continue;
+    }
+    const name = lines[0].startsWith('case ') ? lines[0].slice(5) : null;
+    if (name === null || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) {
+      throw new Error('<unknown>: case must be first and kebab-case');
+    }
+    if (seen.has(name)) throw new Error(`${name}: duplicate case name`);
+    seen.add(name);
+    let hasInput = fileInputPlain;
+    let hasText = false;
+    /** @type {PlainStep[]} */
+    const steps = [];
+    /** @type {PlainCase} */
+    const entry = { name, text: '', steps, viewport: null, indent: null };
+    for (const line of lines.slice(1)) {
+      if (line === 'input plain') {
+        hasInput = true;
+      } else if (line === 'text' || line.startsWith('text ')) {
+        if (hasText) throw new Error(`${name}: duplicate text`);
+        hasText = true;
+        entry.text = unescape(line.slice(5), name);
+      } else if (line.startsWith('with ')) {
+        parseSettings(line.slice(5), /** @type {any} */ (entry), name);
+      } else if (line === 'break') {
+        steps.push({ action: { op: 'breakGroup' }, count: 1 });
+      } else if (line.startsWith('do ')) {
+        steps.push(parsePlainDo(line.slice(3), name));
+      } else if (line.startsWith('apply')) {
+        steps.push(/** @type {PlainStep} */ (parseApply(line.slice(5), name)));
+      } else if (line === 'diff' || line.startsWith('diff ')) {
+        steps.push({ diff: unescape(line.slice(5), name) });
+      } else if (line.startsWith('jump ')) {
+        steps.push({ jump: Number(line.slice(5)) });
+      } else if (line === 'set-text' || line.startsWith('set-text ')) {
+        steps.push({ setText: unescape(line.slice(9), name) });
+      } else {
+        throw new Error(`${name}: unknown plain fixture prefix: ${line}`);
+      }
+    }
+    if (!hasInput) throw new Error(`${name}: missing \`input plain\` directive`);
+    if (!hasText) throw new Error(`${name}: missing text`);
+    if (steps.length === 0) throw new Error(`${name}: case has no steps`);
+    out.push(entry);
+  }
+  if (out.length === 0) throw new Error('<unknown>: fixture has no cases');
+  return out;
+}
+
+/**
+ * @param {string} name
+ * @param {Editor} editor
+ * @param {Plain} plain
+ * @param {string[]} events
+ * @returns {string}
+ */
+export function renderPlainCase(name, editor, plain, events) {
+  const anchor = plain.anchor(editor.surface);
+  const selection = plain.selection(editor.surface);
+  const point = editor.cursorPoint();
+  const lines = [
+    `== ${name} ==`,
+    `text: ${debugString(editor.text())}`,
+    `cursor: ${editor.cursor} @ ${point.row}:${point.col}; anchor: ${anchor === null ? '-' : anchor}; selection: ${
+      selection === null ? '-' : `${selection[0]}..${selection[1]}`
+    }`,
+    `history: undo=${editor.doc.undoDepth} redo=${editor.doc.redoDepth}`,
+    `jumps: [${editor.jumps.join(', ')}]`,
+    'effects:',
+  ];
+  for (const event of events) lines.push(`  ${event}`);
+  return `${lines.join('\n')}\n\n`;
+}
+
+/**
+ * @param {PlainCase} entry
+ * @returns {string}
+ */
+export function runPlainCase(entry) {
+  const plain = new Plain();
+  const editor = Editor.withInput(entry.text, plain);
+  if (entry.viewport) editor.setViewport(entry.viewport);
+  if (entry.indent) editor.setIndent(entry.indent);
+  /** @type {string[]} */
+  const events = [];
+  for (const step of entry.steps) {
+    if ('action' in step) {
+      for (let i = 0; i < step.count; i += 1) {
+        events.push(...plain.perform(editor.surface, step.action).map(renderEffect));
+      }
+      continue;
+    }
+    if ('diff' in step) {
+      events.push(...editor.applyEdits(editsBetween(editor.text(), step.diff)).map(renderEffect));
+      continue;
+    }
+    if ('jump' in step) {
+      editor.jumpTo(step.jump);
+      continue;
+    }
+    if ('setText' in step) {
+      events.push(renderEffect({ type: 'edit', edit: editor.setText(step.setText) }));
+      continue;
+    }
+    try {
+      events.push(...editor.applyEdits(step.edits, step.options).map(renderEffect));
+    } catch (error) {
+      if (!(error instanceof EditError)) throw error;
+      events.push(`refused: ${error.message}`);
+    }
+  }
+  return renderPlainCase(entry.name, editor, plain, events);
+}
+
+/** @returns {PlainCase[]} */
+export function plainCases() {
+  return parsePlainCases(readFileSync(PLAIN_FIXTURE, 'utf8'));
+}
+
+/** The Plain insta snapshot with its YAML header stripped. @returns {string} */
+export function plainSnapshot() {
+  const raw = readFileSync(PLAIN_SNAPSHOT, 'utf8');
   return raw.slice(raw.indexOf('\n---\n') + 5);
 }

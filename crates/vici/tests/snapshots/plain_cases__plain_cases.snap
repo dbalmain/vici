@@ -1,0 +1,674 @@
+---
+source: crates/vici/tests/plain_cases.rs
+expression: snapshot
+---
+== right-crosses-lf-row-end ==
+text: "ab\ncd"
+cursor: 3 @ 1:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== left-crosses-lf-row-end ==
+text: "ab\ncd"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== right-crosses-crlf-row-end-atomically ==
+text: "ab\r\ncd"
+cursor: 4 @ 1:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== left-crosses-crlf-row-end-atomically ==
+text: "ab\r\ncd"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== arrows-across-empty-crlf-rows ==
+text: "a\r\n\r\nb"
+cursor: 1 @ 0:1; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== arrows-step-grapheme-clusters ==
+text: "e\u{301}\r\n🇦🇺x"
+cursor: 3 @ 0:3; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== arrows-stop-at-document-bounds ==
+text: "ab"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== up-down-preserves-sticky-column-across-short-row ==
+text: "abcde\nx\nabcde"
+cursor: 4 @ 0:4; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== end-then-down-sticks-to-row-end-crlf ==
+text: "ab\r\ncdef\r\ng"
+cursor: 11 @ 2:1; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== up-on-first-row-goes-to-start ==
+text: "abcde\nfghij"
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== down-on-last-row-goes-to-end ==
+text: "abcde\nfghij"
+cursor: 11 @ 1:5; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== home-end-doc-start-doc-end ==
+text: "one\r\ntwo\r\nthree"
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== page-down-and-page-up-with-viewport ==
+text: "r0\nr1\nr2\nr3\nr4\nr5\nr6\nr7"
+cursor: 10 @ 3:1; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  scroll PageDown
+  scroll PageDown
+  scroll PageUp
+
+== page-down-without-viewport-leaves-caret-alone ==
+text: "r0\nr1\nr2\nr3"
+cursor: 1 @ 0:1; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  scroll PageDown
+
+== select-forward-and-collapse-left-to-start ==
+text: "abcdef"
+cursor: 1 @ 0:1; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-forward-and-collapse-right-to-end ==
+text: "abcdef"
+cursor: 4 @ 0:4; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-backward-and-collapse-left-to-start ==
+text: "abcdef"
+cursor: 1 @ 0:1; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-backward-and-collapse-right-to-end ==
+text: "abcdef"
+cursor: 4 @ 0:4; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-back-to-anchor-collapses-selection ==
+text: "abcdef"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-across-crlf-covers-both-bytes ==
+text: "ab\r\ncd"
+cursor: 4 @ 1:0; anchor: 2; selection: 2..4
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-backward-across-crlf-covers-both-bytes ==
+text: "ab\r\ncd"
+cursor: 2 @ 0:2; anchor: 4; selection: 2..4
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-up-on-first-row-reaches-doc-start ==
+text: "abcde\nfghij"
+cursor: 0 @ 0:0; anchor: 3; selection: 0..3
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-down-on-last-row-reaches-doc-end ==
+text: "abcde\nfghij"
+cursor: 11 @ 1:5; anchor: 7; selection: 7..11
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== up-without-extend-collapses-to-selection-start-then-steps-up ==
+text: "01234\nabcde\nfghij"
+cursor: 3 @ 0:3; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== down-without-extend-collapses-to-selection-end-then-steps-down ==
+text: "01234\nabcde\nfghij"
+cursor: 14 @ 2:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-all-selects-whole-buffer ==
+text: "one\r\ntwo"
+cursor: 8 @ 1:3; anchor: 0; selection: 0..8
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== select-all-on-empty-buffer-stays-collapsed ==
+text: ""
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-right-runs-of-word-punct-and-whitespace ==
+text: "foo_bar::baz + (qux)"
+cursor: 12 @ 0:12; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-right-to-end-of-punctuation-and-parens ==
+text: "foo_bar::baz + (qux)"
+cursor: 19 @ 0:19; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-left-runs-of-word-punct-and-whitespace ==
+text: "foo_bar::baz + (qux)"
+cursor: 13 @ 0:13; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-stops-at-trailing-whitespace-before-crossing-row ==
+text: "foo  \n  bar"
+cursor: 5 @ 0:5; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-crosses-row-after-trailing-whitespace ==
+text: "foo  \n  bar"
+cursor: 6 @ 1:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-stops-at-leading-whitespace-before-crossing-row ==
+text: "foo  \n  bar"
+cursor: 6 @ 1:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-crosses-row-after-leading-whitespace ==
+text: "foo  \n  bar"
+cursor: 5 @ 0:5; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-crosses-crlf-atomically ==
+text: "one\r\ntwo"
+cursor: 3 @ 0:3; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-respects-combining-marks-and-emoji ==
+text: "cafe\u{301} a🇦🇺b"
+cursor: 16 @ 0:16; anchor: 6; selection: 6..16
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== word-left-respects-combining-marks-and-emoji ==
+text: "cafe\u{301} a🇦🇺b"
+cursor: 8 @ 0:8; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== backspace-deletes-grapheme-and-crlf-atomically ==
+text: "a"
+cursor: 1 @ 0:1; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 6..14 -> 6; (1,3)..(1,11) -> (1,3)
+  edit 3..6 -> 3; (1,0)..(1,3) -> (1,0)
+  edit 1..3 -> 1; (0,1)..(1,0) -> (0,1)
+
+== delete-forward-deletes-grapheme-and-crlf-atomically ==
+text: "b"
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 0..3 -> 0; (0,0)..(0,3) -> (0,0)
+  edit 0..8 -> 0; (0,0)..(0,8) -> (0,0)
+  edit 0..2 -> 0; (0,0)..(1,0) -> (0,0)
+
+== backspace-and-delete-at-bounds-are-noops ==
+text: "ab"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== delete-word-back-vscode-policy ==
+text: "foo::"
+cursor: 5 @ 0:5; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 10..13 -> 10; (0,10)..(0,13) -> (0,10)
+  edit 5..10 -> 5; (0,5)..(0,10) -> (0,5)
+
+== delete-word-forward-vscode-policy ==
+text: "::baz"
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 0..3 -> 0; (0,0)..(0,3) -> (0,0)
+  edit 0..5 -> 0; (0,0)..(0,5) -> (0,0)
+
+== delete-word-back-crosses-leading-spaces-then-crlf ==
+text: "ab"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 6..8 -> 6; (1,2)..(1,4) -> (1,2)
+  edit 4..6 -> 4; (1,0)..(1,2) -> (1,0)
+  edit 2..4 -> 2; (0,2)..(1,0) -> (0,2)
+
+== delete-word-forward-crosses-trailing-spaces-then-crlf ==
+text: "abcd"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 2..4 -> 2; (0,2)..(0,4) -> (0,2)
+  edit 2..4 -> 2; (0,2)..(1,0) -> (0,2)
+
+== delete-word-back-with-combining-mark ==
+text: ""
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 7..10 -> 7; (0,7)..(0,10) -> (0,7)
+  edit 0..7 -> 0; (0,0)..(0,7) -> (0,0)
+
+== enter-copies-leading-spaces ==
+text: "    hello\n    "
+cursor: 14 @ 1:4; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 9..9 -> 14; (0,9)..(0,9) -> (1,4)
+
+== enter-copies-leading-tabs-and-spaces ==
+text: "\t  hello\n\t  "
+cursor: 12 @ 1:3; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 8..8 -> 12; (0,8)..(0,8) -> (1,3)
+
+== enter-inside-indentation-copies-only-up-to-caret ==
+text: "  \n    hello"
+cursor: 5 @ 1:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 2..2 -> 5; (0,2)..(0,2) -> (1,2)
+
+== enter-at-col-zero-copies-nothing ==
+text: "\n    hello"
+cursor: 1 @ 1:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+
+== enter-does-not-continue-list-or-comment-markers ==
+text: "  - item\n  "
+cursor: 11 @ 1:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 8..8 -> 11; (0,8)..(0,8) -> (1,2)
+
+== enter-replaces-selection-and-copies-start-row-indent ==
+text: "  foo\n  "
+cursor: 8 @ 1:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 5..9 -> 8; (0,5)..(0,9) -> (1,2)
+
+== insert-replaces-selection-and-collapses ==
+text: "hello there"
+cursor: 11 @ 0:11; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 6..11 -> 11; (0,6)..(0,11) -> (0,11)
+
+== backspace-deletes-selection-and-collapses ==
+text: "hello "
+cursor: 6 @ 0:6; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 6..11 -> 6; (0,6)..(0,11) -> (0,6)
+
+== delete-forward-deletes-selection-and-collapses ==
+text: "hello "
+cursor: 6 @ 0:6; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 6..11 -> 6; (0,6)..(0,11) -> (0,6)
+
+== delete-word-back-deletes-selection-and-collapses ==
+text: "he world"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 2..5 -> 2; (0,2)..(0,5) -> (0,2)
+
+== delete-word-forward-deletes-selection-and-collapses ==
+text: "he world"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 2..5 -> 2; (0,2)..(0,5) -> (0,2)
+
+== indent-without-selection-inserts-spaces-to-tab-stop ==
+text: "a   "
+cursor: 4 @ 0:4; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 1..1 -> 4; (0,1)..(0,1) -> (0,4)
+
+== indent-with-tabs-without-selection ==
+text: "a\t"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+
+== indent-selection-preserves-forward-selection-and-skips-empty-row ==
+text: "    one\n\n    two"
+cursor: 16 @ 2:7; anchor: 0; selection: 0..16
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 5..5 -> 9; (2,0)..(2,0) -> (2,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+
+== indent-selection-preserves-backward-selection ==
+text: "    one\n    two"
+cursor: 0 @ 0:0; anchor: 15; selection: 0..15
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+
+== indent-selection-excludes-trailing-row-at-col-zero ==
+text: "    one\n    two\nthree"
+cursor: 16 @ 2:0; anchor: 0; selection: 0..16
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+
+== dedent-selection-preserves-directed-selection ==
+text: "one\ntwo\nthree"
+cursor: 0 @ 0:0; anchor: 13; selection: 0..13
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 13..15 -> 13; (2,0)..(2,2) -> (2,0)
+  edit 8..9 -> 8; (1,0)..(1,1) -> (1,0)
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+
+== dedent-collapsed-carries-caret-and-noop-when-unindented ==
+text: "foo\nbar"
+cursor: 6 @ 1:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+
+== dedent-collapses-when-selection-only-covered-removed-indent ==
+text: "foo"
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+
+== undo-restores-forward-selection ==
+text: "hello world"
+cursor: 11 @ 0:11; anchor: 6; selection: 6..11
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 6..11 -> 11; (0,6)..(0,11) -> (0,11)
+  edit 6..11 -> 11; (0,6)..(0,11) -> (0,11)
+
+== redo-restores-post-edit-caret-after-selection-replace ==
+text: "hello there"
+cursor: 11 @ 0:11; anchor: -; selection: -
+history: undo=1 redo=0
+jumps: []
+effects:
+  edit 6..11 -> 11; (0,6)..(0,11) -> (0,11)
+  edit 6..11 -> 11; (0,6)..(0,11) -> (0,11)
+  edit 6..11 -> 11; (0,6)..(0,11) -> (0,11)
+
+== undo-restores-backward-selection-direction ==
+text: "hello world"
+cursor: 6 @ 0:6; anchor: 11; selection: 6..11
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 6..11 -> 11; (0,6)..(0,11) -> (0,11)
+  edit 6..11 -> 11; (0,6)..(0,11) -> (0,11)
+
+== undo-restores-selection-on-indent ==
+text: "one\ntwo"
+cursor: 7 @ 1:3; anchor: 0; selection: 0..7
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+  edit 4..8 -> 4; (1,0)..(1,4) -> (1,0)
+
+== redo-restores-selection-on-indent ==
+text: "    one\n    two"
+cursor: 15 @ 1:7; anchor: 0; selection: 0..15
+history: undo=1 redo=0
+jumps: []
+effects:
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+  edit 4..8 -> 4; (1,0)..(1,4) -> (1,0)
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+
+== undo-and-redo-restore-backward-selection-on-indent ==
+text: "    one\n    two"
+cursor: 0 @ 0:0; anchor: 15; selection: 0..15
+history: undo=1 redo=0
+jumps: []
+effects:
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+  edit 4..8 -> 4; (1,0)..(1,4) -> (1,0)
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+
+== break-separates-undo-groups ==
+text: "ab"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=1 redo=1
+jumps: []
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+
+== redo-does-not-split-open-group ==
+text: ""
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== host-apply-closes-open-group ==
+text: "abc"
+cursor: 3 @ 0:3; anchor: -; selection: -
+history: undo=1 redo=1
+jumps: []
+effects:
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== host-apply-with-selection-restores-pre-and-post-selections ==
+text: "XXabcdef"
+cursor: 6 @ 0:6; anchor: 3; selection: 3..6
+history: undo=1 redo=0
+jumps: []
+effects:
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== host-set-text-closes-open-group-and-clears-selection ==
+text: "c"
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=1 redo=1
+jumps: []
+effects:
+  edit 0..2 -> 1; (0,0)..(0,2) -> (0,1)
+  edit 0..1 -> 5; (0,0)..(0,1) -> (0,5)
+  edit 0..5 -> 1; (0,0)..(0,5) -> (0,1)
+
+== host-jump-closes-open-group ==
+text: "Xabcd"
+cursor: 3 @ 0:3; anchor: -; selection: -
+history: undo=1 redo=1
+jumps: [1]
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 3..4 -> 3; (0,3)..(0,4) -> (0,3)
+
+== host-apply-with-selection-undo-restores-pre-selection ==
+text: "abcdef"
+cursor: 4 @ 0:4; anchor: 1; selection: 1..4
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+
+== host-apply-deleting-entire-selection-collapses-and-undo-restores ==
+text: "abcdef"
+cursor: 4 @ 0:4; anchor: 1; selection: 1..4
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 1..4 -> 1; (0,1)..(0,4) -> (0,1)
+  edit 1..1 -> 4; (0,1)..(0,1) -> (0,4)
+
+== indent-without-selection-after-tab-respects-tab-width ==
+text: "\ta   "
+cursor: 5 @ 0:5; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+  edit 2..2 -> 5; (0,2)..(0,2) -> (0,5)
+
+== word-right-and-left-unicode-letters ==
+text: "héllo_123 мир"
+cursor: 17 @ 0:17; anchor: 10; selection: 10..17
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== undo-restores-selection-after-backspace ==
+text: "hello world"
+cursor: 11 @ 0:11; anchor: 6; selection: 6..11
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 6..11 -> 6; (0,6)..(0,11) -> (0,6)
+  edit 6..6 -> 11; (0,6)..(0,6) -> (0,11)
+
+== undo-restores-selection-after-enter ==
+text: "  foo bar"
+cursor: 9 @ 0:9; anchor: 5; selection: 5..9
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 5..9 -> 8; (0,5)..(0,9) -> (1,2)
+  edit 5..8 -> 9; (0,5)..(1,2) -> (0,9)

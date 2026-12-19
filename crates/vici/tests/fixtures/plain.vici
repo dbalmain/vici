@@ -1,0 +1,488 @@
+# Plain's editing primitives contract (step 5).
+#
+# Both Rust (`crates/vici/tests/plain_cases.rs`) and JS (`js/test/plain.test.js`)
+# run every case here and must produce the exact same snapshot block.
+#
+# Step 5 specifies primitives before step 6 adds key bindings and Plain's
+# undo-grouping policy, so explicit `break` directives separate undo groups.
+
+input plain
+---
+# -- arrows across row ends, LF and CRLF, graphemes, sticky column ---------
+
+case right-crosses-lf-row-end
+text ab\ncd
+do right 3
+---
+case left-crosses-lf-row-end
+text ab\ncd
+do right 3
+do left
+---
+case right-crosses-crlf-row-end-atomically
+text ab\r\ncd
+do right 3
+---
+case left-crosses-crlf-row-end-atomically
+text ab\r\ncd
+do right 3
+do left
+---
+case arrows-across-empty-crlf-rows
+text a\r\n\r\nb
+do right 3
+do left 2
+---
+case arrows-step-grapheme-clusters
+text e\u{0301}\r\n🇦🇺x
+do right 3
+do left 2
+---
+case arrows-stop-at-document-bounds
+text ab
+do left 3
+do right 5
+---
+case up-down-preserves-sticky-column-across-short-row
+text abcde\nx\nabcde
+do right 4
+do down 2
+do up 2
+---
+case end-then-down-sticks-to-row-end-crlf
+text ab\r\ncdef\r\ng
+do end
+do down
+do down
+---
+case up-on-first-row-goes-to-start
+text abcde\nfghij
+do right 3
+do up
+---
+case down-on-last-row-goes-to-end
+text abcde\nfghij
+do down
+do down
+---
+case home-end-doc-start-doc-end
+text one\r\ntwo\r\nthree
+do down
+do end
+do home
+do doc-end
+do doc-start
+---
+case page-down-and-page-up-with-viewport
+text r0\nr1\nr2\nr3\nr4\nr5\nr6\nr7
+with viewport=0,5
+do right
+do page-down
+do page-down
+do page-up
+---
+case page-down-without-viewport-leaves-caret-alone
+text r0\nr1\nr2\nr3
+do right
+do page-down
+---
+# -- directed selection, extend and collapse -------------------------------
+
+case select-forward-and-collapse-left-to-start
+text abcdef
+do right
+do select-right 3
+do left
+---
+case select-forward-and-collapse-right-to-end
+text abcdef
+do right
+do select-right 3
+do right
+---
+case select-backward-and-collapse-left-to-start
+text abcdef
+do right 4
+do select-left 3
+do left
+---
+case select-backward-and-collapse-right-to-end
+text abcdef
+do right 4
+do select-left 3
+do right
+---
+case select-back-to-anchor-collapses-selection
+text abcdef
+do right 2
+do select-right 2
+do select-left 2
+---
+case select-across-crlf-covers-both-bytes
+text ab\r\ncd
+do end
+do select-right
+---
+case select-backward-across-crlf-covers-both-bytes
+text ab\r\ncd
+do down
+do select-left
+---
+case select-up-on-first-row-reaches-doc-start
+text abcde\nfghij
+do right 3
+do select-up
+---
+case select-down-on-last-row-reaches-doc-end
+text abcde\nfghij
+do down
+do right
+do select-down
+---
+case up-without-extend-collapses-to-selection-start-then-steps-up
+text 01234\nabcde\nfghij
+do down
+do right 3
+do select-down
+do up
+---
+case down-without-extend-collapses-to-selection-end-then-steps-down
+text 01234\nabcde\nfghij
+do right 2
+do select-down
+do down
+---
+case select-all-selects-whole-buffer
+text one\r\ntwo
+do select-all
+---
+case select-all-on-empty-buffer-stays-collapsed
+text
+do select-all
+---
+# -- VS Code word policy ---------------------------------------------------
+
+case word-right-runs-of-word-punct-and-whitespace
+text foo_bar::baz + (qux)
+do word-right 3
+---
+case word-right-to-end-of-punctuation-and-parens
+text foo_bar::baz + (qux)
+do word-right 6
+---
+case word-left-runs-of-word-punct-and-whitespace
+text foo_bar::baz + (qux)
+do end
+do word-left 4
+---
+case word-stops-at-trailing-whitespace-before-crossing-row
+text foo  \n  bar
+do word-right 2
+---
+case word-crosses-row-after-trailing-whitespace
+text foo  \n  bar
+do word-right 3
+---
+case word-stops-at-leading-whitespace-before-crossing-row
+text foo  \n  bar
+do doc-end
+do word-left 2
+---
+case word-crosses-row-after-leading-whitespace
+text foo  \n  bar
+do doc-end
+do word-left 3
+---
+case word-crosses-crlf-atomically
+text one\r\ntwo
+do word-right 2
+do word-left
+---
+case word-respects-combining-marks-and-emoji
+text cafe\u{0301} a🇦🇺b
+do word-right
+do select-word-right 2
+---
+case word-left-respects-combining-marks-and-emoji
+text cafe\u{0301} a🇦🇺b
+do end
+do word-left 2
+---
+# -- deletion by grapheme and by word --------------------------------------
+
+case backspace-deletes-grapheme-and-crlf-atomically
+text a\r\ne\u{0301}🇦🇺
+do doc-end
+do backspace 3
+---
+case delete-forward-deletes-grapheme-and-crlf-atomically
+text e\u{0301}🇦🇺\r\nb
+do delete 3
+---
+case backspace-and-delete-at-bounds-are-noops
+text ab
+do backspace
+do end
+do delete
+---
+case delete-word-back-vscode-policy
+text foo::bar  baz
+do end
+do delete-word-back 2
+---
+case delete-word-forward-vscode-policy
+text foo  bar::baz
+do delete-word-forward 2
+---
+case delete-word-back-crosses-leading-spaces-then-crlf
+text ab\r\n  cd
+do doc-end
+do delete-word-back 3
+---
+case delete-word-forward-crosses-trailing-spaces-then-crlf
+text ab  \r\ncd
+do word-right
+do delete-word-forward 2
+---
+case delete-word-back-with-combining-mark
+text cafe\u{0301} bar
+do end
+do delete-word-back 2
+---
+# -- Enter copies row leading whitespace; continuation left to host --------
+
+case enter-copies-leading-spaces
+text     hello
+do end
+do enter
+---
+case enter-copies-leading-tabs-and-spaces
+text \t  hello
+do end
+do enter
+---
+case enter-inside-indentation-copies-only-up-to-caret
+text     hello
+do right 2
+do enter
+---
+case enter-at-col-zero-copies-nothing
+text     hello
+do enter
+---
+case enter-does-not-continue-list-or-comment-markers
+text   - item
+do end
+do enter
+---
+case enter-replaces-selection-and-copies-start-row-indent
+text   foo bar
+do right 5
+do select-end
+do enter
+---
+# -- selection preserve-or-collapse on each edit kind ----------------------
+
+case insert-replaces-selection-and-collapses
+text hello world
+do right 6
+do select-end
+do insert there
+---
+case backspace-deletes-selection-and-collapses
+text hello world
+do right 6
+do select-end
+do backspace
+---
+case delete-forward-deletes-selection-and-collapses
+text hello world
+do end
+do select-word-left
+do delete
+---
+case delete-word-back-deletes-selection-and-collapses
+text hello world
+do right 2
+do select-right 3
+do delete-word-back
+---
+case delete-word-forward-deletes-selection-and-collapses
+text hello world
+do right 2
+do select-right 3
+do delete-word-forward
+---
+case indent-without-selection-inserts-spaces-to-tab-stop
+text a
+do right
+do indent
+---
+case indent-with-tabs-without-selection
+text a
+with indent=4,8,tabs
+do right
+do indent
+---
+case indent-selection-preserves-forward-selection-and-skips-empty-row
+text one\n\ntwo
+do select-all
+do indent
+---
+case indent-selection-preserves-backward-selection
+text one\ntwo
+do doc-end
+do select-doc-start
+do indent
+---
+case indent-selection-excludes-trailing-row-at-col-zero
+text one\ntwo\nthree
+do select-down 2
+do indent
+---
+case dedent-selection-preserves-directed-selection
+text     one\n\ttwo\n  three
+do doc-end
+do select-doc-start
+do dedent
+---
+case dedent-collapsed-carries-caret-and-noop-when-unindented
+text     foo\nbar
+do right 6
+do dedent
+do down
+do dedent
+---
+case dedent-collapses-when-selection-only-covered-removed-indent
+text     foo
+do select-right 4
+do dedent
+---
+# -- undo & redo selection restore, explicit break, host operations --------
+
+case undo-restores-forward-selection
+text hello world
+do right 6
+do select-end
+do insert there
+do undo
+---
+case redo-restores-post-edit-caret-after-selection-replace
+text hello world
+do right 6
+do select-end
+do insert there
+do undo
+do redo
+---
+case undo-restores-backward-selection-direction
+text hello world
+do end
+do select-word-left
+do insert there
+do undo
+---
+case undo-restores-selection-on-indent
+text one\ntwo
+do select-all
+do indent
+do undo
+---
+case redo-restores-selection-on-indent
+text one\ntwo
+do select-all
+do indent
+do undo
+do redo
+---
+case undo-and-redo-restore-backward-selection-on-indent
+text one\ntwo
+do doc-end
+do select-doc-start
+do indent
+do undo
+do redo
+---
+case break-separates-undo-groups
+text
+do insert a
+do insert b
+break
+do insert c
+do undo
+---
+case redo-does-not-split-open-group
+text
+do insert a
+do redo
+do insert b
+do undo
+---
+case host-apply-closes-open-group
+text ab
+do end
+do insert c
+apply 0..0=X
+do undo
+---
+case host-apply-with-selection-restores-pre-and-post-selections
+text abcdef
+do right
+do select-right 3
+apply 0..0=XX
+do undo
+do redo
+---
+case host-set-text-closes-open-group-and-clears-selection
+text ab
+do select-all
+do insert c
+set-text fresh
+do undo
+---
+case host-jump-closes-open-group
+text abcd
+do insert X
+jump 3
+do insert Y
+do undo
+---
+case host-apply-with-selection-undo-restores-pre-selection
+text abcdef
+do right
+do select-right 3
+apply 0..0=XX
+do undo
+---
+case host-apply-deleting-entire-selection-collapses-and-undo-restores
+text abcdef
+do right
+do select-right 3
+apply 1..4=
+do right
+do undo
+---
+case indent-without-selection-after-tab-respects-tab-width
+text \ta
+with indent=4,8,spaces
+do right 2
+do indent
+---
+case word-right-and-left-unicode-letters
+text héllo_123 мир
+do word-right
+do select-word-right
+---
+case undo-restores-selection-after-backspace
+text hello world
+do right 6
+do select-end
+do backspace
+do undo
+---
+case undo-restores-selection-after-enter
+text   foo bar
+do right 5
+do select-end
+do enter
+do undo

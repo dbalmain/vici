@@ -28,8 +28,8 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use crate::{
-    ApplyOptions, EditError, Editor, Effect, Indent, ParseError, TextEdit, Viewport, edits_between,
-    render,
+    ApplyOptions, EditError, Editor, Effect, Indent, ParseError, Plain, PlainOp, TextEdit,
+    Viewport, edits_between, render,
 };
 
 #[derive(Default, Clone, Debug)]
@@ -464,6 +464,260 @@ pub fn format_case(case: &Case) -> String {
     }
     out.push('\n');
     out
+}
+
+// ---------------------------------------------------------------------------
+// Plain fixtures (`plain.vici`)
+// ---------------------------------------------------------------------------
+
+/// A test case in `plain.vici`, driving [`Plain`] directly through its
+/// primitives and host operations.
+#[derive(Clone, Debug)]
+pub struct PlainCase {
+    pub name: String,
+    pub text: String,
+    pub steps: Vec<PlainStep>,
+    pub settings: Settings,
+}
+
+/// One step of a [`PlainCase`].
+#[derive(Clone, Debug)]
+pub enum PlainStep {
+    Op(PlainOp, usize),
+    Apply(Vec<TextEdit>, ApplyOptions),
+    Diff(String),
+    Jump(usize),
+    SetText(String),
+}
+
+/// Parse the `plain.vici` grammar. Requires an `input plain` directive (at the
+/// top of the file or in each case) and accepts `do <op> [count]`, `break`,
+/// `apply`, `diff`, `jump` and `set-text` steps.
+#[must_use]
+pub fn parse_plain_cases(fixture: &str) -> Vec<PlainCase> {
+    let mut cases = Vec::new();
+    let mut names = BTreeSet::new();
+    let mut file_input_plain = false;
+    for chunk in fixture.split("\n---\n") {
+        let mut lines: Vec<_> = chunk
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect();
+        if lines.is_empty() {
+            continue;
+        }
+        if lines[0] == "input plain" {
+            file_input_plain = true;
+            lines.remove(0);
+            if lines.is_empty() {
+                continue;
+            }
+        }
+        let name = lines[0]
+            .strip_prefix("case ")
+            .filter(|name| valid_name(name))
+            .unwrap_or_else(|| panic!("<unknown>: case must be first and kebab-case"));
+        let mut has_input = file_input_plain;
+        let mut text = None;
+        let mut settings = None;
+        let mut steps = Vec::new();
+        for line in &lines[1..] {
+            if *line == "input plain" {
+                has_input = true;
+            } else if let Some(value) = line.strip_prefix("text") {
+                assert!(
+                    value.is_empty() || value.starts_with(' '),
+                    "{name}: malformed text"
+                );
+                assert!(text.is_none(), "{name}: duplicate text");
+                text = Some(unescape(value.strip_prefix(' ').unwrap_or_default(), name));
+            } else if let Some(value) = line.strip_prefix("with ") {
+                assert!(settings.is_none(), "{name}: duplicate with");
+                settings = Some(parse_settings(value, name));
+            } else if *line == "break" {
+                steps.push(PlainStep::Op(PlainOp::BreakGroup, 1));
+            } else if let Some(value) = line.strip_prefix("do ") {
+                steps.push(parse_plain_do(value, name));
+            } else if let Some(value) = line.strip_prefix("apply") {
+                steps.push(match parse_apply(value, name) {
+                    Step::Apply(edits, options) => PlainStep::Apply(edits, options),
+                    _ => unreachable!(),
+                });
+            } else if let Some(value) = line.strip_prefix("diff") {
+                assert!(
+                    value.is_empty() || value.starts_with(' '),
+                    "{name}: malformed diff"
+                );
+                steps.push(PlainStep::Diff(unescape(
+                    value.strip_prefix(' ').unwrap_or_default(),
+                    name,
+                )));
+            } else if let Some(value) = line.strip_prefix("jump ") {
+                steps.push(PlainStep::Jump(number(value, name)));
+            } else if let Some(value) = line.strip_prefix("set-text") {
+                assert!(
+                    value.is_empty() || value.starts_with(' '),
+                    "{name}: malformed set-text"
+                );
+                steps.push(PlainStep::SetText(unescape(
+                    value.strip_prefix(' ').unwrap_or_default(),
+                    name,
+                )));
+            } else {
+                panic!("{name}: unknown plain fixture prefix: {line}");
+            }
+        }
+        assert!(has_input, "{name}: missing `input plain` directive");
+        assert!(text.is_some(), "{name}: missing text");
+        assert!(!steps.is_empty(), "{name}: case has no steps");
+        assert!(names.insert(name), "{name}: duplicate case name");
+        cases.push(PlainCase {
+            name: name.to_owned(),
+            text: text.unwrap_or_default(),
+            steps,
+            settings: settings.unwrap_or_default(),
+        });
+    }
+    assert!(!cases.is_empty(), "<unknown>: fixture has no cases");
+    cases
+}
+
+fn parse_plain_do(value: &str, name: &str) -> PlainStep {
+    if let Some(rest) = value.strip_prefix("insert ") {
+        return PlainStep::Op(PlainOp::InsertText(unescape(rest, name)), 1);
+    }
+    if value == "insert" {
+        return PlainStep::Op(PlainOp::InsertText(String::new()), 1);
+    }
+    let (word, count) = match value.split_once(' ') {
+        Some((word, count)) => {
+            let n = number(count, name);
+            assert!(n >= 1, "{name}: repeat count must be at least 1");
+            (word, n)
+        }
+        None => (value, 1),
+    };
+    let op = match word {
+        "left" => PlainOp::MoveLeft { extend: false },
+        "select-left" => PlainOp::MoveLeft { extend: true },
+        "right" => PlainOp::MoveRight { extend: false },
+        "select-right" => PlainOp::MoveRight { extend: true },
+        "up" => PlainOp::MoveUp { extend: false },
+        "select-up" => PlainOp::MoveUp { extend: true },
+        "down" => PlainOp::MoveDown { extend: false },
+        "select-down" => PlainOp::MoveDown { extend: true },
+        "word-left" => PlainOp::MoveWordLeft { extend: false },
+        "select-word-left" => PlainOp::MoveWordLeft { extend: true },
+        "word-right" => PlainOp::MoveWordRight { extend: false },
+        "select-word-right" => PlainOp::MoveWordRight { extend: true },
+        "home" => PlainOp::MoveRowStart { extend: false },
+        "select-home" => PlainOp::MoveRowStart { extend: true },
+        "end" => PlainOp::MoveRowEnd { extend: false },
+        "select-end" => PlainOp::MoveRowEnd { extend: true },
+        "doc-start" => PlainOp::MoveDocStart { extend: false },
+        "select-doc-start" => PlainOp::MoveDocStart { extend: true },
+        "doc-end" => PlainOp::MoveDocEnd { extend: false },
+        "select-doc-end" => PlainOp::MoveDocEnd { extend: true },
+        "page-up" => PlainOp::PageUp { extend: false },
+        "select-page-up" => PlainOp::PageUp { extend: true },
+        "page-down" => PlainOp::PageDown { extend: false },
+        "select-page-down" => PlainOp::PageDown { extend: true },
+        "select-all" => PlainOp::SelectAll,
+        "enter" => PlainOp::InsertNewline,
+        "backspace" => PlainOp::DeleteBack,
+        "delete" => PlainOp::DeleteForward,
+        "delete-word-back" => PlainOp::DeleteWordBack,
+        "delete-word-forward" => PlainOp::DeleteWordForward,
+        "indent" => PlainOp::Indent,
+        "dedent" => PlainOp::Dedent,
+        "undo" => PlainOp::Undo,
+        "redo" => PlainOp::Redo,
+        other => panic!("{name}: unknown plain op: {other}"),
+    };
+    PlainStep::Op(op, count)
+}
+
+/// Drive `Editor<Plain>` through `case` and return one snapshot block.
+#[must_use]
+pub fn run_plain_case(case: &PlainCase) -> String {
+    let mut editor = Editor::plain(&case.text);
+    if let Some(viewport) = case.settings.viewport {
+        editor.set_viewport(viewport);
+    }
+    if let Some(indent) = case.settings.indent {
+        editor.set_indent(indent);
+    }
+    let mut events = Vec::new();
+    for step in &case.steps {
+        match step {
+            PlainStep::Op(op, count) => {
+                for _ in 0..*count {
+                    events.extend(editor.perform(op.clone()).iter().map(render_effect));
+                }
+            }
+            PlainStep::Apply(edits, options) => match editor.apply_edits(edits, *options) {
+                Ok(effects) => events.extend(effects.iter().map(render_effect)),
+                Err(error) => events.push(render_refusal(&error)),
+            },
+            PlainStep::Diff(text) => {
+                let edits = edits_between(&editor.buffer().to_string(), text);
+                let effects = editor
+                    .apply_edits(&edits, ApplyOptions::default())
+                    .expect("edits_between yields edits that apply");
+                events.extend(effects.iter().map(render_effect));
+            }
+            PlainStep::Jump(offset) => editor.jump_to(*offset),
+            PlainStep::SetText(text) => {
+                let edit = editor.set_text(text);
+                events.push(render_effect(&Effect::Edit(edit)));
+            }
+        }
+    }
+    let mut snapshot = String::new();
+    render_plain_case(&mut snapshot, &case.name, &editor, &events);
+    snapshot
+}
+
+/// Render a [`Plain`] editor state block in the contract format.
+pub fn render_plain_case(
+    snapshot: &mut String,
+    name: &str,
+    editor: &Editor<Plain>,
+    events: &[String],
+) {
+    let anchor = editor
+        .input()
+        .anchor(editor.surface())
+        .map_or_else(|| "-".to_owned(), |offset| offset.to_string());
+    let selection = editor.selection().map_or_else(
+        || "-".to_owned(),
+        |range| format!("{}..{}", range.start, range.end),
+    );
+    let point = editor.cursor_point();
+    let history = editor.document().history();
+    write!(
+        snapshot,
+        "== {name} ==\n\
+         text: {text:?}\n\
+         cursor: {cursor} @ {row}:{col}; anchor: {anchor}; selection: {selection}\n\
+         history: undo={undo} redo={redo}\n\
+         jumps: {jumps:?}\n\
+         effects:\n",
+        text = editor.buffer().to_string(),
+        cursor = editor.cursor(),
+        row = point.row,
+        col = point.col,
+        undo = history.undo_depth(),
+        redo = history.redo_depth(),
+        jumps = editor.jumps(),
+    )
+    .expect("writing to a String cannot fail");
+    for event in events {
+        snapshot.push_str("  ");
+        snapshot.push_str(event);
+        snapshot.push('\n');
+    }
+    snapshot.push('\n');
 }
 
 #[cfg(test)]
