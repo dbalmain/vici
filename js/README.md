@@ -189,7 +189,9 @@ in.
 `new Editor(text)` is vi. `Editor.withInput(text, input)` takes another
 interpreter: an object with `handleInput(surface, key)`, `status()` and
 `bound()`, and optional hooks the host operations call (`src/input.js` lists
-them). It gets the same `applyEdits`, `setText` and `jumpTo`; vi's own queries
+them, and the undo-step rule). Hooks get a `HostView`: they read the surface
+and may open or close undo groups, nothing more, and the batch they see is
+frozen. It gets the same `applyEdits`, `setText` and `jumpTo`; vi's own queries
 (`mode`, `selection()`, `register`, …) throw on it. Rust's `Input` trait is the
 same contract.
 

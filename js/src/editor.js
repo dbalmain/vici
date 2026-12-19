@@ -9,7 +9,7 @@
 
 import * as M from './motion.js';
 import { keys as parseKeys } from './keys.js';
-import { Surface } from './surface.js';
+import { HostView, Surface } from './surface.js';
 import { Vi } from './vi.js';
 
 export { EditError } from './surface.js';
@@ -185,7 +185,7 @@ export class Editor {
     this.surface.pushJump();
     const before = this.surface.cursor;
     this.surface.place(offset, this.input.bound());
-    this.input.onJump?.(this.surface, before, this.surface.cursor);
+    this.input.onJump?.(new HostView(this.surface), before, this.surface.cursor);
   }
 
   /**
@@ -197,9 +197,9 @@ export class Editor {
    * @returns {Edit}
    */
   setText(text) {
-    this.input.beforeReset?.(this.surface);
+    this.input.beforeReset?.(new HostView(this.surface));
     const edit = this.surface.reset(text);
-    this.input.afterReset?.(this.surface);
+    this.input.afterReset?.(new HostView(this.surface));
     return edit;
   }
 
@@ -240,7 +240,10 @@ export class Editor {
    */
   applyEdits(edits, options = {}) {
     const batch = this.surface.prepare(edits, options);
-    this.input.beforeHostEdit?.(this.surface, batch);
+    // Frozen, so a hook can read the batch but not rewrite what was validated.
+    for (const change of batch.changes) Object.freeze(change);
+    Object.freeze(batch.changes);
+    this.input.beforeHostEdit?.(new HostView(this.surface), Object.freeze(batch));
     const bound = this.input.bound();
     const start = this.surface.cursor;
     /** @type {Edit[]} */
@@ -256,7 +259,8 @@ export class Editor {
     } else if (batch.placed !== null) {
       this.surface.place(batch.placed, bound);
     }
-    this.input.afterHostEdit?.(this.surface, { edits: applied, placed: batch.placed !== null, carried });
+    const done = { edits: Object.freeze(applied.slice()), placed: batch.placed !== null, carried };
+    this.input.afterHostEdit?.(new HostView(this.surface), Object.freeze(done));
     return applied.map((edit) => /** @type {Effect} */ ({ type: 'edit', edit }));
   }
 

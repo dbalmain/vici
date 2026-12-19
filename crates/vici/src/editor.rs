@@ -14,7 +14,7 @@ use crate::command::{Mode, Scroll};
 use crate::document::Document;
 use crate::edit::{Edit, EditError, Point, TextEdit};
 use crate::host::{Indent, Viewport};
-use crate::input::{HostEdit, Input, Status};
+use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
 use crate::key::{Key, ParseError, keys};
 use crate::keymap::Keymap;
@@ -259,7 +259,8 @@ impl<I: Input> Editor<I> {
         let before = self.surface.cursor();
         self.surface.place(offset, self.input.bound());
         let after = self.surface.cursor();
-        self.input.on_jump(&mut self.surface, before, after);
+        self.input
+            .on_jump(&mut HostView::new(&mut self.surface), before, after);
     }
 
     /// Replace the whole buffer, resetting cursor and history-independent state.
@@ -267,9 +268,11 @@ impl<I: Input> Editor<I> {
     /// This is an undo step of its own. An open insert session ends here: what
     /// it typed is the step before, and `.` still repeats the change before it.
     pub fn set_text(&mut self, text: &str) -> Edit {
-        self.input.before_reset(&mut self.surface);
+        self.input
+            .before_reset(&mut HostView::new(&mut self.surface));
         let edit = self.surface.reset(text);
-        self.input.after_reset(&mut self.surface);
+        self.input
+            .after_reset(&mut HostView::new(&mut self.surface));
         edit
     }
 
@@ -314,7 +317,8 @@ impl<I: Input> Editor<I> {
         options: ApplyOptions,
     ) -> Result<Vec<Effect>, EditError> {
         let batch = self.surface.prepare(edits, options)?;
-        self.input.before_host_edit(&mut self.surface, &batch);
+        self.input
+            .before_host_edit(&mut HostView::new(&mut self.surface), &batch);
         let bound = self.input.bound();
         let start = self.surface.cursor();
         let (applied, carried) = if batch.changes_text() {
@@ -334,7 +338,7 @@ impl<I: Input> Editor<I> {
             (Vec::new(), start)
         };
         self.input.after_host_edit(
-            &mut self.surface,
+            &mut HostView::new(&mut self.surface),
             &HostEdit {
                 edits: &applied,
                 placed: batch.placed().is_some(),

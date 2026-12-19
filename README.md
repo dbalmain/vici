@@ -60,7 +60,10 @@ Each is ignorant of the ones above it, and each is usable on its own.
 `Editor` is generic over its `Input` interpreter and defaults to `Vi`, so
 `Editor::from_text` is a vi editor. Another interpreter implements `Input` and
 gets the same host operations — `apply_edits`, `set_text`, `jump_to` — through
-hooks that tell it where its own state has to follow. Keys reach an `Input` as
+hooks that tell it where its own state has to follow. A hook gets a `HostView`,
+which reads the surface and opens or closes undo groups and does nothing else,
+so it cannot change the batch being applied; a batch is an undo step of its
+own only if the interpreter closes any group it holds open around it. Keys reach an `Input` as
 an `InputKey`, every modifier kept as the host reported it, through
 `Editor::handle_input`; vi reads them through `vi_key`, the spelling browser
 hosts have always given it, so Shift+Left is Left to vi but not to an

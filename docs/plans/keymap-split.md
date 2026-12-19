@@ -65,6 +65,13 @@ the points where vi acts today:
 - `jump_to`: `on_jump` with the clamped carets before and after (a count
   survives a jump that does not move the caret).
 
+Every hook gets a `HostView`, not the surface: it reads the surface and may
+open or close undo groups, and changes nothing else, so a hook cannot
+invalidate the prepared batch or make an edit the returned effects omit (JS
+also freezes the batch it sees). A batch is an undo step of its own only if the
+interpreter closes any group it holds open around it; one left open takes the
+batch in. (Added after Sol's review of steps 1 to 4.)
+
 One callback owning the whole transaction was considered and rejected: it would
 put the shared mutation sequence back into every interpreter.
 

@@ -13,6 +13,60 @@ use crate::input_key::InputKey;
 use crate::motion::Bound;
 use crate::surface::{EditBatch, Surface};
 
+/// The surface as an interpreter's hooks see it: every query, through
+/// [`Self::surface`], and undo groups opened or closed on request. Nothing
+/// else can change through it — not the text, the caret, or any position — so
+/// a hook cannot invalidate the batch the editor is applying, or make an edit
+/// that the effects returned to the host leave out.
+///
+/// ```
+/// # use vici::HostView;
+/// fn close_my_group(view: &mut HostView<'_>) {
+///     let caret = view.surface().cursor();
+///     view.end_group(caret);
+/// }
+/// ```
+///
+/// ```compile_fail
+/// # use vici::{Bound, HostView};
+/// fn move_the_caret(view: &mut HostView<'_>) {
+///     view.surface().place(0, Bound::OnChar); // `surface()` is shared
+/// }
+/// ```
+pub struct HostView<'a> {
+    surface: &'a mut Surface,
+}
+
+impl<'a> HostView<'a> {
+    pub(crate) fn new(surface: &'a mut Surface) -> Self {
+        Self { surface }
+    }
+
+    /// The surface, to read.
+    #[must_use]
+    pub fn surface(&self) -> &Surface {
+        self.surface
+    }
+
+    /// Open an undo group, or nest inside the open one; see
+    /// [`Surface::begin_group`].
+    pub fn begin_group(&mut self, caret: usize) {
+        self.surface.begin_group(caret);
+    }
+
+    /// Close the innermost undo group; see [`Surface::end_group`].
+    pub fn end_group(&mut self, caret: usize) {
+        self.surface.end_group(caret);
+    }
+
+    /// vi, in this crate, runs its hooks on the helpers its keys use, which
+    /// take the whole surface. Its hooks only read and group through them;
+    /// the shared fixtures pin what they do.
+    pub(crate) fn surface_mut(&mut self) -> &mut Surface {
+        self.surface
+    }
+}
+
 /// What an interpreter reports about itself, for a host's indicator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -48,7 +102,8 @@ pub struct HostEdit<'a> {
 /// changes the surface underneath it.
 ///
 /// Every hook but [`Self::handle_input`], [`Self::status`] and [`Self::bound`]
-/// does nothing by default.
+/// does nothing by default. Hooks get a [`HostView`]: they read the surface
+/// and may open or close undo groups, and change nothing else.
 pub trait Input {
     /// Feed one key, as the host reported it.
     fn handle_input(&mut self, surface: &mut Surface, key: InputKey) -> Vec<Effect>;
@@ -61,35 +116,42 @@ pub trait Input {
     fn bound(&self) -> Bound;
 
     /// A host batch has been validated and trimmed, and nothing has changed
-    /// yet. An interpreter that keeps an undo group open across keys closes
-    /// it here if the batch is to be a step of its own.
-    fn before_host_edit(&mut self, surface: &mut Surface, batch: &EditBatch<'_>) {
-        let _ = (surface, batch);
+    /// yet.
+    ///
+    /// The editor applies a batch that changes text inside an undo group of
+    /// its own, so the batch is an undo step of its own only if no group of
+    /// the interpreter's is open around it: one left open (vi's insert
+    /// session, when the batch asks to join it) takes the batch in, and it
+    /// undoes with whatever else that group holds. An interpreter that keeps
+    /// a group open across keys closes it here if the batch is to be a step
+    /// of its own, and may reopen it in [`Self::after_host_edit`].
+    fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
+        let _ = (view, batch);
     }
 
-    /// The batch is applied as its own undo step, if it changed anything, and
-    /// the caret placed or carried. Positions the interpreter keeps have not
-    /// been carried through `edit.edits` yet.
-    fn after_host_edit(&mut self, surface: &mut Surface, edit: &HostEdit<'_>) {
-        let _ = (surface, edit);
+    /// The batch is applied, inside its group if it changed anything, and the
+    /// caret placed or carried. Positions the interpreter keeps have not been
+    /// carried through `edit.edits` yet.
+    fn after_host_edit(&mut self, view: &mut HostView<'_>, edit: &HostEdit<'_>) {
+        let _ = (view, edit);
     }
 
     /// The host is about to replace the whole text; the caret is still where
-    /// it was.
-    fn before_reset(&mut self, surface: &mut Surface) {
-        let _ = surface;
+    /// it was. The replacement is an undo step of its own under the same rule
+    /// as a batch, so an interpreter closes any group it holds open here.
+    fn before_reset(&mut self, view: &mut HostView<'_>) {
+        let _ = view;
     }
 
-    /// The text is replaced, as an undo step of its own, and the surface has
-    /// forgotten its positions: the caret is at the start, with no selection
-    /// or jumps.
-    fn after_reset(&mut self, surface: &mut Surface) {
-        let _ = surface;
+    /// The text is replaced and the surface has forgotten its positions: the
+    /// caret is at the start, with no selection or jumps.
+    fn after_reset(&mut self, view: &mut HostView<'_>) {
+        let _ = view;
     }
 
     /// The host moved the caret from `before` to `after`, both clamped,
     /// leaving `before` in the jump list.
-    fn on_jump(&mut self, surface: &mut Surface, before: usize, after: usize) {
-        let _ = (surface, before, after);
+    fn on_jump(&mut self, view: &mut HostView<'_>, before: usize, after: usize) {
+        let _ = (view, before, after);
     }
 }

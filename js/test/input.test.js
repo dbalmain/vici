@@ -12,6 +12,7 @@ import { Editor, PAST_END, inputKey, coreKey, key, viKey, vim, L_NORMAL } from '
 import * as M from '../src/motion.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
+/** @typedef {import('../src/surface.js').HostView} HostView */
 
 /** Types characters, each as an undo step of its own. */
 const typist = {
@@ -128,4 +129,120 @@ test('vi dispatches a reported Space, Ctrl+< and Ctrl+İ as the keys its keymap 
   assert.equal(editor.cursor, 2, 'Ctrl+< is <C-lt>');
   editor.handleInput(inputKey('İ', { ctrl: true, shift: true }));
   assert.equal(editor.cursor, 0, 'Ctrl+İ is <C-İ>');
+});
+
+/**
+ * Types characters into one undo group held open until Esc, as vi's insert
+ * session does, and logs what its hooks read. With `split`, its hooks close
+ * the group around a host batch and reopen it after. `tamper` has the before
+ * hook try to change the batch and the surface, and logs what refused.
+ */
+class Session {
+  /** @param {{ split: boolean, tamper?: boolean }} options */
+  constructor({ split, tamper = false }) {
+    this.split = split;
+    this.tamper = tamper;
+    this.open = false;
+    this.reopen = false;
+    /** @type {string[]} */
+    this.seen = [];
+  }
+
+  /**
+   * @param {Surface} surface
+   * @param {import('../src/input-key.js').InputKey} input
+   */
+  handleInput(surface, { key }) {
+    if (key === 'Esc' && this.open) {
+      surface.endGroup(surface.cursor);
+      this.open = false;
+      return [];
+    }
+    if ([...key].length !== 1) return [{ type: 'bell' }];
+    const at = surface.cursor;
+    if (!this.open) {
+      surface.beginGroup(at);
+      this.open = true;
+    }
+    const edit = surface.replace(at, at, key);
+    surface.place(edit.newEndByte, PAST_END);
+    return [{ type: 'edit', edit }];
+  }
+
+  status() {
+    return { name: 'session' };
+  }
+
+  bound() {
+    return PAST_END;
+  }
+
+  /**
+   * @param {HostView} view
+   * @param {import('../src/surface.js').EditBatch} batch
+   */
+  beforeHostEdit(view, batch) {
+    this.seen.push(`before ${JSON.stringify(view.text())} at ${view.cursor} changes ${batch.changes.length > 0}`);
+    if (this.tamper) {
+      /** @type {[string, () => void][]} */
+      const attempts = [
+        ['rewrite a change', () => { /** @type {any} */ (batch.changes[0]).text = 'Z'; }],
+        ['drop the changes', () => { /** @type {any} */ (batch.changes).length = 0; }],
+        ['swap the batch', () => { /** @type {any} */ (batch).changes = []; }],
+        ['move the caret', () => { /** @type {any} */ (view).cursor = 0; }],
+        ['replace text', () => /** @type {any} */ (view).replace(0, 0, 'Z')],
+        ['undo', () => /** @type {any} */ (view).undo()],
+      ];
+      for (const [what, attempt] of attempts) {
+        assert.throws(attempt, TypeError, what);
+      }
+    }
+    if (this.split && this.open && batch.changes.length > 0) {
+      view.endGroup(view.cursor);
+      this.open = false;
+      this.reopen = true;
+    }
+  }
+
+  /**
+   * @param {HostView} view
+   * @param {import('../src/input.js').HostEdit} edit
+   */
+  afterHostEdit(view, edit) {
+    this.seen.push(`after ${JSON.stringify(view.text())} at ${view.cursor} edits ${edit.edits.length}`);
+    if (this.tamper) assert.throws(() => /** @type {any} */ (edit.edits).push(edit.edits[0]), TypeError);
+    if (this.reopen) {
+      this.reopen = false;
+      view.beginGroup(view.cursor);
+      this.open = true;
+    }
+  }
+}
+
+test('a host batch is its own undo step only if the hooks close the open group', () => {
+  for (const [split, depth] of /** @type {[boolean, number][]} */ ([[true, 3], [false, 1]])) {
+    const session = new Session({ split });
+    const editor = Editor.withInput('', session);
+    editor.handleInput(inputKey('x'));
+    assert.equal(edits(editor.applyEdits([{ from: 0, to: 0, text: 'H' }])).length, 1);
+    editor.handleInput(inputKey('y'));
+    editor.handleInput(inputKey('Esc'));
+    assert.equal(editor.text(), 'Hxy');
+    assert.equal(editor.doc.undoDepth, depth, `split ${split}`);
+    assert.deepEqual(session.seen, ['before "x" at 1 changes true', 'after "Hx" at 2 edits 1'], `split ${split}`);
+  }
+});
+
+test('a hook reads the surface and the batch but cannot change either', () => {
+  const session = new Session({ split: true, tamper: true });
+  const editor = Editor.withInput('ab', session);
+  editor.handleInput(inputKey('x'));
+  const applied = edits(editor.applyEdits([{ from: 2, to: 3, text: 'Q' }]));
+  assert.equal(editor.text(), 'xaQ', 'the batch applies as validated');
+  assert.deepEqual(
+    applied.map((e) => [e.startByte, e.oldEndByte, e.newEndByte]),
+    [[2, 3, 3]],
+    'the effects are the edits the document took',
+  );
+  assert.equal(editor.cursor, 1);
 });

@@ -9,7 +9,7 @@
 export { Editor, EditError } from './editor.js';
 export { TextBuffer, shift, invertEdit } from './buffer.js';
 export { Document } from './document.js';
-export { Surface } from './surface.js';
+export { HostView, Surface } from './surface.js';
 export { Vi } from './vi.js';
 export { inputKey, viKey, coreKey } from './input-key.js';
 export { ON_CHAR, PAST_END } from './motion.js';

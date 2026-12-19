@@ -101,6 +101,98 @@ function endAfterEdits(edits, order, index) {
   return end;
 }
 
+/** Each view's surface, for vi's hooks; see `surfaceOf`. */
+const SURFACES = new WeakMap();
+
+/**
+ * The surface as an interpreter's hooks see it: its positions and text to
+ * read, and undo groups opened or closed on request. Nothing else can change
+ * through it, so a hook cannot invalidate the batch the editor is applying or
+ * make an edit the effects returned to the host leave out. Positions come back
+ * as copies; the buffer is the editor's own, as `Editor.buffer` gives a host,
+ * and is for reading. Rust's `HostView` is the same.
+ */
+export class HostView {
+  /** @type {Surface} */
+  #surface;
+
+  /** @param {Surface} surface */
+  constructor(surface) {
+    this.#surface = surface;
+    SURFACES.set(this, surface);
+  }
+
+  get buffer() {
+    return this.#surface.buffer;
+  }
+
+  /** @returns {string} */
+  text() {
+    return this.#surface.buffer.toString();
+  }
+
+  get cursor() {
+    return this.#surface.cursor;
+  }
+
+  get sticky() {
+    return this.#surface.sticky;
+  }
+
+  get anchor() {
+    return this.#surface.anchor;
+  }
+
+  /** @returns {readonly number[]} */
+  get jumps() {
+    return this.#surface.jumps.slice();
+  }
+
+  get viewport() {
+    return { ...this.#surface.viewport };
+  }
+
+  get indent() {
+    return { ...this.#surface.indent };
+  }
+
+  get undoDepth() {
+    return this.#surface.doc.undoDepth;
+  }
+
+  get redoDepth() {
+    return this.#surface.doc.redoDepth;
+  }
+
+  /**
+   * Open an undo group, or nest inside the open one; see `Surface.beginGroup`.
+   * @param {number} caret
+   */
+  beginGroup(caret) {
+    this.#surface.beginGroup(caret);
+  }
+
+  /**
+   * Close the innermost undo group; see `Surface.endGroup`.
+   * @param {number} caret
+   */
+  endGroup(caret) {
+    this.#surface.endGroup(caret);
+  }
+}
+
+/**
+ * The surface behind `view`. Not exported from the package: vi runs its hooks
+ * on the helpers its keys use, which take the whole surface, and only reads
+ * and groups through them there; the shared fixtures pin what they do. Rust's
+ * `HostView::surface_mut` is the same door, crate-private.
+ * @param {HostView} view
+ * @returns {Surface}
+ */
+export function surfaceOf(view) {
+  return /** @type {Surface} */ (SURFACES.get(view));
+}
+
 /**
  * The document an interpreter edits, the transactions that change it, and the
  * positions every interpreter shares.

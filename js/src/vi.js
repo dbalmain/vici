@@ -21,9 +21,11 @@ import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
 import { vim } from './keymap.js';
 import { coreKey } from './input-key.js';
+import { surfaceOf } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
 /** @typedef {import('./surface.js').Surface} Surface */
+/** @typedef {import('./surface.js').HostView} HostView */
 
 
 /** How deep `.` and `@` may nest before the editor refuses, so a self-playing macro terminates. */
@@ -304,11 +306,11 @@ export class Vi {
    * undo step of its own unless `joinInsert` asks for it to belong to the
    * session, so the session's group closes here, and the count's copies go
    * with it: they have to undo with the text they copy.
-   * @param {Surface} surface
+   * @param {HostView} view
    * @param {import('./surface.js').EditBatch} batch
    */
-  beforeHostEdit(surface, batch) {
-    this.surface = surface;
+  beforeHostEdit(view, batch) {
+    this.surface = surfaceOf(view);
     this.hostSplit = batch.changes.length > 0 && this.insertGroup && !batch.joinInsert;
     if (this.hostSplit) {
       this.#dropCopies();
@@ -322,11 +324,11 @@ export class Vi {
    * Anywhere but `carried`, where the edits alone would have left the caret,
    * the session's text may hold text nobody typed, so a count must not copy
    * it. `.` and macros never see the edits.
-   * @param {Surface} surface
+   * @param {HostView} view
    * @param {import('./input.js').HostEdit} edit
    */
-  afterHostEdit(surface, { edits, placed, carried }) {
-    this.surface = surface;
+  afterHostEdit(view, { edits, placed, carried }) {
+    this.surface = surfaceOf(view);
     for (const applied of edits) this.#shiftPositions(applied);
     this.#rememberEdits(edits);
     // A batch that neither changed text nor placed the caret left it where
@@ -344,17 +346,17 @@ export class Vi {
    * The host is replacing the whole text. An open insert session ends here:
    * what it typed is the step before, and `.` still repeats the change before
    * it.
-   * @param {Surface} surface
+   * @param {HostView} view
    */
-  beforeReset(surface) {
-    this.surface = surface;
+  beforeReset(view) {
+    this.surface = surfaceOf(view);
     this.#closeInsertGroup();
     this.changeKeys = null;
   }
 
-  /** @param {Surface} surface */
-  afterReset(surface) {
-    this.surface = surface;
+  /** @param {HostView} view */
+  afterReset(view) {
+    this.surface = surfaceOf(view);
     this.pending.reset();
     this.mode = C.NORMAL;
     this.marks.fill(null);
@@ -363,12 +365,12 @@ export class Vi {
 
   /**
    * As in vi, a jump that moves the caret ends an insert count.
-   * @param {Surface} surface
+   * @param {HostView} view
    * @param {number} before
    * @param {number} _after
    */
-  onJump(surface, before, _after) {
-    this.surface = surface;
+  onJump(view, before, _after) {
+    this.surface = surfaceOf(view);
     this.#noteCaret();
     this.#noteSessionMove(before);
   }

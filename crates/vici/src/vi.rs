@@ -25,7 +25,7 @@ use crate::command::{Command, InsertAt, Mode, Motion, Operator, Scroll, Target, 
 use crate::edit::{Edit, Point};
 use crate::editor::Effect;
 use crate::history::Step;
-use crate::input::{HostEdit, Input, Status};
+use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::{InputKey, vi_key};
 use crate::key::Key;
 use crate::keymap::Keymap;
@@ -274,10 +274,10 @@ impl Input for Vi {
     /// `3ix`), whose copies could no longer undo along with the typing. A
     /// batch that changes nothing leaves the group open, so one undo still
     /// removes the typing on both sides of it.
-    fn before_host_edit(&mut self, surface: &mut Surface, batch: &EditBatch<'_>) {
+    fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
         self.host_split = batch.changes_text() && self.insert_group && !batch.join_insert();
         if self.host_split {
-            let mut cx = Cx { vi: self, surface };
+            let mut cx = Cx::hooked(self, view);
             cx.drop_copies();
             cx.close_insert_group();
         }
@@ -288,8 +288,8 @@ impl Input for Vi {
     /// Anywhere but `carried`, where the edits alone would have left the
     /// caret, the session's text may hold text nobody typed, so a count must
     /// not copy it. `.` and macros never see the edits.
-    fn after_host_edit(&mut self, surface: &mut Surface, edit: &HostEdit<'_>) {
-        let mut cx = Cx { vi: self, surface };
+    fn after_host_edit(&mut self, view: &mut HostView<'_>, edit: &HostEdit<'_>) {
+        let mut cx = Cx::hooked(self, view);
         for applied in edit.edits {
             cx.shift_positions(applied);
         }
@@ -311,12 +311,12 @@ impl Input for Vi {
 
     /// An open insert session ends here: what it typed is the step before,
     /// and `.` still repeats the change before it.
-    fn before_reset(&mut self, surface: &mut Surface) {
-        Cx { vi: self, surface }.close_insert_group();
+    fn before_reset(&mut self, view: &mut HostView<'_>) {
+        Cx::hooked(self, view).close_insert_group();
         self.change_keys = None;
     }
 
-    fn after_reset(&mut self, _surface: &mut Surface) {
+    fn after_reset(&mut self, _view: &mut HostView<'_>) {
         self.pending.reset();
         self.mode = Mode::Normal;
         self.marks = [None; MARK_COUNT];
@@ -324,8 +324,8 @@ impl Input for Vi {
     }
 
     /// As in vi, a jump that moves the caret ends an insert count.
-    fn on_jump(&mut self, surface: &mut Surface, before: usize, _after: usize) {
-        let mut cx = Cx { vi: self, surface };
+    fn on_jump(&mut self, view: &mut HostView<'_>, before: usize, _after: usize) {
+        let mut cx = Cx::hooked(self, view);
         cx.note_caret();
         cx.note_session_move(before);
     }
@@ -337,7 +337,15 @@ struct Cx<'a> {
     surface: &'a mut Surface,
 }
 
-impl Cx<'_> {
+impl<'a> Cx<'a> {
+    /// vi and the surface under one of its hooks; see [`HostView`].
+    fn hooked(vi: &'a mut Vi, view: &'a mut HostView<'_>) -> Self {
+        Cx {
+            vi,
+            surface: view.surface_mut(),
+        }
+    }
+
     fn buffer(&self) -> &Buffer {
         self.surface.buffer()
     }

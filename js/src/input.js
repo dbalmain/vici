@@ -11,6 +11,7 @@
 // This module holds only types; Rust's `Input` trait is the same contract.
 
 /** @typedef {import('./surface.js').Surface} Surface */
+/** @typedef {import('./surface.js').HostView} HostView */
 /** @typedef {import('./surface.js').EditBatch} EditBatch */
 /** @typedef {import('./buffer.js').Edit} Edit */
 /** @typedef {import('./editor.js').Effect} Effect */
@@ -41,26 +42,38 @@
  * - `status()`: what a host shows of its state.
  * - `bound()`: where the caret may sit when a host places it, `ON_CHAR` or
  *   `PAST_END` from `motion.js`.
- * - `beforeHostEdit(surface, batch)`: a host batch is validated and trimmed,
- *   and nothing has changed yet.
- * - `afterHostEdit(surface, edit)`: the batch is applied as its own undo step,
- *   if it changed anything, and the caret placed or carried. Positions the
+ * - `beforeHostEdit(view, batch)`: a host batch is validated and trimmed,
+ *   and nothing has changed yet. The batch is frozen.
+ * - `afterHostEdit(view, edit)`: the batch is applied, inside its group if it
+ *   changed anything, and the caret placed or carried. Positions the
  *   interpreter keeps have not been carried through `edit.edits` yet.
- * - `beforeReset(surface)`: the host is about to replace the whole text.
- * - `afterReset(surface)`: the text is replaced and the surface has forgotten
+ * - `beforeReset(view)`: the host is about to replace the whole text.
+ * - `afterReset(view)`: the text is replaced and the surface has forgotten
  *   its positions.
- * - `onJump(surface, before, after)`: the host moved the caret, leaving
+ * - `onJump(view, before, after)`: the host moved the caret, leaving
  *   `before` in the jump list.
+ *
+ * Hooks get a `HostView`, not the surface: they read it and may open or close
+ * undo groups, and change nothing else, so a hook cannot invalidate the batch
+ * being applied.
+ *
+ * The undo-step rule: the editor applies a batch that changes text inside an
+ * undo group of its own, so the batch is an undo step of its own only if no
+ * group of the interpreter's is open around it. One left open (vi's insert
+ * session, when the batch asks to join it) takes the batch in, and it undoes
+ * with whatever else that group holds. An interpreter that keeps a group open
+ * across keys closes it in `beforeHostEdit` if the batch is to be a step of
+ * its own, and may reopen it in `afterHostEdit`; likewise in `beforeReset`.
  *
  * @typedef {{
  *   handleInput(surface: Surface, key: InputKey): Effect[],
  *   status(): Status,
  *   bound(): number,
- *   beforeHostEdit?(surface: Surface, batch: EditBatch): void,
- *   afterHostEdit?(surface: Surface, edit: HostEdit): void,
- *   beforeReset?(surface: Surface): void,
- *   afterReset?(surface: Surface): void,
- *   onJump?(surface: Surface, before: number, after: number): void,
+ *   beforeHostEdit?(view: HostView, batch: Readonly<EditBatch>): void,
+ *   afterHostEdit?(view: HostView, edit: Readonly<HostEdit>): void,
+ *   beforeReset?(view: HostView): void,
+ *   afterReset?(view: HostView): void,
+ *   onJump?(view: HostView, before: number, after: number): void,
  * }} Input
  */
 

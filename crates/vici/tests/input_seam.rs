@@ -7,6 +7,7 @@
 use vici::{ApplyOptions, Bound};
 use vici::{Binding, Keymap, Layer, Motion, key, vi_key};
 use vici::{Edit, Editor, Effect, Input, InputKey, KeyCode, Mods, Status, Surface, TextEdit};
+use vici::{EditBatch, HostEdit, HostView};
 
 /// Types characters, each as an undo step of its own.
 #[derive(Debug, Default)]
@@ -221,4 +222,113 @@ fn vi_dispatches_space_ctrl_lt_and_ctrl_dotted_i_as_bound() {
     assert_eq!(editor.cursor(), 2, "Ctrl+< is <C-lt>");
     editor.handle_input(InputKey::new(KeyCode::Char('İ'), Mods::CTRL | Mods::SHIFT));
     assert_eq!(editor.cursor(), 0, "Ctrl+İ is <C-İ>");
+}
+
+/// Types characters into one undo group held open until Esc, as vi's insert
+/// session does, and logs what its hooks read. With `split`, its hooks close
+/// the group around a host batch and reopen it after.
+#[derive(Debug, Default)]
+struct Session {
+    split: bool,
+    open: bool,
+    reopen: bool,
+    seen: Vec<String>,
+}
+
+impl Input for Session {
+    fn handle_input(&mut self, surface: &mut Surface, key: InputKey) -> Vec<Effect> {
+        match key.code {
+            KeyCode::Esc if self.open => {
+                surface.end_group(surface.cursor());
+                self.open = false;
+                Vec::new()
+            }
+            KeyCode::Char(ch) => {
+                let at = surface.cursor();
+                if !self.open {
+                    surface.begin_group(at);
+                    self.open = true;
+                }
+                let mut text = [0; 4];
+                let text = ch.encode_utf8(&mut text);
+                let edit = surface.replace(at..at, text);
+                surface.place(at + text.len(), Bound::PastEnd);
+                vec![Effect::Edit(edit)]
+            }
+            _ => vec![Effect::Bell],
+        }
+    }
+
+    fn status(&self) -> Status {
+        Status::new("session")
+    }
+
+    fn bound(&self) -> Bound {
+        Bound::PastEnd
+    }
+
+    fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
+        let surface = view.surface();
+        self.seen.push(format!(
+            "before {:?} at {} changes {}",
+            surface.buffer().to_string(),
+            surface.cursor(),
+            batch.changes_text()
+        ));
+        if self.split && self.open && batch.changes_text() {
+            view.end_group(view.surface().cursor());
+            self.open = false;
+            self.reopen = true;
+        }
+    }
+
+    fn after_host_edit(&mut self, view: &mut HostView<'_>, edit: &HostEdit<'_>) {
+        let surface = view.surface();
+        self.seen.push(format!(
+            "after {:?} at {} edits {}",
+            surface.buffer().to_string(),
+            surface.cursor(),
+            edit.edits.len()
+        ));
+        if core::mem::take(&mut self.reopen) {
+            view.begin_group(view.surface().cursor());
+            self.open = true;
+        }
+    }
+}
+
+/// The undo-step rule `Input::before_host_edit` documents: a batch is a step
+/// of its own only if the interpreter closes the group it holds open, and its
+/// hooks read the surface on either side of the batch. A hook cannot change
+/// the text or the caret at all: `HostView` hands out only `&Surface` (its
+/// `compile_fail` doctest pins that).
+#[test]
+fn a_host_batch_is_its_own_undo_step_only_if_the_hooks_close_the_open_group() {
+    for (split, depth) in [(true, 3), (false, 1)] {
+        let mut editor = Editor::with_input(
+            "",
+            Session {
+                split,
+                ..Session::default()
+            },
+        );
+        editor.handle_input(InputKey::new(KeyCode::Char('x'), Mods::NONE));
+        let effects = editor
+            .apply_edits(&[TextEdit::new(0..0, "H")], ApplyOptions::default())
+            .unwrap();
+        assert_eq!(edits(&effects).len(), 1);
+        editor.handle_input(InputKey::new(KeyCode::Char('y'), Mods::NONE));
+        editor.handle_input(InputKey::new(KeyCode::Esc, Mods::NONE));
+        assert_eq!(editor.buffer().to_string(), "Hxy");
+        let history = editor.surface().document().history();
+        assert_eq!(history.undo_depth(), depth, "split {split}");
+        assert_eq!(
+            editor.input().seen,
+            [
+                "before \"x\" at 1 changes true",
+                "after \"Hx\" at 2 edits 1",
+            ],
+            "split {split}"
+        );
+    }
 }
