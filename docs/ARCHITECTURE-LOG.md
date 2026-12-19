@@ -3,8 +3,7 @@
 One entry per Bulk or Stepped review, written at the end of its design series
 (Astra's, or whichever series runs last) and before new work starts. Small
 changes, reviewed by a single series, get no entry of their own; the next Bulk
-or Stepped review covers them. The work styles are defined in the review-process
-skill: Bulk (one strong writer, then a detail series and a design series),
+or Stepped review covers them. The work styles: Bulk (one strong writer, then a detail series and a design series),
 Stepped (a planned series of steps with one detail round each, then a design
 series) and Small.
 
