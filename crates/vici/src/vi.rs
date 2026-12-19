@@ -78,6 +78,14 @@ struct InsertSession {
     column: Option<usize>,
 }
 
+/// The previous visual selection, kept for `gv`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct LastVisual {
+    anchor: usize,
+    cursor: usize,
+    kind: VisualKind,
+}
+
 /// vi's state, and the interpreter that drives a [`Surface`] with it.
 #[derive(Debug, Clone)]
 pub struct Vi {
@@ -87,6 +95,8 @@ pub struct Vi {
     register: Register,
     /// Named and automatic positions, shifted with jumps through every edit.
     marks: [Option<usize>; MARK_COUNT],
+    /// The previous visual selection (directed endpoints and kind), for `gv`.
+    last_visual: Option<LastVisual>,
     last_find: Option<Find>,
     last_search: Option<(String, bool)>,
     /// Keys of the last buffer-changing command, for `.`.
@@ -133,6 +143,7 @@ impl Vi {
             mode: Mode::Normal,
             register: Register::default(),
             marks: [None; MARK_COUNT],
+            last_visual: None,
             last_find: None,
             last_search: None,
             last_change: Vec::new(),
@@ -175,35 +186,11 @@ impl Vi {
     /// can see.
     #[must_use]
     pub fn selection(&self, surface: &Surface) -> Option<Range<usize>> {
+        let Mode::Visual(kind) = self.mode else {
+            return None;
+        };
         let anchor = surface.anchor?;
-        let cursor = surface.cursor;
-        let buf = surface.buffer();
-        match self.mode {
-            Mode::Visual(VisualKind::Char) => {
-                let (start, end) = (anchor.min(cursor), anchor.max(cursor));
-                Some(
-                    start
-                        ..motion::resolve(
-                            buf,
-                            end,
-                            Motion::Right,
-                            None,
-                            0,
-                            None,
-                            None,
-                            surface.viewport,
-                            Bound::PastEnd,
-                        )
-                        .unwrap_or(end),
-                )
-            }
-            Mode::Visual(VisualKind::Line) => {
-                let first = buf.byte_to_point(anchor.min(cursor)).row;
-                let last = buf.byte_to_point(anchor.max(cursor)).row;
-                Some(motion::row_span(buf, first, last))
-            }
-            _ => None,
-        }
+        Some(visual_range(surface, anchor, surface.cursor, kind))
     }
 
     /// Keys of a partially-typed command, for a `showcmd` indicator.
@@ -320,6 +307,7 @@ impl Input for Vi {
         self.pending.reset();
         self.mode = Mode::Normal;
         self.marks = [None; MARK_COUNT];
+        self.last_visual = None;
         self.session = None;
     }
 
@@ -495,10 +483,14 @@ impl<'a> Cx<'a> {
     /// session opened, which is what makes undoing an `o` land where you pressed
     /// it. An empty group is never pushed, so non-editing commands cost nothing.
     fn run(&mut self, command: Command, count: Option<usize>) -> Vec<Effect> {
-        self.surface.begin_group(self.surface.cursor);
+        let before_linewise = self.vi.mode == Mode::Visual(VisualKind::Line);
+        self.surface
+            .begin_group_linewise(self.surface.cursor, before_linewise);
         let effects = self.dispatch(command, count);
         self.remember_change(&effects);
-        self.surface.end_group(self.surface.cursor);
+        let after_linewise = self.vi.mode == Mode::Visual(VisualKind::Line);
+        self.surface
+            .end_group_linewise(self.surface.cursor, after_linewise);
         effects
     }
 
@@ -619,6 +611,22 @@ impl<'a> Cx<'a> {
                     self.surface.anchor = Some(self.surface.cursor);
                     self.set_mode(Mode::Visual(kind), &mut effects);
                 }
+            }
+
+            Command::ReselectVisual => {
+                let Some(prev) = self.vi.last_visual else {
+                    effects.push(Effect::Bell);
+                    return effects;
+                };
+                if self.vi.mode.is_visual() {
+                    self.remember_visual_selection();
+                }
+                let anchor = motion::clamp(self.buffer(), prev.anchor, Bound::OnChar);
+                let cursor = motion::clamp(self.buffer(), prev.cursor, Bound::OnChar);
+                self.surface.anchor = Some(anchor);
+                self.surface.cursor = cursor;
+                self.surface.sticky = motion::grapheme_col(self.buffer(), cursor);
+                self.set_mode(Mode::Visual(prev.kind), &mut effects);
             }
 
             Command::EnterNormal => self.leave_mode(true, &mut effects),
@@ -957,9 +965,19 @@ impl<'a> Cx<'a> {
 
     /// Capture visual marks before an operator changes the selection's buffer.
     fn remember_visual_selection(&mut self) {
-        let Some(selection) = self.selection() else {
+        let Mode::Visual(kind) = self.vi.mode else {
             return;
         };
+        let Some(anchor) = self.surface.anchor else {
+            return;
+        };
+        let cursor = self.surface.cursor;
+        let selection = visual_range(self.surface, anchor, cursor, kind);
+        self.vi.last_visual = Some(LastVisual {
+            anchor,
+            cursor,
+            kind,
+        });
         self.set_mark('<', selection.start);
         self.set_mark('>', self.previous_grapheme(selection.end));
     }
@@ -1085,6 +1103,10 @@ impl<'a> Cx<'a> {
         for mark in self.vi.marks.iter_mut().flatten() {
             *mark = edit.shift(*mark);
         }
+        if let Some(visual) = &mut self.vi.last_visual {
+            visual.anchor = edit.shift(visual.anchor);
+            visual.cursor = edit.shift(visual.cursor);
+        }
         if let Some(session) = &mut self.vi.session {
             // `<BS>`, say, went back past where the session started: what is
             // left is no longer only what was typed.
@@ -1113,6 +1135,23 @@ impl<'a> Cx<'a> {
             .cursor
             .unwrap_or_else(|| step.changes[step.changes.len() - 1].edit.start_byte);
         self.place_cursor(at);
+        if let Some(anchor) = step.anchor {
+            let cursor = self.surface.cursor;
+            let anchor = motion::clamp(self.buffer(), anchor, Bound::OnChar);
+            let kind = if step.linewise {
+                VisualKind::Line
+            } else {
+                VisualKind::Char
+            };
+            let selection = visual_range(self.surface, anchor, cursor, kind);
+            self.vi.last_visual = Some(LastVisual {
+                anchor,
+                cursor,
+                kind,
+            });
+            self.set_mark('<', selection.start);
+            self.set_mark('>', self.previous_grapheme(selection.end));
+        }
     }
 
     // -- operators -------------------------------------------------------
@@ -1316,6 +1355,7 @@ impl<'a> Cx<'a> {
                 let start = range.start;
                 self.edit(range, "", effects);
                 self.surface.cursor = start;
+                self.surface.anchor = None;
                 self.open_insert_group();
                 self.set_mode(Mode::Insert, effects);
                 self.open_session(1, false, None);
@@ -1898,6 +1938,33 @@ fn recase(text: &str, operator: Operator) -> String {
         | Operator::Yank
         | Operator::ShiftRight
         | Operator::ShiftLeft => unreachable!("recase only receives case operators"),
+    }
+}
+
+fn visual_range(surface: &Surface, anchor: usize, cursor: usize, kind: VisualKind) -> Range<usize> {
+    let buf = surface.buffer();
+    match kind {
+        VisualKind::Char => {
+            let (start, end) = (anchor.min(cursor), anchor.max(cursor));
+            start
+                ..motion::resolve(
+                    buf,
+                    end,
+                    Motion::Right,
+                    None,
+                    0,
+                    None,
+                    None,
+                    surface.viewport,
+                    Bound::PastEnd,
+                )
+                .unwrap_or(end)
+        }
+        VisualKind::Line => {
+            let first = buf.byte_to_point(anchor.min(cursor)).row;
+            let last = buf.byte_to_point(anchor.max(cursor)).row;
+            motion::row_span(buf, first, last)
+        }
     }
 }
 

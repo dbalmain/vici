@@ -2667,3 +2667,50 @@ keys qaxuxqu@au
 case macro-exhausted-redo-keeps-the-macro-one-step
 text abc
 keys qaix<Esc><C-r>iy<Esc>quu@au
+---
+# `gv` reselects the previous visual area; undo keeps Vim's normal-mode cursor
+# and restores the visual marks so `gv` straight after `u` reselects what the
+# undone change had selected.
+case gv-reselects-cancelled-visual-char
+text abcdef\nghijkl\nmnopqr
+keys lvll<Esc>gggv
+---
+case gv-reselects-cancelled-visual-line
+text abcdef\nghijkl\nmnopqr
+keys Vj<Esc>Ggv
+---
+case gv-with-no-prior-selection-bells
+text abcdef
+keys gv
+---
+case gv-swaps-selections-in-visual-mode
+text abcdef\nghijkl\nmnopqr
+keys lvll<Esc>jvlgv
+---
+case undo-of-visual-delete-stays-normal-and-restores-marks
+text abcdef\nghijkl\nmnopqr
+keys lvjdu
+---
+case gv-after-undo-of-visual-char-delete
+text abcdef\nghijkl\nmnopqr
+keys lvjdugv
+---
+case gv-after-undo-of-visual-char-delete-backward
+text abcdef\nghijkl\nmnopqr
+keys lllvhhdugv
+---
+case gv-after-undo-of-visual-line-delete
+text abcdef\nghijkl\nmnopqr
+keys Vjdugv
+---
+case gv-after-undo-of-visual-change
+text abcdef\nghijkl\nmnopqr
+keys lvjcXY<Esc>ugv
+---
+case gv-after-undo-of-visual-shift
+text abcdef\nghijkl\nmnopqr
+keys Vj>ugv
+---
+case gv-after-two-undos-restores-earlier-visual-kind
+text abcdef\nghijkl\nmnopqr
+keys lvjdVduugv

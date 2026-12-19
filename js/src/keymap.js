@@ -231,6 +231,7 @@ export function vim() {
   }
   map.bind(L_NORMAL, 'v', cmd({ c: C.ENTER_VISUAL, kind: C.VISUAL }));
   map.bind(L_NORMAL, 'V', cmd({ c: C.ENTER_VISUAL, kind: C.VISUAL_LINE }));
+  map.bind(L_NORMAL, 'gv', cmd({ c: C.RESELECT_VISUAL }));
   map.bind(L_NORMAL, 'R', cmd({ c: C.ENTER_REPLACE }));
   map.bind(L_NORMAL, '<Esc>', cmd({ c: C.ENTER_NORMAL }));
 

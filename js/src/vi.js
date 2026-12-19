@@ -161,6 +161,8 @@ export class Vi {
     this.register = new Register(EMPTY_BYTES, false);
     /** @type {(number | null)[]} Named and automatic positions, shifted through every edit. */
     this.marks = new Array(31).fill(null);
+    /** @type {{ anchor: number, cursor: number, kind: number } | null} Previous visual selection, for `gv`. */
+    this.lastVisual = null;
     /** @type {import('./motion.js').Find | null} */
     this.lastFind = null;
     /** @type {[string, boolean] | null} */
@@ -242,18 +244,24 @@ export class Vi {
 
   /** @returns {[number, number] | null} */
   #selection() {
-    if (this.#surface.anchor === null) return null;
+    if (this.#surface.anchor === null || !C.isVisual(this.mode)) return null;
+    return this.#visualRange(this.#surface.anchor, this.#surface.cursor, this.mode);
+  }
+
+  /**
+   * @param {number} anchor
+   * @param {number} cursor
+   * @param {number} kind
+   * @returns {[number, number]}
+   */
+  #visualRange(anchor, cursor, kind) {
     const buf = this.buffer;
-    const anchor = this.#surface.anchor;
-    if (this.mode === C.VISUAL) {
-      const start = Math.min(anchor, this.#surface.cursor);
-      const end = Math.max(anchor, this.#surface.cursor);
+    if (kind === C.VISUAL) {
+      const start = Math.min(anchor, cursor);
+      const end = Math.max(anchor, cursor);
       return [start, M.resolve(buf, end, RIGHT, null, this.#ctx(M.PAST_END)) ?? end];
     }
-    if (this.mode === C.VISUAL_LINE) {
-      return M.rowSpan(buf, buf.rowOf(Math.min(anchor, this.#surface.cursor)), buf.rowOf(Math.max(anchor, this.#surface.cursor)));
-    }
-    return null;
+    return M.rowSpan(buf, buf.rowOf(Math.min(anchor, cursor)), buf.rowOf(Math.max(anchor, cursor)));
   }
 
   /**
@@ -393,6 +401,7 @@ export class Vi {
     this.pending.reset();
     this.mode = C.NORMAL;
     this.marks.fill(null);
+    this.lastVisual = null;
     this.session = null;
   }
 
@@ -573,10 +582,10 @@ export class Vi {
    * @returns {Effect[]}
    */
   #run(command, count) {
-    this.#surface.beginGroup(this.#surface.cursor);
+    this.#surface.beginGroup(this.#surface.cursor, this.mode === C.VISUAL_LINE);
     const effects = this.#dispatch(command, count);
     this.#rememberChange(effects);
-    this.#surface.endGroup(this.#surface.cursor);
+    this.#surface.endGroup(this.#surface.cursor, this.mode === C.VISUAL_LINE);
     return effects;
   }
 
@@ -672,6 +681,22 @@ export class Vi {
           this.#setMode(command.kind, effects);
         }
         break;
+
+      case C.RESELECT_VISUAL: {
+        const prev = this.lastVisual;
+        if (prev === null) {
+          effects.push(BELL);
+          break;
+        }
+        if (C.isVisual(this.mode)) this.#rememberVisualSelection();
+        const anchor = M.clamp(this.buffer, prev.anchor, M.ON_CHAR);
+        const cursor = M.clamp(this.buffer, prev.cursor, M.ON_CHAR);
+        this.#surface.anchor = anchor;
+        this.#surface.cursor = cursor;
+        this.#surface.sticky = M.graphemeCol(this.buffer, cursor);
+        this.#setMode(prev.kind, effects);
+        break;
+      }
 
       case C.ENTER_NORMAL:
         this.#leaveMode(true, effects);
@@ -957,8 +982,11 @@ export class Vi {
 
   /** Capture visual marks before an operator changes the selection's buffer. */
   #rememberVisualSelection() {
-    const selection = this.#selection();
-    if (selection === null) return;
+    if (!C.isVisual(this.mode) || this.#surface.anchor === null) return;
+    const anchor = this.#surface.anchor;
+    const cursor = this.#surface.cursor;
+    const selection = this.#visualRange(anchor, cursor, this.mode);
+    this.lastVisual = { anchor, cursor, kind: this.mode };
     this.#setMark('<', selection[0]);
     this.#setMark('>', this.#previousGrapheme(selection[1]));
   }
@@ -1057,6 +1085,10 @@ export class Vi {
       const mark = this.marks[i];
       if (mark !== null) this.marks[i] = shift(edit, mark);
     }
+    if (this.lastVisual !== null) {
+      this.lastVisual.anchor = shift(edit, this.lastVisual.anchor);
+      this.lastVisual.cursor = shift(edit, this.lastVisual.cursor);
+    }
     const session = this.session;
     if (session !== null) {
       // `<BS>`, say, went back past where the session started: what is left is
@@ -1082,6 +1114,15 @@ export class Vi {
       effects.push({ type: 'edit', edit: change.edit });
     }
     this.#place(step.cursor ?? step.changes[step.changes.length - 1].edit.startByte);
+    if (step.anchor !== null) {
+      const cursor = this.#surface.cursor;
+      const anchor = M.clamp(this.buffer, step.anchor, M.ON_CHAR);
+      const kind = step.linewise ? C.VISUAL_LINE : C.VISUAL;
+      const selection = this.#visualRange(anchor, cursor, kind);
+      this.lastVisual = { anchor, cursor, kind };
+      this.#setMark('<', selection[0]);
+      this.#setMark('>', this.#previousGrapheme(selection[1]));
+    }
   }
 
   /**
@@ -1237,6 +1278,7 @@ export class Vi {
         const [start, end] = M.contentRange(this.buffer, span);
         this.#edit(start, end, '', effects);
         this.#surface.cursor = start;
+        this.#surface.anchor = null;
         this.#openInsertGroup();
         this.#setMode(C.INSERT, effects);
         this.#openSession(1, false, null);
