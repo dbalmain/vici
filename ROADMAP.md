@@ -135,6 +135,10 @@ from them.
 - Ignore dot in Visual mode, as Vim does.
 - Give '< and '> the same stored area as gv and revisit legacy mark snapshots against Vim.
 
+## Browser follow-up
+
+- On a real Mac with scrollbars set to “When scrolling”, verify that dragging a visible overlay thumb scrolls Plain without moving its caret or selection.
+
 ## How to check vi fidelity
 
 Worth keeping: every behaviour question in this stretch was settled by running
