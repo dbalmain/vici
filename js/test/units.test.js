@@ -211,6 +211,21 @@ test('selection metadata is independent of undo caret and maps back', () => {
   assert.deepEqual([undone.cursor, undone.selection], [null, { anchor: 1, cursor: 2, linewise: false }]);
 });
 
+test('Document.depth tracks open undo group nesting', () => {
+  const document = new Document('abc');
+  assert.equal(document.depth, 0);
+  document.beginGroup(0);
+  assert.equal(document.depth, 1);
+  document.beginGroup(0);
+  assert.equal(document.depth, 2);
+  document.endGroup(0);
+  assert.equal(document.depth, 1);
+  document.endGroup(0);
+  assert.equal(document.depth, 0);
+  document.endGroup(0);
+  assert.equal(document.depth, 0);
+});
+
 /**
  * The row index answers from a pending shift rather than rewriting every entry
  * after an edit. This walks it against a from-scratch recomputation, which is

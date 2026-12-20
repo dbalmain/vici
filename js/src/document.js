@@ -89,6 +89,11 @@ export class Document {
     this.limit = null;
   }
 
+  /** Number of currently open undo groups. @returns {number} */
+  get depth() {
+    return this.activeSelections.length;
+  }
+
   /** Number of steps `undo` can take. @returns {number} */
   get undoDepth() {
     return this.at;
