@@ -18,7 +18,7 @@ use std::ops::Range;
 use crate::buffer::Buffer;
 use crate::command::Scroll;
 use crate::editor::Effect;
-use crate::history::HistoryStep;
+use crate::history::Step;
 use crate::host::Indent;
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
@@ -337,10 +337,8 @@ impl Plain {
     /// moved back to a grapheme boundary, so it never splits a character or a
     /// CRLF. Equal ends collapse to a caret.
     pub fn select(&mut self, surface: &mut Surface, anchor: usize, cursor: usize) {
-        let anchor = clamp_plain(surface.buffer(), anchor);
         let before = (surface.cursor, surface.anchor);
-        place_plain(surface, cursor);
-        surface.anchor = (anchor != surface.cursor).then_some(anchor);
+        surface.place_selection(Some(anchor), cursor, Bound::PastEnd, true);
         if before != (surface.cursor, surface.anchor) {
             self.break_group(surface);
         }
@@ -595,15 +593,13 @@ impl Plain {
     /// then undo one step and restore its pre-edit directed selection.
     pub fn undo(&mut self, surface: &mut Surface) -> Vec<Effect> {
         self.break_group(surface);
-        let step = surface.undo_step(None);
-        apply_step(surface, step)
+        step_effects(surface.undo_with_selection(Bound::PastEnd, true))
     }
 
     /// Redo one step and restore its post-edit caret or directed selection.
     pub fn redo(&mut self, surface: &mut Surface) -> Vec<Effect> {
         self.break_group(surface);
-        let step = surface.redo_step(None);
-        apply_step(surface, step)
+        step_effects(surface.redo_with_selection(Bound::PastEnd, true))
     }
 
     fn replace_and_collapse(
@@ -804,18 +800,7 @@ fn place_plain(surface: &mut Surface, byte: usize) {
     surface.place_with(byte, Bound::PastEnd, true);
 }
 
-fn apply_step(surface: &mut Surface, step: HistoryStep) -> Vec<Effect> {
-    if step.is_empty() {
-        return Vec::new();
-    }
-    let at = step
-        .cursor
-        .unwrap_or_else(|| step.changes[step.changes.len() - 1].edit.start_byte);
-    place_plain(surface, at);
-    surface.anchor = step
-        .selection
-        .map(|sel| clamp_plain(surface.buffer(), sel.anchor))
-        .filter(|&a| a != surface.cursor);
+fn step_effects(step: Step) -> Vec<Effect> {
     step.changes
         .into_iter()
         .map(|change| Effect::Edit(change.edit))

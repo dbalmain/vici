@@ -155,7 +155,7 @@ export class VimEditor {
     const plain = this.#plain;
     const eligible = () => plain === null
       ? this.ex === null && this.editor.mode === INSERT
-      : !this.composing && plain.selection(this.editor.surface) === null && this.#plainNativeRange() === null;
+      : !this.composing && this.editor.plainSelection() === null && this.#plainNativeRange() === null;
     const state = () => plain === null ? null : this.#completionState();
     return {
       eligible,
@@ -378,14 +378,14 @@ export class VimEditor {
       // Chromium asks whether a page handles these commands when it builds
       // its editing menu. The collapsed native caret alone disables both.
       const enableClipboard = (event) => {
-        if (!this.composing && plain.selection(this.editor.surface) !== null) refuse(event);
+        if (!this.composing && this.editor.plainSelection() !== null) refuse(event);
       };
       view.addEventListener("beforecopy", enableClipboard);
       view.addEventListener("beforecut", enableClipboard);
       // With nothing selected, a text field leaves the clipboard alone. A
       // cancelled copy with no data would empty it instead.
       const copy = (event) => {
-        const selection = plain.selection(this.editor.surface);
+        const selection = this.editor.plainSelection();
         if (selection === null) return false;
         event.preventDefault();
         if (event.clipboardData === null) return false;
@@ -400,8 +400,8 @@ export class VimEditor {
       view.addEventListener("cut", (event) => {
         if (this.composing) return refuse(event);
         const selected = this.#takePlainNativeSelection();
-        if (plain.selection(this.editor.surface) === null) {
-          plain.breakGroup(this.editor.surface);
+        if (this.editor.plainSelection() === null) {
+          this.editor.performPlain({ op: "breakGroup" });
           if (selected) this.render();
           return;
         }
@@ -409,7 +409,7 @@ export class VimEditor {
           if (selected) this.render();
           return;
         }
-        this.#runPlain(() => plain.cut(this.editor.surface));
+        this.#runPlain(() => this.editor.performPlain({ op: "cut" }));
         this.render();
       });
     }
@@ -496,7 +496,7 @@ export class VimEditor {
     const raw = event.clipboardData?.getData("text/plain");
     if (!raw) {
       // An empty clipboard has no edit, but a Plain paste still ends typing.
-      plain?.breakGroup(this.editor.surface);
+      if (plain !== null) this.editor.performPlain({ op: "breakGroup" });
       return;
     }
     const mode = plain === null ? this.editor.mode : null;
@@ -539,7 +539,7 @@ export class VimEditor {
     const plain = this.#plain;
     if (plain !== null) {
       if (!text) return false;
-      this.#runPlain(() => plain.insertText(this.editor.surface, text.replace(/\r\n?/g, "\n")), "typed");
+      this.#runPlain(() => this.editor.performPlain({ op: "insertText", text: text.replace(/\r\n?/g, "\n") }), "typed");
       return true;
     }
     const mode = this.editor.mode;
@@ -561,7 +561,7 @@ export class VimEditor {
     if (plain === null) {
       this.commitText(text);
     } else if (text) {
-      this.#runPlain(() => plain.commitText(this.editor.surface, text.replace(/\r\n?/g, "\n")), origin);
+      this.#runPlain(() => this.editor.performPlain({ op: "commitText", text: text.replace(/\r\n?/g, "\n") }), origin);
     }
   }
 
@@ -980,7 +980,7 @@ export class VimEditor {
     // its target from the intact DOM and commit when the native input arrives.
     return () => {
       if (target !== null) this.#selectPlain(...target);
-      if (text === "") this.#runPlain(() => this.#plain.cut(this.editor.surface));
+      if (text === "") this.#runPlain(() => this.editor.performPlain({ op: "cut" }));
       else this.#commitAtomicText(text, "host");
     };
   }
@@ -1040,19 +1040,16 @@ export class VimEditor {
   }
 
   #selectPlainPoint(x, y, extend) {
-    const plain = this.#plain;
-    const surface = this.editor.surface;
     const at = this.#byteAtPoint(x, y);
     if (at === null) return null;
-    const anchor = extend ? (plain.anchor(surface) ?? surface.cursor) : at;
+    const anchor = extend ? (this.editor.plainAnchor() ?? this.cursor) : at;
     this.#selectPlain(anchor, at);
     this.render();
     return anchor;
   }
 
   #selectPlain(anchor, cursor) {
-    const plain = this.#plain;
-    this.#runPlain(() => plain.perform(this.editor.surface, { op: "select", anchor, cursor }));
+    this.#runPlain(() => this.editor.performPlain({ op: "select", anchor, cursor }));
   }
 
   #plainClientRect() {
@@ -1119,7 +1116,7 @@ export class VimEditor {
     this.code.textContent = "";
     const text = this.editor.text();
     const cursor = this.editor.cursor;
-    const selection = this.#plain?.selection(this.editor.surface) ?? null;
+    const selection = this.#plain === null ? null : this.editor.plainSelection();
     if (selection === null && this.#spans.length === 0 && this.#diagnostics.length === 0) {
       this.drawText(this.code, text, cursor);
     } else {
@@ -1163,14 +1160,14 @@ export class VimEditor {
           return;
         }
       }
-      if (!this.#plain.claimsKey(this.editor.surface, input)) {
+      if (!this.editor.claimsPlainKey(input)) {
         if (selected) this.render();
         return;
       }
       event.preventDefault();
       if (input.key === "PageUp" || input.key === "PageDown") this.#plainViewport();
       if (input.key === "Enter") {
-        this.#runPlainNativeEdit("insertNewline");
+        this.#runPlainNativeEdit("insertNewline", () => this.editor.handleInput(input));
       } else {
         const typing = input.key === "Backspace" || input.key === "Delete"
           || (!input.ctrl && !input.meta && [...input.key].length === 1);
@@ -1214,9 +1211,9 @@ export class VimEditor {
     });
   }
 
-  #runPlainNativeEdit(op) {
+  #runPlainNativeEdit(op, run = () => this.editor.performPlain({ op })) {
     const origin = op === "undo" || op === "redo" ? "host" : "typed";
-    this.#runPlain(() => this.#plain.perform(this.editor.surface, { op }), origin);
+    this.#runPlain(run, origin);
   }
 
   #runPlain(run, origin = "host") {
@@ -1245,7 +1242,7 @@ export class VimEditor {
       const timer = setTimeout(() => {
         if (this.#plainIdleTimer !== timer) return;
         this.#plainIdleTimer = null;
-        this.#plain.breakIdleGroup(this.editor.surface, group);
+        this.editor.breakPlainIdleGroup(group);
       }, PLAIN_IDLE_MS);
       this.#plainIdleTimer = timer;
     }

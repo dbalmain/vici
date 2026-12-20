@@ -199,17 +199,128 @@ fn vi_reads_each_reported_key_as_the_table_says() {
 #[test]
 fn vi_reads_a_reported_key_through_its_projection() {
     let mut editor = Editor::from_text("ab");
-    editor.handle_input(InputKey::new(KeyCode::End, Mods::SHIFT));
-    assert_eq!(editor.cursor(), 1, "Shift+End moves as End does");
+    editor.handle_input(InputKey::new(KeyCode::End, Mods::NONE));
+    assert_eq!(editor.cursor(), 1, "End moves to the last character");
     editor.handle_input(InputKey::new(KeyCode::Char('A'), Mods::SHIFT));
     editor.handle_input(InputKey::new(KeyCode::Char('i'), Mods::CTRL));
     assert_eq!(editor.buffer().to_string(), "ab\t", "Ctrl+I types a tab");
-    assert!(
-        editor
-            .handle_input(InputKey::new(KeyCode::F(5), Mods::NONE))
-            .is_empty(),
-        "a function key does nothing"
-    );
+}
+
+#[test]
+fn reported_terminal_keys_reach_the_same_vi_bindings() {
+    let mut keymap = Keymap::vim();
+    let reported_keys = [
+        ("<F5>", InputKey::new(KeyCode::F(5), Mods::NONE)),
+        ("<M-x>", InputKey::new(KeyCode::Char('x'), Mods::ALT)),
+        ("<S-Right>", InputKey::new(KeyCode::Right, Mods::SHIFT)),
+    ];
+    for (spec, _) in reported_keys {
+        keymap.bind_spec(Layer::Normal, spec, Binding::Motion(Motion::LastColumn));
+    }
+    for (spec, reported) in reported_keys {
+        let mut direct = Editor::with("abc", keymap.clone());
+        let mut generic = direct.clone();
+        direct.type_keys(spec).unwrap();
+        generic.handle_input(reported);
+        assert_eq!(direct.cursor(), 2, "{spec} is bound");
+        assert_eq!(
+            (generic.buffer().to_string(), generic.cursor()),
+            (direct.buffer().to_string(), direct.cursor()),
+            "{spec}"
+        );
+    }
+}
+
+struct SelectingTypist;
+
+impl Input for SelectingTypist {
+    fn handle_input(&mut self, surface: &mut Surface, input: InputKey) -> Vec<Effect> {
+        let step = match (input.code, input.mods) {
+            (KeyCode::Left, Mods::SHIFT) => {
+                surface.place_selection(
+                    Some(surface.buffer().len_bytes()),
+                    1,
+                    Bound::PastEnd,
+                    true,
+                );
+                return Vec::new();
+            }
+            (KeyCode::Char('z'), Mods::CTRL) => surface.undo_with_selection(Bound::PastEnd, true),
+            (KeyCode::Char('y'), Mods::CTRL) => surface.redo_with_selection(Bound::PastEnd, true),
+            (KeyCode::Char('X'), Mods::NONE) => {
+                let at = surface.cursor();
+                surface.begin_group(at);
+                let edit = surface.replace(at..surface.anchor().unwrap(), "X");
+                surface.place_selection(None, edit.new_end_byte, Bound::PastEnd, true);
+                surface.end_group(surface.cursor());
+                return vec![Effect::Edit(edit)];
+            }
+            _ => return Vec::new(),
+        };
+        step.changes
+            .into_iter()
+            .map(|c| Effect::Edit(c.edit))
+            .collect()
+    }
+
+    fn status(&self) -> Status {
+        Status::new("selecting typist")
+    }
+
+    fn bound(&self) -> Bound {
+        Bound::PastEnd
+    }
+
+    fn eof_includes_cr(&self) -> bool {
+        true
+    }
+
+    fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
+        if batch.changes_text() {
+            view.begin_group(view.surface().cursor());
+        }
+    }
+
+    fn after_host_edit(&mut self, view: &mut HostView<'_>, done: &HostEdit<'_>) {
+        if !done.edits.is_empty() {
+            view.end_group(view.surface().cursor());
+        }
+    }
+}
+
+#[test]
+fn a_custom_input_can_restore_directed_selection_across_host_and_key_edits() {
+    let mut editor = Editor::with_input("abécd\r", SelectingTypist);
+    let state = |editor: &Editor<SelectingTypist>| {
+        (
+            editor.buffer().to_string(),
+            editor.surface().anchor(),
+            editor.cursor(),
+        )
+    };
+    editor.handle_input(InputKey::new(KeyCode::Left, Mods::SHIFT));
+    let before = state(&editor);
+    assert_eq!(before, ("abécd\r".into(), Some(7), 1));
+    editor
+        .apply_edits(&[TextEdit::new(0..0, "Ω")], ApplyOptions::default())
+        .unwrap();
+    let mapped = state(&editor);
+    assert_eq!(mapped, ("Ωabécd\r".into(), Some(9), 3));
+    editor.handle_input(InputKey::new(KeyCode::Char('X'), Mods::NONE));
+    let typed = state(&editor);
+    assert_eq!(typed, ("ΩaX".into(), None, 4));
+    for (key, expected) in [
+        ('z', &mapped),
+        ('z', &before),
+        ('y', &mapped),
+        ('y', &typed),
+    ] {
+        assert_eq!(
+            edits(&editor.handle_input(InputKey::new(KeyCode::Char(key), Mods::CTRL))).len(),
+            1
+        );
+        assert_eq!(&state(&editor), expected);
+    }
 }
 
 /// The keys browsers report raw (a space, `<` and a character whose lowercase

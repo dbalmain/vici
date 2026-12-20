@@ -4,11 +4,9 @@
 // character is its capital, and browser hosts have always dropped Shift from
 // arrows. A non-modal interpreter needs what vi throws away (Shift+Left
 // selects where Left moves; Ctrl+Shift+Z redoes where Ctrl+Z undoes), so a
-// host builds an `InputKey`, which keeps every modifier. vi projects it to the
-// spelling browser hosts have always seen with `viKey`, and reads it as the
-// canonical key `coreKey` returns. Rust's `InputKey` and `vi_key` are the
-// same, and `crates/vici/tests/fixtures/input-keys.txt` holds both to one
-// table.
+// host builds an `InputKey`, which keeps every modifier. The legacy browser
+// spelling is `viKey` and its canonical form is `coreKey`. Generic vi input
+// uses `reportedViKey` so a terminal can keep the modifiers it reports.
 
 import { key } from './keys.js';
 
@@ -52,8 +50,8 @@ export function inputKey(key, { ctrl = false, alt = false, shift = false, meta =
 /**
  * The key vi reads for `input`, in the spelling browser hosts have always
  * handed it, or null for a key vi has no name for. This is what browser
- * filters, extension hooks and completion are keyed on; vi itself reads
- * `coreKey`, the same key in canonical form.
+ * filters, extension hooks and completion are keyed on. Use `coreKey` for
+ * the canonical form of this browser projection.
  *
  * - Ctrl is the only modifier read. Alt and Meta are left out because a
  *   browser reports the character they compose, not the base vi's `<M-x>`
@@ -77,7 +75,7 @@ export function viKey(input) {
 }
 
 /**
- * The key vi's core reads for `input`: `viKey`'s spelling parsed, so a space
+ * The canonical form of the browser projection: `viKey`'s spelling parsed, so a space
  * is `<Space>` (what keymaps bind), `<C-<>` is `<C-lt>`, and `<C-i>` and
  * `<C-[>` fold into `<Tab>` and `<Esc>`, except that a character whose
  * lowercase is longer than one (İ) keeps its case; or null. Rust's `vi_key` returns the
@@ -91,6 +89,22 @@ export function coreKey(input) {
   // `<C->>` closes at its first `>`; it is the one spelling the parser
   // cannot read as written.
   return key(spelling === '<C->>' ? '<C-gt>' : spelling);
+}
+
+/**
+ * Match Rust's `Key::new` for a key reported by a generic host.
+ * @param {InputKey} input
+ * @returns {Key | null}
+ */
+export function reportedViKey({ key: name, ctrl, alt, shift, meta }) {
+  if (meta) return null;
+  const named = Object.hasOwn(NAMES, name)
+    ? NAMES[name]
+    : /^F(?:0|[1-9][0-9]{0,2})$/.test(name) && Number(name.slice(1)) <= 255 ? name : null;
+  if (named === null && [...name].length !== 1) return null;
+  if (named === null && !ctrl && !alt && !shift) return key(name === '<' ? '<lt>' : name);
+  const base = named ?? (name === '>' ? 'gt' : name === '<' ? 'lt' : name);
+  return key(`<${ctrl ? 'C-' : ''}${alt ? 'M-' : ''}${shift ? 'S-' : ''}${base}>`);
 }
 
 /**

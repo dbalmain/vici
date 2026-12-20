@@ -5,8 +5,8 @@
 //! cannot tell those apart and vi never has. A non-modal interpreter needs
 //! what vi throws away — Shift+Left selects where Left moves, and Ctrl+Shift+Z
 //! redoes where Ctrl+Z undoes — so the editor's entry point takes an
-//! [`InputKey`], which keeps every modifier as reported, and vi projects it to
-//! its own key with [`vi_key`].
+//! [`InputKey`], which keeps every modifier as reported. Vi reads it using
+//! [`Key::new`]. The legacy browser projection is available as [`vi_key`].
 
 use crate::key::{Key, KeyCode, Mods};
 
@@ -29,7 +29,7 @@ impl InputKey {
     }
 }
 
-/// The key vi reads for `input`, or `None` for one it has no name for.
+/// Project `input` the way legacy browser hosts hand keys to vi.
 ///
 /// This is the spelling browser hosts have always handed vi, so the bindings,
 /// filters and hooks keyed on it keep working:

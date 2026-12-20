@@ -336,6 +336,11 @@ export function clampAnchor(surface, bound, includeEofCr) {
 /** @type {(surface: Surface, direction: 'undo' | 'redo', visual: import('./document.js').VisualMarks | null) => import('./document.js').VisualStep} */
 export let walkVisualHistory;
 
+/** @type {(surface: Surface, edits: readonly TextEdit[], options?: {cursorAfter?: number, joinInsert?: boolean}) => EditBatch} */
+export let prepareHostBatch;
+/** @type {(surface: Surface, batch: EditBatch, caret: number) => {edits: Edit[], caret: number}} */
+export let applyHostBatch;
+
 /**
  * The document an interpreter edits, the transactions that change it, and the
  * positions every interpreter shares.
@@ -344,6 +349,8 @@ export class Surface {
   static {
     walkVisualHistory = (surface, direction, visual) =>
       surface.#carryThrough(walkDocumentVisualHistory(surface.doc, direction, visual));
+    prepareHostBatch = (surface, edits, options) => surface.#prepare(edits, options);
+    applyHostBatch = (surface, batch, caret) => surface.#applyBatch(batch, caret);
   }
 
   /** @param {string} [text] */
@@ -375,6 +382,22 @@ export class Surface {
    */
   place(byte, bound) {
     placeSurface(this, byte, bound, false);
+  }
+
+  /**
+   * Place a directed selection at grapheme boundaries. Under `PAST_END`,
+   * equal endpoints collapse. Pass null for a caret with no selection.
+   * @param {number | null} anchor
+   * @param {number} caret
+   * @param {number} bound
+   * @param {boolean} [includeEofCr]
+   */
+  placeSelection(anchor, caret, bound, includeEofCr = false) {
+    if (anchor !== null) assertByteOffset(anchor);
+    assertByteOffset(caret);
+    placeSurface(this, caret, bound, includeEofCr);
+    this.anchor = anchor;
+    clampAnchor(this, bound, includeEofCr);
   }
 
   /**
@@ -492,7 +515,7 @@ export class Surface {
    * @param {{ cursorAfter?: number, joinInsert?: boolean }} [options]
    * @returns {EditBatch}
    */
-  prepare(edits, options = {}) {
+  #prepare(edits, options = {}) {
     const order = this.#checkEdits(edits);
     const { cursorAfter, joinInsert = false } = options ?? {};
     let placed = null;
@@ -524,7 +547,7 @@ export class Surface {
    * @param {number} caret
    * @returns {{ edits: Edit[], caret: number }}
    */
-  applyBatch(batch, caret) {
+  #applyBatch(batch, caret) {
     /** @type {Edit[]} */
     const edits = [];
     for (let i = batch.changes.length - 1; i >= 0; i -= 1) {
@@ -666,6 +689,38 @@ export class Surface {
    */
   redo() {
     return this.#carryThrough(this.doc.redo());
+  }
+
+  /**
+   * Undo and restore the recorded caret and directed selection. Close any
+   * typing group first to preserve its redo checkpoint.
+   * @param {number} bound
+   * @param {boolean} [includeEofCr]
+   */
+  undoWithSelection(bound, includeEofCr = false) {
+    return this.#restoreSelection(this.undo(), bound, includeEofCr);
+  }
+
+  /**
+   * Redo and restore the recorded caret and directed selection.
+   * @param {number} bound
+   * @param {boolean} [includeEofCr]
+   */
+  redoWithSelection(bound, includeEofCr = false) {
+    return this.#restoreSelection(this.redo(), bound, includeEofCr);
+  }
+
+  /**
+   * @param {import('./document.js').Step} step
+   * @param {number} bound
+   * @param {boolean} includeEofCr
+   */
+  #restoreSelection(step, bound, includeEofCr) {
+    const last = step.changes.at(-1);
+    if (last !== undefined) {
+      this.placeSelection(step.selection?.anchor ?? null, step.cursor ?? last.edit.startByte, bound, includeEofCr);
+    }
+    return step;
   }
 
   /**

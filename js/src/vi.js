@@ -20,7 +20,7 @@ import * as M from './motion.js';
 import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
 import { vim } from './keymap.js';
-import { coreKey } from './input-key.js';
+import { reportedViKey } from './input-key.js';
 import { noteVisual } from './document.js';
 import { rowShift, surfaceOf, walkVisualHistory } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
@@ -383,15 +383,14 @@ export class Vi {
   }
 
   /**
-   * Feed one key as the host reported it. vi reads it through `coreKey`, so
-   * the keymap and a recording see the canonical key (`<Space>`, not a raw
-   * space); a key it has no name for does nothing.
+   * Feed one key as the host reported it. The keymap and recorder see its
+   * canonical vi spelling, with the supported modifiers preserved.
    * @param {Surface} surface
    * @param {import('./input-key.js').InputKey} input
    * @returns {Effect[]}
    */
   handleInput(surface, input) {
-    const key = coreKey(input);
+    const key = reportedViKey(input);
     return key === null ? [] : this.handleKey(surface, key);
   }
 

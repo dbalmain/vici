@@ -316,11 +316,8 @@ export class Plain {
    */
   select(surface, anchor, cursor) {
     assertByteOffset(anchor);
-    assertByteOffset(cursor);
-    const clamped = clampPlain(surface.buffer, anchor);
     const before = { cursor: surface.cursor, anchor: surface.anchor };
-    placePlain(surface, cursor);
-    surface.anchor = clamped !== surface.cursor ? clamped : null;
+    surface.placeSelection(anchor, cursor, M.PAST_END, true);
     if (before.cursor !== surface.cursor || before.anchor !== surface.anchor) this.breakGroup(surface);
   }
 
@@ -594,7 +591,7 @@ export class Plain {
    */
   undo(surface) {
     this.breakGroup(surface);
-    return applyStep(surface, surface.undo());
+    return stepEffects(surface.undoWithSelection(M.PAST_END, true));
   }
 
   /**
@@ -603,7 +600,7 @@ export class Plain {
    */
   redo(surface) {
     this.breakGroup(surface);
-    return applyStep(surface, surface.redo());
+    return stepEffects(surface.redoWithSelection(M.PAST_END, true));
   }
 
   /**
@@ -821,20 +818,10 @@ function placePlain(surface, byte) {
 }
 
 /**
- * @param {Surface} surface
  * @param {Step} step
  * @returns {Effect[]}
  */
-function applyStep(surface, step) {
-  if (step.changes.length === 0) return [];
-  const at = step.cursor ?? step.changes[step.changes.length - 1].edit.startByte;
-  placePlain(surface, at);
-  if (step.selection !== null) {
-    const clamped = clampPlain(surface.buffer, step.selection.anchor);
-    surface.anchor = clamped !== surface.cursor ? clamped : null;
-  } else {
-    surface.anchor = null;
-  }
+function stepEffects(step) {
   return step.changes.map((change) => ({ type: 'edit', edit: change.edit }));
 }
 

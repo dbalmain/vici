@@ -9,7 +9,8 @@
 
 import * as M from './motion.js';
 import { keys as parseKeys } from './keys.js';
-import { HostView, Surface, assertByteOffset, carrySurface, clampAnchor, placeSurface } from './surface.js';
+import { HostView, Surface, applyHostBatch, assertByteOffset, carrySurface, clampAnchor, placeSurface, prepareHostBatch } from './surface.js';
+import { Plain } from './plain.js';
 import { Vi } from './vi.js';
 
 export { EditError } from './surface.js';
@@ -70,6 +71,7 @@ let given = null;
 export class Editor {
   /** @type {Input} */
   #input;
+  #surface;
 
   // The JSDoc must sit directly on the constructor: the published
   // declarations are emitted from it (test/types.test.js).
@@ -79,7 +81,7 @@ export class Editor {
    * @param {import('./keymap.js').Keymap} [keymap]
    */
   constructor(text = '', keymap = undefined) {
-    this.surface = new Surface(text);
+    this.#surface = new Surface(text);
     const input = given ?? new Vi(keymap);
     given = null;
     this.#input = attach(input);
@@ -103,6 +105,11 @@ export class Editor {
     }
   }
 
+  /** A Plain editor. @param {string} [text] */
+  static plain(text = '') {
+    return Editor.withInput(text, new Plain());
+  }
+
   // -- queries ---------------------------------------------------------
 
   /** The interpreter, fixed for the editor's life. @returns {Input} */
@@ -110,34 +117,75 @@ export class Editor {
     return this.#input;
   }
 
+  /** The surface paired with this editor's interpreter. */
+  get surface() {
+    return this.#surface;
+  }
+
+  get #plain() {
+    if (this.#input instanceof Plain) return this.#input;
+    throw new TypeError('this editor does not use Plain');
+  }
+
+  /** The active half-open selection in a Plain editor, if any. */
+  plainSelection() {
+    return this.#plain.selection(this.#surface);
+  }
+
+  /** The fixed end of a Plain selection, if any. */
+  plainAnchor() {
+    return this.#plain.anchor(this.#surface);
+  }
+
+  /** Run an operation on the attached Plain interpreter.
+   * @param {import('./plain.js').PlainOp} action
+   */
+  performPlain(action) {
+    return this.#plain.perform(this.#surface, action);
+  }
+
+  /** Whether Plain claims a key in the editor's current state.
+   * @param {import('./input-key.js').InputKey} input
+   */
+  claimsPlainKey(input) {
+    return this.#plain.claimsKey(this.#surface, input);
+  }
+
+  /** Close the Plain group if it is still the one the host armed.
+   * @param {number} id
+   */
+  breakPlainIdleGroup(id) {
+    this.#plain.breakIdleGroup(this.#surface, id);
+  }
+
   /** @returns {import('./buffer.js').TextBuffer} */
   get buffer() {
-    return this.surface.buffer;
+    return this.#surface.buffer;
   }
 
   /** The caret, as a byte offset. @returns {number} */
   get cursor() {
-    return this.surface.cursor;
+    return this.#surface.cursor;
   }
 
   /** Remembered jump positions, oldest first. @returns {number[]} */
   get jumps() {
-    return this.surface.jumps;
+    return this.#surface.jumps;
   }
 
   /** Host-supplied viewport facts. */
   get viewport() {
-    return this.surface.viewport;
+    return this.#surface.viewport;
   }
 
   /** Host-supplied indentation policy. */
   get indent() {
-    return this.surface.indent;
+    return this.#surface.indent;
   }
 
   /** The document and its history. @returns {import('./document.js').Document} */
   get doc() {
-    return this.surface.doc;
+    return this.#surface.doc;
   }
 
   /** @returns {string} */
@@ -147,7 +195,7 @@ export class Editor {
 
   /** Cursor position as a row and byte column. @returns {import('./buffer.js').Point} */
   cursorPoint() {
-    return this.buffer.pointAt(this.surface.cursor);
+    return this.buffer.pointAt(this.#surface.cursor);
   }
 
   /** What a host shows of the interpreter's state. @returns {import('./input.js').Status} */
@@ -199,7 +247,7 @@ export class Editor {
    * @returns {[number, number] | null}
    */
   selection() {
-    return this.vi.selection(this.surface);
+    return this.vi.selection(this.#surface);
   }
 
   /**
@@ -224,13 +272,13 @@ export class Editor {
    */
   jumpTo(offset) {
     assertByteOffset(offset);
-    this.surface.pushJump();
-    const before = this.surface.cursor;
+    this.#surface.pushJump();
+    const before = this.#surface.cursor;
     const bound = this.#input.bound();
     const eofCr = this.#input.eofIncludesCr?.() ?? false;
-    placeSurface(this.surface, offset, bound, eofCr);
-    if (bound === M.PAST_END && this.surface.anchor === this.surface.cursor) this.surface.anchor = null;
-    this.#input.onJump?.(new HostView(this.surface), before, this.surface.cursor);
+    placeSurface(this.#surface, offset, bound, eofCr);
+    if (bound === M.PAST_END && this.#surface.anchor === this.#surface.cursor) this.#surface.anchor = null;
+    this.#input.onJump?.(new HostView(this.#surface), before, this.#surface.cursor);
   }
 
   /**
@@ -242,9 +290,9 @@ export class Editor {
    * @returns {Edit}
    */
   setText(text) {
-    this.#input.beforeReset?.(new HostView(this.surface));
-    const edit = this.surface.reset(text);
-    this.#input.afterReset?.(new HostView(this.surface));
+    this.#input.beforeReset?.(new HostView(this.#surface));
+    const edit = this.#surface.reset(text);
+    this.#input.afterReset?.(new HostView(this.#surface));
     return edit;
   }
 
@@ -284,44 +332,49 @@ export class Editor {
    *   first, so each is in the coordinates of the buffer it was applied to
    */
   applyEdits(edits, options = {}) {
-    const batch = this.surface.prepare(edits, options);
+    const buffer = this.buffer;
+    const stamp = buffer.stamp;
+    const batch = prepareHostBatch(this.#surface, edits, options);
     // Frozen, so a hook can read the batch but not rewrite what was validated.
     for (const change of batch.changes) Object.freeze(change);
     Object.freeze(batch.changes);
-    this.#input.beforeHostEdit?.(new HostView(this.surface), Object.freeze(batch));
+    this.#input.beforeHostEdit?.(new HostView(this.#surface), Object.freeze(batch));
     const bound = this.#input.bound();
     const eofCr = this.#input.eofIncludesCr?.() ?? false;
-    const start = this.surface.cursor;
+    if (this.buffer !== buffer || buffer.stamp !== stamp) {
+      throw new TypeError('the document changed during host edit validation');
+    }
+    const start = this.#surface.cursor;
     /** @type {Edit[]} */
     let applied = [];
     let carried = start;
     if (batch.changes.length > 0) {
       const before = M.graphemeCol(this.buffer, start, eofCr);
-      this.surface.beginGroupAt(start, null);
-      ({ edits: applied, caret: carried } = this.surface.applyBatch(batch, start));
-      if (batch.placed !== null) placeSurface(this.surface, batch.placed, bound, eofCr);
-      else carrySurface(this.surface, carried, before, bound, eofCr);
-      clampAnchor(this.surface, bound, eofCr);
-      this.surface.endGroupAt(this.surface.cursor, null);
+      this.#surface.beginGroupAt(start, null);
+      ({ edits: applied, caret: carried } = applyHostBatch(this.#surface, batch, start));
+      if (batch.placed !== null) placeSurface(this.#surface, batch.placed, bound, eofCr);
+      else carrySurface(this.#surface, carried, before, bound, eofCr);
+      clampAnchor(this.#surface, bound, eofCr);
+      this.#surface.endGroupAt(this.#surface.cursor, null);
     } else if (batch.placed !== null) {
-      placeSurface(this.surface, batch.placed, bound, eofCr);
-      clampAnchor(this.surface, bound, eofCr);
+      placeSurface(this.#surface, batch.placed, bound, eofCr);
+      clampAnchor(this.#surface, bound, eofCr);
     }
     // Copies: the applied edits are the history's own records and the effects
     // the host gets, so a hook must not be able to rewrite them.
     const done = { edits: Object.freeze(applied.map(frozenEdit)), placed: batch.placed !== null, carried };
-    this.#input.afterHostEdit?.(new HostView(this.surface), Object.freeze(done));
+    this.#input.afterHostEdit?.(new HostView(this.#surface), Object.freeze(done));
     return applied.map((edit) => /** @type {Effect} */ ({ type: 'edit', edit }));
   }
 
   /** @param {{ topRow: number, height: number }} viewport */
   setViewport(viewport) {
-    this.surface.viewport = viewport;
+    this.#surface.viewport = viewport;
   }
 
   /** @param {{ shiftWidth: number, tabWidth: number, useTabs: boolean }} indent */
   setIndent(indent) {
-    this.surface.indent = indent;
+    this.#surface.indent = indent;
   }
 
   // -- input -----------------------------------------------------------
@@ -333,7 +386,7 @@ export class Editor {
    * @returns {Effect[]}
    */
   handleInput(input) {
-    return this.#input.handleInput(this.surface, input);
+    return this.#input.handleInput(this.#surface, input);
   }
 
   /**
@@ -342,7 +395,7 @@ export class Editor {
    * @returns {Effect[]}
    */
   handleKey(key) {
-    return this.vi.handleKey(this.surface, key);
+    return this.vi.handleKey(this.#surface, key);
   }
 
   /**

@@ -69,9 +69,18 @@ impl ApplyOptions {
     }
 }
 
-/// A host's batch of edits once [`Surface::prepare`] has accepted it: only
+/// A host's batch of edits once [`crate::Editor::apply_edits`] has validated it: only
 /// the parts that change something, ordered by start, with the caret's
 /// requested landing place worked out against the whole batch.
+///
+/// Hooks can inspect the batch, but cannot apply it on another surface.
+///
+/// ```compile_fail
+/// use vici::{EditBatch, Surface};
+/// fn apply_elsewhere(surface: &mut Surface, batch: &EditBatch<'_>) {
+///     surface.apply_batch(batch, 0);
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditBatch<'a> {
     changes: Vec<(Range<usize>, &'a str)>,
@@ -272,6 +281,21 @@ impl Surface {
         self.sticky = motion::grapheme_col_with(self.buffer(), self.cursor, include_eof_cr);
     }
 
+    /// Place a directed selection, clamping both endpoints to the buffer and
+    /// to grapheme boundaries. With `Bound::PastEnd`, equal endpoints
+    /// collapse. Pass `None` for a caret with no selection.
+    pub fn place_selection(
+        &mut self,
+        anchor: Option<usize>,
+        caret: usize,
+        bound: Bound,
+        include_eof_cr: bool,
+    ) {
+        self.place_with(caret, bound, include_eof_cr);
+        self.anchor = anchor;
+        self.clamp_anchor(bound, include_eof_cr);
+    }
+
     /// Put the caret where edits carried it. The column vertical movement
     /// aims for is refreshed only if the caret's grapheme column (`before`
     /// was it) changed, and "row end" survives while the caret is still at
@@ -414,7 +438,7 @@ impl Surface {
     /// If a range ends before it starts, reaches past the buffer, splits a
     /// character, or overlaps another, or [`ApplyOptions::cursor_after`] names
     /// no edit.
-    pub fn prepare<'a>(
+    pub(crate) fn prepare<'a>(
         &self,
         edits: &'a [TextEdit],
         options: ApplyOptions,
@@ -445,7 +469,11 @@ impl Surface {
     /// hold when it is applied, and carry `caret` through it so it stays on
     /// its character. Returns the applied edits in the order applied, each in
     /// the coordinates of the buffer it was applied to, and the carried caret.
-    pub fn apply_batch(&mut self, batch: &EditBatch<'_>, caret: usize) -> (Vec<Edit>, usize) {
+    pub(crate) fn apply_batch(
+        &mut self,
+        batch: &EditBatch<'_>,
+        caret: usize,
+    ) -> (Vec<Edit>, usize) {
         let mut caret = caret;
         let edits = batch
             .changes
@@ -579,6 +607,33 @@ impl Surface {
     /// [`Self::undo`] does.
     pub fn redo(&mut self) -> Step {
         self.redo_step(None).into_step()
+    }
+
+    /// Undo and restore the recorded caret and directed selection. A step
+    /// without a checkpoint puts the caret at the last applied change.
+    /// Close any typing group first to preserve its redo checkpoint.
+    pub fn undo_with_selection(&mut self, bound: Bound, include_eof_cr: bool) -> Step {
+        let step = self.undo_step(None);
+        self.restore_selection(step, bound, include_eof_cr)
+    }
+
+    /// Redo and restore the recorded caret and directed selection.
+    pub fn redo_with_selection(&mut self, bound: Bound, include_eof_cr: bool) -> Step {
+        let step = self.redo_step(None);
+        self.restore_selection(step, bound, include_eof_cr)
+    }
+
+    fn restore_selection(&mut self, step: HistoryStep, bound: Bound, include_eof_cr: bool) -> Step {
+        if let Some(last) = step.changes.last() {
+            let caret = step.cursor.unwrap_or(last.edit.start_byte);
+            self.place_selection(
+                step.selection.map(|s| s.anchor),
+                caret,
+                bound,
+                include_eof_cr,
+            );
+        }
+        step.into_step()
     }
 
     pub(crate) fn undo_step(&mut self, visual: Option<VisualMarks>) -> HistoryStep {

@@ -109,16 +109,97 @@ test("viKey spells each reported key as vi's hosts always have, and coreKey is t
   }
 });
 
-test('vi reads a reported key through its projection, and ignores one it has no name for', () => {
+test('vi folds Ctrl+I at the generic dispatch boundary', () => {
   const editor = new Editor('ab');
-  editor.handleInput(inputKey('End', { shift: true }));
-  assert.equal(editor.cursor, 1, 'Shift+End moves as End does');
+  editor.handleInput(inputKey('End'));
+  assert.equal(editor.cursor, 1, 'End moves to the last character');
   editor.handleInput(inputKey('i', { ctrl: true, shift: true }));
   assert.equal(editor.cursor, 1, 'Ctrl+Shift+I is Tab, which normal mode leaves alone');
   editor.handleInput(inputKey('A', { shift: true }));
   editor.handleInput(inputKey('i', { ctrl: true }));
   assert.equal(editor.text(), 'ab\t', 'Ctrl+I types a tab in insert mode');
-  assert.deepEqual(editor.handleInput(inputKey('F5')), [], 'a function key does nothing');
+});
+
+test('reported terminal keys reach the same vi bindings as key notation', () => {
+  const keymap = vim();
+  const keys = [
+    ['<F5>', inputKey('F5')],
+    ['<M-x>', inputKey('x', { alt: true })],
+    ['<S-Right>', inputKey('Right', { shift: true })],
+  ];
+  for (const [spec] of keys) keymap.bind(L_NORMAL, spec, { b: 2, motion: { k: M.LAST_COLUMN } });
+  for (const [spec, input] of keys) {
+    const direct = new Editor('abc', keymap);
+    const generic = new Editor('abc', keymap);
+    direct.typeKeys(spec);
+    generic.handleInput(input);
+    assert.equal(direct.cursor, 2, `${spec} is bound`);
+    assert.deepEqual([generic.text(), generic.cursor], [direct.text(), direct.cursor], spec);
+  }
+});
+
+test('a custom input can restore directed selection across host and key edits', () => {
+  const editor = Editor.withInput('abécd\r', {
+    status: () => ({ name: 'selecting typist' }),
+    bound: () => PAST_END,
+    eofIncludesCr: () => true,
+    beforeHostEdit(view, batch) {
+      if (batch.changes.length > 0) view.beginGroup(view.cursor);
+    },
+    afterHostEdit(view, done) {
+      if (done.edits.length > 0) view.endGroup(view.cursor);
+    },
+    handleInput(surface, input) {
+      if (input.key === 'Left' && input.shift) {
+        surface.placeSelection(surface.buffer.length, 1, PAST_END, true);
+        return [];
+      }
+      if (!input.ctrl && input.key === 'X') {
+        const at = surface.cursor;
+        surface.beginGroup(at);
+        const edit = surface.replace(at, surface.anchor, 'X');
+        surface.placeSelection(null, edit.newEndByte, PAST_END, true);
+        surface.endGroup(surface.cursor);
+        return [{ type: 'edit', edit }];
+      }
+      const step = input.key === 'z'
+        ? surface.undoWithSelection(PAST_END, true)
+        : surface.redoWithSelection(PAST_END, true);
+      return step.changes.map(({ edit }) => ({ type: 'edit', edit }));
+    },
+  });
+  const state = () => [editor.text(), editor.surface.anchor, editor.cursor];
+  editor.handleInput(inputKey('Left', { shift: true }));
+  const before = state();
+  assert.deepEqual(before, ['abécd\r', 7, 1]);
+  editor.applyEdits([{ from: 0, to: 0, text: 'Ω' }]);
+  const mapped = state();
+  assert.deepEqual(mapped, ['Ωabécd\r', 9, 3]);
+  editor.handleInput(inputKey('X'));
+  const typed = state();
+  assert.deepEqual(typed, ['ΩaX', null, 4]);
+  for (const [key, expected] of [['z', mapped], ['z', before], ['y', mapped], ['y', typed]]) {
+    assert.equal(edits(editor.handleInput(inputKey(key, { ctrl: true }))).length, 1);
+    assert.deepEqual(state(), expected);
+  }
+});
+
+test('a host hook cannot apply a saved batch to another document or revision', () => {
+  const target = new Editor('XYZ');
+  const editor = Editor.withInput('abc', {
+    status: () => ({ name: 'batch reader' }),
+    bound: () => PAST_END,
+    handleInput: () => [],
+    beforeHostEdit(_view, batch) {
+      assert.equal(batch.changes[0].from, 2);
+      assert.equal(target.surface.applyBatch, undefined, 'only the editor applies a prepared batch');
+      editor.setText('');
+    },
+  });
+  assert.throws(() => editor.applyEdits([{ from: 2, to: 3, text: 'z' }]), /document changed/);
+  assert.equal(editor.text(), '');
+  assert.equal(editor.doc.undoDepth, 1, 'only the reset changed history');
+  assert.equal(target.text(), 'XYZ');
 });
 
 test('vi dispatches a reported Space, Ctrl+< and Ctrl+İ as the keys its keymap binds', () => {
@@ -327,4 +408,17 @@ test("an editor's interpreter cannot be swapped for another editor's", () => {
   a.typeKeys('z<Esc>u');
   b.typeKeys('u');
   assert.deepEqual([a.text(), b.text()], ['one', 'two']);
+});
+
+test('a Plain editor keeps its surface while an undo group is open', () => {
+  const editor = Editor.plain('one');
+  const other = new Editor('two');
+  editor.performPlain({ op: 'insertText', text: 'A' });
+  assert.throws(() => { /** @type {any} */ (editor).surface = other.surface; }, TypeError);
+  editor.applyEdits([{ from: 4, to: 4, text: 'B' }]);
+  editor.performPlain({ op: 'undo' });
+  assert.equal(editor.text(), 'Aone');
+  editor.performPlain({ op: 'undo' });
+  assert.equal(editor.text(), 'one');
+  assert.equal(other.text(), 'two');
 });

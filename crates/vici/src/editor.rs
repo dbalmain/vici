@@ -206,15 +206,18 @@ impl<I: Input> Editor<I> {
 
     // -- queries ---------------------------------------------------------
 
-    /// The interpreter.
+    /// The interpreter. Configure it before attaching it with
+    /// [`Self::with_input`]. For an attached vi keymap, use
+    /// [`Editor::keymap_mut`].
+    ///
+    /// ```compile_fail
+    /// use vici::{Editor, Plain};
+    /// let mut editor = Editor::plain("");
+    /// *editor.input_mut() = Plain::new();
+    /// ```
     #[must_use]
     pub fn input(&self) -> &I {
         &self.input
-    }
-
-    /// The interpreter, for configuration such as a keymap.
-    pub fn input_mut(&mut self) -> &mut I {
-        &mut self.input
     }
 
     /// The surface the interpreter drives.
@@ -280,8 +283,7 @@ impl<I: Input> Editor<I> {
 
     // -- input -----------------------------------------------------------
 
-    /// Feed one key as the host reported it, Shift and all. vi reads it
-    /// through [`crate::vi_key`].
+    /// Feed one key as the host reported it, Shift and all.
     pub fn handle_input(&mut self, key: InputKey) -> Vec<Effect> {
         self.input.handle_input(&mut self.surface, key)
     }
