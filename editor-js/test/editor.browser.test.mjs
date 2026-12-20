@@ -4598,6 +4598,49 @@ for (const [name, initial, caret, host, expected] of [
   });
 }
 
+const netZeroCompletionBatch = `editor.batch(() => {
+  editor.applyEdits([{ from: 2, to: 2, text: "x" }]);
+  editor.applyEdits([{ from: 2, to: 3, text: "" }]);
+});`;
+
+for (const [name, callback, caret, keepRequest] of [
+  ["an older visible list after a net-zero batch", netZeroCompletionBatch, 2, false],
+  ["an older visible list after a host jump", "editor.jumpTo(0);", 0, false],
+  ["a request made before a same-context batch", `comp.open(); ${netZeroCompletionBatch}`, 2, false],
+  ["only the old list when a newer request survives", `${netZeroCompletionBatch} comp.open();`, 2, true],
+]) {
+  test(`completion contract: superseded Plain notification retires ${name}`, async () => {
+    await page(`mount({ input: new window.modules.vici.Plain(), text: "", onChange(text) {
+      if (text === "st") { ${callback} }
+    } });
+    window.calls = [];
+    window.resolveFresh = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0,
+      complete: ({ text }) => {
+        calls.push(text);
+        if (text === "s") return [{ label: "start" }];
+        return new Promise((resolve) => { window.resolveFresh = resolve; });
+      },
+    });
+    editor.focus();`);
+    await key("s", "KeyS", 83, "s");
+    await waitFor("comp.isOpen");
+    await key("t", "KeyT", 84, "t");
+    assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, comp.popupEl.hidden, calls]"),
+      ["st", caret, false, true, keepRequest ? ["s", "st"] : ["s"]]);
+    if (keepRequest) {
+      await page("window.resolveFresh([{ label: 'status' }])");
+      await waitFor("comp.isOpen && comp.items[0].label === 'status'");
+      await key("Tab", "Tab", 9);
+      await assertState("editor", "plain", "status");
+    } else {
+      await key("Tab", "Tab", 9);
+      assert.deepEqual(await page("[document.activeElement === editor.view, editor.text()]"), [false, "st"]);
+    }
+  });
+}
+
 test("completion contract: a joined host edit never becomes vi replayable text", async () => {
   await page(`mount({ text: "left\\nright" });
     editor.focus();

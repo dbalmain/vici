@@ -137,8 +137,9 @@ export class VimEditor {
   #batchOrigin = null;
   #editOrigin = null;
   #quietEdits = new WeakSet();
-  // A host callback can edit or move away and back before this report's
-  // completion hook runs. Its original text and caret alone cannot tell.
+  // Identity changes on edits and moves, even if the text and caret return
+  // to where they started. Completion uses it to order reentrant work.
+  #plainCompletionState = null;
   #plainEditReport = null;
   /** The mode last reported to `onModeChange` hooks (a vici constant). */
   #reportedMode = NORMAL;
@@ -154,14 +155,16 @@ export class VimEditor {
     const eligible = () => plain === null
       ? this.ex === null && this.editor.mode === INSERT
       : !this.composing && plain.selection(this.editor.surface) === null && this.#plainNativeRange() === null;
+    const state = () => plain === null ? null : this.#completionState();
     return {
       eligible,
+      state,
       tabRequests: plain === null,
       escapeConsumes: plain !== null,
       refreshes: (origin) => origin === "typed" || (plain === null && origin === "host"),
       isCurrentEdit: (context) => {
-        this.#checkPlainEditPosition();
-        return plain === null || this.#plainEditReport?.context === context;
+        const report = this.#plainEditReport;
+        return plain === null || (report !== null && report.context === context && report.state === state());
       },
       hookKey: (onKey) => {
         if (plain === null) return this.addHook({ onKey });
@@ -672,10 +675,10 @@ export class VimEditor {
    */
   #afterEdit(edits, beforeText, origin) {
     if (edits.length === 0) {
-      this.#checkPlainEditPosition();
+      this.#checkPlainCompletionPosition();
       return;
     }
-    this.#plainEditReport = null;
+    this.#plainCompletionState = null;
     origin = this.#editOrigin ?? origin;
     if (this.#batchDepth > 0) {
       this.#batchEdits.push(...edits);
@@ -1314,18 +1317,23 @@ export class VimEditor {
     this.#reportEdit(this.editor.text(), edits, origin);
   }
 
-  #checkPlainEditPosition() {
-    const report = this.#plainEditReport;
-    if (report !== null && (report.cursor !== this.cursor || report.anchor !== this.editor.surface.anchor)) {
-      this.#plainEditReport = null;
+  #checkPlainCompletionPosition() {
+    const state = this.#plainCompletionState;
+    if (state !== null && (state.cursor !== this.cursor || state.anchor !== this.editor.surface.anchor)) {
+      this.#plainCompletionState = null;
     }
+  }
+
+  #completionState() {
+    this.#checkPlainCompletionPosition();
+    return this.#plainCompletionState ??= { cursor: this.cursor, anchor: this.editor.surface.anchor };
   }
 
   #reportEdit(text, edits, origin) {
     const undoGroupId = edits === null ? null : this.editor.input.undoGroupId;
     const context = Object.freeze({ origin, undoGroupId });
     if (this.#plain !== null) {
-      this.#plainEditReport = { context, cursor: this.cursor, anchor: this.editor.surface.anchor };
+      this.#plainEditReport = { context, state: this.#completionState() };
     }
     try {
       this.#refreshHighlight();
@@ -1498,6 +1506,7 @@ export class VimEditor {
     this.#spans = [];
     this.#diagnostics = [];
     this.editor.setText(text);
+    this.#plainCompletionState = null;
     // Discard any pre-replacement edits collected by an enclosing batch()
     // so its finally block does not emit a stale onEdited after wholesale
     // replacement (Finding 2.7).
@@ -1539,7 +1548,7 @@ export class VimEditor {
    */
   jumpTo(offset) {
     this.editor.jumpTo(offset);
-    this.#checkPlainEditPosition();
+    this.#checkPlainCompletionPosition();
     this.render();
   }
 }

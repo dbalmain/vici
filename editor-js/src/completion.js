@@ -135,8 +135,10 @@ export function attachCompletion(editor, options) {
   let requestId = 0;
   let timer = null;
   let pendingRequest = null;
-  /** The buffer and caret the list was last requested for; it holds for no others. */
-  let asked = { text: "", cursor: 0 };
+  // The newest request can belong to a different editor state from the list
+  // still on screen while the answer is pending.
+  let asked = { text: "", cursor: 0, state: null };
+  let listState = null;
   function prefixInfo() {
     const before = linePrefixAtCursor(editor);
     const match = wordPattern.exec(before);
@@ -152,6 +154,11 @@ export function attachCompletion(editor, options) {
     timer = null;
     requestId += 1;
     pendingRequest = null;
+    hideList();
+  }
+
+  function hideList() {
+    listState = null;
     stale = false;
     delete popupEl.dataset.stale;
     if (!open && items.length === 0) return;
@@ -219,6 +226,7 @@ export function attachCompletion(editor, options) {
       return;
     }
     items = kept;
+    listState = input.state();
     // Reset to noselect immediately on narrowing so typing behaves the same
     // before and after the debounced request resolves (Finding 2.4).
     selectedIndex = -1;
@@ -365,7 +373,7 @@ export function attachCompletion(editor, options) {
     clearTimeout(timer);
     timer = null;
     const id = ++requestId;
-    asked = { text: editor.text(), cursor: editor.cursor };
+    asked = { text: editor.text(), cursor: editor.cursor, state: input.state() };
     const req = {
       id,
       ...asked,
@@ -431,6 +439,7 @@ export function attachCompletion(editor, options) {
         }
         return;
       }
+      listState = req.state;
       if (req.acceptOnArrive) {
         items = list;
         open = true;
@@ -614,7 +623,15 @@ export function attachCompletion(editor, options) {
   const removeKeyHook = input.hookKey(onKey);
   const removeHook = editor.addHook({
     onEdit(text, edits, _editor, context) {
-      if (!input.isCurrentEdit(context) || text !== editor.text()) return;
+      if (!input.isCurrentEdit(context)) {
+        // Drop anything superseded along with this report. A nested request
+        // for the current state can survive with the older list hidden.
+        const state = input.state();
+        if (asked.state !== state || !isCurrent(asked)) close();
+        else if (open && listState !== state) hideList();
+        return;
+      }
+      if (text !== editor.text()) return;
       const { origin } = context;
       if (origin === "completion" && isCurrent(asked)) return;
       if (edits === null || !input.refreshes(origin) || !input.eligible()) {
