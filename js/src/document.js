@@ -16,7 +16,8 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
  * @typedef {{ anchor: number, cursor: number }} Selection
  */
 
-/** @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null, visual?: VisualMarks }} Step */
+/** @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null }} Step */
+/** @typedef {Step & { visual?: VisualMarks }} VisualStep */
 
 /**
  * One undo step: the changes it applied, bracketed by the caret and optional
@@ -28,23 +29,17 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
  *   afterCursor: number | null,
  *   beforeSelection: Selection | null,
  *   afterSelection: Selection | null,
- *   visual: VisualMarks | null,
  * }} Group
  */
 
 /**
- * Exchange the step's saved visual marks with the live marks. A step that
- * saved no visual area leaves the live marks as they are.
- * @param {Group} group
- * @param {VisualMarks | null} current
- * @returns {{ visual?: VisualMarks }}
+ * History access for vi, internal to the package. Public Document undo/redo
+ * take no visual state and return only the buffer step.
+ * @type {(document: Document, visual: VisualMarks | null) => void}
  */
-function swapVisual(group, current) {
-  if (group.visual === null) return {};
-  const visual = group.visual;
-  group.visual = current;
-  return { visual };
-}
+export let noteVisual;
+/** @type {(document: Document, direction: 'undo' | 'redo', visual: VisualMarks | null) => VisualStep} */
+export let walkDocumentVisualHistory;
 
 /** A buffer paired with a linear undo history. */
 export class Document {
@@ -60,16 +55,24 @@ export class Document {
     this.openCursor = null;
     /** @type {Selection | null} */
     this.openSelection = null;
-    /** @type {VisualMarks | null} */
-    this.openVisual = null;
-    /** @type {VisualMarks | null} Marks offered by vi for the next replacement. */
-    this.nextVisual = null;
     this.#depth = 0;
     /** @type {number | null} */
     this.limit = null;
   }
 
   #depth;
+  /** @type {VisualMarks | null} */
+  #openVisual = null;
+  /** @type {VisualMarks | null} Marks offered by vi for the next replacement. */
+  #nextVisual = null;
+  /** @type {WeakMap<Group, VisualMarks>} */
+  #savedVisuals = new WeakMap();
+
+  static {
+    noteVisual = (document, visual) => { document.#nextVisual = visual; };
+    walkDocumentVisualHistory = (document, direction, visual) =>
+      direction === 'undo' ? document.#undo(visual) : document.#redo(visual);
+  }
 
   /** Number of currently open undo groups. @returns {number} */
   get depth() {
@@ -106,11 +109,11 @@ export class Document {
    * @param {Change} change
    */
   #record(change) {
-    const visual = this.nextVisual;
-    this.nextVisual = null;
+    const visual = this.#nextVisual;
+    this.#nextVisual = null;
     if (isNoop(change)) return;
     if (this.#depth > 0) {
-      if (this.open.length === 0) this.openVisual = visual;
+      if (this.open.length === 0) this.#openVisual = visual;
       this.groups.length = this.at;
       this.open.push(change);
     } else {
@@ -121,8 +124,7 @@ export class Document {
         afterCursor: null,
         beforeSelection: null,
         afterSelection: null,
-        visual,
-      });
+      }, visual);
     }
   }
 
@@ -169,10 +171,9 @@ export class Document {
         afterCursor: cursor,
         beforeSelection,
         afterSelection: selection,
-        visual: this.openVisual,
-      });
+      }, this.#openVisual);
       this.open = [];
-      this.openVisual = null;
+      this.#openVisual = null;
     }
   }
 
@@ -190,10 +191,14 @@ export class Document {
 
   /**
    * Changes that undo the most recent step, or an empty step when exhausted.
-   * @param {VisualMarks | null} [visual]
    * @returns {Step}
    */
-  undo(visual = null) {
+  undo() {
+    return this.#undo();
+  }
+
+  /** @param {VisualMarks | null} [visual] @returns {VisualStep} */
+  #undo(visual) {
     this.#commitOpen();
     if (this.at === 0) return EMPTY_STEP;
     this.openSelection = null;
@@ -207,16 +212,20 @@ export class Document {
       changes,
       cursor: group.beforeCursor,
       selection: group.beforeSelection,
-      ...swapVisual(group, visual),
+      ...(visual === undefined ? {} : this.#swapVisual(group, visual)),
     };
   }
 
   /**
    * Changes that reapply the most recently undone step.
-   * @param {VisualMarks | null} [visual]
    * @returns {Step}
    */
-  redo(visual = null) {
+  redo() {
+    return this.#redo();
+  }
+
+  /** @param {VisualMarks | null} [visual] @returns {VisualStep} */
+  #redo(visual) {
     // No #commitOpen: recording a change discards the redo tail, so while an
     // open group holds changes there is nothing to redo, and an exhausted redo
     // must not split the group.
@@ -229,14 +238,27 @@ export class Document {
       changes: group.changes,
       cursor: group.afterCursor,
       selection: group.afterSelection,
-      ...swapVisual(group, visual),
+      ...(visual === undefined ? {} : this.#swapVisual(group, visual)),
     };
   }
 
   /**
+   * A step that saved no visual area leaves the live marks alone. A host
+   * reset can clear the live marks, so keep the saved area in that case.
    * @param {Group} group
+   * @param {VisualMarks | null} current
+   * @returns {{ visual?: VisualMarks }}
    */
-  #push(group) {
+  #swapVisual(group, current) {
+    const visual = this.#savedVisuals.get(group);
+    if (!visual) return {};
+    if (current !== null) this.#savedVisuals.set(group, current);
+    return { visual };
+  }
+
+  /** @param {Group} group @param {VisualMarks | null} visual */
+  #push(group, visual) {
+    if (visual !== null) this.#savedVisuals.set(group, visual);
     this.groups.length = this.at;
     this.groups.push(group);
     this.at = this.groups.length;

@@ -21,7 +21,8 @@ import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
 import { vim } from './keymap.js';
 import { coreKey } from './input-key.js';
-import { rowShift, surfaceOf } from './surface.js';
+import { noteVisual } from './document.js';
+import { rowShift, surfaceOf, walkVisualHistory } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
 /** @typedef {import('./surface.js').Surface} Surface */
@@ -29,15 +30,22 @@ import { recase, isSpace } from './unicode.js';
 
 
 /**
- * Whole-row edits relocate the last visual area's rows. Changes inside a row
- * leave its saved column alone.
+ * Live gv endpoints normally keep their columns. Joining relocates the
+ * tail row's columns as well. Insert-mode Enter keeps an endpoint in its
+ * source row, even at column zero, where the byte edit looks like `O`.
  * @param {Point} point
  * @param {Edit} edit
+ * @param {'split' | 'join' | undefined} visualEdit
  * @returns {Point}
  */
-function shiftVisualRow(point, { startPoint, oldEndPoint, newEndPoint }) {
-  const { row, col } = point;
+function shiftVisualPoint(point, { startPoint, oldEndPoint, newEndPoint }, visualEdit) {
+  const { row } = point;
+  let { col } = point;
   if (row < startPoint.row || oldEndPoint.row === newEndPoint.row) return point;
+  if (visualEdit === 'split' && row === startPoint.row) return point;
+  if (visualEdit === 'join' && row === oldEndPoint.row) {
+    col = Math.max(startPoint.col, col + newEndPoint.col - oldEndPoint.col);
+  }
   if (row >= oldEndPoint.row && (row > startPoint.row || startPoint.col === 0)) {
     return { row: row - oldEndPoint.row + newEndPoint.row, col };
   }
@@ -173,6 +181,8 @@ export class Vi {
    * @type {Surface}
    */
   #surface = /** @type {Surface} */ (/** @type {unknown} */ (null));
+  // A normal-mode dot is replaying keys, including any that enter Visual.
+  #dotReplay = false;
 
   /** @param {import('./keymap.js').Keymap} [keymap] */
   constructor(keymap = vim()) {
@@ -378,7 +388,7 @@ export class Vi {
         this.#dropCopies();
         this.#closeInsertGroup();
       }
-      if (batch.changes.length > 0) this.#surface.noteVisual(this.lastVisual);
+      if (batch.changes.length > 0) noteVisual(this.#surface.doc, this.lastVisual);
     } finally {
       this.#surface = outer;
     }
@@ -425,7 +435,7 @@ export class Vi {
       this.#closeInsertGroup();
       this.changeKeys = null;
       this.changeShape = null;
-      this.#surface.noteVisual(this.#activeVisual() ?? this.lastVisual);
+      noteVisual(this.#surface.doc, this.#activeVisual() ?? this.lastVisual);
     } finally {
       this.#surface = outer;
     }
@@ -600,12 +610,13 @@ export class Vi {
    * @param {number} end
    * @param {string} text
    * @param {Effect[]} effects
+   * @param {'split' | 'join'} [visualEdit]
    */
-  #edit(start, end, text, effects) {
+  #edit(start, end, text, effects, visualEdit) {
     if (start === end && text === '') return;
-    this.#surface.noteVisual(this.lastVisual);
+    noteVisual(this.#surface.doc, this.lastVisual);
     const edit = this.#surface.replace(start, end, text);
-    this.#shiftPositions(edit);
+    this.#shiftPositions(edit, visualEdit);
     effects.push({ type: 'edit', edit });
   }
 
@@ -803,11 +814,11 @@ export class Vi {
         break;
 
       case C.UNDO:
-        this.#revert(this.#surface.undo(this.lastVisual), effects);
+        this.#revert(walkVisualHistory(this.#surface, 'undo', this.lastVisual), effects);
         break;
 
       case C.REDO:
-        this.#revert(this.#surface.redo(this.lastVisual), effects);
+        this.#revert(walkVisualHistory(this.#surface, 'redo', this.lastVisual), effects);
         break;
 
       case C.REPEAT: {
@@ -832,7 +843,15 @@ export class Vi {
           const edit = script.slice(this.lastChangeEdit);
           if (edit.length === 0) effects.push(BELL);
           else for (const effect of this.#replayShaped(this.lastChangeShape, edit, repeat)) effects.push(effect);
-        } else for (const effect of this.#replay(script, repeat)) effects.push(effect);
+        } else {
+          const outer = this.#dotReplay;
+          this.#dotReplay = true;
+          try {
+            for (const effect of this.#replay(script, repeat)) effects.push(effect);
+          } finally {
+            this.#dotReplay = outer;
+          }
+        }
         break;
       }
 
@@ -896,7 +915,7 @@ export class Vi {
       }
 
       case C.INSERT_NEWLINE:
-        this.#edit(this.#surface.cursor, this.#surface.cursor, '\n', effects);
+        this.#edit(this.#surface.cursor, this.#surface.cursor, '\n', effects, 'split');
         this.#surface.cursor += 1;
         this.#surface.sticky = 0;
         break;
@@ -1047,7 +1066,7 @@ export class Vi {
     const visual = this.#activeVisual();
     if (visual === null) return;
     // Dot supplies geometry and leaves the area remembered for gv alone.
-    if (this.visualOrigin !== VISUAL_REPEATED) this.lastVisual = visual;
+    if (!this.#dotReplay && this.visualOrigin !== VISUAL_REPEATED) this.lastVisual = visual;
     this.#setVisualMarks(visual);
   }
 
@@ -1147,8 +1166,9 @@ export class Vi {
    * already carried its own: the jump list, and the anchor, which some
    * commands (`X`, `p`, `r`) edit and stay in visual mode around.
    * @param {Edit} edit
+   * @param {'split' | 'join'} [visualEdit]
    */
-  #shiftPositions(edit) {
+  #shiftPositions(edit, visualEdit) {
     for (let i = 0; i < this.marks.length; i += 1) {
       const mark = this.marks[i];
       if (mark !== null) this.marks[i] = shift(edit, mark);
@@ -1157,8 +1177,8 @@ export class Vi {
       // History can still hold this visual area. Replace it rather than
       // changing any object shared with a saved step.
       this.lastVisual = {
-        anchor: shiftVisualRow(this.lastVisual.anchor, edit),
-        cursor: shiftVisualRow(this.lastVisual.cursor, edit),
+        anchor: shiftVisualPoint(this.lastVisual.anchor, edit, visualEdit),
+        cursor: shiftVisualPoint(this.lastVisual.cursor, edit, visualEdit),
         linewise: this.lastVisual.linewise,
       };
     }
@@ -1174,7 +1194,7 @@ export class Vi {
   /**
    * Apply the outcome of an undo or redo. The caret goes back to where the
    * history says it was; failing that, to the last edit's site.
-   * @param {import('./document.js').Step} step
+   * @param {import('./document.js').VisualStep} step
    * @param {Effect[]} effects
    */
   #revert(step, effects) {
@@ -1652,7 +1672,7 @@ export class Vi {
       while (leading < nextEnd && isSpace(this.buffer.charAt(leading))) leading = this.buffer.nextChar(leading);
       // A single space replaces the newline and the next row's indent.
       const separator = leading === nextEnd || end === this.buffer.rowStart(row) ? '' : ' ';
-      this.#edit(end, leading, separator, effects);
+      this.#edit(end, leading, separator, effects, 'join');
       this.#surface.cursor = end;
     }
     this.#surface.sticky = M.graphemeCol(this.buffer, this.#surface.cursor);

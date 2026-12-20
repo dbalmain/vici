@@ -89,7 +89,9 @@ struct Group {
 impl Group {
     fn swap_visual(&mut self, current: Option<VisualMarks>) -> Option<VisualMarks> {
         let saved = self.visual?;
-        self.visual = current;
+        // A host reset clears vi's live marks. There is then nothing to
+        // exchange for the saved area; keep it for the next history walk.
+        self.visual = current.or(Some(saved));
         Some(saved)
     }
 }

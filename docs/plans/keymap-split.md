@@ -220,7 +220,8 @@ Sol's answers (round 1) are folded into the recommendations. Dave answered on
      visual area (the `'<` and `'>` marks and the visual kind) at the first
      text change in a step. As in Vim, undo and redo exchange a saved area
      with the live one. A step that saved no area leaves the live one in place.
-     Later edits in the step do not remap the checkpoint.
+     Later edits in the step do not remap the checkpoint. When a host reset
+     clears the live area, history restores the saved one without replacing it.
    - For example, on `abcdefghij`, select `bcd` with `lvll` and run a macro
      containing `<Esc>$x0vld`. The first change saves `bcd`, so `ugv`
      reselects `bcd` even though the macro visually deleted `ab`.

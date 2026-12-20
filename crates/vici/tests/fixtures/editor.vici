@@ -2929,3 +2929,67 @@ text abcdef\nghijkl\nmnopqr
 keys lvll<Esc>0Vj
 apply 0..0=X
 keys <Esc>ugv
+---
+case visual-dot-delete-keeps-gv-area
+text abcdefghij
+keys lvldl.gv
+---
+case visual-dot-delete-undo-keeps-gv-area
+text abcdefghij
+keys lvldl.ugv
+---
+case counted-visual-dot-delete-undo-keeps-gv-area
+text abcdefghijklmn
+keys lvldl2.ugv
+---
+case visual-dot-line-delete-undo-keeps-gv-area
+text aa\nbb\ncc\ndd\nee\nff
+keys Vjdj.ugv
+---
+case visual-dot-shift-undo-keeps-gv-area
+text aa\nbb\ncc\ndd
+keys Vj>jj.ugv
+---
+case visual-dot-change-undo-keeps-gv-area
+text abcdefghij
+keys lvllcX<Esc>l.ugv
+---
+case set-text-visual-undo-after-redo-restores-gv-area
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys u<C-r>ugv
+---
+case set-text-visual-undo-after-redo-replaces-newer-gv-area
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys u<C-r>llv<Esc>ugv
+---
+case join-moves-gv-columns-from-tail-row
+text abc\ndef
+keys jlvl<Esc>ggJgv
+---
+case join-clamps-gv-columns-in-trimmed-indent
+text abc\n  def\nghi
+keys jvl<Esc>ggJgv
+---
+case joins-move-gv-columns-from-later-tail-row
+text abc\ndef\nghi
+keys 2jlvl<Esc>ggJJgv
+---
+case join-redo-restores-gv-columns-on-joined-row
+text abc\ndef\nghi
+keys jlvl<Esc>ggJu<C-r>gv
+---
+case insert-enter-at-row-start-keeps-gv-on-source-row
+text abc\ndef\nghi
+keys jlvl<Esc>0i<CR><Esc>gv
+---
+case insert-enter-before-gv-row-moves-that-row
+text abc\ndef\nghi
+keys jlvl<Esc>ggi<CR><Esc>gv
+---
+case open-above-at-row-start-moves-gv-row
+text abcdef
+keys 3lvll<Esc>0Ox<Esc>gv

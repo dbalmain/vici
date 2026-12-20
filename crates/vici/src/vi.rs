@@ -97,6 +97,13 @@ enum VisualOrigin {
     Repeated,
 }
 
+#[derive(Clone, Copy)]
+enum VisualEdit {
+    Other,
+    SplitLine,
+    JoinLines,
+}
+
 /// vi's state, and the interpreter that drives a [`Surface`] with it.
 #[derive(Debug, Clone)]
 pub struct Vi {
@@ -185,7 +192,12 @@ impl Vi {
     /// Feed one key in vi's spelling. Hosts that read keys losslessly go
     /// through [`Input::handle_input`], which projects them with [`vi_key`].
     pub fn handle_key(&mut self, surface: &mut Surface, key: Key) -> Vec<Effect> {
-        Cx { vi: self, surface }.handle_key(key)
+        Cx {
+            vi: self,
+            surface,
+            dot_replay: false,
+        }
+        .handle_key(key)
     }
 
     // -- queries ---------------------------------------------------------
@@ -353,6 +365,8 @@ impl Input for Vi {
 struct Cx<'a> {
     vi: &'a mut Vi,
     surface: &'a mut Surface,
+    /// A normal-mode dot is replaying keys, including any that enter Visual.
+    dot_replay: bool,
 }
 
 impl<'a> Cx<'a> {
@@ -361,6 +375,7 @@ impl<'a> Cx<'a> {
         Cx {
             vi,
             surface: view.surface_mut(),
+            dot_replay: false,
         }
     }
 
@@ -482,12 +497,22 @@ impl<'a> Cx<'a> {
     }
 
     fn edit(&mut self, range: Range<usize>, text: &str, effects: &mut Vec<Effect>) {
+        self.edit_with_visual(range, text, effects, VisualEdit::Other);
+    }
+
+    fn edit_with_visual(
+        &mut self,
+        range: Range<usize>,
+        text: &str,
+        effects: &mut Vec<Effect>,
+        visual_edit: VisualEdit,
+    ) {
         if range.is_empty() && text.is_empty() {
             return;
         }
         self.surface.note_visual(self.vi.last_visual);
         let edit = self.surface.replace(range, text);
-        self.shift_positions(&edit);
+        self.shift_positions_for(&edit, visual_edit);
         effects.push(Effect::Edit(edit));
     }
 
@@ -776,7 +801,9 @@ impl<'a> Cx<'a> {
                         _ => effects.push(Effect::Bell),
                     }
                 } else {
+                    let outer = std::mem::replace(&mut self.dot_replay, true);
                     effects.extend(self.replay(&script, repeat));
+                    self.dot_replay = outer;
                 }
             }
 
@@ -851,7 +878,12 @@ impl<'a> Cx<'a> {
             }
 
             Command::InsertNewline => {
-                self.edit(self.surface.cursor..self.surface.cursor, "\n", &mut effects);
+                self.edit_with_visual(
+                    self.surface.cursor..self.surface.cursor,
+                    "\n",
+                    &mut effects,
+                    VisualEdit::SplitLine,
+                );
                 self.surface.cursor += 1;
                 self.surface.sticky = 0;
             }
@@ -1034,7 +1066,7 @@ impl<'a> Cx<'a> {
         if let Some(visual) = self.active_visual() {
             // Dot supplies its own selection geometry. It does not replace
             // the area Vim remembers for gv and history.
-            if self.vi.visual_origin != VisualOrigin::Repeated {
+            if !self.dot_replay && self.vi.visual_origin != VisualOrigin::Repeated {
                 self.vi.last_visual = Some(visual);
             }
             self.set_visual_marks(visual);
@@ -1166,12 +1198,16 @@ impl<'a> Cx<'a> {
     /// already carried its own: the jump list, and the anchor, which some
     /// commands (`X`, `p`, `r`) edit and stay in visual mode around.
     fn shift_positions(&mut self, edit: &Edit) {
+        self.shift_positions_for(edit, VisualEdit::Other);
+    }
+
+    fn shift_positions_for(&mut self, edit: &Edit, visual_edit: VisualEdit) {
         for mark in self.vi.marks.iter_mut().flatten() {
             *mark = edit.shift(*mark);
         }
         if let Some(visual) = &mut self.vi.last_visual {
-            shift_visual_row(&mut visual.anchor, edit);
-            shift_visual_row(&mut visual.cursor, edit);
+            shift_visual_point(&mut visual.anchor, edit, visual_edit);
+            shift_visual_point(&mut visual.cursor, edit, visual_edit);
         }
         if let Some(session) = &mut self.vi.session {
             // `<BS>`, say, went back past where the session started: what is
@@ -1725,7 +1761,12 @@ impl<'a> Cx<'a> {
             } else {
                 " "
             };
-            self.edit(end..next.start + leading, separator, effects);
+            self.edit_with_visual(
+                end..next.start + leading,
+                separator,
+                effects,
+                VisualEdit::JoinLines,
+            );
             self.surface.cursor = end;
         }
         self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
@@ -2017,14 +2058,23 @@ const fn pushes_jump(motion: &Motion) -> bool {
     )
 }
 
-// Vim's last visual area uses row/column positions. Whole-row edits
-// relocate its rows, while edits within a row leave its saved column alone.
-fn shift_visual_row(point: &mut Point, edit: &Edit) {
+// Live gv endpoints normally keep their columns. Joining relocates the
+// tail row's columns as well. Insert-mode Enter keeps an endpoint in its
+// source row, even at column zero, where the byte edit looks like `O`.
+fn shift_visual_point(point: &mut Point, edit: &Edit, visual_edit: VisualEdit) {
     let start = edit.start_point;
     let old_end = edit.old_end_point;
     let new_end = edit.new_end_point;
     if point.row < start.row || old_end.row == new_end.row {
         return;
+    }
+    if matches!(visual_edit, VisualEdit::SplitLine) && point.row == start.row {
+        return;
+    }
+    if matches!(visual_edit, VisualEdit::JoinLines) && point.row == old_end.row {
+        point.col = (point.col + new_end.col)
+            .saturating_sub(old_end.col)
+            .max(start.col);
     }
     if point.row >= old_end.row && (point.row > start.row || start.col == 0) {
         point.row = point.row - old_end.row + new_end.row;

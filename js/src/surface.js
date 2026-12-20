@@ -10,7 +10,7 @@
 // surface carries the positions it owns; an interpreter carries its own
 // through the edits it is handed. Mirrors Rust's `surface.rs`.
 
-import { Document } from './document.js';
+import { Document, walkDocumentVisualHistory } from './document.js';
 import { shift, encode } from './buffer.js';
 import { commonEnds, decodeMiddle, utf8Length } from './diff.js';
 import * as M from './motion.js';
@@ -324,11 +324,19 @@ export function clampAnchor(surface, bound, includeEofCr) {
   surface.anchor = bound === M.ON_CHAR || clamped !== surface.cursor ? clamped : null;
 }
 
+/** @type {(surface: Surface, direction: 'undo' | 'redo', visual: import('./document.js').VisualMarks | null) => import('./document.js').VisualStep} */
+export let walkVisualHistory;
+
 /**
  * The document an interpreter edits, the transactions that change it, and the
  * positions every interpreter shares.
  */
 export class Surface {
+  static {
+    walkVisualHistory = (surface, direction, visual) =>
+      surface.#carryThrough(walkDocumentVisualHistory(surface.doc, direction, visual));
+  }
+
   /** @param {string} [text] */
   constructor(text = '') {
     this.doc = new Document(text);
@@ -625,11 +633,6 @@ export class Surface {
     this.doc.endGroup(caret, anchor === null ? null : { anchor, cursor: caret });
   }
 
-  /** @param {import('./document.js').VisualMarks | null} visual */
-  noteVisual(visual) {
-    this.doc.nextVisual = visual;
-  }
-
   /**
    * @param {number} caret
    * @returns {import('./document.js').Selection | null}
@@ -642,25 +645,24 @@ export class Surface {
    * Undo the most recent step, committing what an open group holds first. The
    * jump list and the anchor are carried through its changes; the caret is the
    * caller's to place.
-   * @param {import('./document.js').VisualMarks | null} [visual]
    * @returns {import('./document.js').Step}
    */
-  undo(visual = null) {
-    return this.#carryThrough(this.doc.undo(visual));
+  undo() {
+    return this.#carryThrough(this.doc.undo());
   }
 
   /**
    * Redo the most recently undone step, carrying positions as `undo` does.
-   * @param {import('./document.js').VisualMarks | null} [visual]
    * @returns {import('./document.js').Step}
    */
-  redo(visual = null) {
-    return this.#carryThrough(this.doc.redo(visual));
+  redo() {
+    return this.#carryThrough(this.doc.redo());
   }
 
   /**
-   * @param {import('./document.js').Step} step
-   * @returns {import('./document.js').Step}
+   * @template {import('./document.js').Step} T
+   * @param {T} step
+   * @returns {T}
    */
   #carryThrough(step) {
     for (const change of step.changes) this.#shiftPositions(change.edit);
