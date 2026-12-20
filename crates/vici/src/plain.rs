@@ -741,7 +741,7 @@ fn binding(key: InputKey, selected: bool) -> Option<PlainOp> {
         (Delete, false) if !extend => PlainOp::DeleteForward,
         (Backspace, true) if !extend => PlainOp::DeleteWordBack,
         (Delete, true) if !extend => PlainOp::DeleteWordForward,
-        (Enter, false) if !extend => PlainOp::InsertNewline,
+        (Enter, false) => PlainOp::InsertNewline,
         (Tab, false) if selected && extend => PlainOp::Dedent,
         (Tab, false) if selected => PlainOp::Indent,
         (Char(ch), false) if !ch.is_control() => PlainOp::InsertText(ch.to_string()),

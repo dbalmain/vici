@@ -59,6 +59,16 @@ export function inputKeyOf(event) {
   };
 }
 
+/** Resolve Plain's editor shortcuts when a layout supplies a non-ASCII key. */
+export function plainInputKeyOf(event) {
+  const input = inputKeyOf(event);
+  if (input !== null && (input.ctrl || input.meta) && !input.alt
+      && /^[^\x00-\x7F]$/u.test(input.key) && /^Key[AYZ]$/.test(event.code)) {
+    return { ...input, key: event.code[3] };
+  }
+  return input;
+}
+
 /**
  * One `KeyboardEvent` as vi spells it, or null for a key vi has no name for.
  * This is vici's `viKey` over `inputKeyOf`, so its rules are vici's: Ctrl is

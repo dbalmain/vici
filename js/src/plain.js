@@ -727,7 +727,7 @@ function binding({ key, ctrl, meta, alt, shift: extend }, selected) {
     case 'PageDown': return ctrl ? null : { op: 'pageDown', extend };
     case 'Backspace': return extend ? null : { op: ctrl ? 'deleteWordBack' : 'deleteBack' };
     case 'Delete': return extend ? null : { op: ctrl ? 'deleteWordForward' : 'deleteForward' };
-    case 'Enter': return ctrl || extend ? null : { op: 'insertNewline' };
+    case 'Enter': return ctrl ? null : { op: 'insertNewline' };
     case 'Tab': return ctrl || !selected ? null : { op: extend ? 'dedent' : 'indent' };
     default:
       // Match Rust char::is_control and reject lone UTF-16 surrogates.

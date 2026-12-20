@@ -84,9 +84,9 @@ const editor = new VimEditor(host, { input: new Plain(), text: "Hello" });
 ```
 
 The browser closes a typing group after 500 ms of inactivity. Paste, cut
-and an IME commit each undo in one step. This step supports keyboard
-selection and clipboard operations. Drawing the selection and enabling the
-completion popup for Plain are follow-up steps.
+and each IME commit undo in one step. Plain supports keyboard selection and
+clipboard operations. Selection highlighting and the completion popup are
+planned for Plain.
 
 When running the editor's type checks in a checkout, first run
 `pnpm --dir js run types` to generate vici's declarations.

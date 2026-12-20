@@ -147,16 +147,19 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    Enter copies the row's leading whitespace, with continuation left to the
    host. Fixture runners in both runtimes.
 6. **Plain's bindings.** Insert printable characters using the case the host
-   reports. Arrows, Home/End and PageUp/PageDown move the caret. Control with
-   Left/Right moves by word and Control with Home/End moves to the document
-   boundary. Shift extends each motion. Backspace/Delete erase by grapheme,
-   or by word with Control. Enter copies leading whitespace. Tab and
-   Shift+Tab indent or dedent a selection. Control or Command with A selects
-   all, Z undoes, and Shift+Z redoes. Control+Y also redoes.
+   reports. Arrows, Home/End and PageUp/PageDown move the caret. Paging also
+   scrolls the view with a two-row overlap. Control with Left/Right moves by
+   word and Control with Home/End moves to the document boundary. Shift
+   extends each motion. Backspace/Delete erase by grapheme,
+   or by word with Control. Enter and Shift+Enter copy leading whitespace.
+   Tab and Shift+Tab indent or dedent a selection. Control or Command with A
+   selects all, Z undoes, and Shift+Z redoes. Control+Y also redoes. In the browser,
+   these shortcuts use the physical A, Z or Y key when the layout reports a
+   non-ASCII character.
    The browser owns copy, cut and paste. Leave collapsed Tab to browser focus
-   navigation. Leave Shift+Enter, Alt navigation, platform-specific word and
-   line shortcuts, line editing commands, remapping, and interactive
-   multiple cursors out of this step.
+   navigation. Leave Alt navigation, platform-specific word and line
+   shortcuts, line editing commands, remapping, and interactive multiple
+   cursors out of this step.
 
    Typing and each deletion kind coalesce independently. A caret or selection
    change, a different edit kind, undo, redo and a validated host edit close

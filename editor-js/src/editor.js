@@ -21,12 +21,12 @@
 // hosts -- the discrepancy app and the markdown surface -- and anything either
 // of them needs from it should be visible in one place.
 
-import { EditError, Editor, Plain, editsBetween, keys, keyText } from "@dbalmain/vici";
+import { EditError, Editor, PAGE_DOWN, PAGE_UP, Plain, editsBetween, keys, keyText } from "@dbalmain/vici";
 import { splitAroundCaret } from "./caret-edits.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT } from "@dbalmain/vici";
 import {
   keyOf,
-  inputKeyOf,
+  plainInputKeyOf,
   isEscape,
   continuation,
   sliceToByte,
@@ -774,7 +774,7 @@ export class VimEditor {
       this.render();
     }
     if (this.#plain !== null) {
-      const input = inputKeyOf(event);
+      const input = plainInputKeyOf(event);
       if (input === null || !this.#plain.claimsKey(this.editor.surface, input)) return;
       event.preventDefault();
       if (input.key === "PageUp" || input.key === "PageDown") this.#plainViewport();
@@ -801,9 +801,13 @@ export class VimEditor {
     this.handle(key);
   }
 
-  #plainViewport() {
+  #plainLineHeight() {
     const style = getComputedStyle(this.code);
-    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+    return Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+  }
+
+  #plainViewport() {
+    const lineHeight = this.#plainLineHeight();
     const viewStyle = getComputedStyle(this.view);
     const padding = Number.parseFloat(viewStyle.paddingTop) + Number.parseFloat(viewStyle.paddingBottom);
     const height = this.view.clientHeight - padding;
@@ -819,9 +823,15 @@ export class VimEditor {
     const beforeText = this.#batchDepth > 0 ? null : this.editor.text();
     const edits = [];
     for (const effect of run()) {
-      if (effect.type !== "edit") continue;
-      this.#shiftDecorations(effect.edit);
-      edits.push(effect.edit);
+      if (effect.type === "edit") {
+        this.#shiftDecorations(effect.edit);
+        edits.push(effect.edit);
+      } else if (effect.type === "scroll" && (effect.scroll === PAGE_UP || effect.scroll === PAGE_DOWN)) {
+        // Match the core's two-row overlap before render reveals the caret.
+        const rows = Math.max(this.editor.surface.viewport.height - 2, 1);
+        const direction = effect.scroll === PAGE_UP ? -1 : 1;
+        this.view.scrollTop += direction * rows * this.#plainLineHeight();
+      }
     }
     const group = this.#plain.undoGroupId;
     if (group === null || edits.length > 0) {

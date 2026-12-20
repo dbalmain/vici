@@ -244,7 +244,7 @@ for (const [label, modifiers] of [["Alt", 1 | 8], ["Meta", 4 | 8]]) {
 }
 
 // Modifier bits for Input.dispatchKeyEvent.
-const ALT = 1, CTRL = 2, SHIFT = 8;
+const ALT = 1, CTRL = 2, META = 4, SHIFT = 8;
 
 test("an interpreter receives every modifier, while vi's hooks see the keys spelled as before", async () => {
   await page(`(() => {
@@ -416,6 +416,28 @@ test("Plain keeps lossless browser keys and leaves an unselected Tab to the brow
   await assertState("editor", "plain", "aI");
 });
 
+test("Plain claims editing shortcuts with non-Latin browser keys", async () => {
+  await mountPlain("abc");
+  await key("ф", "KeyA", 65, undefined, CTRL);
+  assert.deepEqual(await page(`[
+    editor.editor.input.selection(editor.editor.surface), getSelection().toString(),
+  ]`), [[0, 3], ""]);
+  await key("я", "KeyZ", 90, "я");
+  await assertState("editor", "plain", "я");
+  await key("я", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "abc");
+  await key("Я", "KeyZ", 90, undefined, CTRL | SHIFT);
+  await assertState("editor", "plain", "я");
+  await key("я", "KeyZ", 90, undefined, CTRL);
+  await key("н", "KeyY", 89, undefined, CTRL);
+  await assertState("editor", "plain", "я");
+  await key("ф", "KeyA", 65, undefined, META);
+  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 2]);
+  await key("ArrowLeft", "ArrowLeft", 37);
+  await key("a", "KeyQ", 65, undefined, CTRL);
+  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 2]);
+});
+
 test("Plain keyboard paging uses the visible height to extend a selection", async () => {
   const text = Array.from({ length: 20 }, (_, n) => "r" + n).join("\n");
   await mountPlain(text);
@@ -424,8 +446,16 @@ test("Plain keyboard paging uses the visible height to extend a selection", asyn
     editor.code.style.lineHeight = "20px"`);
   await key("PageDown", "PageDown", 34, undefined, SHIFT);
   assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 9]);
+  assert.equal(await page("editor.view.scrollTop"), 60);
+  await key("PageDown", "PageDown", 34, undefined, SHIFT);
+  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 18]);
+  assert.equal(await page("editor.view.scrollTop"), 120);
+  await key("PageUp", "PageUp", 33, undefined, SHIFT);
+  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 9]);
+  assert.equal(await page("editor.view.scrollTop"), 60);
   await key("PageUp", "PageUp", 33, undefined, SHIFT);
   assert.equal(await page("editor.editor.input.selection(editor.editor.surface)"), null);
+  assert.equal(await page("editor.view.scrollTop"), 0);
 });
 
 test("Plain browser idle closes one typing group without issuing a change", async () => {
@@ -534,6 +564,37 @@ test("Plain native composition is one undo step between typing groups", async ()
   await assertState("editor", "plain", "a");
   await key("z", "KeyZ", 90, undefined, CTRL);
   await assertState("editor", "plain", "");
+});
+
+test("Plain gives a single-character composition its own undo step", async () => {
+  await mountPlain();
+  await command("Input.insertText", { text: "caf" });
+  await key("Dead", "Quote", 222);
+  await page("getSelection().collapseToStart()");
+  await preedit("é");
+  await command("Input.insertText", { text: "é" });
+  await key("s", "KeyS", 83, "s");
+  await assertState("editor", "plain", "cafés");
+  for (const text of ["café", "caf", ""]) {
+    await key("z", "KeyZ", 90, undefined, CTRL);
+    await assertState("editor", "plain", text);
+  }
+});
+
+test("Plain handles Shift+Enter as an atomic newline on keydown", async () => {
+  await mountPlain("  ab");
+  await key("End", "End", 35);
+  await key("Enter", "Enter", 13, "\r", SHIFT);
+  await assertState("editor", "plain", "  ab\n  ");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "  ab");
+  // A synthetic keydown has no browser default to supply insertLineBreak.
+  assert.equal(await page(`!editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+    key: "Enter", shiftKey: true, bubbles: true, cancelable: true,
+  }))`), true);
+  await assertState("editor", "plain", "  ab\n  ");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "  ab");
 });
 
 test("Plain native text editing and history commands use the same groups as keys", async () => {
