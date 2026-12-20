@@ -55,6 +55,8 @@ pub enum Step {
     Apply(Vec<TextEdit>, ApplyOptions),
     /// Apply the edits between the buffer and this text.
     Diff(String),
+    /// Replace the whole buffer via [`Editor::set_text`].
+    SetText(String),
 }
 
 /// Parse the `editor.vici` grammar. Panics on a malformed fixture — that is a
@@ -103,6 +105,16 @@ pub fn parse_cases(fixture: &str) -> Vec<Case> {
                     "{name}: malformed diff"
                 );
                 then.push(Step::Diff(unescape(
+                    value.strip_prefix(' ').unwrap_or_default(),
+                    name,
+                )));
+            } else if let Some(value) = line.strip_prefix("set-text") {
+                assert!(keys.is_some(), "{name}: set-text before keys");
+                assert!(
+                    value.is_empty() || value.starts_with(' '),
+                    "{name}: malformed set-text"
+                );
+                then.push(Step::SetText(unescape(
                     value.strip_prefix(' ').unwrap_or_default(),
                     name,
                 )));
@@ -282,6 +294,10 @@ pub fn run_case(case: &Case) -> Result<String, ParseError> {
                     .expect("edits_between yields edits that apply");
                 events.extend(effects.iter().map(render_effect));
             }
+            Step::SetText(text) => {
+                let edit = editor.set_text(text);
+                events.push(render_effect(&Effect::Edit(edit)));
+            }
         }
     }
     let mut snapshot = String::new();
@@ -434,6 +450,7 @@ pub fn format_case(case: &Case) -> String {
         match step {
             Step::Keys(keys) => write!(out, "\nkeys {keys}"),
             Step::Diff(text) => write!(out, "\ndiff {}", escape_text(text)),
+            Step::SetText(text) => write!(out, "\nset-text {}", escape_text(text)),
             Step::Apply(edits, options) => {
                 out.push_str("\napply");
                 if options.join_insert {

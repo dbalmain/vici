@@ -5,47 +5,86 @@
 // `Change`, which carries the text it displaced and is therefore self-
 // inverting: undoing one is applying its inverse. No document snapshots.
 
-import { TextBuffer, invertChange, isNoop } from './buffer.js';
+import { TextBuffer, invertChange, invertEdit, isNoop, shift } from './buffer.js';
 
 /** @typedef {import('./buffer.js').Change} Change */
 /** @typedef {import('./buffer.js').Edit} Edit */
 /**
- * Directed selection captured alongside an undo checkpoint.
+ * Directed selection captured alongside an undo step.
  * @typedef {{ anchor: number, cursor: number, linewise: boolean }} Selection
  */
 
 /** @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null }} Step */
 
 /**
- * Caret and optional directed selection captured at one side of an undo group.
- * @typedef {{ cursor: number, selection: Selection | null }} Checkpoint
+ * One undo step: the changes it applied, bracketed by the caret and optional
+ * directed selection on either side.
+ *
+ * Caret and selection are stored independently: a step with no recorded undo
+ * caret (such as a vi `setText` reset or edits in a macro after an internal
+ * `u`) still carries its pre-edit selection metadata.
+ * @typedef {{
+ *   changes: Change[],
+ *   beforeCursor: number | null,
+ *   afterCursor: number | null,
+ *   beforeSelection: Selection | null,
+ *   afterSelection: Selection | null,
+ * }} Group
  */
 
 /**
- * One undo step: the changes it applied, bracketed by the selection on either side.
- * @typedef {{ changes: Change[], before: Checkpoint | null, after: Checkpoint | null }} Group
+ * Map an offset from `edit`'s post-image back into its pre-image so a
+ * character keeps its identity across an earlier deletion at the same byte.
+ * @param {Edit} edit
+ * @param {number} offset
+ * @returns {number}
  */
+function mapBack(edit, offset) {
+  const inv = invertEdit(edit);
+  if (inv.startByte === inv.oldEndByte && inv.startByte === offset) return inv.newEndByte;
+  return shift(inv, offset);
+}
+
+/**
+ * Map `selection` backwards through `changes` (which precede the edit it
+ * belongs to in the same step) into the buffer coordinates before `changes[0]`.
+ * @param {readonly Change[]} changes
+ * @param {Selection} selection
+ * @returns {Selection}
+ */
+function mapSelectionBack(changes, selection) {
+  let { anchor, cursor } = selection;
+  for (let i = changes.length - 1; i >= 0; i -= 1) {
+    anchor = mapBack(changes[i].edit, anchor);
+    cursor = mapBack(changes[i].edit, cursor);
+  }
+  return { anchor, cursor, linewise: selection.linewise };
+}
 
 /** A buffer paired with a linear undo history. */
 export class Document {
   /** @param {string} [text] */
   constructor(text = '') {
     this.buffer = new TextBuffer(text);
-    /** @type {Group[]} `groups[..cursor]` are applied; `groups[cursor..]` are the redo tail. */
+    /** @type {Group[]} `groups[..at]` are applied; `groups[at..]` are the redo tail. */
     this.groups = [];
     this.at = 0;
-    this.depth = 0;
     /** @type {Change[]} */
     this.open = [];
-    /** @type {Checkpoint | null} Selection at the moment the outermost open group began. */
-    this.openFrom = null;
+    /** @type {number | null} Caret at the moment the outermost open group began. */
+    this.openCursor = null;
     /**
-     * Selection of an active nested group (e.g. a visual operator running
-     * inside a macro's outer group), promoted into `openFrom.selection` when
-     * the group records its first change.
-     * @type {{ depth: number, selection: Selection } | null}
+     * Directed selection captured for the currently accumulating step, mapped
+     * back to the buffer before `open[0]`. Independent of `openCursor`.
+     * @type {Selection | null}
      */
-    this.nestedSelection = null;
+    this.openSelection = null;
+    /**
+     * Selection active at each open group depth. Its length is the group
+     * nesting depth; non-empty means a group is open.
+     * @type {(Selection | null)[]}
+     */
+    this.activeSelections = [];
     /** @type {number | null} */
     this.limit = null;
   }
@@ -81,60 +120,69 @@ export class Document {
    */
   #record(change) {
     if (isNoop(change)) return;
-    if (this.depth > 0) {
-      if (this.open.length === 0 && this.nestedSelection !== null && this.openFrom !== null) {
-        this.openFrom.selection = this.nestedSelection.selection;
+    if (this.activeSelections.length > 0) {
+      if (this.openSelection === null) {
+        for (let i = this.activeSelections.length - 1; i >= 0; i -= 1) {
+          const selection = this.activeSelections[i];
+          if (selection !== null) {
+            this.openSelection = mapSelectionBack(this.open, selection);
+            break;
+          }
+        }
       }
       this.groups.length = this.at;
       this.open.push(change);
     } else {
-      // Ungrouped, so there is no caret to bracket it with.
-      this.#push({ changes: [change], before: null, after: null });
+      // Ungrouped, so there is no caret or selection to bracket it with.
+      this.#push({
+        changes: [change],
+        beforeCursor: null,
+        afterCursor: null,
+        beforeSelection: null,
+        afterSelection: null,
+      });
     }
   }
 
   /**
    * Open a group. Changes through the matching `endGroup` undo as one step.
-   * `cursor` (and optional `anchor` / `linewise`) is the selection the group
-   * starts from, restored by undo. Only the outermost group's value is kept,
-   * so nesting lets an inner bracket be a no-op.
+   * `cursor` is the caret the group starts from, restored by undo. Only the
+   * outermost group's caret is kept, since nesting lets an inner bracket be a
+   * no-op. `selection` is stored independently of `cursor` and promoted when
+   * the step records a change, mapped back through any earlier edits in the
+   * same step.
    * @param {number | null} cursor
-   * @param {number | null} [anchor]
-   * @param {boolean} [linewise]
+   * @param {Selection | null} [selection]
    */
-  beginGroup(cursor, anchor = null, linewise = false) {
-    /** @type {Selection | null} */
-    const selection = cursor !== null && anchor !== null ? { anchor, cursor, linewise } : null;
-    if (this.depth === 0) {
-      this.openFrom = cursor === null ? null : { cursor, selection };
-      this.nestedSelection = null;
-    } else if (selection !== null) {
-      this.nestedSelection = { depth: this.depth + 1, selection };
+  beginGroup(cursor, selection = null) {
+    if (this.activeSelections.length === 0) {
+      this.openCursor = cursor;
+      this.openSelection = null;
     }
-    this.depth += 1;
+    this.activeSelections.push(selection);
   }
 
   /**
-   * Close the innermost open group. `cursor` (and optional `anchor` /
-   * `linewise`) is the selection it ends at, restored by redo.
+   * Close the innermost open group. `cursor` and `selection` are restored by
+   * redo when the outermost group closes.
    * @param {number | null} cursor
-   * @param {number | null} [anchor]
-   * @param {boolean} [linewise]
+   * @param {Selection | null} [selection]
    */
-  endGroup(cursor, anchor = null, linewise = false) {
-    this.depth = Math.max(this.depth - 1, 0);
-    if (this.nestedSelection !== null && this.nestedSelection.depth > this.depth) {
-      this.nestedSelection = null;
-    }
-    if (this.depth > 0) return;
-    this.nestedSelection = null;
-    const before = this.openFrom;
-    this.openFrom = null;
+  endGroup(cursor, selection = null) {
+    this.activeSelections.pop();
+    if (this.activeSelections.length > 0) return;
+    const beforeCursor = this.openCursor;
+    const beforeSelection = this.openSelection;
+    this.openCursor = null;
+    this.openSelection = null;
     if (this.open.length > 0) {
-      /** @type {Selection | null} */
-      const selection = cursor !== null && anchor !== null ? { anchor, cursor, linewise } : null;
-      const after = cursor === null ? null : { cursor, selection };
-      this.#push({ changes: this.open, before, after });
+      this.#push({
+        changes: this.open,
+        beforeCursor,
+        afterCursor: cursor,
+        beforeSelection,
+        afterSelection: selection,
+      });
       this.open = [];
     }
   }
@@ -149,9 +197,16 @@ export class Document {
    */
   #commitOpen() {
     if (this.open.length > 0) {
-      this.#push({ changes: this.open, before: this.openFrom, after: null });
+      this.#push({
+        changes: this.open,
+        beforeCursor: this.openCursor,
+        afterCursor: null,
+        beforeSelection: this.openSelection,
+        afterSelection: null,
+      });
       this.open = [];
-      this.openFrom = null;
+      this.openCursor = null;
+      this.openSelection = null;
     }
   }
 
@@ -162,6 +217,9 @@ export class Document {
   undo() {
     this.#commitOpen();
     if (this.at === 0) return EMPTY_STEP;
+    // Any active outer selection was captured before this undo mutates the
+    // buffer, so its offsets no longer match the buffer seen by later edits.
+    this.activeSelections.fill(null);
     this.at -= 1;
     const group = this.groups[this.at];
     // Reverse order: a group applied c1, c2, c3 is undone by inv(c3), inv(c2),
@@ -170,8 +228,8 @@ export class Document {
     for (const change of changes) this.buffer.apply(change);
     return {
       changes,
-      cursor: group.before?.cursor ?? null,
-      selection: group.before?.selection ?? null,
+      cursor: group.beforeCursor,
+      selection: group.beforeSelection,
     };
   }
 
@@ -184,13 +242,14 @@ export class Document {
     // open group holds changes there is nothing to redo, and an exhausted redo
     // must not split the group.
     if (this.at >= this.groups.length) return EMPTY_STEP;
+    this.activeSelections.fill(null);
     const group = this.groups[this.at];
     this.at += 1;
     for (const change of group.changes) this.buffer.apply(change);
     return {
       changes: group.changes,
-      cursor: group.after?.cursor ?? null,
-      selection: group.after?.selection ?? null,
+      cursor: group.afterCursor,
+      selection: group.afterSelection,
     };
   }
 

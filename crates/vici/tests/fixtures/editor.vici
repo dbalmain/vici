@@ -2770,3 +2770,107 @@ keys lvj<Esc>gvd.
 case gv-delete-repeated-twice-keeps-shape
 text abcde\n123456
 keys vll<Esc>gvd.j.
+---
+case macro-earlier-edit-before-visual-undo-gv
+text abcdefgh
+keys qaxvldquu0@augv
+---
+case macro-internal-undo-before-visual-undo-gv
+text abcdefghi
+keys qavldu0vldqu0@augv
+---
+case macro-internal-undo-then-edit-then-visual-undo-gv
+text abcdefghi
+keys qavldu0xvldquu0@augv
+---
+case macro-earlier-insert-row-before-visual-line-undo-gv
+text aa\nbb\ncc\ndd
+keys qaOnew<Esc>jVjdquu0gg@augv
+---
+case counted-macro-visual-undo-gv
+text abcdefgh
+keys qavldqu02@augv
+---
+case counted-macro-earlier-edit-visual-undo-gv
+text abcdefgh
+keys qaxvldquu02@augv
+---
+case counted-dot-visual-undo-gv
+text abcdefgh
+keys vld2.ugv
+---
+case visual-line-change-on-empty-row-undo-gv
+text \nabc
+keys VcX<Esc>jvduugv
+---
+case macro-earlier-edit-then-empty-row-visual-change-undo-gv
+text a\nbc
+keys qaxVcX<Esc>quu0@augv
+---
+case visual-change-split-by-host-edit-undo-gv
+text abcdef\nghijkl\nmnopqr
+keys vjcX
+apply 0..0=H
+keys Y<Esc>uuugv
+---
+case visual-change-empty-row-join-host-edit-undo-gv
+text \nabc
+keys Vc
+apply join 0..0=X
+keys <Esc>jvduugv
+---
+case visual-line-multi-edit-host-batch-undo-gv
+text abcdef\nghijkl\nmnopqr
+keys Vj
+apply 0..0=X;7..7=Y
+keys <Esc>ugv
+---
+case visual-line-host-edit-undo-redo-gv
+text abcdef\nghijkl\nmnopqr
+keys Vj
+apply 0..0=X
+keys <Esc>u<C-r>gv
+---
+case visual-delete-undo-redo-undo-gv
+text abcdef\nghijkl\nmnopqr
+keys Vjdu<C-r>ugv
+---
+case macro-internal-undo-redo-visual-undo-gv
+text abcdef
+keys qaxu<C-r>vldquu0@augv
+---
+case set-text-visual-line-undo-gv
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys ugv
+---
+case set-text-visual-line-clears-live-marks-before-undo
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys gv
+---
+case set-text-visual-line-undo-keeps-reset-caret-and-marks
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys u
+---
+case set-text-visual-char-backward-undo-gv
+text abcdef
+keys lllvhh
+set-text fresh
+keys ugv
+---
+case set-text-during-visual-change-undo-twice-gv
+text one\ntwo\nthree
+keys VjcX
+set-text fresh
+keys uugv
+---
+case set-text-same-text-in-visual-no-undo-step
+text one\ntwo\nthree
+keys Vj
+set-text one\ntwo\nthree
+keys ugv

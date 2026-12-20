@@ -567,7 +567,7 @@ export class Surface {
    * @param {number} caret
    */
   beginGroup(caret) {
-    this.doc.beginGroup(caret, this.anchor, this.linewise);
+    this.doc.beginGroup(caret, this.#selectionAt(caret));
   }
 
   /**
@@ -576,7 +576,7 @@ export class Surface {
    * @param {number} caret
    */
   endGroup(caret) {
-    this.doc.endGroup(caret, this.anchor, this.linewise);
+    this.doc.endGroup(caret, this.#selectionAt(caret));
   }
 
   /**
@@ -585,7 +585,7 @@ export class Surface {
    * @param {number | null} anchor
    */
   beginGroupAt(caret, anchor) {
-    this.doc.beginGroup(caret, anchor, false);
+    this.doc.beginGroup(caret, anchor === null ? null : { anchor, cursor: caret, linewise: false });
   }
 
   /**
@@ -594,7 +594,38 @@ export class Surface {
    * @param {number | null} anchor
    */
   endGroupAt(caret, anchor) {
-    this.doc.endGroup(caret, anchor, false);
+    this.doc.endGroup(caret, anchor === null ? null : { anchor, cursor: caret, linewise: false });
+  }
+
+  /**
+   * The surface's currently active selection, if any.
+   * @returns {import('./document.js').Selection | null}
+   */
+  activeSelection() {
+    return this.#selectionAt(this.cursor);
+  }
+
+  /**
+   * Open a reset group with no recorded undo caret (keeping ungrouped reset's
+   * caret fallback) while still capturing an optional pre-reset selection for
+   * undo.
+   * @param {import('./document.js').Selection | null} selection
+   */
+  beginResetGroup(selection) {
+    this.doc.beginGroup(null, selection);
+  }
+
+  /** Close a reset group with no redo caret or selection. */
+  endResetGroup() {
+    this.doc.endGroup(null, null);
+  }
+
+  /**
+   * @param {number} caret
+   * @returns {import('./document.js').Selection | null}
+   */
+  #selectionAt(caret) {
+    return this.anchor === null ? null : { anchor: this.anchor, cursor: caret, linewise: this.linewise };
   }
 
   /**

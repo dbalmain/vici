@@ -392,7 +392,8 @@ export class Vi {
   /**
    * The host is replacing the whole text. An open insert session ends here:
    * what it typed is the step before, and `.` still repeats the change before
-   * it.
+   * it. An active visual selection is captured as undo metadata for `gv` after
+   * undo, while keeping reset's existing caret and live-mark behavior.
    * @param {HostView} view
    */
   beforeReset(view) {
@@ -401,13 +402,16 @@ export class Vi {
       this.#closeInsertGroup();
       this.changeKeys = null;
       this.changeShape = null;
+      const selection = C.isVisual(this.mode) ? this.#surface.activeSelection() : null;
+      this.#surface.beginResetGroup(selection);
     } finally {
       this.#surface = outer;
     }
   }
 
-  /** @param {HostView} _view */
-  afterReset(_view) {
+  /** @param {HostView} view */
+  afterReset(view) {
+    surfaceOf(view).endResetGroup();
     this.pending.reset();
     this.mode = C.NORMAL;
     this.marks.fill(null);

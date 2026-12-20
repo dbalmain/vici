@@ -184,9 +184,9 @@ test('a limit discards the oldest steps', () => {
 
 test('groups record directed selection before and after', () => {
   const document = new Document('hello world');
-  document.beginGroup(6, 11, false);
+  document.beginGroup(6, { anchor: 11, cursor: 6, linewise: false });
   document.replace(6, 11, 'there');
-  document.endGroup(11, null, false);
+  document.endGroup(11, null);
 
   const undone = document.undo();
   assert.deepEqual(
@@ -195,6 +195,20 @@ test('groups record directed selection before and after', () => {
   );
   const redone = document.redo();
   assert.deepEqual([redone.cursor, redone.selection], [11, null]);
+});
+
+test('selection metadata is independent of undo caret and maps back', () => {
+  const document = new Document('abcdefgh');
+  document.beginGroup(null, null);
+  document.replace(0, 1, '');
+  document.beginGroup(1, { anchor: 0, cursor: 1, linewise: false });
+  document.replace(0, 2, '');
+  document.endGroup(0, null);
+  document.endGroup(null, null);
+
+  const undone = document.undo();
+  assert.equal(document.buffer.toString(), 'abcdefgh');
+  assert.deepEqual([undone.cursor, undone.selection], [null, { anchor: 1, cursor: 2, linewise: false }]);
 });
 
 /**

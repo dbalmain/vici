@@ -324,14 +324,25 @@ impl Input for Vi {
     }
 
     /// An open insert session ends here: what it typed is the step before,
-    /// and `.` still repeats the change before it.
+    /// and `.` still repeats the change before it. An active visual selection
+    /// is captured as undo metadata for `gv` after undo, while keeping reset's
+    /// existing caret and live-mark behavior.
     fn before_reset(&mut self, view: &mut HostView<'_>) {
-        Cx::hooked(self, view).close_insert_group();
-        self.change_keys = None;
-        self.change_shape = None;
+        let mut cx = Cx::hooked(self, view);
+        cx.close_insert_group();
+        cx.vi.change_keys = None;
+        cx.vi.change_shape = None;
+        let selection = cx
+            .vi
+            .mode
+            .is_visual()
+            .then(|| cx.surface.active_selection())
+            .flatten();
+        cx.surface.begin_reset_group(selection);
     }
 
-    fn after_reset(&mut self, _view: &mut HostView<'_>) {
+    fn after_reset(&mut self, view: &mut HostView<'_>) {
+        view.surface_mut().end_reset_group();
         self.pending.reset();
         self.mode = Mode::Normal;
         self.marks = [None; MARK_COUNT];

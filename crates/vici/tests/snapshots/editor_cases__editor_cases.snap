@@ -9285,3 +9285,484 @@ effects:
   mode Visual(Char)
   edit 1..4 -> 1; (1,0)..(1,3) -> (1,0)
   mode Normal
+
+== macro-earlier-edit-before-visual-undo-gv ==
+text: "abcdefgh"
+cursor: 2 @ 0:2
+mode: Visual(Char); selection: 1..3
+register: char "bc"
+history: undo=0 redo=1
+jumps: []
+marks: [<:1, >:2, [:0, ]:2]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  recording @a
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  recorded @a
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Visual(Char)
+
+== macro-internal-undo-before-visual-undo-gv ==
+text: "abcdefghi"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
+register: char "ab"
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:1, [:0, ]:1]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  recording @a
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  recorded @a
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+
+== macro-internal-undo-then-edit-then-visual-undo-gv ==
+text: "abcdefghi"
+cursor: 2 @ 0:2
+mode: Visual(Char); selection: 1..3
+register: char "bc"
+history: undo=0 redo=1
+jumps: []
+marks: [<:1, >:2, [:0, ]:2]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  recording @a
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  recorded @a
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Visual(Char)
+
+== macro-earlier-insert-row-before-visual-line-undo-gv ==
+text: "aa\nbb\ncc\ndd"
+cursor: 4 @ 1:1
+mode: Visual(Line); selection: 0..6
+register: line "aa\nbb\n"
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:5, [:0, ]:5, ^:0]
+pending: ""; last-change: "Vjd"; recording: -
+effects:
+  recording @a
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+  mode Visual(Line)
+  edit 4..10 -> 4; (1,0)..(3,0) -> (1,0)
+  mode Normal
+  recorded @a
+  edit 4..4 -> 10; (1,0)..(1,0) -> (3,0)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..1 -> 0; (0,0)..(1,0) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (1,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+  mode Visual(Line)
+  edit 4..10 -> 4; (1,0)..(3,0) -> (1,0)
+  mode Normal
+  edit 4..4 -> 10; (1,0)..(1,0) -> (3,0)
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..1 -> 0; (0,0)..(1,0) -> (0,0)
+  mode Visual(Line)
+
+== counted-macro-visual-undo-gv ==
+text: "abcdefgh"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
+register: char "cd"
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:1, [:0, ]:3]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  recording @a
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  recorded @a
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+
+== counted-macro-earlier-edit-visual-undo-gv ==
+text: "abcdefgh"
+cursor: 2 @ 0:2
+mode: Visual(Char); selection: 1..3
+register: char "ef"
+history: undo=0 redo=1
+jumps: []
+marks: [<:1, >:2, [:0, ]:5]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  recording @a
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  recorded @a
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Visual(Char)
+
+== counted-dot-visual-undo-gv ==
+text: "cdefgh"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
+register: char "ef"
+history: undo=1 redo=1
+jumps: []
+marks: [<:0, >:1, [:0, ]:3]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+
+== visual-line-change-on-empty-row-undo-gv ==
+text: "\nabc"
+cursor: 0 @ 0:0
+mode: Visual(Line); selection: 0..1
+register: char "a"
+history: undo=0 redo=2
+jumps: []
+marks: [<:0, >:0, [:0, ]:0, ^:0]
+pending: ""; last-change: "vd"; recording: -
+effects:
+  mode Visual(Line)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  mode Visual(Char)
+  edit 2..3 -> 2; (1,0)..(1,1) -> (1,0)
+  mode Normal
+  edit 2..2 -> 3; (1,0)..(1,0) -> (1,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Line)
+
+== macro-earlier-edit-then-empty-row-visual-change-undo-gv ==
+text: "a\nbc"
+cursor: 0 @ 0:0
+mode: Visual(Line); selection: 0..2
+register: line "\n"
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:1, [:0, ]:0, ^:0]
+pending: ""; last-change: "VcX<Esc>"; recording: -
+effects:
+  recording @a
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Line)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  recorded @a
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Line)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Visual(Line)
+
+== visual-change-split-by-host-edit-undo-gv ==
+text: "abcdef\nghijkl\nmnopqr"
+cursor: 7 @ 1:0
+mode: Visual(Char); selection: 0..8
+register: char "abcdef\ng"
+history: undo=0 redo=3
+jumps: []
+marks: [<:0, >:7, [:0, ]:7, ^:0]
+pending: ""; last-change: "vjcXY<Esc>"; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..8 -> 0; (0,0)..(1,1) -> (0,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  mode Normal
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 8; (0,0)..(0,0) -> (1,1)
+  mode Visual(Char)
+
+== visual-change-empty-row-join-host-edit-undo-gv ==
+text: "\nabc"
+cursor: 0 @ 0:0
+mode: Visual(Line); selection: 0..1
+register: char "a"
+history: undo=0 redo=2
+jumps: []
+marks: [<:0, >:0, [:0, ]:0, ^:0]
+pending: ""; last-change: "vd"; recording: -
+effects:
+  mode Visual(Line)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  mode Visual(Char)
+  edit 2..3 -> 2; (1,0)..(1,1) -> (1,0)
+  mode Normal
+  edit 2..2 -> 3; (1,0)..(1,0) -> (1,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Line)
+
+== visual-line-multi-edit-host-batch-undo-gv ==
+text: "abcdef\nghijkl\nmnopqr"
+cursor: 7 @ 1:0
+mode: Visual(Line); selection: 0..14
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:13, [:0, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 7..7 -> 8; (1,0)..(1,0) -> (1,1)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 7..8 -> 7; (1,0)..(1,1) -> (1,0)
+  mode Visual(Line)
+
+== visual-line-host-edit-undo-redo-gv ==
+text: "Xabcdef\nghijkl\nmnopqr"
+cursor: 8 @ 1:0
+mode: Visual(Line); selection: 0..15
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:14, [:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Visual(Line)
+
+== visual-delete-undo-redo-undo-gv ==
+text: "abcdef\nghijkl\nmnopqr"
+cursor: 7 @ 1:0
+mode: Visual(Line); selection: 0..14
+register: line "abcdef\nghijkl\n"
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:13, [:0, ]:13]
+pending: ""; last-change: "Vjd"; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..14 -> 0; (0,0)..(2,0) -> (0,0)
+  mode Normal
+  edit 0..0 -> 14; (0,0)..(0,0) -> (2,0)
+  edit 0..14 -> 0; (0,0)..(2,0) -> (0,0)
+  edit 0..0 -> 14; (0,0)..(0,0) -> (2,0)
+  mode Visual(Line)
+
+== macro-internal-undo-redo-visual-undo-gv ==
+text: "bcdef"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
+register: char "bc"
+history: undo=1 redo=1
+jumps: []
+marks: [<:0, >:1, [:0, ]:1]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  recording @a
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  recorded @a
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Visual(Char)
+
+== set-text-visual-line-undo-gv ==
+text: "one\ntwo\nthree"
+cursor: 4 @ 1:0
+mode: Visual(Line); selection: 0..8
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:7, [:0, ]:12]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..13 -> 5; (0,0)..(2,5) -> (0,5)
+  edit 0..5 -> 13; (0,0)..(0,5) -> (2,5)
+  mode Visual(Line)
+
+== set-text-visual-line-clears-live-marks-before-undo ==
+text: "fresh"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..13 -> 5; (0,0)..(2,5) -> (0,5)
+  bell
+
+== set-text-visual-line-undo-keeps-reset-caret-and-marks ==
+text: "one\ntwo\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [<:0, >:7, [:0, ]:12]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..13 -> 5; (0,0)..(2,5) -> (0,5)
+  edit 0..5 -> 13; (0,0)..(0,5) -> (2,5)
+
+== set-text-visual-char-backward-undo-gv ==
+text: "abcdef"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 1..4
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [<:1, >:3, [:0, ]:5]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..6 -> 5; (0,0)..(0,6) -> (0,5)
+  edit 0..5 -> 6; (0,0)..(0,5) -> (0,6)
+  mode Visual(Char)
+
+== set-text-during-visual-change-undo-twice-gv ==
+text: "one\ntwo\nthree"
+cursor: 4 @ 1:0
+mode: Visual(Line); selection: 0..8
+register: line "one\ntwo\n"
+history: undo=0 redo=2
+jumps: []
+marks: [<:0, >:7, [:0, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..7 -> 0; (0,0)..(1,3) -> (0,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..7 -> 5; (0,0)..(1,5) -> (0,5)
+  edit 0..5 -> 7; (0,0)..(0,5) -> (1,5)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 7; (0,0)..(0,0) -> (1,3)
+  mode Visual(Line)
+
+== set-text-same-text-in-visual-no-undo-step ==
+text: "one\ntwo\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..13 -> 13; (0,0)..(2,5) -> (2,5)
+  bell
+  bell

@@ -22,9 +22,9 @@ export const PLAIN_FIXTURE = `${ROOT}fixtures/plain.vici`;
 export const PLAIN_SNAPSHOT = `${ROOT}snapshots/plain_cases__plain_cases.snap`;
 
 /**
- * A step after a case's first key script: more keys, outside edits, or a
- * whole new text to diff against.
- * @typedef {{ keys: string } | { diff: string } | { edits: import('../src/editor.js').TextEdit[], options: { cursorAfter?: number, joinInsert?: boolean } }} Step
+ * A step after a case's first key script: more keys, outside edits, a whole
+ * new text to diff against, or a full `setText` reset.
+ * @typedef {{ keys: string } | { diff: string } | { setText: string } | { edits: import('../src/editor.js').TextEdit[], options: { cursorAfter?: number, joinInsert?: boolean } }} Step
  */
 /** @typedef {{ name: string, text: string, keys: string, then?: Step[], viewport: any, indent: any }} Case */
 
@@ -155,6 +155,9 @@ export function parseCases(fixture) {
       } else if (line === 'diff' || line.startsWith('diff ')) {
         if (!keys) throw new Error(`${name}: diff before keys`);
         then.push({ diff: unescape(line.slice(5), name) });
+      } else if (line === 'set-text' || line.startsWith('set-text ')) {
+        if (!keys) throw new Error(`${name}: set-text before keys`);
+        then.push({ setText: unescape(line.slice(9), name) });
       } else if (line.startsWith('with ')) {
         parseSettings(line.slice(5), entry, name);
       } else {
@@ -272,6 +275,10 @@ export function runCase(entry) {
     }
     if ('diff' in step) {
       events.push(...editor.applyEdits(editsBetween(editor.text(), step.diff)).map(renderEffect));
+      continue;
+    }
+    if ('setText' in step) {
+      events.push(renderEffect({ type: 'edit', edit: editor.setText(step.setText) }));
       continue;
     }
     try {
@@ -474,6 +481,10 @@ export function runPlainCase(entry) {
     }
     if ('diff' in step) {
       events.push(...editor.applyEdits(editsBetween(editor.text(), step.diff)).map(renderEffect));
+      continue;
+    }
+    if ('setText' in step) {
+      events.push(renderEffect({ type: 'edit', edit: editor.setText(step.setText) }));
       continue;
     }
     if ('jump' in step) {

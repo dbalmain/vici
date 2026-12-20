@@ -16,7 +16,7 @@ use crate::buffer::Buffer;
 use crate::diff::common_ends;
 use crate::document::Document;
 use crate::edit::{Change, Edit, EditError, TextEdit};
-use crate::history::{HistoryStep, Step};
+use crate::history::{HistoryStep, Selection, Step};
 use crate::host::{Indent, Viewport};
 use crate::motion::{self, Bound, STICKY_END};
 
@@ -508,37 +508,72 @@ impl Surface {
     /// Open an undo group, or nest inside the open one. Undo puts the caret
     /// and any active selection anchor back when this is the outermost group.
     pub fn begin_group(&mut self, caret: usize) {
-        let anchor = self.anchor;
-        let linewise = self.linewise;
+        let selection = self.selection_at(caret);
         self.doc
             .history_mut()
-            .begin_group_selection(Some(caret), anchor, linewise);
+            .begin_group_selection(Some(caret), selection);
     }
 
     /// Close the innermost undo group. Redo puts the caret and any active
     /// selection anchor at this boundary when closing the outermost one.
     pub fn end_group(&mut self, caret: usize) {
-        let anchor = self.anchor;
-        let linewise = self.linewise;
+        let selection = self.selection_at(caret);
         self.doc
             .history_mut()
-            .end_group_selection(Some(caret), anchor, linewise);
+            .end_group_selection(Some(caret), selection);
     }
 
     /// Open a group with an explicit caret and selection anchor.
     pub(crate) fn begin_group_at(&mut self, caret: usize, anchor: Option<usize>) {
+        let selection = anchor.map(|anchor| Selection {
+            anchor,
+            cursor: caret,
+            linewise: false,
+        });
         self.doc
             .history_mut()
-            .begin_group_selection(Some(caret), anchor, false);
+            .begin_group_selection(Some(caret), selection);
     }
 
     /// Close the innermost group with an explicit caret and selection anchor
     /// (used by Plain to record the post-edit selection captured when the edit
     /// finished rather than any later navigation).
     pub(crate) fn end_group_at(&mut self, caret: usize, anchor: Option<usize>) {
+        let selection = anchor.map(|anchor| Selection {
+            anchor,
+            cursor: caret,
+            linewise: false,
+        });
         self.doc
             .history_mut()
-            .end_group_selection(Some(caret), anchor, false);
+            .end_group_selection(Some(caret), selection);
+    }
+
+    /// The surface's currently active selection, if any.
+    pub(crate) fn active_selection(&self) -> Option<Selection> {
+        self.selection_at(self.cursor)
+    }
+
+    /// Open a reset group with no recorded undo caret (keeping ungrouped
+    /// reset's caret fallback) while still capturing an optional pre-reset
+    /// selection for undo.
+    pub(crate) fn begin_reset_group(&mut self, selection: Option<Selection>) {
+        self.doc
+            .history_mut()
+            .begin_group_selection(None, selection);
+    }
+
+    /// Close a reset group with no redo caret or selection.
+    pub(crate) fn end_reset_group(&mut self) {
+        self.doc.history_mut().end_group_selection(None, None);
+    }
+
+    fn selection_at(&self, caret: usize) -> Option<Selection> {
+        self.anchor.map(|anchor| Selection {
+            anchor,
+            cursor: caret,
+            linewise: self.linewise,
+        })
     }
 
     /// Undo the most recent step, committing what an open group holds first.
