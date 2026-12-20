@@ -4367,6 +4367,46 @@ test("completion contract: Plain Escape dismisses a live popup", async () => {
   ]`), [true, false, "s", true]);
 });
 
+test("completion contract: Plain Escape cancels an unseen answer and reaches the host", async () => {
+  await mountPlain("");
+  await page(`window.escapeHandled = false;
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !event.defaultPrevented) window.escapeHandled = true;
+    });
+    window.resolve = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: () => new Promise((done) => { window.resolve = done; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("window.resolve !== null");
+  assert.equal(await page("comp.popupEl.hidden"), true);
+  await key("Escape", "Escape", 27);
+  await page("window.resolve([{ label: 'status' }])");
+  assert.deepEqual(await page("[escapeHandled, comp.isOpen, editor.text()]"), [true, false, "s"]);
+});
+
+test("completion contract: Plain Tab on a visible stale list holds focus without accepting", async () => {
+  await mountPlain("");
+  await page(`window.resolve = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      filter: false, debounceMs: 0,
+      complete: ({ text }) => text === "s" ? [{ label: "start" }]
+        : new Promise((done) => { window.resolve = done; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await key("t", "KeyT", 84, "t");
+  await waitFor("window.resolve !== null && comp.popupEl.dataset.stale === 'true'");
+  await key("Tab", "Tab", 9);
+  assert.deepEqual(await page("[document.activeElement === editor.view, comp.isOpen, editor.text()]"),
+    [true, true, "st"]);
+  await page("window.resolve([{ label: 'status' }])");
+  assert.equal(await page("editor.text()"), "st", "Tab must not accept the unseen answer");
+  await waitFor("comp.isOpen && !comp.popupEl.dataset.stale");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "plain", "status");
+});
+
 test("completion contract: Plain selection blocks open, keep, accept and an answer in flight", async () => {
   await mountPlain("start");
   await page(`window.asks = [];
@@ -4525,6 +4565,38 @@ test("completion contract: Plain does not refresh a superseded typing notificati
   await key("s", "KeyS", 83, "s");
   assert.deepEqual(await page("[editor.text(), comp.isOpen, calls]"), ["st", false, []]);
 });
+
+for (const [name, initial, caret, host, expected] of [
+  ["host edits restore identical text and caret", "", 0, `
+    editor.applyEdits([{ from: 1, to: 1, text: "t" }]);
+    editor.applyEdits([{ from: 1, to: 2, text: "" }]);`, ["s", 1]],
+  ["a net-zero host batch emits no nested notification", "", 0, `
+    editor.batch(() => {
+      editor.applyEdits([{ from: 1, to: 1, text: "t" }]);
+      editor.applyEdits([{ from: 1, to: 2, text: "" }]);
+    });`, ["s", 1]],
+  ["a host jump moves the caret", "ab ", 3, "editor.jumpTo(2);", ["ab s", 2]],
+  ["host jumps return to the same caret", "ab ", 3, "editor.jumpTo(2); editor.jumpTo(4);", ["ab s", 4]],
+]) {
+  test(`completion contract: Plain ignores superseded typing when ${name}`, async () => {
+    await page(`let changed = false;
+      mount({ input: new window.modules.vici.Plain(), text: ${JSON.stringify(initial)}, onChange() {
+        if (changed) return;
+        changed = true;
+        ${host}
+      } });
+      window.calls = [];
+      window.comp = window.modules.completion.attachCompletion(editor, {
+        debounceMs: 0, complete: ({ text, cursor, prefix }) => {
+          calls.push([text, cursor]);
+          return [{ label: prefix + "tatus" }];
+        },
+      });
+      editor.focus(); editor.jumpTo(${caret});`);
+    await key("s", "KeyS", 83, "s");
+    assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, calls]"), [...expected, false, []]);
+  });
+}
 
 test("completion contract: a joined host edit never becomes vi replayable text", async () => {
   await page(`mount({ text: "left\\nright" });

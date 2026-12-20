@@ -137,6 +137,9 @@ export class VimEditor {
   #batchOrigin = null;
   #editOrigin = null;
   #quietEdits = new WeakSet();
+  // A host callback can edit or move away and back before this report's
+  // completion hook runs. Its original text and caret alone cannot tell.
+  #plainEditReport = null;
   /** The mode last reported to `onModeChange` hooks (a vici constant). */
   #reportedMode = NORMAL;
   /** Mode reports not yet delivered to every hook; [0] is being delivered. */
@@ -156,6 +159,10 @@ export class VimEditor {
       tabRequests: plain === null,
       escapeConsumes: plain !== null,
       refreshes: (origin) => origin === "typed" || (plain === null && origin === "host"),
+      isCurrentEdit: (context) => {
+        this.#checkPlainEditPosition();
+        return plain === null || this.#plainEditReport?.context === context;
+      },
       hookKey: (onKey) => {
         if (plain === null) return this.addHook({ onKey });
         const handle = ({ key, ctrl, shift, alt, meta }) =>
@@ -664,7 +671,11 @@ export class VimEditor {
    * whole text for every key of a large paste is quadratic in its length.
    */
   #afterEdit(edits, beforeText, origin) {
-    if (edits.length === 0) return;
+    if (edits.length === 0) {
+      this.#checkPlainEditPosition();
+      return;
+    }
+    this.#plainEditReport = null;
     origin = this.#editOrigin ?? origin;
     if (this.#batchDepth > 0) {
       this.#batchEdits.push(...edits);
@@ -1300,11 +1311,29 @@ export class VimEditor {
 
   /** Called after one or more buffer edits inside `dispatch`. */
   onEdited(edits, origin = "host") {
-    const text = this.editor.text();
-    const context = Object.freeze({ origin, undoGroupId: this.editor.input.undoGroupId });
-    this.#refreshHighlight();
-    this.options.onChange?.(text);
-    for (const hook of this.#hooks) hook.onEdit?.(text, edits, this, context);
+    this.#reportEdit(this.editor.text(), edits, origin);
+  }
+
+  #checkPlainEditPosition() {
+    const report = this.#plainEditReport;
+    if (report !== null && (report.cursor !== this.cursor || report.anchor !== this.editor.surface.anchor)) {
+      this.#plainEditReport = null;
+    }
+  }
+
+  #reportEdit(text, edits, origin) {
+    const undoGroupId = edits === null ? null : this.editor.input.undoGroupId;
+    const context = Object.freeze({ origin, undoGroupId });
+    if (this.#plain !== null) {
+      this.#plainEditReport = { context, cursor: this.cursor, anchor: this.editor.surface.anchor };
+    }
+    try {
+      this.#refreshHighlight();
+      if (edits !== null) this.options.onChange?.(text);
+      for (const hook of this.#hooks) hook.onEdit?.(text, edits, this, context);
+    } finally {
+      this.#plainEditReport = null;
+    }
   }
 
   /**
@@ -1477,9 +1506,7 @@ export class VimEditor {
       this.#batchBeforeText = this.editor.text();
       this.#batchOrigin = null;
     }
-    this.#refreshHighlight();
-    const context = Object.freeze({ origin: "host", undoGroupId: null });
-    for (const hook of this.#hooks) hook.onEdit?.(text, null, this, context);
+    this.#reportEdit(text, null, "host");
     this.#reportMode();
   }
 
@@ -1512,6 +1539,7 @@ export class VimEditor {
    */
   jumpTo(offset) {
     this.editor.jumpTo(offset);
+    this.#checkPlainEditPosition();
     this.render();
   }
 }

@@ -253,10 +253,12 @@ Ctrl+V is ignored and that command stays.
 
 In Plain, typing at a collapsed caret outside IME preedit can open the popup.
 With unmodified keys, Up and Down navigate, Enter accepts a selected item,
-Tab accepts a current visible item, and Escape dismisses. Tab keeps its normal
-action when there is no current list. Ctrl+Y redoes. Accepting a suggestion is
-one undo step of its own. Use the handle's `open()` to request suggestions
-explicitly.
+and Tab accepts a current visible item. Tab holds focus while a visible list
+refreshes and keeps its normal action when the popup is hidden. Escape
+dismisses a visible popup. If only a request is pending, Escape cancels it
+and passes through to the host. Ctrl+Y redoes. Accepting a suggestion is one
+undo step of its own. For explicit suggestions, hosts can bind Ctrl+Space on
+`editor.view` and call the completion handle's `open()`.
 
 In vi Insert mode, while an answer for the current text is awaited:
 

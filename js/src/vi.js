@@ -332,9 +332,10 @@ export class Vi {
   }
 
   /**
-   * The edits still pending in the insert undo group, in application order.
-   * A host can recognize its own edits by identity. Treat the records as
-   * read-only, just as when they are returned by an editing operation.
+   * While an insert group is open, return the pending edits in the outermost
+   * undo group in application order. This can include the command that
+   * entered Insert, such as the deletion from `cw`. Hosts can recognize
+   * their own edits by identity. Treat the records as read-only.
    * @param {Surface} surface
    * @returns {readonly Readonly<Edit>[]}
    */

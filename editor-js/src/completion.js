@@ -509,8 +509,9 @@ export function attachCompletion(editor, options) {
     }
     if (key !== "<Tab>" && key !== "<C-y>") cancelDeferred();
     if ((isEscape(key) || key === "<C-c>") && (open || pendingRequest !== null)) {
+      const consume = input.escapeConsumes && key === "<Esc>" && open;
       close();
-      return input.escapeConsumes && key === "<Esc>";
+      return consume;
     }
     if (key === "<C-e>" && (open || pendingRequest !== null)) {
       close();
@@ -545,6 +546,10 @@ export function attachCompletion(editor, options) {
       }
       return false;
     }
+
+    // Plain keeps focus while a visible list refreshes. A fresh item needs
+    // another Tab, so an answer the user has not seen cannot be committed.
+    if (key === "<Tab>" && open && !input.tabRequests) return true;
 
     if ((key === "<C-y>" || (input.tabRequests && key === "<Tab>")) && hasCurrentPending()) {
       if (pendingRequest.acceptOnArrive) {
@@ -608,8 +613,9 @@ export function attachCompletion(editor, options) {
 
   const removeKeyHook = input.hookKey(onKey);
   const removeHook = editor.addHook({
-    onEdit(text, edits, _editor, { origin }) {
-      if (text !== editor.text()) return;
+    onEdit(text, edits, _editor, context) {
+      if (!input.isCurrentEdit(context) || text !== editor.text()) return;
+      const { origin } = context;
       if (origin === "completion" && isCurrent(asked)) return;
       if (edits === null || !input.refreshes(origin) || !input.eligible()) {
         close();

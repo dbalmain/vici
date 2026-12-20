@@ -214,8 +214,9 @@ impl Vi {
         self.insert_group
     }
 
-    /// The edits still pending in the insert undo group, in application order.
-    /// A host can distinguish its own edits from those made through key replay.
+    /// While an insert group is open, return copies of the pending edits in
+    /// the outermost undo group in application order. This can include the
+    /// command that entered Insert, such as the deletion from `cw`.
     pub fn insert_group_edits<'a>(&self, surface: &'a Surface) -> impl Iterator<Item = Edit> + 'a {
         let changes = if self.insert_group.is_some() {
             surface.document().history().open_changes()

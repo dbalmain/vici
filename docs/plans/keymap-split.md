@@ -213,12 +213,16 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
 
    Plain offers completion at a collapsed caret outside IME preedit. Typed
    changes refresh the list, including committed IME text. Host edits close
-   it. Unmodified Up/Down navigate, Enter accepts a selected item, and Escape
-   dismisses. Tab accepts a current visible item. Otherwise Tab keeps its
-   existing browser or indentation action. Ctrl+Y always goes to Plain
-   for redo. Plain accepts a replacement as one undo step, separated from
-   typing before and after. Both interpreters request again after accepting
-   a completion ending in a declared trigger character.
+   it. A host edit or caret move can supersede a typing notification before
+   the popup sees it, even when the host restores the same text and caret.
+   Unmodified Up/Down navigate and Enter accepts a selected item. Escape
+   dismisses a visible popup. An unseen request is cancelled without consuming
+   Escape. Tab accepts a current visible item, holds focus while a visible
+   list refreshes, and keeps its browser or indentation action when the popup
+   is hidden. Ctrl+Y always goes to Plain for redo. Plain accepts a replacement
+   as one undo step, separated from typing before and after. Both interpreters
+   request again after accepting a completion ending in a declared trigger
+   character.
 
 Out of this plan, each its own later piece: markdown's extension contract, the
 instance-scoped language service, and an emacs interpreter.
