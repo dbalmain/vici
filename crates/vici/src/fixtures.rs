@@ -661,13 +661,27 @@ fn parse_plain_do(value: &str, name: &str) -> PlainStep {
         return PlainStep::Op(PlainOp::InsertText(String::new()), 1);
     }
     if let Some(rest) = value.strip_prefix("select ") {
+        let offset = |s: &str| {
+            const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+            assert!(
+                !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()),
+                "{name}: select needs two decimal safe integer offsets"
+            );
+            let n = s
+                .parse::<u64>()
+                .ok()
+                .filter(|&n| n <= MAX_SAFE_INTEGER)
+                .unwrap_or_else(|| panic!("{name}: select needs two decimal safe integer offsets"));
+            // On 32-bit targets an offset this large already clamps to EOF.
+            usize::try_from(n).unwrap_or(usize::MAX)
+        };
         let (anchor, cursor) = rest
             .split_once(' ')
-            .unwrap_or_else(|| panic!("{name}: select needs an anchor and a cursor"));
+            .unwrap_or_else(|| panic!("{name}: select needs two decimal safe integer offsets"));
         return PlainStep::Op(
             PlainOp::Select {
-                anchor: number(anchor, name),
-                cursor: number(cursor, name),
+                anchor: offset(anchor),
+                cursor: offset(cursor),
             },
             1,
         );
@@ -814,6 +828,28 @@ pub fn render_plain_case(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_select_fixtures_accept_two_decimal_offsets_in_the_shared_range() {
+        let fixture =
+            |offsets: &str| format!("input plain\ncase offsets\ntext abc\ndo select {offsets}\n");
+        let parsed = parse_plain_cases(&fixture("001 2147483647"));
+        assert!(run_plain_case(&parsed[0]).contains("cursor: 3 @ 0:3; anchor: 1; selection: 1..3"));
+        for bad in [
+            "0x1 2",
+            " 2",
+            "1  2",
+            "+1 2",
+            "1e0 2",
+            "1\t2",
+            "1 9007199254740992",
+        ] {
+            assert!(
+                std::panic::catch_unwind(|| parse_plain_cases(&fixture(bad))).is_err(),
+                "accepted {bad:?}"
+            );
+        }
+    }
 
     #[test]
     fn unicode_escape_accepts_both_cases_and_rejects_surrogates() {

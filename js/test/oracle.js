@@ -369,10 +369,11 @@ function parsePlainDo(value, name) {
     return { action: { op: 'insertText', text: unescape(value.slice(7), name) }, count: 1 };
   }
   if (value.startsWith('select ')) {
-    const [anchor, cursor, ...extra] = value.slice(7).split(' ').map(Number);
-    if (extra.length > 0 || ![anchor, cursor].every((n) => Number.isSafeInteger(n) && n >= 0)) {
-      throw new Error(`${name}: select needs an anchor and a cursor`);
+    const offsets = value.slice(7).split(' ');
+    if (offsets.length !== 2 || offsets.some((s) => s === '' || /[^0-9]/.test(s) || !Number.isSafeInteger(Number(s)))) {
+      throw new Error(`${name}: select needs two decimal safe integer offsets`);
     }
+    const [anchor, cursor] = offsets.map(Number);
     return { action: { op: 'select', anchor, cursor }, count: 1 };
   }
   const space = value.indexOf(' ');

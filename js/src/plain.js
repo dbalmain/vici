@@ -6,7 +6,7 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
 import { shift } from './buffer.js';
-import { placeSurface, rowShift, surfaceOf } from './surface.js';
+import { assertByteOffset, placeSurface, rowShift, surfaceOf } from './surface.js';
 
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
 /** @typedef {import('./document.js').Step} Step */
@@ -308,12 +308,15 @@ export class Plain {
    * Set the directed selection from host byte offsets, such as a pointer's
    * press and its current position. Each end is clamped to the buffer and
    * moved back to a grapheme boundary, so it never splits a character or a
-   * CRLF. Equal ends collapse to a caret.
+   * CRLF. Equal ends collapse to a caret. Invalid byte offsets throw before
+   * changing the caret, selection or history.
    * @param {Surface} surface
    * @param {number} anchor
    * @param {number} cursor
    */
   select(surface, anchor, cursor) {
+    assertByteOffset(anchor);
+    assertByteOffset(cursor);
     const clamped = clampPlain(surface.buffer, anchor);
     const before = { cursor: surface.cursor, anchor: surface.anchor };
     placePlain(surface, cursor);

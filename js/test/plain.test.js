@@ -2,13 +2,42 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
 import { Editor, Plain } from '../src/index.js';
-import { plainCases, plainSnapshot, runPlainCase } from './oracle.js';
+import { parsePlainCases, plainCases, plainSnapshot, runPlainCase } from './oracle.js';
 
 const all = plainCases();
 const expected = plainSnapshot();
 
 test('the plain fixture file still holds every case', () => {
   assert.equal(all.length, 160);
+});
+
+test('Plain select rejects invalid byte offsets before changing selection or history', () => {
+  const plain = new Plain();
+  const editor = Editor.withInput('abcd', plain);
+  const { surface } = editor;
+  plain.insertText(surface, 'A');
+  const group = plain.undoGroupId;
+  for (const invalid of [NaN, Infinity, -1, 2.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => plain.select(surface, invalid, 0), TypeError);
+    assert.throws(() => plain.perform(surface, { op: 'select', anchor: 0, cursor: invalid }), TypeError);
+    assert.equal(editor.cursor, 1);
+    assert.equal(plain.selection(surface), null);
+    assert.equal(plain.undoGroupId, group);
+  }
+  plain.insertText(surface, 'B');
+  assert.equal(editor.text(), 'ABabcd');
+  plain.perform(surface, { op: 'undo' });
+  assert.equal(editor.text(), 'abcd');
+});
+
+test('Plain select fixtures accept two decimal offsets in the shared range', () => {
+  /** @param {string} offsets */
+  const fixture = (offsets) => `input plain\ncase offsets\ntext abc\ndo select ${offsets}\n`;
+  const [entry] = parsePlainCases(fixture('001 2147483647'));
+  assert.match(runPlainCase(entry), /cursor: 3 .*selection: 1\.\.3/);
+  for (const bad of ['0x1 2', ' 2', '1  2', '+1 2', '1e0 2', '1\t2', '1 9007199254740992']) {
+    assert.throws(() => parsePlainCases(fixture(bad)), /select needs/);
+  }
 });
 
 test('every plain case matches the Rust snapshot in order', () => {

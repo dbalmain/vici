@@ -18,6 +18,15 @@ import * as M from './motion.js';
 /** Oldest jump entries are discarded once the list reaches this size. */
 export const MAX_JUMPS = 100;
 
+/** Throw unless a host supplied a nonnegative safe integer byte offset.
+ * @param {number} value
+ */
+export function assertByteOffset(value) {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError(`not a byte offset: ${String(value)}`);
+  }
+}
+
 /** @typedef {import('./buffer.js').Edit} Edit */
 /** @typedef {{ from: number, to: number }} Range */
 

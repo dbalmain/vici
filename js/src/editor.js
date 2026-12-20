@@ -9,7 +9,7 @@
 
 import * as M from './motion.js';
 import { keys as parseKeys } from './keys.js';
-import { HostView, Surface, carrySurface, clampAnchor, placeSurface } from './surface.js';
+import { HostView, Surface, assertByteOffset, carrySurface, clampAnchor, placeSurface } from './surface.js';
 import { Vi } from './vi.js';
 
 export { EditError } from './surface.js';
@@ -24,20 +24,6 @@ export { EditError } from './surface.js';
  *   { type: 'recordingStarted', register: string } |
  *   { type: 'recordingStopped', register: string }} Effect
  */
-
-/**
- * Throw unless `value` can be a byte offset. `jumpTo` and `applyEdits` are the
- * only ways a host offset reaches the caret, and both check theirs, so a
- * fractional or string caret cannot be stored.
- * @param {unknown} value
- * @returns {number}
- */
-function byteOffset(value) {
-  if (!Number.isSafeInteger(value) || /** @type {number} */ (value) < 0) {
-    throw new TypeError(`not a byte offset: ${String(value)}`);
-  }
-  return /** @type {number} */ (value);
-}
 
 /**
  * A frozen copy of `edit`, points included, for a hook to read.
@@ -237,7 +223,7 @@ export class Editor {
    * @param {number} offset
    */
   jumpTo(offset) {
-    byteOffset(offset);
+    assertByteOffset(offset);
     this.surface.pushJump();
     const before = this.surface.cursor;
     placeSurface(this.surface, offset, this.#input.bound(), this.#input.eofIncludesCr?.() ?? false);
