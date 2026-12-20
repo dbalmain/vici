@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { Editor, EditError, Plain, editsBetween } from '../src/index.js';
+import { Editor, EditError, Plain, editsBetween, inputKey } from '../src/index.js';
 import * as C from '../src/command.js';
 import { render } from '../src/keys.js';
 
@@ -309,7 +309,8 @@ export function snapshot() {
 /** @typedef {import('../src/plain.js').PlainOp} PlainOp */
 /**
  * @typedef {{ action: PlainOp, count: number } | { diff: string } | { jump: number } |
- *   { setText: string } |
+ *   { setText: string } | { key: import('../src/input-key.js').InputKey, claimed: boolean } |
+ *   { idle: 'arm' | 'fire' } |
  *   { edits: import('../src/editor.js').TextEdit[], options: { cursorAfter?: number, joinInsert?: boolean } }} PlainStep
  */
 /** @typedef {{ name: string, text: string, steps: PlainStep[], viewport: any, indent: any }} PlainCase */
@@ -342,6 +343,7 @@ const PLAIN_OPS = {
   'select-page-down': { op: 'pageDown', extend: true },
   'select-all': { op: 'selectAll' },
   enter: { op: 'insertNewline' },
+  cut: { op: 'cut' },
   backspace: { op: 'deleteBack' },
   delete: { op: 'deleteForward' },
   'delete-word-back': { op: 'deleteWordBack' },
@@ -358,6 +360,9 @@ const PLAIN_OPS = {
  * @returns {PlainStep}
  */
 function parsePlainDo(value, name) {
+  if (value.startsWith('commit ')) {
+    return { action: { op: 'commitText', text: unescape(value.slice(7), name) }, count: 1 };
+  }
   if (value === 'insert') return { action: { op: 'insertText', text: '' }, count: 1 };
   if (value.startsWith('insert ')) {
     return { action: { op: 'insertText', text: unescape(value.slice(7), name) }, count: 1 };
@@ -413,6 +418,19 @@ export function parsePlainCases(fixture) {
         parseSettings(line.slice(5), /** @type {any} */ (entry), name);
       } else if (line === 'break') {
         steps.push({ action: { op: 'breakGroup' }, count: 1 });
+      } else if (line === 'arm-idle' || line === 'idle') {
+        steps.push({ idle: line === 'arm-idle' ? 'arm' : 'fire' });
+      } else if (line.startsWith('key ') || line.startsWith('pass ')) {
+        const [directive, ...words] = line.split(/ +/);
+        const key = words.pop();
+        if (key === undefined) throw new Error(`${name}: missing key`);
+        if (words.some((mod) => !['ctrl', 'alt', 'shift', 'meta'].includes(mod))) {
+          throw new Error(`${name}: invalid key modifier`);
+        }
+        steps.push({
+          key: inputKey(key === 'Space' ? ' ' : key, Object.fromEntries(words.map((mod) => [mod, true]))),
+          claimed: directive === 'key',
+        });
       } else if (line.startsWith('do ')) {
         steps.push(parsePlainDo(line.slice(3), name));
       } else if (line.startsWith('apply')) {
@@ -472,10 +490,29 @@ export function runPlainCase(entry) {
   if (entry.indent) editor.setIndent(entry.indent);
   /** @type {string[]} */
   const events = [];
+  let armed = null;
   for (const step of entry.steps) {
     if ('action' in step) {
       for (let i = 0; i < step.count; i += 1) {
         events.push(...plain.perform(editor.surface, step.action).map(renderEffect));
+      }
+      continue;
+    }
+    if ('key' in step) {
+      if (plain.claimsKey(editor.surface, step.key) !== step.claimed) {
+        throw new Error(`${entry.name}: unexpected claim for ${JSON.stringify(step.key)}`);
+      }
+      events.push(...editor.handleInput(step.key).map(renderEffect));
+      continue;
+    }
+    if ('idle' in step) {
+      if (step.idle === 'arm') {
+        armed = plain.undoGroupId;
+        if (armed === null) throw new Error(`${entry.name}: no open group`);
+      } else {
+        if (armed === null) throw new Error(`${entry.name}: idle break was not armed`);
+        plain.breakIdleGroup(editor.surface, armed);
+        armed = null;
       }
       continue;
     }
@@ -489,10 +526,6 @@ export function runPlainCase(entry) {
     }
     if ('jump' in step) {
       editor.jumpTo(step.jump);
-      continue;
-    }
-    if ('setText' in step) {
-      events.push(renderEffect({ type: 'edit', edit: editor.setText(step.setText) }));
       continue;
     }
     try {

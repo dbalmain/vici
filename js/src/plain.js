@@ -1,8 +1,6 @@
 // The non-modal input interpreter (`Plain`): VS Code-style editing primitives.
 //
-// Step 5 defines the primitives and their fixture contract before step 6 wires
-// key bindings and Plain's undo-grouping policy on top of them. Mirrors Rust's
-// `plain.rs`.
+// Mirrors Rust's `plain.rs`.
 
 import * as C from './command.js';
 import * as M from './motion.js';
@@ -35,6 +33,8 @@ import { placeSurface, rowShift, surfaceOf } from './surface.js';
  *   | { op: 'pageDown', extend: boolean }
  *   | { op: 'selectAll' }
  *   | { op: 'insertText', text: string }
+ *   | { op: 'commitText', text: string }
+ *   | { op: 'cut' }
  *   | { op: 'insertNewline' }
  *   | { op: 'deleteBack' }
  *   | { op: 'deleteForward' }
@@ -48,14 +48,21 @@ import { placeSurface, rowShift, surfaceOf } from './surface.js';
  * } PlainOp
  */
 
+/** @typedef {'typing' | 'backspace' | 'delete' | 'wordBackspace' | 'wordDelete' | 'atomic'} EditKind */
+
 /** Non-modal editing interpreter. */
 export class Plain {
-  constructor() {
-    /**
-     * Post-edit checkpoint of the open undo group, when Plain holds one open.
-     * @type {{ cursor: number, anchor: number | null } | null}
-     */
-    this.openGroup = null;
+  /** @type {{ kind: EditKind, id: number, cursor: number, anchor: number | null } | null} */
+  #openGroup = null;
+  #nextGroupId = 0;
+
+  /**
+   * Whether this key has a Plain binding in the current selection state.
+   * @param {Surface} surface
+   * @param {InputKey} key
+   */
+  claimsKey(surface, key) {
+    return binding(key, this.selection(surface) !== null) !== null;
   }
 
   /**
@@ -126,6 +133,10 @@ export class Plain {
         return [];
       case 'insertText':
         return this.insertText(surface, action.text);
+      case 'commitText':
+        return this.commitText(surface, action.text);
+      case 'cut':
+        return this.cut(surface);
       case 'insertNewline':
         return this.insertNewline(surface);
       case 'deleteBack':
@@ -164,12 +175,11 @@ export class Plain {
     if (!extend) {
       const sel = this.selection(surface);
       if (sel !== null) {
-        surface.anchor = null;
-        placePlain(surface, sel[0]);
+        this.#moveTo(surface, sel[0], false, null);
         return;
       }
     }
-    moveTo(surface, graphemeLeftAcross(surface.buffer, surface.cursor), extend, null);
+    this.#moveTo(surface, graphemeLeftAcross(surface.buffer, surface.cursor), extend, null);
   }
 
   /**
@@ -182,12 +192,11 @@ export class Plain {
     if (!extend) {
       const sel = this.selection(surface);
       if (sel !== null) {
-        surface.anchor = null;
-        placePlain(surface, sel[1]);
+        this.#moveTo(surface, sel[1], false, null);
         return;
       }
     }
-    moveTo(surface, graphemeRightAcross(surface.buffer, surface.cursor), extend, null);
+    this.#moveTo(surface, graphemeRightAcross(surface.buffer, surface.cursor), extend, null);
   }
 
   /**
@@ -211,7 +220,7 @@ export class Plain {
    * @param {boolean} [extend]
    */
   moveWordLeft(surface, extend = false) {
-    moveTo(surface, wordLeft(surface.buffer, surface.cursor), extend, null);
+    this.#moveTo(surface, wordLeft(surface.buffer, surface.cursor), extend, null);
   }
 
   /**
@@ -219,7 +228,7 @@ export class Plain {
    * @param {boolean} [extend]
    */
   moveWordRight(surface, extend = false) {
-    moveTo(surface, wordRight(surface.buffer, surface.cursor), extend, null);
+    this.#moveTo(surface, wordRight(surface.buffer, surface.cursor), extend, null);
   }
 
   /**
@@ -228,7 +237,7 @@ export class Plain {
    */
   moveRowStart(surface, extend = false) {
     const row = surface.buffer.rowOf(surface.cursor);
-    moveTo(surface, surface.buffer.rowStart(row), extend, null);
+    this.#moveTo(surface, surface.buffer.rowStart(row), extend, null);
   }
 
   /**
@@ -237,7 +246,7 @@ export class Plain {
    */
   moveRowEnd(surface, extend = false) {
     const row = surface.buffer.rowOf(surface.cursor);
-    moveTo(surface, plainRowEnd(surface.buffer, row), extend, M.STICKY_END);
+    this.#moveTo(surface, plainRowEnd(surface.buffer, row), extend, M.STICKY_END);
   }
 
   /**
@@ -245,7 +254,7 @@ export class Plain {
    * @param {boolean} [extend]
    */
   moveDocStart(surface, extend = false) {
-    moveTo(surface, 0, extend, null);
+    this.#moveTo(surface, 0, extend, null);
   }
 
   /**
@@ -253,7 +262,7 @@ export class Plain {
    * @param {boolean} [extend]
    */
   moveDocEnd(surface, extend = false) {
-    moveTo(surface, surface.buffer.length, extend, null);
+    this.#moveTo(surface, surface.buffer.length, extend, null);
   }
 
   /**
@@ -285,8 +294,10 @@ export class Plain {
   /** @param {Surface} surface */
   selectAll(surface) {
     const end = surface.buffer.length;
+    const { cursor, anchor } = surface;
     placePlain(surface, end);
     surface.anchor = end > 0 ? 0 : null;
+    if (cursor !== surface.cursor || anchor !== surface.anchor) this.breakGroup(surface);
   }
 
   /**
@@ -327,7 +338,29 @@ export class Plain {
       target = plainByteAtCol(buf, targetRow, sticky);
       stickyOverride = sticky;
     }
-    moveTo(surface, target, extend, stickyOverride);
+    this.#moveTo(surface, target, extend, stickyOverride);
+  }
+
+  /**
+   * @param {Surface} surface
+   * @param {number} target
+   * @param {boolean} extend
+   * @param {number | null} sticky
+   */
+  #moveTo(surface, target, extend, sticky) {
+    const { cursor, anchor } = surface;
+    if (extend) {
+      if (surface.anchor === null || surface.anchor === surface.cursor) {
+        surface.anchor = surface.cursor;
+      }
+      surface.cursor = target;
+      if (surface.anchor === surface.cursor) surface.anchor = null;
+    } else {
+      surface.anchor = null;
+      surface.cursor = target;
+    }
+    surface.sticky = sticky ?? plainGraphemeCol(surface.buffer, target);
+    if (cursor !== surface.cursor || anchor !== surface.anchor) this.breakGroup(surface);
   }
 
   // -- edits -----------------------------------------------------------
@@ -338,11 +371,32 @@ export class Plain {
    * @returns {Effect[]}
    */
   insertText(surface, text) {
+    return this.#insert(surface, text, 'typing');
+  }
+
+  /**
+   * Apply a clipboard or IME commit as a single, isolated step.
+   * @param {Surface} surface
+   * @param {string} text
+   * @returns {Effect[]}
+   */
+  commitText(surface, text) {
+    this.breakGroup(surface);
+    return this.#insert(surface, text, 'atomic');
+  }
+
+  /**
+   * @param {Surface} surface
+   * @param {string} text
+   * @param {EditKind} kind
+   * @returns {Effect[]}
+   */
+  #insert(surface, text, kind) {
     if (text.length === 0) return [];
     const sel = this.selection(surface);
     const start = sel === null ? surface.cursor : sel[0];
     const end = sel === null ? surface.cursor : sel[1];
-    return this.#replaceAndCollapse(surface, start, end, text);
+    return this.#replaceAndCollapse(surface, start, end, text, kind);
   }
 
   /**
@@ -354,7 +408,7 @@ export class Plain {
     const start = sel === null ? surface.cursor : sel[0];
     const end = sel === null ? surface.cursor : sel[1];
     const indent = leadingWhitespace(surface.buffer, start);
-    return this.#replaceAndCollapse(surface, start, end, `\n${indent}`);
+    return this.#replaceAndCollapse(surface, start, end, `\n${indent}`, 'atomic');
   }
 
   /**
@@ -363,10 +417,10 @@ export class Plain {
    */
   deleteBack(surface) {
     const sel = this.selection(surface);
-    if (sel !== null) return this.#deleteRange(surface, sel[0], sel[1]);
+    if (sel !== null) return this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'backspace');
     const start = graphemeLeftAcross(surface.buffer, surface.cursor);
     if (start === surface.cursor) return [];
-    return this.#deleteRange(surface, start, surface.cursor);
+    return this.#replaceAndCollapse(surface, start, surface.cursor, '', 'backspace');
   }
 
   /**
@@ -375,10 +429,10 @@ export class Plain {
    */
   deleteForward(surface) {
     const sel = this.selection(surface);
-    if (sel !== null) return this.#deleteRange(surface, sel[0], sel[1]);
+    if (sel !== null) return this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'delete');
     const end = graphemeRightAcross(surface.buffer, surface.cursor);
     if (end === surface.cursor) return [];
-    return this.#deleteRange(surface, surface.cursor, end);
+    return this.#replaceAndCollapse(surface, surface.cursor, end, '', 'delete');
   }
 
   /**
@@ -387,10 +441,10 @@ export class Plain {
    */
   deleteWordBack(surface) {
     const sel = this.selection(surface);
-    if (sel !== null) return this.#deleteRange(surface, sel[0], sel[1]);
+    if (sel !== null) return this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'wordBackspace');
     const start = wordLeft(surface.buffer, surface.cursor);
     if (start === surface.cursor) return [];
-    return this.#deleteRange(surface, start, surface.cursor);
+    return this.#replaceAndCollapse(surface, start, surface.cursor, '', 'wordBackspace');
   }
 
   /**
@@ -399,10 +453,21 @@ export class Plain {
    */
   deleteWordForward(surface) {
     const sel = this.selection(surface);
-    if (sel !== null) return this.#deleteRange(surface, sel[0], sel[1]);
+    if (sel !== null) return this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'wordDelete');
     const end = wordRight(surface.buffer, surface.cursor);
     if (end === surface.cursor) return [];
-    return this.#deleteRange(surface, surface.cursor, end);
+    return this.#replaceAndCollapse(surface, surface.cursor, end, '', 'wordDelete');
+  }
+
+  /**
+   * Cut the selection after the host has put its text on the clipboard.
+   * @param {Surface} surface
+   * @returns {Effect[]}
+   */
+  cut(surface) {
+    this.breakGroup(surface);
+    const sel = this.selection(surface);
+    return sel === null ? [] : this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'atomic');
   }
 
   /**
@@ -412,7 +477,7 @@ export class Plain {
   indent(surface) {
     const sel = this.selection(surface);
     if (sel === null) {
-      return this.insertText(surface, tabInsertion(surface.buffer, surface.cursor, surface.indent));
+      return this.#insert(surface, tabInsertion(surface.buffer, surface.cursor, surface.indent), 'atomic');
     }
     if (surface.indent.shiftWidth === 0) return [];
     const [first, last] = coveredRows(surface.buffer, sel[0], sel[1]);
@@ -452,7 +517,7 @@ export class Plain {
       if (change !== null) edits.push(change);
     }
     if (edits.length === 0) return [];
-    this.#ensureGroup(surface);
+    this.#ensureGroup(surface, 'atomic');
     let anchor = this.anchor(surface);
     let cursor = surface.cursor;
     /** @type {Effect[]} */
@@ -478,11 +543,25 @@ export class Plain {
 
   /** @param {Surface} surface */
   breakGroup(surface) {
-    if (this.openGroup !== null) {
-      const { cursor, anchor } = this.openGroup;
-      this.openGroup = null;
+    if (this.#openGroup !== null) {
+      const { cursor, anchor } = this.#openGroup;
+      this.#openGroup = null;
       surface.endGroupAt(cursor, anchor);
     }
+  }
+
+  /** The open group a host can arm an idle timeout for. */
+  get undoGroupId() {
+    return this.#openGroup?.id ?? null;
+  }
+
+  /**
+   * Close the group if it is still the one the host armed.
+   * @param {Surface} surface
+   * @param {number} id
+   */
+  breakIdleGroup(surface, id) {
+    if (this.undoGroupId === id) this.breakGroup(surface);
   }
 
   /**
@@ -499,7 +578,6 @@ export class Plain {
    * @returns {Effect[]}
    */
   redo(surface) {
-    if (surface.doc.redoDepth === 0) return [];
     this.breakGroup(surface);
     return applyStep(surface, surface.redo());
   }
@@ -509,15 +587,15 @@ export class Plain {
    * @param {number} start
    * @param {number} end
    * @param {string} text
+   * @param {EditKind} kind
    * @returns {Effect[]}
    */
-  #replaceAndCollapse(surface, start, end, text) {
+  #replaceAndCollapse(surface, start, end, text, kind) {
     if (end > start && surface.buffer.textIn(start, end) === text) {
-      surface.anchor = null;
-      placePlain(surface, end);
+      this.#moveTo(surface, end, false, null);
       return [];
     }
-    this.#ensureGroup(surface);
+    this.#ensureGroup(surface, kind);
     const edit = surface.replace(start, end, text);
     surface.anchor = null;
     placePlain(surface, edit.newEndByte);
@@ -525,47 +603,37 @@ export class Plain {
     return [{ type: 'edit', edit }];
   }
 
-  /** @param {Surface} surface */
-  #ensureGroup(surface) {
-    if (this.openGroup === null) {
-      const anchor = this.anchor(surface);
-      surface.beginGroupAt(surface.cursor, anchor);
-      this.openGroup = { cursor: surface.cursor, anchor };
-    }
+  /**
+   * @param {Surface} surface
+   * @param {EditKind} kind
+   */
+  #ensureGroup(surface, kind) {
+    if (this.#openGroup?.kind === kind) return;
+    this.breakGroup(surface);
+    const anchor = this.anchor(surface);
+    surface.beginGroupAt(surface.cursor, anchor);
+    this.#openGroup = { kind, id: ++this.#nextGroupId, cursor: surface.cursor, anchor };
   }
 
   /** @param {Surface} surface */
   #noteGroupEnd(surface) {
-    if (this.openGroup !== null) {
-      this.openGroup = { cursor: surface.cursor, anchor: this.anchor(surface) };
-    }
-  }
-
-  /**
-   * @param {Surface} surface
-   * @param {number} start
-   * @param {number} end
-   * @returns {Effect[]}
-   */
-  #deleteRange(surface, start, end) {
-    this.#ensureGroup(surface);
-    const edit = surface.replace(start, end, '');
-    surface.anchor = null;
-    placePlain(surface, start);
-    this.#noteGroupEnd(surface);
-    return [{ type: 'edit', edit }];
+    const group = this.#openGroup;
+    if (group === null) throw new Error('Plain edit has no open group');
+    group.cursor = surface.cursor;
+    group.anchor = this.anchor(surface);
+    if (group.kind === 'atomic') this.breakGroup(surface);
   }
 
   // -- Input interface -------------------------------------------------
 
   /**
-   * @param {Surface} _surface
-   * @param {InputKey} _key
+   * @param {Surface} surface
+   * @param {InputKey} key
    * @returns {Effect[]}
    */
-  handleInput(_surface, _key) {
-    // Key bindings land in step 6.
-    return [];
+  handleInput(surface, key) {
+    const action = binding(key, this.selection(surface) !== null);
+    return action === null ? [] : this.perform(surface, action);
   }
 
   /** @returns {import('./input.js').Status} */
@@ -588,9 +656,9 @@ export class Plain {
    * @param {Readonly<EditBatch>} batch
    */
   beforeHostEdit(view, batch) {
-    if (batch.changes.length === 0) return;
     const surface = surfaceOf(view);
     this.breakGroup(surface);
+    if (batch.changes.length === 0) return;
     // Enclose the caret-only batch group with Plain's selection checkpoints.
     surface.beginGroupAt(surface.cursor, this.anchor(surface));
   }
@@ -631,6 +699,41 @@ export class Plain {
 // ---------------------------------------------------------------------------
 // pure helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * @param {InputKey} input
+ * @param {boolean} selected
+ * @returns {PlainOp | null}
+ */
+function binding({ key, ctrl, meta, alt, shift: extend }, selected) {
+  if (alt || (ctrl && meta)) return null;
+  if ((ctrl || meta) && /^[a-zA-Z]$/.test(key)) {
+    switch (key.toLowerCase()) {
+      case 'a': return extend ? null : { op: 'selectAll' };
+      case 'z': return { op: extend ? 'redo' : 'undo' };
+      case 'y': return ctrl && !extend ? { op: 'redo' } : null;
+      default: return null;
+    }
+  }
+  if (meta) return null;
+  switch (key) {
+    case 'Left': return { op: ctrl ? 'moveWordLeft' : 'moveLeft', extend };
+    case 'Right': return { op: ctrl ? 'moveWordRight' : 'moveRight', extend };
+    case 'Up': return ctrl ? null : { op: 'moveUp', extend };
+    case 'Down': return ctrl ? null : { op: 'moveDown', extend };
+    case 'Home': return { op: ctrl ? 'moveDocStart' : 'moveRowStart', extend };
+    case 'End': return { op: ctrl ? 'moveDocEnd' : 'moveRowEnd', extend };
+    case 'PageUp': return ctrl ? null : { op: 'pageUp', extend };
+    case 'PageDown': return ctrl ? null : { op: 'pageDown', extend };
+    case 'Backspace': return extend ? null : { op: ctrl ? 'deleteWordBack' : 'deleteBack' };
+    case 'Delete': return extend ? null : { op: ctrl ? 'deleteWordForward' : 'deleteForward' };
+    case 'Enter': return ctrl || extend ? null : { op: 'insertNewline' };
+    case 'Tab': return ctrl || !selected ? null : { op: extend ? 'dedent' : 'indent' };
+    default:
+      // Match Rust char::is_control and reject lone UTF-16 surrogates.
+      return !ctrl && /^[^\p{Cc}\p{Cs}]$/u.test(key) ? { op: 'insertText', text: key } : null;
+  }
+}
 
 /**
  * @param {TextBuffer} buf
@@ -684,26 +787,6 @@ function clampPlain(buf, byte) {
  */
 function placePlain(surface, byte) {
   placeSurface(surface, byte, M.PAST_END, true);
-}
-
-/**
- * @param {Surface} surface
- * @param {number} target
- * @param {boolean} extend
- * @param {number | null} sticky
- */
-function moveTo(surface, target, extend, sticky) {
-  if (extend) {
-    if (surface.anchor === null || surface.anchor === surface.cursor) {
-      surface.anchor = surface.cursor;
-    }
-    surface.cursor = target;
-    if (surface.anchor === surface.cursor) surface.anchor = null;
-  } else {
-    surface.anchor = null;
-    surface.cursor = target;
-  }
-  surface.sticky = sticky ?? plainGraphemeCol(surface.buffer, target);
 }
 
 /**

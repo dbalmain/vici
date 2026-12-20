@@ -184,7 +184,7 @@ fn plain_eof_fuzz_short_cr_lf_buffers() {
         );
     }
     assert_eq!(
-        digest, 0x1b7d_b4a0,
+        digest, 0x91a6_117f,
         "Rust and JS Plain EOF fuzz digests must agree"
     );
 }

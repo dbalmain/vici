@@ -161,6 +161,23 @@ impl Editor<Plain> {
     pub fn perform(&mut self, op: PlainOp) -> Vec<Effect> {
         self.input.perform(&mut self.surface, op)
     }
+
+    /// Whether Plain claims this key.
+    #[must_use]
+    pub fn claims_key(&self, key: InputKey) -> bool {
+        self.input.claims_key(&self.surface, key)
+    }
+
+    /// The open Plain group for which a host can arm an idle timeout.
+    #[must_use]
+    pub fn undo_group_id(&self) -> Option<u64> {
+        self.input.undo_group_id()
+    }
+
+    /// Close the group if it is still the one the host armed.
+    pub fn break_idle_group(&mut self, id: u64) {
+        self.input.break_idle_group(&mut self.surface, id);
+    }
 }
 
 impl<I: Input> Editor<I> {

@@ -8,7 +8,7 @@ const all = plainCases();
 const expected = plainSnapshot();
 
 test('the plain fixture file still holds every case', () => {
-  assert.equal(all.length, 109);
+  assert.equal(all.length, 148);
 });
 
 test('every plain case matches the Rust snapshot in order', () => {
@@ -164,5 +164,5 @@ test('short CR/LF/CRLF buffers keep valid caret and anchor across Plain operatio
     }
     assert.equal(editor.text(), initial, `case ${c}: full undo did not restore initial buffer`);
   }
-  assert.equal(digest, 0x1b7db4a0, 'Rust and JS Plain EOF fuzz digests must agree');
+  assert.equal(digest, 0x91a6117f, 'Rust and JS Plain EOF fuzz digests must agree');
 });

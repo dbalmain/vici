@@ -28,8 +28,8 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use crate::{
-    ApplyOptions, EditError, Editor, Effect, Indent, ParseError, Plain, PlainOp, TextEdit,
-    Viewport, edits_between, render,
+    ApplyOptions, EditError, Editor, Effect, Indent, InputKey, KeyCode, Mods, ParseError, Plain,
+    PlainOp, TextEdit, Viewport, edits_between, render,
 };
 
 #[derive(Default, Clone, Debug)]
@@ -501,6 +501,9 @@ pub struct PlainCase {
 #[derive(Clone, Debug)]
 pub enum PlainStep {
     Op(PlainOp, usize),
+    Key(InputKey, bool),
+    ArmIdle,
+    Idle,
     Apply(Vec<TextEdit>, ApplyOptions),
     Diff(String),
     Jump(usize),
@@ -508,8 +511,9 @@ pub enum PlainStep {
 }
 
 /// Parse the `plain.vici` grammar. Requires an `input plain` directive (at the
-/// top of the file or in each case) and accepts `do <op> [count]`, `break`,
-/// `apply`, `diff`, `jump` and `set-text` steps.
+/// top of the file or in each case). `key` and `pass` assert a claimed or
+/// unclaimed key, with modifier words before the key name or character.
+/// `arm-idle` remembers the current group and `idle` fires that request.
 #[must_use]
 pub fn parse_plain_cases(fixture: &str) -> Vec<PlainCase> {
     let mut cases = Vec::new();
@@ -553,6 +557,14 @@ pub fn parse_plain_cases(fixture: &str) -> Vec<PlainCase> {
                 settings = Some(parse_settings(value, name));
             } else if *line == "break" {
                 steps.push(PlainStep::Op(PlainOp::BreakGroup, 1));
+            } else if *line == "arm-idle" {
+                steps.push(PlainStep::ArmIdle);
+            } else if *line == "idle" {
+                steps.push(PlainStep::Idle);
+            } else if let Some(value) = line.strip_prefix("key ") {
+                steps.push(PlainStep::Key(parse_plain_key(value, name), true));
+            } else if let Some(value) = line.strip_prefix("pass ") {
+                steps.push(PlainStep::Key(parse_plain_key(value, name), false));
             } else if let Some(value) = line.strip_prefix("do ") {
                 steps.push(parse_plain_do(value, name));
             } else if let Some(value) = line.strip_prefix("apply") {
@@ -599,9 +611,48 @@ pub fn parse_plain_cases(fixture: &str) -> Vec<PlainCase> {
     cases
 }
 
+fn parse_plain_key(value: &str, name: &str) -> InputKey {
+    let mut words = value.split_ascii_whitespace();
+    let key = words.next_back().expect("key name or character");
+    let mut mods = Mods::NONE;
+    for modifier in words {
+        mods = mods
+            | match modifier {
+                "ctrl" => Mods::CTRL,
+                "alt" => Mods::ALT,
+                "shift" => Mods::SHIFT,
+                "meta" => Mods::META,
+                _ => panic!("{name}: unknown key modifier: {modifier}"),
+            };
+    }
+    let code = match key {
+        "Space" => KeyCode::Char(' '),
+        "Esc" => KeyCode::Esc,
+        "Enter" => KeyCode::Enter,
+        "Tab" => KeyCode::Tab,
+        "Backspace" => KeyCode::Backspace,
+        "Delete" => KeyCode::Delete,
+        "Left" => KeyCode::Left,
+        "Right" => KeyCode::Right,
+        "Up" => KeyCode::Up,
+        "Down" => KeyCode::Down,
+        "Home" => KeyCode::Home,
+        "End" => KeyCode::End,
+        "PageUp" => KeyCode::PageUp,
+        "PageDown" => KeyCode::PageDown,
+        "F1" => KeyCode::F(1),
+        ch if ch.chars().count() == 1 => KeyCode::Char(ch.chars().next().unwrap()),
+        _ => panic!("{name}: unknown key: {key}"),
+    };
+    InputKey::new(code, mods)
+}
+
 fn parse_plain_do(value: &str, name: &str) -> PlainStep {
     if let Some(rest) = value.strip_prefix("insert ") {
         return PlainStep::Op(PlainOp::InsertText(unescape(rest, name)), 1);
+    }
+    if let Some(rest) = value.strip_prefix("commit ") {
+        return PlainStep::Op(PlainOp::CommitText(unescape(rest, name)), 1);
     }
     if value == "insert" {
         return PlainStep::Op(PlainOp::InsertText(String::new()), 1);
@@ -641,6 +692,7 @@ fn parse_plain_do(value: &str, name: &str) -> PlainStep {
         "select-page-down" => PlainOp::PageDown { extend: true },
         "select-all" => PlainOp::SelectAll,
         "enter" => PlainOp::InsertNewline,
+        "cut" => PlainOp::Cut,
         "backspace" => PlainOp::DeleteBack,
         "delete" => PlainOp::DeleteForward,
         "delete-word-back" => PlainOp::DeleteWordBack,
@@ -665,6 +717,7 @@ pub fn run_plain_case(case: &PlainCase) -> String {
         editor.set_indent(indent);
     }
     let mut events = Vec::new();
+    let mut armed = None;
     for step in &case.steps {
         match step {
             PlainStep::Op(op, count) => {
@@ -672,6 +725,12 @@ pub fn run_plain_case(case: &PlainCase) -> String {
                     events.extend(editor.perform(op.clone()).iter().map(render_effect));
                 }
             }
+            PlainStep::Key(key, claimed) => {
+                assert_eq!(editor.claims_key(*key), *claimed, "{}: {key:?}", case.name);
+                events.extend(editor.handle_input(*key).iter().map(render_effect));
+            }
+            PlainStep::ArmIdle => armed = Some(editor.undo_group_id().expect("open Plain group")),
+            PlainStep::Idle => editor.break_idle_group(armed.take().expect("armed idle break")),
             PlainStep::Apply(edits, options) => match editor.apply_edits(edits, *options) {
                 Ok(effects) => events.extend(effects.iter().map(render_effect)),
                 Err(error) => events.push(render_refusal(&error)),

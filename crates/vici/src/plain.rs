@@ -1,8 +1,5 @@
 //! The non-modal input interpreter (`Plain`): VS Code-style editing primitives.
 //!
-//! Step 5 defines the primitives and their fixture contract before step 6 wires
-//! key bindings and Plain's undo-grouping policy on top of them.
-//!
 //! # Selection model
 //!
 //! Plain always rests with [`Bound::PastEnd`] and keeps a directed selection on
@@ -25,6 +22,7 @@ use crate::history::HistoryStep;
 use crate::host::Indent;
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
+use crate::key::{KeyCode, Mods};
 use crate::motion::{self, Bound, Class, STICKY_END};
 use crate::surface::{EditBatch, Surface, row_shift};
 
@@ -32,20 +30,48 @@ use crate::surface::{EditBatch, Surface, row_shift};
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PlainOp {
-    MoveLeft { extend: bool },
-    MoveRight { extend: bool },
-    MoveUp { extend: bool },
-    MoveDown { extend: bool },
-    MoveWordLeft { extend: bool },
-    MoveWordRight { extend: bool },
-    MoveRowStart { extend: bool },
-    MoveRowEnd { extend: bool },
-    MoveDocStart { extend: bool },
-    MoveDocEnd { extend: bool },
-    PageUp { extend: bool },
-    PageDown { extend: bool },
+    MoveLeft {
+        extend: bool,
+    },
+    MoveRight {
+        extend: bool,
+    },
+    MoveUp {
+        extend: bool,
+    },
+    MoveDown {
+        extend: bool,
+    },
+    MoveWordLeft {
+        extend: bool,
+    },
+    MoveWordRight {
+        extend: bool,
+    },
+    MoveRowStart {
+        extend: bool,
+    },
+    MoveRowEnd {
+        extend: bool,
+    },
+    MoveDocStart {
+        extend: bool,
+    },
+    MoveDocEnd {
+        extend: bool,
+    },
+    PageUp {
+        extend: bool,
+    },
+    PageDown {
+        extend: bool,
+    },
     SelectAll,
     InsertText(String),
+    /// Insert committed clipboard or IME text as one undo step.
+    CommitText(String),
+    /// Remove the selection as one undo step after the host copies it.
+    Cut,
     InsertNewline,
     DeleteBack,
     DeleteForward,
@@ -66,17 +92,43 @@ struct PostEdit {
     anchor: Option<usize>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EditKind {
+    Typing,
+    Backspace,
+    Delete,
+    WordBackspace,
+    WordDelete,
+    Atomic,
+}
+
+#[derive(Debug, Clone)]
+struct OpenGroup {
+    kind: EditKind,
+    id: u64,
+    after: PostEdit,
+}
+
 /// Non-modal editing interpreter.
 #[derive(Debug, Clone, Default)]
 pub struct Plain {
-    /// Post-edit checkpoint of the open undo group, when Plain holds one open.
-    open_group: Option<PostEdit>,
+    open_group: Option<OpenGroup>,
+    next_group_id: u64,
 }
 
 impl Plain {
     #[must_use]
     pub const fn new() -> Self {
-        Self { open_group: None }
+        Self {
+            open_group: None,
+            next_group_id: 0,
+        }
+    }
+
+    /// Whether this key has a Plain binding in the current selection state.
+    #[must_use]
+    pub fn claims_key(&self, surface: &Surface, key: InputKey) -> bool {
+        binding(key, self.selection(surface).is_some()).is_some()
     }
 
     /// The active selection as a non-empty half-open byte range, or `None` when
@@ -143,6 +195,8 @@ impl Plain {
                 Vec::new()
             }
             PlainOp::InsertText(text) => self.insert_text(surface, &text),
+            PlainOp::CommitText(text) => self.commit_text(surface, &text),
+            PlainOp::Cut => self.cut(surface),
             PlainOp::InsertNewline => self.insert_newline(surface),
             PlainOp::DeleteBack => self.delete_back(surface),
             PlainOp::DeleteForward => self.delete_forward(surface),
@@ -165,24 +219,22 @@ impl Plain {
     /// `extend`, an active selection collapses to its start without stepping.
     pub fn move_left(&mut self, surface: &mut Surface, extend: bool) {
         if !extend && let Some(selection) = self.selection(surface) {
-            surface.anchor = None;
-            place_plain(surface, selection.start);
+            self.move_to(surface, selection.start, false, None);
             return;
         }
         let target = grapheme_left_across(surface.buffer(), surface.cursor);
-        move_to(surface, target, extend, None);
+        self.move_to(surface, target, extend, None);
     }
 
     /// Move one grapheme right, crossing row ends (LF and CRLF). Without
     /// `extend`, an active selection collapses to its end without stepping.
     pub fn move_right(&mut self, surface: &mut Surface, extend: bool) {
         if !extend && let Some(selection) = self.selection(surface) {
-            surface.anchor = None;
-            place_plain(surface, selection.end);
+            self.move_to(surface, selection.end, false, None);
             return;
         }
         let target = grapheme_right_across(surface.buffer(), surface.cursor);
-        move_to(surface, target, extend, None);
+        self.move_to(surface, target, extend, None);
     }
 
     /// Move one row up, preserving the preferred column. On row 0, moves to
@@ -201,21 +253,21 @@ impl Plain {
     /// punctuation, whitespace skipped; crosses row ends one break at a time).
     pub fn move_word_left(&mut self, surface: &mut Surface, extend: bool) {
         let target = word_left(surface.buffer(), surface.cursor);
-        move_to(surface, target, extend, None);
+        self.move_to(surface, target, extend, None);
     }
 
     /// Move right by one word (VS Code policy: runs of word chars, runs of
     /// punctuation, whitespace skipped; crosses row ends one break at a time).
     pub fn move_word_right(&mut self, surface: &mut Surface, extend: bool) {
         let target = word_right(surface.buffer(), surface.cursor);
-        move_to(surface, target, extend, None);
+        self.move_to(surface, target, extend, None);
     }
 
     /// Move to column 0 of the current row.
     pub fn move_row_start(&mut self, surface: &mut Surface, extend: bool) {
         let row = surface.buffer().byte_to_point(surface.cursor).row;
         let target = surface.buffer().row_range(row).start;
-        move_to(surface, target, extend, None);
+        self.move_to(surface, target, extend, None);
     }
 
     /// Move to the end of the current row (before LF/CRLF, or EOF on the last
@@ -223,18 +275,18 @@ impl Plain {
     pub fn move_row_end(&mut self, surface: &mut Surface, extend: bool) {
         let row = surface.buffer().byte_to_point(surface.cursor).row;
         let target = plain_row_end(surface.buffer(), row);
-        move_to(surface, target, extend, Some(STICKY_END));
+        self.move_to(surface, target, extend, Some(STICKY_END));
     }
 
     /// Move to the start of the document.
     pub fn move_doc_start(&mut self, surface: &mut Surface, extend: bool) {
-        move_to(surface, 0, extend, None);
+        self.move_to(surface, 0, extend, None);
     }
 
     /// Move to the end of the document (`len_bytes`).
     pub fn move_doc_end(&mut self, surface: &mut Surface, extend: bool) {
         let target = surface.buffer().len_bytes();
-        move_to(surface, target, extend, None);
+        self.move_to(surface, target, extend, None);
     }
 
     /// Move up by one viewport page (two rows of overlap, matching vi) and
@@ -263,8 +315,12 @@ impl Plain {
     /// collapse if empty.
     pub fn select_all(&mut self, surface: &mut Surface) {
         let end = surface.buffer().len_bytes();
+        let before = (surface.cursor, surface.anchor);
         place_plain(surface, end);
         surface.anchor = (end > 0).then_some(0);
+        if before != (surface.cursor, surface.anchor) {
+            self.break_group(surface);
+        }
     }
 
     fn move_vertical(&mut self, surface: &mut Surface, up: bool, amount: usize, extend: bool) {
@@ -290,20 +346,56 @@ impl Plain {
             let target_row = row.saturating_add(amount).min(last_row);
             (plain_byte_at_col(buf, target_row, sticky), Some(sticky))
         };
-        move_to(surface, target, extend, sticky_override);
+        self.move_to(surface, target, extend, sticky_override);
+    }
+
+    fn move_to(
+        &mut self,
+        surface: &mut Surface,
+        target: usize,
+        extend: bool,
+        sticky: Option<usize>,
+    ) {
+        let before = (surface.cursor, surface.anchor);
+        if extend {
+            if surface.anchor.is_none() || surface.anchor == Some(surface.cursor) {
+                surface.anchor = Some(surface.cursor);
+            }
+            surface.cursor = target;
+            if surface.anchor == Some(surface.cursor) {
+                surface.anchor = None;
+            }
+        } else {
+            surface.anchor = None;
+            surface.cursor = target;
+        }
+        surface.sticky = sticky.unwrap_or_else(|| plain_grapheme_col(surface.buffer(), target));
+        if before != (surface.cursor, surface.anchor) {
+            self.break_group(surface);
+        }
     }
 
     // -- edits -----------------------------------------------------------
 
     /// Insert `text`, replacing any active selection and collapsing it.
     pub fn insert_text(&mut self, surface: &mut Surface, text: &str) -> Vec<Effect> {
+        self.insert(surface, text, EditKind::Typing)
+    }
+
+    /// Apply a clipboard or IME commit as a single, isolated step.
+    pub fn commit_text(&mut self, surface: &mut Surface, text: &str) -> Vec<Effect> {
+        self.break_group(surface);
+        self.insert(surface, text, EditKind::Atomic)
+    }
+
+    fn insert(&mut self, surface: &mut Surface, text: &str, kind: EditKind) -> Vec<Effect> {
         if text.is_empty() {
             return Vec::new();
         }
         let range = self
             .selection(surface)
             .unwrap_or(surface.cursor..surface.cursor);
-        self.replace_and_collapse(surface, range, text)
+        self.replace_and_collapse(surface, range, text, kind)
     }
 
     /// Insert a newline copying the row's leading spaces/tabs up to the
@@ -318,7 +410,7 @@ impl Plain {
         let mut inserted = String::with_capacity(1 + indent.len());
         inserted.push('\n');
         inserted.push_str(&indent);
-        self.replace_and_collapse(surface, range, &inserted)
+        self.replace_and_collapse(surface, range, &inserted, EditKind::Atomic)
     }
 
     /// Delete the active selection, or one grapheme backward (crossing LF/CRLF
@@ -333,7 +425,7 @@ impl Plain {
             }
             start..surface.cursor
         };
-        self.delete_range(surface, range)
+        self.replace_and_collapse(surface, range, "", EditKind::Backspace)
     }
 
     /// Delete the active selection, or one grapheme forward (crossing LF/CRLF
@@ -348,7 +440,7 @@ impl Plain {
             }
             surface.cursor..end
         };
-        self.delete_range(surface, range)
+        self.replace_and_collapse(surface, range, "", EditKind::Delete)
     }
 
     /// Delete the active selection, or one word backward (VS Code policy).
@@ -363,7 +455,7 @@ impl Plain {
             }
             start..surface.cursor
         };
-        self.delete_range(surface, range)
+        self.replace_and_collapse(surface, range, "", EditKind::WordBackspace)
     }
 
     /// Delete the active selection, or one word forward (VS Code policy).
@@ -378,7 +470,16 @@ impl Plain {
             }
             surface.cursor..end
         };
-        self.delete_range(surface, range)
+        self.replace_and_collapse(surface, range, "", EditKind::WordDelete)
+    }
+
+    /// Cut the selection after the host has put its text on the clipboard.
+    pub fn cut(&mut self, surface: &mut Surface) -> Vec<Effect> {
+        self.break_group(surface);
+        match self.selection(surface) {
+            Some(range) => self.replace_and_collapse(surface, range, "", EditKind::Atomic),
+            None => Vec::new(),
+        }
     }
 
     /// With a selection: indent every non-empty covered row and preserve the
@@ -387,7 +488,7 @@ impl Plain {
     pub fn indent(&mut self, surface: &mut Surface) -> Vec<Effect> {
         let Some(selection) = self.selection(surface) else {
             let text = tab_insertion(surface.buffer(), surface.cursor, surface.indent);
-            return self.insert_text(surface, &text);
+            return self.insert(surface, &text, EditKind::Atomic);
         };
         if surface.indent.shift_width == 0 {
             return Vec::new();
@@ -426,7 +527,7 @@ impl Plain {
         if edits.is_empty() {
             return Vec::new();
         }
-        self.ensure_group(surface);
+        self.ensure_group(surface, EditKind::Atomic);
         let mut anchor = self.anchor(surface);
         let mut cursor = surface.cursor;
         let mut effects = Vec::new();
@@ -449,8 +550,21 @@ impl Plain {
     /// Explicitly close any open undo group, recording the saved post-edit
     /// caret and selection as its redo checkpoint.
     pub fn break_group(&mut self, surface: &mut Surface) {
-        if let Some(after) = self.open_group.take() {
-            surface.end_group_at(after.cursor, after.anchor);
+        if let Some(group) = self.open_group.take() {
+            surface.end_group_at(group.after.cursor, group.after.anchor);
+        }
+    }
+
+    /// The open group a host can arm an idle timeout for.
+    #[must_use]
+    pub fn undo_group_id(&self) -> Option<u64> {
+        self.open_group.as_ref().map(|group| group.id)
+    }
+
+    /// Close the group if it is still the one the host armed.
+    pub fn break_idle_group(&mut self, surface: &mut Surface, id: u64) {
+        if self.undo_group_id() == Some(id) {
+            self.break_group(surface);
         }
     }
 
@@ -463,11 +577,7 @@ impl Plain {
     }
 
     /// Redo one step and restore its post-edit caret or directed selection.
-    /// Does not split an open group when there is nothing to redo.
     pub fn redo(&mut self, surface: &mut Surface) -> Vec<Effect> {
-        if surface.document().history().redo_depth() == 0 {
-            return Vec::new();
-        }
         self.break_group(surface);
         let step = surface.redo_step(None);
         apply_step(surface, step)
@@ -478,13 +588,13 @@ impl Plain {
         surface: &mut Surface,
         range: Range<usize>,
         text: &str,
+        kind: EditKind,
     ) -> Vec<Effect> {
         if range.len() == text.len() && surface.buffer().text_in(range.clone()) == text {
-            surface.anchor = None;
-            place_plain(surface, range.end);
+            self.move_to(surface, range.end, false, None);
             return Vec::new();
         }
-        self.ensure_group(surface);
+        self.ensure_group(surface, kind);
         let edit = surface.replace(range, text);
         surface.anchor = None;
         place_plain(surface, edit.new_end_byte);
@@ -492,41 +602,50 @@ impl Plain {
         vec![Effect::Edit(edit)]
     }
 
-    fn ensure_group(&mut self, surface: &mut Surface) {
-        if self.open_group.is_none() {
-            let anchor = self.anchor(surface);
-            surface.begin_group_at(surface.cursor, anchor);
-            self.open_group = Some(PostEdit {
+    fn ensure_group(&mut self, surface: &mut Surface, kind: EditKind) {
+        if self
+            .open_group
+            .as_ref()
+            .is_some_and(|group| group.kind == kind)
+        {
+            return;
+        }
+        self.break_group(surface);
+        let anchor = self.anchor(surface);
+        surface.begin_group_at(surface.cursor, anchor);
+        self.next_group_id += 1;
+        self.open_group = Some(OpenGroup {
+            kind,
+            id: self.next_group_id,
+            after: PostEdit {
                 cursor: surface.cursor,
                 anchor,
-            });
-        }
+            },
+        });
     }
 
-    fn note_group_end(&mut self, surface: &Surface) {
-        if self.open_group.is_some() {
-            self.open_group = Some(PostEdit {
-                cursor: surface.cursor,
-                anchor: self.anchor(surface),
-            });
+    fn note_group_end(&mut self, surface: &mut Surface) {
+        let after = PostEdit {
+            cursor: surface.cursor,
+            anchor: self.anchor(surface),
+        };
+        let group = self
+            .open_group
+            .as_mut()
+            .expect("Plain edit has an open group");
+        group.after = after;
+        if group.kind == EditKind::Atomic {
+            self.break_group(surface);
         }
-    }
-
-    fn delete_range(&mut self, surface: &mut Surface, range: Range<usize>) -> Vec<Effect> {
-        self.ensure_group(surface);
-        let start = range.start;
-        let edit = surface.replace(range, "");
-        surface.anchor = None;
-        place_plain(surface, start);
-        self.note_group_end(surface);
-        vec![Effect::Edit(edit)]
     }
 }
 
 impl Input for Plain {
-    fn handle_input(&mut self, _surface: &mut Surface, _key: InputKey) -> Vec<Effect> {
-        // Key bindings land in step 6.
-        Vec::new()
+    fn handle_input(&mut self, surface: &mut Surface, key: InputKey) -> Vec<Effect> {
+        match binding(key, self.selection(surface).is_some()) {
+            Some(op) => self.perform(surface, op),
+            None => Vec::new(),
+        }
     }
 
     fn status(&self) -> Status {
@@ -542,9 +661,9 @@ impl Input for Plain {
     }
 
     fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
+        let surface = view.surface_mut();
+        self.break_group(surface);
         if batch.changes_text() {
-            let surface = view.surface_mut();
-            self.break_group(surface);
             // Enclose the editor's caret-only batch group with Plain's
             // selection checkpoints.
             surface.begin_group_at(surface.cursor, self.anchor(surface));
@@ -581,6 +700,55 @@ impl Input for Plain {
 // pure helpers
 // ---------------------------------------------------------------------------
 
+fn binding(key: InputKey, selected: bool) -> Option<PlainOp> {
+    use KeyCode::{
+        Backspace, Char, Delete, Down, End, Enter, Home, Left, PageDown, PageUp, Right, Tab, Up,
+    };
+    let ctrl = key.mods.contains(Mods::CTRL);
+    let meta = key.mods.contains(Mods::META);
+    let extend = key.mods.contains(Mods::SHIFT);
+    if key.mods.contains(Mods::ALT) || (ctrl && meta) {
+        return None;
+    }
+    if let Char(ch) = key.code
+        && (ctrl || meta)
+    {
+        return match (ch.to_ascii_lowercase(), extend) {
+            ('a', false) => Some(PlainOp::SelectAll),
+            ('z', false) => Some(PlainOp::Undo),
+            ('z', true) => Some(PlainOp::Redo),
+            ('y', false) if ctrl => Some(PlainOp::Redo),
+            _ => None,
+        };
+    }
+    if meta {
+        return None;
+    }
+    Some(match (key.code, ctrl) {
+        (Left, false) => PlainOp::MoveLeft { extend },
+        (Right, false) => PlainOp::MoveRight { extend },
+        (Up, false) => PlainOp::MoveUp { extend },
+        (Down, false) => PlainOp::MoveDown { extend },
+        (Left, true) => PlainOp::MoveWordLeft { extend },
+        (Right, true) => PlainOp::MoveWordRight { extend },
+        (Home, false) => PlainOp::MoveRowStart { extend },
+        (End, false) => PlainOp::MoveRowEnd { extend },
+        (Home, true) => PlainOp::MoveDocStart { extend },
+        (End, true) => PlainOp::MoveDocEnd { extend },
+        (PageUp, false) => PlainOp::PageUp { extend },
+        (PageDown, false) => PlainOp::PageDown { extend },
+        (Backspace, false) if !extend => PlainOp::DeleteBack,
+        (Delete, false) if !extend => PlainOp::DeleteForward,
+        (Backspace, true) if !extend => PlainOp::DeleteWordBack,
+        (Delete, true) if !extend => PlainOp::DeleteWordForward,
+        (Enter, false) if !extend => PlainOp::InsertNewline,
+        (Tab, false) if selected && extend => PlainOp::Dedent,
+        (Tab, false) if selected => PlainOp::Indent,
+        (Char(ch), false) if !ch.is_control() => PlainOp::InsertText(ch.to_string()),
+        _ => return None,
+    })
+}
+
 fn plain_row_end(buf: &Buffer, row: usize) -> usize {
     motion::row_end(buf, row, true)
 }
@@ -603,22 +771,6 @@ fn clamp_plain(buf: &Buffer, byte: usize) -> usize {
 
 fn place_plain(surface: &mut Surface, byte: usize) {
     surface.place_with(byte, Bound::PastEnd, true);
-}
-
-fn move_to(surface: &mut Surface, target: usize, extend: bool, sticky: Option<usize>) {
-    if extend {
-        if surface.anchor.is_none() || surface.anchor == Some(surface.cursor) {
-            surface.anchor = Some(surface.cursor);
-        }
-        surface.cursor = target;
-        if surface.anchor == Some(surface.cursor) {
-            surface.anchor = None;
-        }
-    } else {
-        surface.anchor = None;
-        surface.cursor = target;
-    }
-    surface.sticky = sticky.unwrap_or_else(|| plain_grapheme_col(surface.buffer(), target));
 }
 
 fn apply_step(surface: &mut Surface, step: HistoryStep) -> Vec<Effect> {

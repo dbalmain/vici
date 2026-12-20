@@ -1,10 +1,10 @@
-# Plain's editing primitives contract (step 5).
+# Plain's editing primitives and bindings contract.
 #
 # Both Rust (`crates/vici/tests/plain_cases.rs`) and JS (`js/test/plain.test.js`)
 # run every case here and must produce the exact same snapshot block.
 #
-# Step 5 specifies primitives before step 6 adds key bindings and Plain's
-# undo-grouping policy, so explicit `break` directives separate undo groups.
+# `do` calls a primitive. `key` and `pass` send a lossless input key and
+# assert whether Plain claims it. `arm-idle` / `idle` model a host timeout.
 
 input plain
 ---
@@ -664,3 +664,309 @@ do select-all
 do select-left
 do right
 do right
+---
+# -- lossless keys -------------------------------------------------------
+
+case key-printable-case-space-and-unicode
+text
+key shift A
+key Space
+key é
+key 🦀
+pass ctrl i
+pass alt B
+pass F1
+---
+case key-horizontal-arrows-and-shift
+text ab\r\ncd
+key Right
+key shift Right
+key shift Right
+key Left
+key shift Left
+---
+case key-vertical-arrows-and-shift
+text abc\nx\ndef
+key Right
+key Right
+key Down
+key shift Down
+key shift Up
+---
+case key-row-home-end
+text abc\ndef
+key Down
+key End
+key shift Home
+---
+case key-document-home-end
+text abc\ndef
+key ctrl End
+key ctrl shift Home
+---
+case key-word-left
+text foo, bar
+key End
+key ctrl Left
+key ctrl shift Left
+---
+case key-word-right
+text foo, bar
+key ctrl Right
+key ctrl shift Right
+---
+case key-page-up-down
+text aa\nbb\ncc\ndd\nee\nff
+with viewport=0,5
+key Right
+key PageDown
+key shift PageUp
+---
+case key-delete-back-and-forward
+text ae\u{0301}bc
+key Right
+key Right
+key Backspace
+key Delete
+---
+case key-word-delete-back-and-forward
+text one two\nthree four
+key End
+key ctrl Backspace
+key Down
+key Home
+key ctrl Delete
+---
+case key-enter-copies-indent
+text \t ab
+key End
+key Enter
+---
+case key-tabs-indent-and-dedent-selection
+text a\nb
+with indent=2,8,spaces
+pass Tab
+pass shift Tab
+key ctrl a
+key Tab
+key shift Tab
+key ctrl z
+---
+case key-command-select-all-undo-redo
+text abc
+key meta a
+key X
+key meta z
+key meta shift Z
+key ctrl z
+---
+case key-control-undo-and-both-redo-forms
+text
+key x
+key ctrl z
+key ctrl shift Z
+key ctrl z
+key ctrl y
+---
+case key-browser-shortcuts-pass-through
+text abc
+pass ctrl c
+pass ctrl v
+pass ctrl x
+pass ctrl Up
+pass meta Left
+pass ctrl meta a
+pass alt Left
+pass shift Delete
+pass ctrl Enter
+---
+# -- grouping boundaries and atomic commits ------------------------------
+
+case group-typing-coalesces
+text
+key a
+arm-idle
+key b
+key Space
+key c
+key ctrl z
+---
+case group-backspace-coalesces
+text abc
+key End
+key Backspace
+key Backspace
+key ctrl z
+---
+case group-delete-coalesces
+text abc
+key Delete
+key Delete
+key ctrl z
+---
+case group-word-backspace-coalesces
+text one two three
+key End
+key ctrl Backspace
+key ctrl Backspace
+key ctrl z
+---
+case group-word-delete-coalesces
+text one two three
+key ctrl Delete
+key ctrl Delete
+key ctrl z
+---
+case group-motion-breaks-typing
+text
+key a
+key Left
+key b
+key ctrl z
+key ctrl y
+---
+case group-no-op-motion-does-not-break-typing
+text
+key a
+key Right
+key b
+key ctrl z
+---
+case group-selection-change-with-same-caret-breaks
+text abc
+key End
+key d
+key ctrl a
+---
+case group-changing-edit-kind
+text
+key a
+key b
+key Backspace
+key ctrl z
+---
+case group-changing-delete-direction
+text abc
+key Right
+key Backspace
+key Delete
+key ctrl z
+---
+case group-changing-grapheme-to-word-delete
+text abc def
+key Delete
+key ctrl Delete
+key ctrl z
+---
+case group-exhausted-redo-breaks-typing
+text
+key a
+key ctrl y
+key b
+key ctrl z
+---
+case group-undo-breaks-typing-and-drops-redo-on-edit
+text
+key a
+key ctrl z
+key b
+key ctrl y
+key ctrl z
+---
+case group-idle-breaks-typing
+text
+key a
+arm-idle
+key b
+idle
+key c
+key ctrl z
+---
+case group-stale-idle-cannot-break-new-typing
+text
+key a
+arm-idle
+key Left
+key b
+idle
+key c
+key ctrl z
+---
+case group-multicursor-host-batch-and-completion-are-atomic
+text abcde
+key X
+apply 1..2=A;4..5=D
+key Y
+apply join after=0 0..1=XYZ
+key Z
+key ctrl z
+key ctrl z
+key ctrl z
+key ctrl z
+---
+case group-validated-no-op-host-edit-breaks
+text
+key a
+apply 0..1=a
+key b
+key ctrl z
+---
+case group-refused-host-edit-does-not-break
+text
+key a
+apply 0..99=x
+key b
+key ctrl z
+---
+case group-paste-replaces-selection-and-undo-restores-it
+text abcd
+key Right
+key shift End
+do commit X\nY
+key z
+key ctrl z
+key ctrl z
+---
+case group-composition-commit-separates-typing-on-both-sides
+text
+key a
+do commit 日本
+key b
+key ctrl z
+key ctrl z
+---
+case group-cut-is-atomic-and-undo-restores-directed-selection
+text abcd
+key End
+key shift Left
+key shift Left
+do cut
+key X
+key ctrl z
+key ctrl z
+---
+case group-empty-cut-breaks-typing-without-a-step
+text
+key a
+do cut
+key b
+key ctrl z
+---
+case group-enter-and-indent-are-isolated
+text a
+key End
+key x
+key Enter
+key y
+key ctrl a
+key Tab
+key ctrl z
+key ctrl z
+key ctrl z
+---
+case group-undo-closes-with-redo-caret-checkpoint
+text abc
+key ctrl a
+key X
+key ctrl z
+key ctrl y
