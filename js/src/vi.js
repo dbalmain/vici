@@ -694,7 +694,7 @@ export class Vi {
         if (this.mode === command.kind) {
           this.#leaveVisual(true, effects);
         } else {
-          this.visualUsedGv = false;
+          if (!C.isVisual(this.mode)) this.visualUsedGv = false;
           this.#surface.anchor = this.#surface.cursor;
           this.#setMode(command.kind, effects);
         }
@@ -1303,6 +1303,7 @@ export class Vi {
         this.#surface.cursor = start;
         this.#surface.anchor = null;
         this.#surface.linewise = false;
+        this.visualUsedGv = false;
         this.#openInsertGroup();
         this.#setMode(C.INSERT, effects);
         this.#openSession(1, false, null);

@@ -651,7 +651,9 @@ impl<'a> Cx<'a> {
                 if self.vi.mode == Mode::Visual(kind) {
                     self.leave_visual(true, &mut effects);
                 } else {
-                    self.vi.visual_origin = VisualOrigin::Keys;
+                    if !self.vi.mode.is_visual() {
+                        self.vi.visual_origin = VisualOrigin::Keys;
+                    }
                     self.surface.anchor = Some(self.surface.cursor);
                     self.set_mode(Mode::Visual(kind), &mut effects);
                 }
@@ -1409,6 +1411,7 @@ impl<'a> Cx<'a> {
                 self.surface.cursor = start;
                 self.surface.anchor = None;
                 self.surface.linewise = false;
+                self.vi.visual_origin = VisualOrigin::Keys;
                 self.open_insert_group();
                 self.set_mode(Mode::Insert, effects);
                 self.open_session(1, false, None);
