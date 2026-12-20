@@ -285,10 +285,10 @@ export class Plain {
 
   /** @param {Surface} surface */
   selectAll(surface) {
-    const last = surface.buffer.rowCount - 1;
-    const end = surface.buffer.rowContentEnd(last);
-    surface.place(end, M.PAST_END);
-    surface.anchor = surface.cursor > 0 ? 0 : null;
+    const end = surface.buffer.length;
+    surface.cursor = end;
+    surface.sticky = M.graphemeCol(surface.buffer, end);
+    surface.anchor = end > 0 ? 0 : null;
   }
 
   /**
@@ -636,6 +636,15 @@ function moveTo(surface, target, extend, sticky) {
 }
 
 /**
+ * @param {TextBuffer} buf
+ * @param {number} byte
+ * @returns {number}
+ */
+function clampPlain(buf, byte) {
+  return byte === buf.length ? byte : M.clamp(buf, byte, M.PAST_END);
+}
+
+/**
  * @param {Surface} surface
  * @param {Step} step
  * @returns {Effect[]}
@@ -643,9 +652,11 @@ function moveTo(surface, target, extend, sticky) {
 function applyStep(surface, step) {
   if (step.changes.length === 0) return [];
   const at = step.cursor ?? step.changes[step.changes.length - 1].edit.startByte;
-  surface.place(at, M.PAST_END);
+  const cursor = clampPlain(surface.buffer, at);
+  surface.cursor = cursor;
+  surface.sticky = M.graphemeCol(surface.buffer, cursor);
   if (step.selection !== null) {
-    const clamped = M.clamp(surface.buffer, step.selection.anchor, M.PAST_END);
+    const clamped = clampPlain(surface.buffer, step.selection.anchor);
     surface.anchor = clamped !== surface.cursor ? clamped : null;
   } else {
     surface.anchor = null;

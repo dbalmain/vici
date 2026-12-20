@@ -260,13 +260,14 @@ impl Plain {
         vec![Effect::Scroll(Scroll::PageDown)]
     }
 
-    /// Select the entire buffer (`anchor = 0`, `cursor = doc_end`), or collapse
-    /// if empty.
+    /// Select the entire buffer (`anchor = 0`, `cursor = len_bytes`), or
+    /// collapse if empty. Covers the whole buffer rather than just row content
+    /// so a lone `\r` at EOF is included.
     pub fn select_all(&mut self, surface: &mut Surface) {
-        let last = surface.buffer().len_rows() - 1;
-        let end = surface.buffer().row_content_range(last).end;
-        surface.place(end, Bound::PastEnd);
-        surface.anchor = (surface.cursor > 0).then_some(0);
+        let end = surface.buffer().len_bytes();
+        surface.cursor = end;
+        surface.sticky = motion::grapheme_col(surface.buffer(), end);
+        surface.anchor = (end > 0).then_some(0);
     }
 
     fn move_vertical(&mut self, surface: &mut Surface, up: bool, amount: usize, extend: bool) {
@@ -590,6 +591,14 @@ fn move_to(surface: &mut Surface, target: usize, extend: bool, sticky: Option<us
     surface.sticky = sticky.unwrap_or_else(|| motion::grapheme_col(surface.buffer(), target));
 }
 
+fn clamp_plain(buf: &Buffer, byte: usize) -> usize {
+    if byte == buf.len_bytes() {
+        byte
+    } else {
+        motion::clamp(buf, byte, Bound::PastEnd)
+    }
+}
+
 fn apply_step(surface: &mut Surface, step: HistoryStep) -> Vec<Effect> {
     if step.is_empty() {
         return Vec::new();
@@ -597,10 +606,12 @@ fn apply_step(surface: &mut Surface, step: HistoryStep) -> Vec<Effect> {
     let at = step
         .cursor
         .unwrap_or_else(|| step.changes[step.changes.len() - 1].edit.start_byte);
-    surface.place(at, Bound::PastEnd);
+    let cursor = clamp_plain(surface.buffer(), at);
+    surface.cursor = cursor;
+    surface.sticky = motion::grapheme_col(surface.buffer(), cursor);
     surface.anchor = step
         .selection
-        .map(|sel| motion::clamp(surface.buffer(), sel.anchor, Bound::PastEnd))
+        .map(|sel| clamp_plain(surface.buffer(), sel.anchor))
         .filter(|&a| a != surface.cursor);
     step.changes
         .into_iter()

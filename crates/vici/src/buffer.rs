@@ -113,9 +113,9 @@ impl Buffer {
         let mut end = full.end;
         if end > full.start && self.byte(end - 1) == b'\n' {
             end -= 1;
-            if end > full.start && self.byte(end - 1) == b'\r' {
-                end -= 1;
-            }
+        }
+        if end > full.start && self.byte(end - 1) == b'\r' {
+            end -= 1;
         }
         full.start..end
     }
@@ -247,11 +247,11 @@ mod tests {
     }
 
     #[test]
-    fn lone_cr_at_eof_stays_in_row_content() {
+    fn lone_cr_at_eof_is_excluded_from_row_content() {
         let buffer = Buffer::from_text("a\r");
         assert_eq!(buffer.row_range(0), 0..2);
-        assert_eq!(buffer.row_content_range(0), 0..2);
-        assert_eq!(buffer.row_text(0), "a\r");
+        assert_eq!(buffer.row_content_range(0), 0..1);
+        assert_eq!(buffer.row_text(0), "a");
     }
 
     #[test]

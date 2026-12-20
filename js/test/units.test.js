@@ -118,12 +118,12 @@ test('crlf is preserved as a single terminator', () => {
   assert.equal(buffer.toString(), 'a\r\nb');
 });
 
-test('lone CR at EOF stays in row content', () => {
+test('lone CR at EOF is excluded from row content', () => {
   const buffer = new TextBuffer('a\r');
   assert.equal(buffer.rowStart(0), 0);
   assert.equal(buffer.rowEnd(0), 2);
-  assert.equal(buffer.rowContentEnd(0), 2);
-  assert.equal(buffer.textIn(buffer.rowStart(0), buffer.rowContentEnd(0)), 'a\r');
+  assert.equal(buffer.rowContentEnd(0), 1);
+  assert.equal(buffer.textIn(buffer.rowStart(0), buffer.rowContentEnd(0)), 'a');
 });
 
 test('an empty buffer has one empty row', () => {
