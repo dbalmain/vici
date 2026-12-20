@@ -1,15 +1,14 @@
 # The web apps
 
-Three things, sharing one editor component and one parse layer. The editor
-is the package in the repo root's `editor-js/` (see its README); these pages are its demo
-and its first consumer. The language and LSP pages use only its public API;
-the markdown surface subclasses the editor through internals, as an in-repo
-exception.
+The editor component is the package in the repo root's `editor-js/` (see its
+README). The editor demo, language and LSP pages use its public API. The
+markdown surface subclasses the editor through internals.
 
 | Page | What it is |
 | --- | --- |
 | `index.html` | the dashboard: every language and its divergence count |
 | `language.html?lang=NAME` | one language's divergences, ours on the left and the reference on the right |
+| `editor.html` | a text editor with a vi/Plain input switch that keeps the text and starts a new undo history |
 | `markdown.html` | a single-pane markdown editor: the block under the cursor is raw, the rest renders -- except a table, where it is the cell |
 
 ## Running it
@@ -33,6 +32,9 @@ same list, fails until it does.
 
 `gen.py` is the only build step, and `data/`, which it writes, is gitignored. `--skip-blobs` reuses the parse tables when only the divergence
 data has changed, which is the common case.
+To try the editor demo without generating language data, run
+`python3 ./web/serve.py` from `languages/` and open
+<http://localhost:8017/languages/web/editor.html>.
 
 `./test.sh` also needs the blobs: `probe_injection_parity.py` and
 `probe_secondary_grammar.py` read `data/blobs/`, `harness/lang_format.test.mjs`

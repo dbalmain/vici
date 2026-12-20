@@ -118,7 +118,7 @@ counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
 `composing`, `jumpTo(offset)`, `applyEdits(edits, options)`, `handle(key)`,
 `focus()`, `blur()`, `render()`, `addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
 and the read-only `host`, `view` and `language`. Its options are in the
-declarations: `text`, `language`, `indent`, `lineComment`, `format` (what `:w`
+declarations: `text`, `input`, `language`, `indent`, `lineComment`, `format` (what `:w`
 and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
 `leader` and `extensionEscapeFallback`.
 
@@ -135,8 +135,8 @@ needs no guard of its own.
 `addHook` takes an object with any of four callbacks and returns a function that
 removes it:
 
-- `onKey(key, editor)` sees each key, in vici's spelling, before vici does;
-  return `true` to consume it.
+- `onKey(key, editor)` sees each vi key, in vici's spelling, before core
+  dispatch. Return `true` to consume it.
 - `onEdit(text, edits, editor)` runs after each logical edit. `edits` is `null`
   when `setText` replaced the whole buffer.
 - `onRender(editor)` runs after each redraw.
@@ -159,11 +159,9 @@ const stop = editor.addHook({
 
 ### `mode` and `onModeChange`
 
-`editor.mode` is `"normal"`, `"insert"`, `"replace"`, `"visual"` or
-`"visual-line"`: a name, so a host never imports vici to read it. `onModeChange`
-fires for keys, for a completion popup's `<Esc>`, and for `setText`, which
-always returns to normal mode. It never fires for a key that leaves the mode
-alone.
+`editor.mode` is `"plain"` for Plain input. With vi it is `"normal"`,
+`"insert"`, `"replace"`, `"visual"` or `"visual-line"`. `onModeChange` fires
+when the vi mode changes, including when `setText` returns vi to normal mode.
 
 ```js
 editor.addHook({

@@ -1779,6 +1779,84 @@ test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.
   await page("lsp.destroy(); client.dispose(); worker.terminate()");
 });
 
+test("the editor demo switches from vi to Plain and back with the same text and caret", async () => {
+  const srv = await startWebServer();
+  try {
+    const indexUrl = `${srv.baseUrl}/languages/web/index.html`;
+    await command("Page.navigate", { url: indexUrl });
+    await waitFor(`location.href === ${JSON.stringify(indexUrl)} && document.readyState === 'complete' &&
+      document.querySelector('a[href="editor.html"]') !== null`);
+    await click('a[href="editor.html"]');
+    const editorUrl = `${srv.baseUrl}/languages/web/editor.html`;
+    await waitFor(`location.href === ${JSON.stringify(editorUrl)} && document.querySelector('.vici-cursor') !== null`);
+    const code = "document.querySelector('.vici-code').textContent";
+    const mode = "document.querySelector('.vici-mode').textContent";
+    const ex = "document.querySelector('.vici-ex').textContent";
+    const settings = "document.querySelector('#input-style')";
+    const original = await page(code);
+    assert.ok(original.length > 2);
+    assert.equal(await page(`${settings}.value`), "vi");
+    await page("document.querySelector('.vici-view').focus()");
+    await key(":", "Semicolon", 186, ":", SHIFT);
+    assert.equal(await page(ex), ":");
+    await key("Escape", "Escape", 27);
+    await key("\\", "Backslash", 220, "\\");
+    await key("F", "KeyF", 70, "F", SHIFT);
+    assert.equal(await page("document.querySelector('.vici-message').textContent"), "no formatter attached");
+    await key("l", "KeyL", 76, "l");
+    await key("i", "KeyI", 73, "i");
+    assert.equal(await page(mode), "-- INSERT --");
+    await key("Q", "KeyQ", 81, "Q", SHIFT);
+    await key("Escape", "Escape", 27);
+    const viText = original.slice(0, 1) + "Q" + original.slice(1);
+    assert.equal(await page(code), viText);
+
+    await page(`${settings}.focus()`);
+    await key("ArrowDown", "ArrowDown", 40);
+    assert.equal(await page(`${settings}.value`), "plain");
+    assert.equal(await page("document.querySelector('#vi-keys').hidden"), true);
+    assert.equal(await page("document.activeElement.id"), "input-style");
+    await key("Tab", "Tab", 9);
+    assert.equal(await page("document.activeElement.className"), "vici-view");
+    await key("z", "KeyZ", 90, undefined, CTRL);
+    assert.equal(await page(code), viText);
+    await key(":", "Semicolon", 186, ":", SHIFT);
+    const plainText = viText.slice(0, 1) + ":" + viText.slice(1);
+    assert.deepEqual(await page(`[${code}, ${mode}, ${ex}]`), [plainText, "", ""]);
+    await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+    assert.equal(await page("document.querySelector('.vici-selection').textContent"), "Q");
+    await page("document.documentElement.dataset.theme = 'dark'");
+    assert.equal(await page("getComputedStyle(document.querySelector('.vici-selection')).backgroundColor"), "rgb(29, 50, 38)");
+
+    await page(`${settings}.focus()`);
+    await key("ArrowUp", "ArrowUp", 38);
+    assert.equal(await page(`${settings}.value`), "vi");
+    assert.equal(await page("document.querySelector('#vi-keys').hidden"), false);
+    assert.equal(await page("document.querySelector('.vici-selection')"), null);
+    await key("Tab", "Tab", 9);
+    await key("u", "KeyU", 85, "u");
+    assert.equal(await page(code), plainText);
+    await key("x", "KeyX", 88, "x");
+    assert.equal(await page(code), original.slice(0, 1) + ":Q" + original.slice(2));
+    assert.equal(await page(`performance.getEntriesByType('resource').some(({ name }) =>
+      name.includes('/data/') || name.includes('/lang-js/') || name.includes('/markdown-js/'))`), false);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("Markdown opts out of Plain before rebuilding the host", async () => {
+  assert.deepEqual(await page(`(() => {
+    const view = editor.view;
+    try {
+      mount({ markdown: true, input: new window.modules.vici.Plain() });
+      return null;
+    } catch (error) {
+      return [error.name, error.message, editor.view === view && view.isConnected];
+    }
+  })()`), ["TypeError", "MarkdownEditor requires vi input", true]);
+});
+
 test("the shipped lsp.html demo runs over HTTP in a real module Web Worker without loading lang.js or blobs (Findings 4.1.1, 4.1.2)", async () => {
   // Serving the repo root over loopback HTTP exercises lsp-demo.js's real
   // `new Worker(new URL("./lsp-demo-worker.js", ...), { type: "module" })`

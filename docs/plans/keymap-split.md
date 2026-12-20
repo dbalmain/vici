@@ -173,8 +173,12 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    Plain's keyboard selection on top of highlights and diagnostics, including
    line endings, with an insertion caret that adds no text. Keep a collapsed
    native insertion point for browser input and IME while Plain owns the
-   selected range. Add the vi/plain demo switch. Vi remains the default with
-   its leader, `:` and mode label. Markdown's dispatch route stays.
+   selected range. A standalone editor demo switches input by building a new
+   editor with the current text and caret, clamped for the new interpreter.
+   Selection and undo history start fresh. Vi remains the default with its
+   leader, `:` and mode label. Markdown accepts vi input only so edits still
+   pass through its dispatch override. The formatter and LSP demos keep
+   their vi commands.
 8. **Completion's contract.** Hosts pass edit origin (typed, completion, host)
    and typing-group identity instead of completion reading `changeKeys`,
    `doc.open` and the mode name. The interpreter answers whether completion is

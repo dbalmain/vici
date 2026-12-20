@@ -519,6 +519,7 @@ function reconcile(parent, nodes) {
  */
 export class MarkdownEditor extends VimEditor {
   constructor(host, options) {
+    if (options?.input != null) throw new TypeError("MarkdownEditor requires vi input");
     super(host, options);
     /** Block ranges from the last real parse, patched by every edit since. */
     this.blocks = null;

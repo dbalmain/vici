@@ -36,8 +36,8 @@ const editor = new MarkdownEditor(document.getElementById("editor"), {
 });
 ```
 
-`MarkdownEditor` takes every `VimEditor` option. Importing the module builds
-nothing; each `new MarkdownEditor` is one editor.
+`MarkdownEditor` uses vi input and accepts the other `VimEditor` options.
+Each `new MarkdownEditor` builds one editor.
 
 To try an unreleased commit, pack the four packages from a vici checkout and
 install the tarballs together, then build the language data the adapter reads

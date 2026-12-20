@@ -93,7 +93,7 @@ export interface VimEditorOptions {
  * An extension hook. Register with `VimEditor#addHook`; every member is optional.
  */
 export interface VimEditorHook {
-  /** Sees each key, in vici's spelling, before vici does. Return `true` to consume it. */
+  /** Sees each vi key, in vici's spelling, before dispatch. Return `true` to consume it. */
   onKey?(key: string, editor: VimEditor): boolean | void;
   /**
    * After each logical edit. `edits` is `null` when `setText` replaced the
@@ -132,7 +132,7 @@ export class VimEditor {
   readonly composing: boolean;
   /** The buffer's text. */
   text(): string;
-  /** Replace the whole buffer, return to normal mode and redraw. */
+  /** Replace the whole buffer and redraw. With vi input, return to normal mode. */
   setText(text: string): void;
   /**
    * Move the cursor to a byte offset and redraw. Clamped to the buffer and to
