@@ -13,7 +13,11 @@ function mount() {
   const cursor = editor?.cursor ?? 0;
   editor = new VimEditor(host, { text, input: usePlain ? new Plain() : undefined });
   editor.view.setAttribute("aria-labelledby", "editor-title");
-  if (cursor !== 0) editor.jumpTo(cursor);
+  if (cursor !== 0) {
+    // A placement-only batch leaves the new editor's history and jumps empty.
+    editor.applyEdits([{ from: cursor, to: cursor, text: "" }], { cursorAfter: 0 });
+    editor.render();
+  }
   viKeys.hidden = usePlain;
 }
 

@@ -176,15 +176,18 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    selected range. Plain takes the pointer as a text field does: a click
    places its caret, a drag selects, Shift+click extends, and the browser's
    own mouse selection is cancelled, so copy, cut and typing act on what is
-   drawn. The core gains a `select` primitive (anchor and caret at host byte
+   drawn. During IME preedit a click is applied to the rendered buffer when
+   composition settles. A drag outside the viewport selects to the
+   visible edge. A cut with no selection still closes the typing group.
+   The core gains a `select` primitive (anchor and caret at host byte
    offsets, snapped to graphemes) in Rust and JS for this. Double- and
    triple-click selection, drag autoscroll and drag-and-drop are left out.
    A standalone editor demo switches input by building a new
    editor with the current text and caret, clamped for the new interpreter.
-   Selection and undo history start fresh. Vi remains the default with its
-   leader, `:` and mode label. Markdown accepts vi input only so edits still
-   pass through its dispatch override. The formatter and LSP demos keep
-   their vi commands.
+   Selection, undo history and the jump list start fresh. Vi remains the
+   default with its leader, `:` and mode label. Markdown accepts vi input
+   only so edits still pass through its dispatch override. The formatter
+   and LSP demos keep their vi commands.
 8. **Completion's contract.** Hosts pass edit origin (typed, completion, host)
    and typing-group identity instead of completion reading `changeKeys`,
    `doc.open` and the mode name. The interpreter answers whether completion is

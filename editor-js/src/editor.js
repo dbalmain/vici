@@ -109,6 +109,10 @@ const MODE_NAME = new Map([
 export class VimEditor {
   #plain;
   #plainIdleTimer = null;
+  /** @type {(() => void)|null} */
+  #endPlainDrag = null;
+  /** @type {{ x: number, y: number, extend: boolean }|null} */
+  #plainPreeditPress = null;
   #extensionEscapeTimer = null;
   #suppressExtensionEscape = false;
   #spans = [];
@@ -214,6 +218,10 @@ export class VimEditor {
     } else {
       this.view.addEventListener("mousedown", (event) => this.#plainPointerDown(event));
       this.view.addEventListener("focus", () => this.#placePlainNativeCaret());
+      this.view.addEventListener("blur", () => {
+        this.#endPlainDrag?.();
+        this.#plainPreeditPress = null;
+      });
     }
     this.guardEditable();
   }
@@ -259,10 +267,8 @@ export class VimEditor {
         this.composing = false;
         this.committed = true;
         this.forgetView();
-      }
-      if (endedPreedit) {
         this.#commitAtomicText(event.data);
-        this.render();
+        this.#renderAfterPreedit();
       } else if (this.commitText(event.data)) {
         this.render();
       }
@@ -284,6 +290,10 @@ export class VimEditor {
       view.addEventListener("copy", copy);
       view.addEventListener("cut", (event) => {
         if (this.composing) return refuse(event);
+        if (plain.selection(this.editor.surface) === null) {
+          plain.breakGroup(this.editor.surface);
+          return;
+        }
         if (!copy(event)) return;
         this.#runPlain(() => plain.cut(this.editor.surface));
         this.render();
@@ -296,6 +306,7 @@ export class VimEditor {
       this.render();
     });
     view.addEventListener("compositionstart", () => {
+      this.#endPlainDrag?.();
       this.composing = true;
       this.committed = false;
     });
@@ -304,7 +315,7 @@ export class VimEditor {
       if (!this.committed) this.#commitAtomicText(event.data);
       this.committed = false;
       this.forgetView();
-      this.render();
+      this.#renderAfterPreedit();
     });
 
     if (this.options.extensionEscapeFallback) this.guardExtensionEscape();
@@ -379,6 +390,7 @@ export class VimEditor {
       // cannot add it after the pasted text.
       this.composing = false;
       this.committed = true;
+      this.#plainPreeditPress = null;
       this.forgetView();
     }
     this.message = "";
@@ -639,7 +651,7 @@ export class VimEditor {
     this.pendingEl.textContent = vi
       ? this.editor.pendingKeys().map((k) => (k === " " ? "<Space>" : k)).join("")
       : "";
-    this.cursorEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (this.#endPlainDrag === null) this.cursorEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
     for (const hook of this.#hooks) hook.onRender?.(this);
   }
 
@@ -796,6 +808,16 @@ export class VimEditor {
     selection.addRange(range);
   }
 
+  #renderAfterPreedit() {
+    const press = this.#plainPreeditPress;
+    this.#plainPreeditPress = null;
+    this.render();
+    // Hit-test the redrawn buffer once the browser's preedit is gone.
+    if (press !== null && this.view.getRootNode().activeElement === this.view) {
+      this.#selectPlainPoint(press.x, press.y, press.extend);
+    }
+  }
+
   /**
    * Plain takes the pointer the way a text field does: a press places the
    * caret, Shift extends from the selection's fixed end, and a drag selects.
@@ -806,30 +828,69 @@ export class VimEditor {
   #plainPointerDown(event) {
     event.preventDefault();
     this.view.focus({ preventScroll: true });
-    // A press mid-composition would move the caret under the IME's preedit.
-    if (event.button !== 0 || this.composing) return;
+    if (event.button !== 0) return;
+    const { clientX: x, clientY: y, shiftKey: extend } = event;
+    if (this.composing) {
+      this.#plainPreeditPress = { x, y, extend };
+      return;
+    }
+    const anchor = this.#selectPlainPoint(x, y, extend);
+    if (anchor === null || this.view.getRootNode().activeElement !== this.view) return;
+
+    const doc = this.view.ownerDocument;
+    const listeners = new AbortController();
+    const capture = { signal: listeners.signal, capture: true };
+    const stop = () => {
+      listeners.abort();
+      this.#endPlainDrag = null;
+    };
+    this.#endPlainDrag = stop;
+    doc.addEventListener("mousemove", (move) => {
+      if ((move.buttons & 1) === 0 || !this.view.isConnected) return stop();
+      this.#dragPlainTo(anchor, move.clientX, move.clientY);
+    }, capture);
+    doc.addEventListener("mouseup", (up) => {
+      if (up.button === 0) stop();
+    }, capture);
+    // A new primary press also ends a gesture whose release was outside
+    // this document, before the new press reaches the view or another host.
+    doc.addEventListener("mousedown", (down) => {
+      if (down.button === 0) stop();
+    }, capture);
+    doc.defaultView.addEventListener("blur", stop, { signal: listeners.signal });
+  }
+
+  #selectPlainPoint(x, y, extend) {
     const plain = this.#plain;
     const surface = this.editor.surface;
-    const at = this.#byteAtPoint(event.clientX, event.clientY);
-    if (at === null) return;
-    const anchor = event.shiftKey ? (plain.anchor(surface) ?? surface.cursor) : at;
-    const select = (cursor) => {
-      this.#runPlain(() => plain.perform(this.editor.surface, { op: "select", anchor, cursor }));
-      this.render();
-    };
-    select(at);
-    const doc = this.view.ownerDocument;
-    const stop = () => {
-      doc.removeEventListener("mousemove", drag);
-      doc.removeEventListener("mouseup", stop);
-    };
-    const drag = (move) => {
-      if ((move.buttons & 1) === 0 || this.composing) return stop();
-      const to = this.#byteAtPoint(move.clientX, move.clientY);
-      if (to !== null) select(to);
-    };
-    doc.addEventListener("mousemove", drag);
-    doc.addEventListener("mouseup", stop);
+    const at = this.#byteAtPoint(x, y);
+    if (at === null) return null;
+    const anchor = extend ? (plain.anchor(surface) ?? surface.cursor) : at;
+    this.#selectPlain(anchor, at);
+    return anchor;
+  }
+
+  #selectPlain(anchor, cursor) {
+    const plain = this.#plain;
+    this.#runPlain(() => plain.perform(this.editor.surface, { op: "select", anchor, cursor }));
+    this.render();
+  }
+
+  #dragPlainTo(anchor, pointerX, pointerY) {
+    // Outside the view, hit-test its visible edge. Status text and siblings
+    // in DOM order say nothing about which buffer row the pointer is beside.
+    const { left, top, right, bottom } = this.view.getBoundingClientRect();
+    const x = left + this.view.clientLeft;
+    const y = top + this.view.clientTop;
+    // clientWidth and clientHeight round to integer pixels. Cap them at the
+    // actual edge before stepping inside for the browser's hit test.
+    const edgeX = Math.min(right, x + this.view.clientWidth) - 1;
+    const edgeY = Math.min(bottom, y + this.view.clientHeight) - 1;
+    const at = this.#byteAtPoint(
+      Math.max(x, Math.min(pointerX, edgeX)),
+      Math.max(y, Math.min(pointerY, edgeY)),
+    );
+    if (at !== null) this.#selectPlain(anchor, at);
   }
 
   /**
@@ -904,7 +965,7 @@ export class VimEditor {
       // Now, not after the key: a modifier or a browser shortcut returns
       // below without drawing, and the preedit would stay on screen and in a
       // native copy.
-      this.render();
+      this.#renderAfterPreedit();
     }
     if (this.#plain !== null) {
       const input = plainInputKeyOf(event);

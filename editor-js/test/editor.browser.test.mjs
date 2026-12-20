@@ -758,6 +758,99 @@ test("Plain copy with nothing selected leaves the clipboard to the browser", asy
   })()`), false);
 });
 
+test("Plain collapsed Cut leaves the clipboard alone and splits typing", async () => {
+  await mountPlain();
+  await page(`editor.view.addEventListener("cut", (event) => { window.cutCancelled = event.defaultPrevented; })`);
+  await key("a", "KeyA", 65, "a");
+  assert.notEqual(await page("editor.editor.input.undoGroupId"), null);
+  await key("x", "KeyX", 88, undefined, CTRL);
+  assert.equal(await page("window.cutCancelled"), false);
+  await key("b", "KeyB", 66, "b");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a");
+});
+
+test("Plain dragging into the status line selects to the visible edge", async () => {
+  const rows = Array.from({ length: 30 }, (_, i) => `row${i}`).join("\n");
+  await mountPlain(rows);
+  await loadSheet();
+  await page(`editor.host.style.cssText = "width: 240px; height: 130px"`);
+  const start = await textPoint(1);
+  const bottom = await page("editor.view.getBoundingClientRect().bottom");
+  await drag(start, [start[0], bottom + 5]);
+  const [selection, scroll] = await page(`[${plainSelection}, editor.view.scrollTop]`);
+  assert.ok(selection, "drag should extend the selection");
+  assert.equal(selection[0], 1);
+  assert.ok(selection[1] > rows.indexOf("row2") && selection[1] < rows.indexOf("row7"),
+    `selection ended at byte ${selection[1]}`);
+  assert.equal(scroll, 0);
+});
+
+test("Plain ends a drag when release is over another control", async () => {
+  await mountPlain("alpha beta\ngamma");
+  await page(`(() => {
+    const button = document.querySelector('#outside');
+    editor.host.before(button);
+    button.addEventListener('mouseup', (event) => event.stopPropagation());
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+  })()`);
+  const outside = await page(`(() => {
+    const { left, top, height } = document.querySelector('#outside').getBoundingClientRect();
+    return [left + 4, top + height / 2];
+  })()`);
+  await mouse("mousePressed", await textPoint(2));
+  await mouse("mouseMoved", await textPoint(5));
+  assert.deepEqual(await page(plainSelection), [2, 5]);
+  await mouse("mouseReleased", outside, { buttons: 0 });
+  // A press elsewhere can enter this document as a move with the button
+  // down. The old release must already have detached the editor's listener.
+  await mouse("mouseMoved", await textPoint(8));
+  assert.deepEqual(await page(plainSelection), [2, 5]);
+  await mouse("mousePressed", outside);
+  await mouse("mouseMoved", [outside[0] + 4, outside[1]]);
+  await mouse("mouseReleased", outside, { buttons: 0 });
+  assert.deepEqual(await page(plainSelection), [2, 5]);
+});
+
+test("Plain applies a click during preedit once the composition commits", async () => {
+  await mountPlain("abcdef");
+  const end = await textPoint(5, "right", 20);
+  await preedit("日");
+  assert.equal(await page("editor.composing"), true);
+  await clickAt(end);
+  await command("Input.insertText", { text: "日" });
+  await key("X", "KeyX", 88, "X", SHIFT);
+  await assertState("editor", "plain", "日abcdefX");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "日abcdef");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "abcdef");
+
+  await mountPlain("abcdef");
+  const cancelEnd = await textPoint(5, "right", 20);
+  await preedit("日");
+  await clickAt(cancelEnd);
+  await preedit("");
+  await key("X", "KeyX", 88, "X", SHIFT);
+  await assertState("editor", "plain", "abcdefX");
+});
+
+test("Plain's insertion caret does not reflow a wrapped word", async () => {
+  await mountPlain("abcdefghijklmno");
+  await loadSheet();
+  await page(`editor.code.style.cssText = "white-space: pre-wrap; overflow-wrap: anywhere; width: 8ch; font: 20px/20px monospace"`);
+  const height = "editor.code.getBoundingClientRect().height";
+  const eighth = await textPoint(7);
+  await key("End", "End", 35);
+  assert.equal(await page(height), 40);
+  assert.deepEqual(await textPoint(7), eighth);
+  await key("Home", "Home", 36);
+  assert.equal(await page(height), 40);
+  await key("a", "KeyA", 65, undefined, CTRL);
+  assert.equal(await page(height), 40);
+  assert.deepEqual(await textPoint(7), eighth);
+});
+
 test("Plain's selected line ending changes neither layout nor scroll extent", async () => {
   await mountPlain("1234567890\nX");
   await loadSheet();
@@ -2002,6 +2095,10 @@ test("the editor demo switches from vi to Plain and back with the same text and 
     await key("Tab", "Tab", 9);
     await key("u", "KeyU", 85, "u");
     assert.equal(await page(code), plainText);
+    const caret = "document.querySelector('.vici-cursor').textContent";
+    assert.equal(await page(caret), original[1]);
+    await key("o", "KeyO", 79, undefined, CTRL);
+    assert.equal(await page(caret), original[1], "remount placement must leave the jump list empty");
     await key("x", "KeyX", 88, "x");
     assert.equal(await page(code), original.slice(0, 1) + ":Q" + original.slice(2));
     assert.equal(await page(`performance.getEntriesByType('resource').some(({ name }) =>
