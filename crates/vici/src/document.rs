@@ -9,7 +9,7 @@ use core::ops::Range;
 
 use crate::buffer::Buffer;
 use crate::edit::{Change, Edit};
-use crate::history::{HistoryStep, LinearHistory, Step};
+use crate::history::{HistoryStep, LinearHistory, Step, VisualMarks};
 
 /// A buffer paired with a linear undo history.
 ///
@@ -92,22 +92,22 @@ impl Document {
 
     /// Undo the most recent step and return the changes that were applied.
     pub fn undo(&mut self) -> Step {
-        self.undo_step().into_step()
+        self.undo_step(None).into_step()
     }
 
     /// Redo the most recently undone step and return the changes that were applied.
     pub fn redo(&mut self) -> Step {
-        self.redo_step().into_step()
+        self.redo_step(None).into_step()
     }
 
-    pub(crate) fn undo_step(&mut self) -> HistoryStep {
-        let step = self.history.undo_step();
+    pub(crate) fn undo_step(&mut self, visual: Option<VisualMarks>) -> HistoryStep {
+        let step = self.history.undo_step(visual);
         self.apply_all(&step.changes);
         step
     }
 
-    pub(crate) fn redo_step(&mut self) -> HistoryStep {
-        let step = self.history.redo_step();
+    pub(crate) fn redo_step(&mut self, visual: Option<VisualMarks>) -> HistoryStep {
+        let step = self.history.redo_step(visual);
         self.apply_all(&step.changes);
         step
     }

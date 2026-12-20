@@ -346,14 +346,14 @@ impl<I: Input> Editor<I> {
         let start = self.surface.cursor();
         let (applied, carried) = if batch.changes_text() {
             let before = motion::grapheme_col_with(self.buffer(), start, eof_cr);
-            self.surface.begin_group(start);
+            self.surface.begin_group_at(start, None);
             let (applied, carried) = self.surface.apply_batch(&batch, start);
             match batch.placed() {
                 Some(at) => self.surface.place_with(at, bound, eof_cr),
                 None => self.surface.carry_with(carried, before, bound, eof_cr),
             }
             self.surface.clamp_anchor(bound, eof_cr);
-            self.surface.end_group(self.surface.cursor());
+            self.surface.end_group_at(self.surface.cursor(), None);
             (applied, carried)
         } else {
             if let Some(at) = batch.placed() {

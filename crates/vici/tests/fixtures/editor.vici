@@ -2668,9 +2668,8 @@ case macro-exhausted-redo-keeps-the-macro-one-step
 text abc
 keys qaix<Esc><C-r>iy<Esc>quu@au
 ---
-# `gv` reselects the previous visual area; undo keeps Vim's normal-mode cursor
-# and restores the visual marks so `gv` straight after `u` reselects what the
-# undone change had selected.
+# `gv` reselects the previous visual area. Undo stays in Normal mode and
+# restores the visual area saved at the step's first change.
 case gv-reselects-cancelled-visual-char
 text abcdef\nghijkl\nmnopqr
 keys lvll<Esc>gggv
@@ -2902,3 +2901,31 @@ keys >>
 case dollar-x-on-lone-cr-at-eof
 text a\r
 keys $x
+---
+case macro-undo-gv-restores-visual-area-at-first-change
+text abcdefghij
+keys qa<Esc>$x0vldquu0lvll@augv
+---
+case visual-host-redo-without-saved-area-keeps-newer-gv
+text abc\ndef\nghi
+keys Vj
+apply 0..0=X
+keys <Esc>uG$v<Esc><C-r>gv
+---
+case visual-redo-exchanges-saved-area
+text abcdefghij
+keys lvldu0llllllv<Esc><C-r>gv
+---
+case visual-undo-after-redo-restores-area-from-redo
+text abcdefghij
+keys lvldu0llllllv<Esc><C-r>ugv
+---
+case nonvisual-undo-restores-saved-visual-area
+text abcdefghij
+keys 3lvll<Esc>0x0v<Esc>ugv
+---
+case visual-host-undo-restores-previously-saved-area
+text abcdef\nghijkl\nmnopqr
+keys lvll<Esc>0Vj
+apply 0..0=X
+keys <Esc>ugv

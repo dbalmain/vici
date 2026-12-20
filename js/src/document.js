@@ -5,60 +5,45 @@
 // `Change`, which carries the text it displaced and is therefore self-
 // inverting: undoing one is applying its inverse. No document snapshots.
 
-import { TextBuffer, invertChange, invertEdit, isNoop, shift } from './buffer.js';
+import { TextBuffer, invertChange, isNoop } from './buffer.js';
 
 /** @typedef {import('./buffer.js').Change} Change */
 /** @typedef {import('./buffer.js').Edit} Edit */
+/** @typedef {import('./buffer.js').Point} Point */
+/** @typedef {{ anchor: Point, cursor: Point, linewise: boolean }} VisualMarks */
 /**
  * Directed selection captured alongside an undo step.
- * @typedef {{ anchor: number, cursor: number, linewise: boolean }} Selection
+ * @typedef {{ anchor: number, cursor: number }} Selection
  */
 
-/** @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null }} Step */
+/** @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null, visual?: VisualMarks }} Step */
 
 /**
  * One undo step: the changes it applied, bracketed by the caret and optional
  * directed selection on either side.
  *
- * Caret and selection are stored independently: a step with no recorded undo
- * caret (such as a vi `setText` reset or edits in a macro after an internal
- * `u`) still carries its pre-edit selection metadata.
  * @typedef {{
  *   changes: Change[],
  *   beforeCursor: number | null,
  *   afterCursor: number | null,
  *   beforeSelection: Selection | null,
  *   afterSelection: Selection | null,
+ *   visual: VisualMarks | null,
  * }} Group
  */
 
 /**
- * Map an offset from `edit`'s post-image back into its pre-image so a
- * character keeps its identity across an earlier deletion at the same byte.
- * @param {Edit} edit
- * @param {number} offset
- * @returns {number}
+ * Exchange the step's saved visual marks with the live marks. A step that
+ * saved no visual area leaves the live marks as they are.
+ * @param {Group} group
+ * @param {VisualMarks | null} current
+ * @returns {{ visual?: VisualMarks }}
  */
-function mapBack(edit, offset) {
-  const inv = invertEdit(edit);
-  if (inv.startByte === inv.oldEndByte && inv.startByte === offset) return inv.newEndByte;
-  return shift(inv, offset);
-}
-
-/**
- * Map `selection` backwards through `changes` (which precede the edit it
- * belongs to in the same step) into the buffer coordinates before `changes[0]`.
- * @param {readonly Change[]} changes
- * @param {Selection} selection
- * @returns {Selection}
- */
-function mapSelectionBack(changes, selection) {
-  let { anchor, cursor } = selection;
-  for (let i = changes.length - 1; i >= 0; i -= 1) {
-    anchor = mapBack(changes[i].edit, anchor);
-    cursor = mapBack(changes[i].edit, cursor);
-  }
-  return { anchor, cursor, linewise: selection.linewise };
+function swapVisual(group, current) {
+  if (group.visual === null) return {};
+  const visual = group.visual;
+  group.visual = current;
+  return { visual };
 }
 
 /** A buffer paired with a linear undo history. */
@@ -73,25 +58,22 @@ export class Document {
     this.open = [];
     /** @type {number | null} Caret at the moment the outermost open group began. */
     this.openCursor = null;
-    /**
-     * Directed selection captured for the currently accumulating step, mapped
-     * back to the buffer before `open[0]`. Independent of `openCursor`.
-     * @type {Selection | null}
-     */
+    /** @type {Selection | null} */
     this.openSelection = null;
-    /**
-     * Selection active at each open group depth. Its length is the group
-     * nesting depth; non-empty means a group is open.
-     * @type {(Selection | null)[]}
-     */
-    this.activeSelections = [];
+    /** @type {VisualMarks | null} */
+    this.openVisual = null;
+    /** @type {VisualMarks | null} Marks offered by vi for the next replacement. */
+    this.nextVisual = null;
+    this.#depth = 0;
     /** @type {number | null} */
     this.limit = null;
   }
 
+  #depth;
+
   /** Number of currently open undo groups. @returns {number} */
   get depth() {
-    return this.activeSelections.length;
+    return this.#depth;
   }
 
   /** Number of steps `undo` can take. @returns {number} */
@@ -124,17 +106,11 @@ export class Document {
    * @param {Change} change
    */
   #record(change) {
+    const visual = this.nextVisual;
+    this.nextVisual = null;
     if (isNoop(change)) return;
-    if (this.activeSelections.length > 0) {
-      if (this.openSelection === null) {
-        for (let i = this.activeSelections.length - 1; i >= 0; i -= 1) {
-          const selection = this.activeSelections[i];
-          if (selection !== null) {
-            this.openSelection = mapSelectionBack(this.open, selection);
-            break;
-          }
-        }
-      }
+    if (this.#depth > 0) {
+      if (this.open.length === 0) this.openVisual = visual;
       this.groups.length = this.at;
       this.open.push(change);
     } else {
@@ -145,6 +121,7 @@ export class Document {
         afterCursor: null,
         beforeSelection: null,
         afterSelection: null,
+        visual,
       });
     }
   }
@@ -153,18 +130,16 @@ export class Document {
    * Open a group. Changes through the matching `endGroup` undo as one step.
    * `cursor` is the caret the group starts from, restored by undo. Only the
    * outermost group's caret is kept, since nesting lets an inner bracket be a
-   * no-op. `selection` is stored independently of `cursor` and promoted when
-   * the step records a change, mapped back through any earlier edits in the
-   * same step.
+   * no-op. As with the caret, only the outermost selection is kept.
    * @param {number | null} cursor
    * @param {Selection | null} [selection]
    */
   beginGroup(cursor, selection = null) {
-    if (this.activeSelections.length === 0) {
+    if (this.#depth === 0) {
       this.openCursor = cursor;
-      this.openSelection = null;
+      this.openSelection = selection;
     }
-    this.activeSelections.push(selection);
+    this.#depth += 1;
   }
 
   /**
@@ -174,8 +149,15 @@ export class Document {
    * @param {Selection | null} [selection]
    */
   endGroup(cursor, selection = null) {
-    this.activeSelections.pop();
-    if (this.activeSelections.length > 0) return;
+    this.#depth = Math.max(this.#depth - 1, 0);
+    if (this.#depth === 0) this.#finishOpen(cursor, selection);
+  }
+
+  /**
+   * @param {number | null} cursor
+   * @param {Selection | null} selection
+   */
+  #finishOpen(cursor, selection) {
     const beforeCursor = this.openCursor;
     const beforeSelection = this.openSelection;
     this.openCursor = null;
@@ -187,8 +169,10 @@ export class Document {
         afterCursor: cursor,
         beforeSelection,
         afterSelection: selection,
+        visual: this.openVisual,
       });
       this.open = [];
+      this.openVisual = null;
     }
   }
 
@@ -201,30 +185,18 @@ export class Document {
    * from no recorded caret. Mirrors Rust's `History::commit_open`.
    */
   #commitOpen() {
-    if (this.open.length > 0) {
-      this.#push({
-        changes: this.open,
-        beforeCursor: this.openCursor,
-        afterCursor: null,
-        beforeSelection: this.openSelection,
-        afterSelection: null,
-      });
-      this.open = [];
-      this.openCursor = null;
-      this.openSelection = null;
-    }
+    if (this.open.length > 0) this.#finishOpen(null, null);
   }
 
   /**
    * Changes that undo the most recent step, or an empty step when exhausted.
+   * @param {VisualMarks | null} [visual]
    * @returns {Step}
    */
-  undo() {
+  undo(visual = null) {
     this.#commitOpen();
     if (this.at === 0) return EMPTY_STEP;
-    // Any active outer selection was captured before this undo mutates the
-    // buffer, so its offsets no longer match the buffer seen by later edits.
-    this.activeSelections.fill(null);
+    this.openSelection = null;
     this.at -= 1;
     const group = this.groups[this.at];
     // Reverse order: a group applied c1, c2, c3 is undone by inv(c3), inv(c2),
@@ -235,19 +207,21 @@ export class Document {
       changes,
       cursor: group.beforeCursor,
       selection: group.beforeSelection,
+      ...swapVisual(group, visual),
     };
   }
 
   /**
    * Changes that reapply the most recently undone step.
+   * @param {VisualMarks | null} [visual]
    * @returns {Step}
    */
-  redo() {
+  redo(visual = null) {
     // No #commitOpen: recording a change discards the redo tail, so while an
     // open group holds changes there is nothing to redo, and an exhausted redo
     // must not split the group.
     if (this.at >= this.groups.length) return EMPTY_STEP;
-    this.activeSelections.fill(null);
+    this.openSelection = null;
     const group = this.groups[this.at];
     this.at += 1;
     for (const change of group.changes) this.buffer.apply(change);
@@ -255,6 +229,7 @@ export class Document {
       changes: group.changes,
       cursor: group.afterCursor,
       selection: group.afterSelection,
+      ...swapVisual(group, visual),
     };
   }
 

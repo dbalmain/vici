@@ -23,7 +23,7 @@ use crate::command::Scroll;
 use crate::editor::Effect;
 use crate::history::HistoryStep;
 use crate::host::Indent;
-use crate::input::{HostView, Input, Status};
+use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
 use crate::motion::{self, Bound, Class, STICKY_END};
 use crate::surface::{EditBatch, Surface, row_shift};
@@ -458,7 +458,7 @@ impl Plain {
     /// then undo one step and restore its pre-edit directed selection.
     pub fn undo(&mut self, surface: &mut Surface) -> Vec<Effect> {
         self.break_group(surface);
-        let step = surface.undo_step();
+        let step = surface.undo_step(None);
         apply_step(surface, step)
     }
 
@@ -469,7 +469,7 @@ impl Plain {
             return Vec::new();
         }
         self.break_group(surface);
-        let step = surface.redo_step();
+        let step = surface.redo_step(None);
         apply_step(surface, step)
     }
 
@@ -543,7 +543,18 @@ impl Input for Plain {
 
     fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
         if batch.changes_text() {
-            self.break_group(view.surface_mut());
+            let surface = view.surface_mut();
+            self.break_group(surface);
+            // Enclose the editor's caret-only batch group with Plain's
+            // selection checkpoints.
+            surface.begin_group_at(surface.cursor, self.anchor(surface));
+        }
+    }
+
+    fn after_host_edit(&mut self, view: &mut HostView<'_>, edit: &HostEdit<'_>) {
+        if !edit.edits.is_empty() {
+            let surface = view.surface_mut();
+            surface.end_group_at(surface.cursor, self.anchor(surface));
         }
     }
 

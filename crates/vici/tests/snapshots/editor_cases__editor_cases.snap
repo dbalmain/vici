@@ -9288,12 +9288,12 @@ effects:
 
 == macro-earlier-edit-before-visual-undo-gv ==
 text: "abcdefgh"
-cursor: 2 @ 0:2
-mode: Visual(Char); selection: 1..3
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
 register: char "bc"
 history: undo=0 redo=1
 jumps: []
-marks: [<:1, >:2, [:0, ]:2]
+marks: [<:0, >:1, [:0, ]:2]
 pending: ""; last-change: "vld"; recording: -
 effects:
   recording @a
@@ -9344,12 +9344,12 @@ effects:
 
 == macro-internal-undo-then-edit-then-visual-undo-gv ==
 text: "abcdefghi"
-cursor: 2 @ 0:2
-mode: Visual(Char); selection: 1..3
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
 register: char "bc"
 history: undo=0 redo=1
 jumps: []
-marks: [<:1, >:2, [:0, ]:2]
+marks: [<:0, >:1, [:0, ]:2]
 pending: ""; last-change: "vld"; recording: -
 effects:
   recording @a
@@ -9446,12 +9446,12 @@ effects:
 
 == counted-macro-earlier-edit-visual-undo-gv ==
 text: "abcdefgh"
-cursor: 2 @ 0:2
-mode: Visual(Char); selection: 1..3
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
 register: char "ef"
 history: undo=0 redo=1
 jumps: []
-marks: [<:1, >:2, [:0, ]:5]
+marks: [<:0, >:1, [:0, ]:5]
 pending: ""; last-change: "vld"; recording: -
 effects:
   recording @a
@@ -9594,7 +9594,7 @@ effects:
 
 == visual-line-multi-edit-host-batch-undo-gv ==
 text: "abcdef\nghijkl\nmnopqr"
-cursor: 7 @ 1:0
+cursor: 8 @ 1:1
 mode: Visual(Line); selection: 0..14
 register: char ""
 history: undo=0 redo=1
@@ -9833,12 +9833,12 @@ effects:
 
 == gv-switch-to-visual-line-dot-then-undo-gv ==
 text: "cccc\ndddd"
-cursor: 5 @ 1:0
-mode: Visual(Line); selection: 0..9
+cursor: 0 @ 0:0
+mode: Visual(Line); selection: 0..5
 register: line "cccc\ndddd\n"
 history: undo=1 redo=1
 jumps: []
-marks: [<:0, >:8, [:0, ]:8]
+marks: [<:0, >:4, [:0, ]:8]
 pending: ""; last-change: "gvVjd"; recording: -
 effects:
   mode Visual(Char)
@@ -9896,3 +9896,125 @@ marks: [[:0, ]:0]
 pending: ""; last-change: "x"; recording: -
 effects:
   edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== macro-undo-gv-restores-visual-area-at-first-change ==
+text: "abcdefghij"
+cursor: 3 @ 0:3
+mode: Visual(Char); selection: 1..4
+register: char "ab"
+history: undo=0 redo=1
+jumps: []
+marks: [<:1, >:3, [:0, ]:9]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  recording @a
+  edit 9..10 -> 9; (0,9)..(0,10) -> (0,9)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  recorded @a
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 9..9 -> 10; (0,9)..(0,9) -> (0,10)
+  mode Visual(Char)
+  mode Normal
+  edit 9..10 -> 9; (0,9)..(0,10) -> (0,9)
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 9..9 -> 10; (0,9)..(0,9) -> (0,10)
+  mode Visual(Char)
+
+== visual-host-redo-without-saved-area-keeps-newer-gv ==
+text: "Xabc\ndef\nghi"
+cursor: 11 @ 2:2
+mode: Visual(Char); selection: 11..12
+register: char ""
+history: undo=1 redo=0
+jumps: [5]
+marks: [<:11, >:11, [:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  mode Normal
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Visual(Char)
+
+== visual-redo-exchanges-saved-area ==
+text: "adefghij"
+cursor: 2 @ 0:2
+mode: Visual(Char); selection: 1..3
+register: char "bc"
+history: undo=1 redo=0
+jumps: []
+marks: [<:1, >:2, [:1, ]:0]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  mode Visual(Char)
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Normal
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Visual(Char)
+  mode Normal
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Visual(Char)
+
+== visual-undo-after-redo-restores-area-from-redo ==
+text: "abcdefghij"
+cursor: 6 @ 0:6
+mode: Visual(Char); selection: 6..7
+register: char "bc"
+history: undo=0 redo=1
+jumps: []
+marks: [<:6, >:6, [:1, ]:2]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  mode Visual(Char)
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  mode Normal
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Visual(Char)
+  mode Normal
+  edit 1..3 -> 1; (0,1)..(0,3) -> (0,1)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+  mode Visual(Char)
+
+== nonvisual-undo-restores-saved-visual-area ==
+text: "abcdefghij"
+cursor: 5 @ 0:5
+mode: Visual(Char); selection: 3..6
+register: char "a"
+history: undo=0 redo=1
+jumps: []
+marks: [<:3, >:5, [:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  mode Visual(Char)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)
+  mode Normal
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Visual(Char)
+
+== visual-host-undo-restores-previously-saved-area ==
+text: "abcdef\nghijkl\nmnopqr"
+cursor: 3 @ 0:3
+mode: Visual(Char); selection: 1..4
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [<:1, >:3, [:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  mode Normal
+  mode Visual(Line)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  mode Visual(Char)

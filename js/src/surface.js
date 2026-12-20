@@ -342,8 +342,6 @@ export class Surface {
     this.sticky = 0;
     /** @type {number | null} The selection's other end; the caret is the end that moves. */
     this.anchor = null;
-    /** Whether the active selection is linewise (vi's `V`), so host transactions capture it too. */
-    this.linewise = false;
     /** @type {number[]} Places left by far moves and host jumps, oldest first. */
     this.jumps = [];
     /** An entry being visited, or `jumps.length` when the caret is at the present. */
@@ -463,7 +461,6 @@ export class Surface {
     this.cursor = 0;
     this.sticky = 0;
     this.anchor = null;
-    this.linewise = false;
     this.jumps = [];
     this.jumpAt = 0;
     return edit;
@@ -616,7 +613,7 @@ export class Surface {
    * @param {number | null} anchor
    */
   beginGroupAt(caret, anchor) {
-    this.doc.beginGroup(caret, anchor === null ? null : { anchor, cursor: caret, linewise: false });
+    this.doc.beginGroup(caret, anchor === null ? null : { anchor, cursor: caret });
   }
 
   /**
@@ -625,30 +622,12 @@ export class Surface {
    * @param {number | null} anchor
    */
   endGroupAt(caret, anchor) {
-    this.doc.endGroup(caret, anchor === null ? null : { anchor, cursor: caret, linewise: false });
+    this.doc.endGroup(caret, anchor === null ? null : { anchor, cursor: caret });
   }
 
-  /**
-   * The surface's currently active selection, if any.
-   * @returns {import('./document.js').Selection | null}
-   */
-  activeSelection() {
-    return this.#selectionAt(this.cursor);
-  }
-
-  /**
-   * Open a reset group with no recorded undo caret (keeping ungrouped reset's
-   * caret fallback) while still capturing an optional pre-reset selection for
-   * undo.
-   * @param {import('./document.js').Selection | null} selection
-   */
-  beginResetGroup(selection) {
-    this.doc.beginGroup(null, selection);
-  }
-
-  /** Close a reset group with no redo caret or selection. */
-  endResetGroup() {
-    this.doc.endGroup(null, null);
+  /** @param {import('./document.js').VisualMarks | null} visual */
+  noteVisual(visual) {
+    this.doc.nextVisual = visual;
   }
 
   /**
@@ -656,25 +635,27 @@ export class Surface {
    * @returns {import('./document.js').Selection | null}
    */
   #selectionAt(caret) {
-    return this.anchor === null ? null : { anchor: this.anchor, cursor: caret, linewise: this.linewise };
+    return this.anchor === null ? null : { anchor: this.anchor, cursor: caret };
   }
 
   /**
    * Undo the most recent step, committing what an open group holds first. The
    * jump list and the anchor are carried through its changes; the caret is the
    * caller's to place.
+   * @param {import('./document.js').VisualMarks | null} [visual]
    * @returns {import('./document.js').Step}
    */
-  undo() {
-    return this.#carryThrough(this.doc.undo());
+  undo(visual = null) {
+    return this.#carryThrough(this.doc.undo(visual));
   }
 
   /**
    * Redo the most recently undone step, carrying positions as `undo` does.
+   * @param {import('./document.js').VisualMarks | null} [visual]
    * @returns {import('./document.js').Step}
    */
-  redo() {
-    return this.#carryThrough(this.doc.redo());
+  redo(visual = null) {
+    return this.#carryThrough(this.doc.redo(visual));
   }
 
   /**

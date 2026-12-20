@@ -16,7 +16,7 @@ use crate::buffer::Buffer;
 use crate::diff::common_ends;
 use crate::document::Document;
 use crate::edit::{Change, Edit, EditError, TextEdit};
-use crate::history::{HistoryStep, Selection, Step};
+use crate::history::{HistoryStep, Selection, Step, VisualMarks};
 use crate::host::{Indent, Viewport};
 use crate::motion::{self, Bound, STICKY_END};
 
@@ -191,9 +191,6 @@ pub struct Surface {
     /// The selection's other end, when there is one; the caret is the end
     /// that moves.
     pub(crate) anchor: Option<usize>,
-    /// Whether the active selection is linewise (vi's `V`), so undo groups
-    /// opened by host transactions capture the visual kind too.
-    pub(crate) linewise: bool,
     /// Places left by far moves and host jumps, oldest first.
     jumps: Vec<usize>,
     /// An entry being visited, or `jumps.len()` when the caret is at the present.
@@ -210,7 +207,6 @@ impl Surface {
             cursor: 0,
             sticky: 0,
             anchor: None,
-            linewise: false,
             jumps: Vec::new(),
             jump_at: 0,
         }
@@ -406,7 +402,6 @@ impl Surface {
         self.cursor = 0;
         self.sticky = 0;
         self.anchor = None;
-        self.linewise = false;
         self.jumps.clear();
         self.jump_at = 0;
         edit
@@ -543,7 +538,6 @@ impl Surface {
         let selection = anchor.map(|anchor| Selection {
             anchor,
             cursor: caret,
-            linewise: false,
         });
         self.doc
             .history_mut()
@@ -557,37 +551,20 @@ impl Surface {
         let selection = anchor.map(|anchor| Selection {
             anchor,
             cursor: caret,
-            linewise: false,
         });
         self.doc
             .history_mut()
             .end_group_selection(Some(caret), selection);
     }
 
-    /// The surface's currently active selection, if any.
-    pub(crate) fn active_selection(&self) -> Option<Selection> {
-        self.selection_at(self.cursor)
-    }
-
-    /// Open a reset group with no recorded undo caret (keeping ungrouped
-    /// reset's caret fallback) while still capturing an optional pre-reset
-    /// selection for undo.
-    pub(crate) fn begin_reset_group(&mut self, selection: Option<Selection>) {
-        self.doc
-            .history_mut()
-            .begin_group_selection(None, selection);
-    }
-
-    /// Close a reset group with no redo caret or selection.
-    pub(crate) fn end_reset_group(&mut self) {
-        self.doc.history_mut().end_group_selection(None, None);
+    pub(crate) fn note_visual(&mut self, visual: Option<VisualMarks>) {
+        self.doc.history_mut().note_visual(visual);
     }
 
     fn selection_at(&self, caret: usize) -> Option<Selection> {
         self.anchor.map(|anchor| Selection {
             anchor,
             cursor: caret,
-            linewise: self.linewise,
         })
     }
 
@@ -595,23 +572,23 @@ impl Surface {
     /// The jump list and the anchor are carried through its changes; the caret
     /// is the caller's to place.
     pub fn undo(&mut self) -> Step {
-        self.undo_step().into_step()
+        self.undo_step(None).into_step()
     }
 
     /// Redo the most recently undone step, carrying positions as
     /// [`Self::undo`] does.
     pub fn redo(&mut self) -> Step {
-        self.redo_step().into_step()
+        self.redo_step(None).into_step()
     }
 
-    pub(crate) fn undo_step(&mut self) -> HistoryStep {
-        let step = self.doc.undo_step();
+    pub(crate) fn undo_step(&mut self, visual: Option<VisualMarks>) -> HistoryStep {
+        let step = self.doc.undo_step(visual);
         self.carry_through(&step.changes);
         step
     }
 
-    pub(crate) fn redo_step(&mut self) -> HistoryStep {
-        let step = self.doc.redo_step();
+    pub(crate) fn redo_step(&mut self, visual: Option<VisualMarks>) -> HistoryStep {
+        let step = self.doc.redo_step(visual);
         self.carry_through(&step.changes);
         step
     }

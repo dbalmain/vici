@@ -24,7 +24,7 @@ use crate::buffer::Buffer;
 use crate::command::{Command, InsertAt, Mode, Motion, Operator, Scroll, Target, VisualKind};
 use crate::edit::{Edit, Point};
 use crate::editor::Effect;
-use crate::history::HistoryStep;
+use crate::history::{HistoryStep, VisualMarks};
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::{InputKey, vi_key};
 use crate::key::Key;
@@ -78,14 +78,6 @@ struct InsertSession {
     column: Option<usize>,
 }
 
-/// The previous visual selection, kept for `gv`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct LastVisual {
-    anchor: usize,
-    cursor: usize,
-    kind: VisualKind,
-}
-
 /// Visual selection geometry recorded when a change ran on a selection built
 /// with `gv`, so `.` repeats the same shape rather than re-reading the mutated
 /// `last_visual`.
@@ -97,11 +89,12 @@ struct VisualShape {
 }
 
 /// How the current visual selection was built: from explicit keys (replayed as
-/// keys by `.`) or through `gv` (replayed by its recorded [`VisualShape`]).
+/// keys by `.`), through `gv`, or synthesized by a shaped dot replay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum VisualOrigin {
     Keys,
     Reselected,
+    Repeated,
 }
 
 /// vi's state, and the interpreter that drives a [`Surface`] with it.
@@ -114,7 +107,7 @@ pub struct Vi {
     /// Named and automatic positions, shifted with jumps through every edit.
     marks: [Option<usize>; MARK_COUNT],
     /// The previous visual selection (directed endpoints and kind), for `gv`.
-    last_visual: Option<LastVisual>,
+    last_visual: Option<VisualMarks>,
     last_find: Option<Find>,
     last_search: Option<(String, bool)>,
     /// Keys of the last buffer-changing command, for `.`.
@@ -290,10 +283,13 @@ impl Input for Vi {
     /// removes the typing on both sides of it.
     fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
         self.host_split = batch.changes_text() && self.insert_group && !batch.join_insert();
-        if self.host_split {
+        if batch.changes_text() {
             let mut cx = Cx::hooked(self, view);
-            cx.drop_copies();
-            cx.close_insert_group();
+            if cx.vi.host_split {
+                cx.drop_copies();
+                cx.close_insert_group();
+            }
+            cx.surface.note_visual(cx.vi.last_visual);
         }
     }
 
@@ -332,17 +328,11 @@ impl Input for Vi {
         cx.close_insert_group();
         cx.vi.change_keys = None;
         cx.vi.change_shape = None;
-        let selection = cx
-            .vi
-            .mode
-            .is_visual()
-            .then(|| cx.surface.active_selection())
-            .flatten();
-        cx.surface.begin_reset_group(selection);
+        cx.surface
+            .note_visual(cx.active_visual().or(cx.vi.last_visual));
     }
 
-    fn after_reset(&mut self, view: &mut HostView<'_>) {
-        view.surface_mut().end_reset_group();
+    fn after_reset(&mut self, _view: &mut HostView<'_>) {
         self.pending.reset();
         self.mode = Mode::Normal;
         self.marks = [None; MARK_COUNT];
@@ -460,7 +450,6 @@ impl<'a> Cx<'a> {
     fn set_mode(&mut self, mode: Mode, effects: &mut Vec<Effect>) {
         if self.vi.mode != mode {
             self.vi.mode = mode;
-            self.surface.linewise = mode == Mode::Visual(VisualKind::Line);
             self.surface.cursor = motion::clamp(self.buffer(), self.surface.cursor, self.bound());
             effects.push(Effect::ModeChanged(mode));
         }
@@ -496,6 +485,7 @@ impl<'a> Cx<'a> {
         if range.is_empty() && text.is_empty() {
             return;
         }
+        self.surface.note_visual(self.vi.last_visual);
         let edit = self.surface.replace(range, text);
         self.shift_positions(&edit);
         effects.push(Effect::Edit(edit));
@@ -530,10 +520,10 @@ impl<'a> Cx<'a> {
     /// session opened, which is what makes undoing an `o` land where you pressed
     /// it. An empty group is never pushed, so non-editing commands cost nothing.
     fn run(&mut self, command: Command, count: Option<usize>) -> Vec<Effect> {
-        self.surface.begin_group(self.surface.cursor);
+        self.surface.begin_group_at(self.surface.cursor, None);
         let effects = self.dispatch(command, count);
         self.remember_change(&effects);
-        self.surface.end_group(self.surface.cursor);
+        self.surface.end_group_at(self.surface.cursor, None);
         effects
     }
 
@@ -667,13 +657,12 @@ impl<'a> Cx<'a> {
                 if self.vi.mode.is_visual() {
                     self.remember_visual_selection();
                 }
-                let anchor = motion::clamp(self.buffer(), prev.anchor, Bound::OnChar);
-                let cursor = motion::clamp(self.buffer(), prev.cursor, Bound::OnChar);
+                let (anchor, cursor, kind) = self.visual_offsets(prev);
                 self.vi.visual_origin = VisualOrigin::Reselected;
                 self.surface.anchor = Some(anchor);
                 self.surface.cursor = cursor;
                 self.surface.sticky = motion::grapheme_col(self.buffer(), cursor);
-                self.set_mode(Mode::Visual(prev.kind), &mut effects);
+                self.set_mode(Mode::Visual(kind), &mut effects);
             }
 
             Command::EnterNormal => self.leave_mode(true, &mut effects),
@@ -747,12 +736,12 @@ impl<'a> Cx<'a> {
             Command::Put { before } => self.put(before, repeat, &mut effects),
 
             Command::Undo => {
-                let step = self.surface.undo_step();
+                let step = self.surface.undo_step(self.vi.last_visual);
                 self.revert(&step, &mut effects);
             }
 
             Command::Redo => {
-                let step = self.surface.redo_step();
+                let step = self.surface.redo_step(self.vi.last_visual);
                 self.revert(&step, &mut effects);
             }
 
@@ -1017,21 +1006,44 @@ impl<'a> Cx<'a> {
         self.set_mark(']', self.previous_grapheme(end));
     }
 
-    /// Capture visual marks before an operator changes the selection's buffer.
-    fn remember_visual_selection(&mut self) {
+    fn active_visual(&self) -> Option<VisualMarks> {
         let Mode::Visual(kind) = self.vi.mode else {
-            return;
+            return None;
         };
-        let Some(anchor) = self.surface.anchor else {
-            return;
+        let buf = self.buffer();
+        Some(VisualMarks {
+            anchor: buf.byte_to_point(self.surface.anchor?),
+            cursor: buf.byte_to_point(self.surface.cursor),
+            linewise: kind == VisualKind::Line,
+        })
+    }
+
+    fn visual_offsets(&self, visual: VisualMarks) -> (usize, usize, VisualKind) {
+        let buf = self.buffer();
+        let at = |point| motion::clamp(buf, buf.point_to_byte(point), Bound::OnChar);
+        let kind = if visual.linewise {
+            VisualKind::Line
+        } else {
+            VisualKind::Char
         };
-        let cursor = self.surface.cursor;
+        (at(visual.anchor), at(visual.cursor), kind)
+    }
+
+    /// Capture visual marks before leaving Visual mode or changing its text.
+    fn remember_visual_selection(&mut self) {
+        if let Some(visual) = self.active_visual() {
+            // Dot supplies its own selection geometry. It does not replace
+            // the area Vim remembers for gv and history.
+            if self.vi.visual_origin != VisualOrigin::Repeated {
+                self.vi.last_visual = Some(visual);
+            }
+            self.set_visual_marks(visual);
+        }
+    }
+
+    fn set_visual_marks(&mut self, visual: VisualMarks) {
+        let (anchor, cursor, kind) = self.visual_offsets(visual);
         let selection = visual_range(self.surface, anchor, cursor, kind);
-        self.vi.last_visual = Some(LastVisual {
-            anchor,
-            cursor,
-            kind,
-        });
         self.set_mark('<', selection.start);
         self.set_mark('>', self.previous_grapheme(selection.end));
     }
@@ -1158,8 +1170,8 @@ impl<'a> Cx<'a> {
             *mark = edit.shift(*mark);
         }
         if let Some(visual) = &mut self.vi.last_visual {
-            visual.anchor = edit.shift(visual.anchor);
-            visual.cursor = edit.shift(visual.cursor);
+            shift_visual_row(&mut visual.anchor, edit);
+            shift_visual_row(&mut visual.cursor, edit);
         }
         if let Some(session) = &mut self.vi.session {
             // `<BS>`, say, went back past where the session started: what is
@@ -1189,22 +1201,9 @@ impl<'a> Cx<'a> {
             .cursor
             .unwrap_or_else(|| step.changes[step.changes.len() - 1].edit.start_byte);
         self.place_cursor(at);
-        if let Some(sel) = step.selection {
-            let anchor = motion::clamp(self.buffer(), sel.anchor, Bound::OnChar);
-            let cursor = motion::clamp(self.buffer(), sel.cursor, Bound::OnChar);
-            let kind = if sel.linewise {
-                VisualKind::Line
-            } else {
-                VisualKind::Char
-            };
-            let selection = visual_range(self.surface, anchor, cursor, kind);
-            self.vi.last_visual = Some(LastVisual {
-                anchor,
-                cursor,
-                kind,
-            });
-            self.set_mark('<', selection.start);
-            self.set_mark('>', self.previous_grapheme(selection.end));
+        if let Some(visual) = step.visual.or(self.vi.last_visual) {
+            self.vi.last_visual = Some(visual);
+            self.set_visual_marks(visual);
         }
     }
 
@@ -1410,7 +1409,6 @@ impl<'a> Cx<'a> {
                 self.edit(range, "", effects);
                 self.surface.cursor = start;
                 self.surface.anchor = None;
-                self.surface.linewise = false;
                 self.vi.visual_origin = VisualOrigin::Keys;
                 self.open_insert_group();
                 self.set_mode(Mode::Insert, effects);
@@ -1586,14 +1584,14 @@ impl<'a> Cx<'a> {
         if !self.vi.insert_group {
             // Nested inside the current command's group, so the caret passed here
             // is never the one recorded — see `run`.
-            self.surface.begin_group(self.surface.cursor);
+            self.surface.begin_group_at(self.surface.cursor, None);
             self.vi.insert_group = true;
         }
     }
 
     fn close_insert_group(&mut self) {
         if self.vi.insert_group {
-            self.surface.end_group(self.surface.cursor);
+            self.surface.end_group_at(self.surface.cursor, None);
             self.vi.insert_group = false;
         }
     }
@@ -1870,7 +1868,7 @@ impl<'a> Cx<'a> {
                 motion::byte_at_col(buf, target_row, shape.cols, Bound::OnChar)
             }
         };
-        self.vi.visual_origin = VisualOrigin::Reselected;
+        self.vi.visual_origin = VisualOrigin::Repeated;
         self.surface.anchor = Some(start);
         self.surface.cursor = target;
         self.surface.sticky = motion::grapheme_col(self.buffer(), target);
@@ -2017,6 +2015,22 @@ const fn pushes_jump(motion: &Motion) -> bool {
             | Motion::Search { .. }
             | Motion::RepeatSearch { .. }
     )
+}
+
+// Vim's last visual area uses row/column positions. Whole-row edits
+// relocate its rows, while edits within a row leave its saved column alone.
+fn shift_visual_row(point: &mut Point, edit: &Edit) {
+    let start = edit.start_point;
+    let old_end = edit.old_end_point;
+    let new_end = edit.new_end_point;
+    if point.row < start.row || old_end.row == new_end.row {
+        return;
+    }
+    if point.row >= old_end.row && (point.row > start.row || start.col == 0) {
+        point.row = point.row - old_end.row + new_end.row;
+    } else if point.row > start.row {
+        point.row = start.row;
+    }
 }
 
 const fn mark_index(name: char) -> Option<usize> {

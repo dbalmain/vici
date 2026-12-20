@@ -211,16 +211,16 @@ Sol's answers (round 1) are folded into the recommendations. Dave answered on
    text field's default behaviour, and VS Code is one flavour of it.
 
    **Answered: `Plain`.**
-5. **Does undo restore a selection?** VS Code restores it; vi restores only a
-   caret, and history stores only a caret. A: store directed selection
-   checkpoints before and after each Plain group (vi's snapshots are
-   unchanged, since the renderer prints only the current selection and history
-   depths, and Rust's public `Step` keeps its shape). B: Plain collapses the
-   selection on undo. Recommendation: A, as Plain users expect it.
+5. **Does undo restore a selection?** Answered 2026-12-20.
 
-   **Answered (2026-12-20):**
-   - History stores the directed selection before and after each step.
-   - Plain restores the pre-edit selection on undo, and the post-edit caret or
-     selection on redo.
-   - vi keeps Vim's undo (cursor only, no mode change). The new rule for vi:
-     `gv` straight after an undo reselects what the undone change had selected.
+   - Plain stores the directed selection before and after each step. Undo
+     restores the pre-edit caret or selection, and redo restores the post-edit
+     caret or selection. Rust's public `Step` keeps its shape.
+   - vi restores the caret without entering Visual mode. It saves the previous
+     visual area (the `'<` and `'>` marks and the visual kind) at the first
+     text change in a step. As in Vim, undo and redo exchange a saved area
+     with the live one. A step that saved no area leaves the live one in place.
+     Later edits in the step do not remap the checkpoint.
+   - For example, on `abcdefghij`, select `bcd` with `lvll` and run a macro
+     containing `<Esc>$x0vld`. The first change saves `bcd`, so `ugv`
+     reselects `bcd` even though the macro visually deleted `ab`.

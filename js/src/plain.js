@@ -588,7 +588,21 @@ export class Plain {
    * @param {Readonly<EditBatch>} batch
    */
   beforeHostEdit(view, batch) {
-    if (batch.changes.length > 0) this.breakGroup(surfaceOf(view));
+    if (batch.changes.length === 0) return;
+    const surface = surfaceOf(view);
+    this.breakGroup(surface);
+    // Enclose the caret-only batch group with Plain's selection checkpoints.
+    surface.beginGroupAt(surface.cursor, this.anchor(surface));
+  }
+
+  /**
+   * @param {HostView} view
+   * @param {import('./input.js').HostEdit} edit
+   */
+  afterHostEdit(view, { edits }) {
+    if (edits.length === 0) return;
+    const surface = surfaceOf(view);
+    surface.endGroupAt(surface.cursor, this.anchor(surface));
   }
 
   /** @param {HostView} view */

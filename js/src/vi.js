@@ -28,6 +28,22 @@ import { recase, isSpace } from './unicode.js';
 /** @typedef {import('./surface.js').HostView} HostView */
 
 
+/**
+ * Whole-row edits relocate the last visual area's rows. Changes inside a row
+ * leave its saved column alone.
+ * @param {Point} point
+ * @param {Edit} edit
+ * @returns {Point}
+ */
+function shiftVisualRow(point, { startPoint, oldEndPoint, newEndPoint }) {
+  const { row, col } = point;
+  if (row < startPoint.row || oldEndPoint.row === newEndPoint.row) return point;
+  if (row >= oldEndPoint.row && (row > startPoint.row || startPoint.col === 0)) {
+    return { row: row - oldEndPoint.row + newEndPoint.row, col };
+  }
+  return row > startPoint.row ? { row: startPoint.row, col } : point;
+}
+
 /** How deep `.` and `@` may nest before the editor refuses, so a self-playing macro terminates. */
 const MAX_REPLAY_DEPTH = 64;
 /**
@@ -48,8 +64,14 @@ const REPLAYED_KEY_COST = 128;
 /** Automatic marks occupy the slots after the lowercase user marks. */
 const AUTO_MARKS = '<>[]^';
 
+// How the current visual area was entered, including the synthetic area for a
+// shaped dot-repeat. Vim remembers real visual selections, not that replay.
+const VISUAL_KEYS = 0, VISUAL_RESELECTED = 1, VISUAL_REPEATED = 2;
+
 /** @typedef {import('./keys.js').Key} Key */
 /** @typedef {import('./buffer.js').Edit} Edit */
+/** @typedef {import('./buffer.js').Point} Point */
+/** @typedef {import('./document.js').VisualMarks} VisualMarks */
 /** @typedef {import('./motion.js').Span} Span */
 /** @typedef {import('./editor.js').Effect} Effect */
 
@@ -161,7 +183,7 @@ export class Vi {
     this.register = new Register(EMPTY_BYTES, false);
     /** @type {(number | null)[]} Named and automatic positions, shifted through every edit. */
     this.marks = new Array(31).fill(null);
-    /** @type {{ anchor: number, cursor: number, kind: number } | null} Previous visual selection, for `gv`. */
+    /** @type {VisualMarks | null} Previous visual selection, for `gv`. */
     this.lastVisual = null;
     /** @type {import('./motion.js').Find | null} */
     this.lastFind = null;
@@ -192,8 +214,8 @@ export class Vi {
     this.changeShape = null;
     /** @type {Key[]} Keys that have shaped the current visual selection, for `.` to replay. */
     this.visualKeys = [];
-    /** Whether the current visual selection was entered or swapped via `gv`. */
-    this.visualUsedGv = false;
+    /** How the current visual selection was entered. */
+    this.visualOrigin = VISUAL_KEYS;
     /** @type {{ register: string, script: Key[] } | null} */
     this.recording = null;
     /** @type {Map<string, Key[]>} */
@@ -356,6 +378,7 @@ export class Vi {
         this.#dropCopies();
         this.#closeInsertGroup();
       }
+      if (batch.changes.length > 0) this.#surface.noteVisual(this.lastVisual);
     } finally {
       this.#surface = outer;
     }
@@ -402,21 +425,18 @@ export class Vi {
       this.#closeInsertGroup();
       this.changeKeys = null;
       this.changeShape = null;
-      const selection = C.isVisual(this.mode) ? this.#surface.activeSelection() : null;
-      this.#surface.beginResetGroup(selection);
+      this.#surface.noteVisual(this.#activeVisual() ?? this.lastVisual);
     } finally {
       this.#surface = outer;
     }
   }
 
-  /** @param {HostView} view */
-  afterReset(view) {
-    surfaceOf(view).endResetGroup();
+  afterReset() {
     this.pending.reset();
     this.mode = C.NORMAL;
     this.marks.fill(null);
     this.lastVisual = null;
-    this.visualUsedGv = false;
+    this.visualOrigin = VISUAL_KEYS;
     this.session = null;
   }
 
@@ -479,7 +499,7 @@ export class Vi {
     const command = resolution.command;
     const consumed = /** @type {Key[]} */ (resolution.keys);
     const wasVisual = C.isVisual(this.mode);
-    const visualShape = wasVisual && this.visualUsedGv ? this.#visualShape() : null;
+    const visualShape = wasVisual && this.visualOrigin === VISUAL_RESELECTED ? this.#visualShape() : null;
     this.refused = false;
     const effects = this.#run(command, /** @type {number | null} */ (resolution.count));
     if (this.refused) return effects;
@@ -535,7 +555,6 @@ export class Vi {
   #setMode(mode, effects) {
     if (this.mode === mode) return;
     this.mode = mode;
-    this.#surface.linewise = mode === C.VISUAL_LINE;
     this.#surface.cursor = M.clamp(this.buffer, this.#surface.cursor, this.#bound());
     effects.push({ type: 'mode', mode });
   }
@@ -584,6 +603,7 @@ export class Vi {
    */
   #edit(start, end, text, effects) {
     if (start === end && text === '') return;
+    this.#surface.noteVisual(this.lastVisual);
     const edit = this.#surface.replace(start, end, text);
     this.#shiftPositions(edit);
     effects.push({ type: 'edit', edit });
@@ -599,10 +619,10 @@ export class Vi {
    * @returns {Effect[]}
    */
   #run(command, count) {
-    this.#surface.beginGroup(this.#surface.cursor);
+    this.#surface.beginGroupAt(this.#surface.cursor, null);
     const effects = this.#dispatch(command, count);
     this.#rememberChange(effects);
-    this.#surface.endGroup(this.#surface.cursor);
+    this.#surface.endGroupAt(this.#surface.cursor, null);
     return effects;
   }
 
@@ -694,7 +714,7 @@ export class Vi {
         if (this.mode === command.kind) {
           this.#leaveVisual(true, effects);
         } else {
-          if (!C.isVisual(this.mode)) this.visualUsedGv = false;
+          if (!C.isVisual(this.mode)) this.visualOrigin = VISUAL_KEYS;
           this.#surface.anchor = this.#surface.cursor;
           this.#setMode(command.kind, effects);
         }
@@ -707,13 +727,12 @@ export class Vi {
           break;
         }
         if (C.isVisual(this.mode)) this.#rememberVisualSelection();
-        const anchor = M.clamp(this.buffer, prev.anchor, M.ON_CHAR);
-        const cursor = M.clamp(this.buffer, prev.cursor, M.ON_CHAR);
-        this.visualUsedGv = true;
+        const [anchor, cursor, kind] = this.#visualOffsets(prev);
+        this.visualOrigin = VISUAL_RESELECTED;
         this.#surface.anchor = anchor;
         this.#surface.cursor = cursor;
         this.#surface.sticky = M.graphemeCol(this.buffer, cursor);
-        this.#setMode(prev.kind, effects);
+        this.#setMode(kind, effects);
         break;
       }
 
@@ -784,11 +803,11 @@ export class Vi {
         break;
 
       case C.UNDO:
-        this.#revert(this.#surface.undo(), effects);
+        this.#revert(this.#surface.undo(this.lastVisual), effects);
         break;
 
       case C.REDO:
-        this.#revert(this.#surface.redo(), effects);
+        this.#revert(this.#surface.redo(this.lastVisual), effects);
         break;
 
       case C.REPEAT: {
@@ -1003,13 +1022,39 @@ export class Vi {
     this.#setMark(']', this.#previousGrapheme(end));
   }
 
-  /** Capture visual marks before an operator changes the selection's buffer. */
+  /** @returns {VisualMarks | null} */
+  #activeVisual() {
+    if (!C.isVisual(this.mode) || this.#surface.anchor === null) return null;
+    return {
+      anchor: this.buffer.pointAt(this.#surface.anchor),
+      cursor: this.buffer.pointAt(this.#surface.cursor),
+      linewise: this.mode === C.VISUAL_LINE,
+    };
+  }
+
+  /**
+   * @param {VisualMarks} visual
+   * @returns {[number, number, number]}
+   */
+  #visualOffsets(visual) {
+    /** @param {Point} point */
+    const at = (point) => M.clamp(this.buffer, this.buffer.byteOfPoint(point), M.ON_CHAR);
+    return [at(visual.anchor), at(visual.cursor), visual.linewise ? C.VISUAL_LINE : C.VISUAL];
+  }
+
+  /** Capture visual marks before leaving Visual mode or changing its text. */
   #rememberVisualSelection() {
-    if (!C.isVisual(this.mode) || this.#surface.anchor === null) return;
-    const anchor = this.#surface.anchor;
-    const cursor = this.#surface.cursor;
-    const selection = this.#visualRange(anchor, cursor, this.mode);
-    this.lastVisual = { anchor, cursor, kind: this.mode };
+    const visual = this.#activeVisual();
+    if (visual === null) return;
+    // Dot supplies geometry and leaves the area remembered for gv alone.
+    if (this.visualOrigin !== VISUAL_REPEATED) this.lastVisual = visual;
+    this.#setVisualMarks(visual);
+  }
+
+  /** @param {VisualMarks} visual */
+  #setVisualMarks(visual) {
+    const [anchor, cursor, kind] = this.#visualOffsets(visual);
+    const selection = this.#visualRange(anchor, cursor, kind);
     this.#setMark('<', selection[0]);
     this.#setMark('>', this.#previousGrapheme(selection[1]));
   }
@@ -1109,8 +1154,13 @@ export class Vi {
       if (mark !== null) this.marks[i] = shift(edit, mark);
     }
     if (this.lastVisual !== null) {
-      this.lastVisual.anchor = shift(edit, this.lastVisual.anchor);
-      this.lastVisual.cursor = shift(edit, this.lastVisual.cursor);
+      // History can still hold this visual area. Replace it rather than
+      // changing any object shared with a saved step.
+      this.lastVisual = {
+        anchor: shiftVisualRow(this.lastVisual.anchor, edit),
+        cursor: shiftVisualRow(this.lastVisual.cursor, edit),
+        linewise: this.lastVisual.linewise,
+      };
     }
     const session = this.session;
     if (session !== null) {
@@ -1137,14 +1187,10 @@ export class Vi {
       effects.push({ type: 'edit', edit: change.edit });
     }
     this.#place(step.cursor ?? step.changes[step.changes.length - 1].edit.startByte);
-    if (step.selection !== null) {
-      const anchor = M.clamp(this.buffer, step.selection.anchor, M.ON_CHAR);
-      const cursor = M.clamp(this.buffer, step.selection.cursor, M.ON_CHAR);
-      const kind = step.selection.linewise ? C.VISUAL_LINE : C.VISUAL;
-      const selection = this.#visualRange(anchor, cursor, kind);
-      this.lastVisual = { anchor, cursor, kind };
-      this.#setMark('<', selection[0]);
-      this.#setMark('>', this.#previousGrapheme(selection[1]));
+    const visual = step.visual ?? this.lastVisual;
+    if (visual !== null) {
+      this.lastVisual = visual;
+      this.#setVisualMarks(visual);
     }
   }
 
@@ -1302,8 +1348,7 @@ export class Vi {
         this.#edit(start, end, '', effects);
         this.#surface.cursor = start;
         this.#surface.anchor = null;
-        this.#surface.linewise = false;
-        this.visualUsedGv = false;
+        this.visualOrigin = VISUAL_KEYS;
         this.#openInsertGroup();
         this.#setMode(C.INSERT, effects);
         this.#openSession(1, false, null);
@@ -1339,7 +1384,7 @@ export class Vi {
    */
   #leaveVisual(remember, effects) {
     if (remember) this.#rememberVisualSelection();
-    this.visualUsedGv = false;
+    this.visualOrigin = VISUAL_KEYS;
     this.#surface.anchor = null;
     this.#setMode(C.NORMAL, effects);
   }
@@ -1464,13 +1509,13 @@ export class Vi {
    */
   #openInsertGroup() {
     if (this.insertGroup) return;
-    this.#surface.beginGroup(this.#surface.cursor);
+    this.#surface.beginGroupAt(this.#surface.cursor, null);
     this.insertGroup = true;
   }
 
   #closeInsertGroup() {
     if (!this.insertGroup) return;
-    this.#surface.endGroup(this.#surface.cursor);
+    this.#surface.endGroupAt(this.#surface.cursor, null);
     this.insertGroup = false;
   }
 
@@ -1737,7 +1782,7 @@ export class Vi {
       const targetRow = Math.min(row + shape.rows, buf.rowCount - 1);
       target = M.byteAtCol(buf, targetRow, shape.cols, M.ON_CHAR);
     }
-    this.visualUsedGv = true;
+    this.visualOrigin = VISUAL_REPEATED;
     this.#surface.anchor = start;
     this.#surface.cursor = target;
     this.#surface.sticky = M.graphemeCol(this.buffer, target);

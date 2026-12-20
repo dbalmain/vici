@@ -308,12 +308,12 @@ export class Editor {
     let carried = start;
     if (batch.changes.length > 0) {
       const before = M.graphemeCol(this.buffer, start, eofCr);
-      this.surface.beginGroup(start);
+      this.surface.beginGroupAt(start, null);
       ({ edits: applied, caret: carried } = this.surface.applyBatch(batch, start));
       if (batch.placed !== null) placeSurface(this.surface, batch.placed, bound, eofCr);
       else carrySurface(this.surface, carried, before, bound, eofCr);
       clampAnchor(this.surface, bound, eofCr);
-      this.surface.endGroup(this.surface.cursor);
+      this.surface.endGroupAt(this.surface.cursor, null);
     } else if (batch.placed !== null) {
       placeSurface(this.surface, batch.placed, bound, eofCr);
       clampAnchor(this.surface, bound, eofCr);

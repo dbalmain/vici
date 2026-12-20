@@ -184,31 +184,34 @@ test('a limit discards the oldest steps', () => {
 
 test('groups record directed selection before and after', () => {
   const document = new Document('hello world');
-  document.beginGroup(6, { anchor: 11, cursor: 6, linewise: false });
+  document.beginGroup(6, { anchor: 11, cursor: 6 });
   document.replace(6, 11, 'there');
   document.endGroup(11, null);
 
   const undone = document.undo();
   assert.deepEqual(
     [undone.cursor, undone.selection],
-    [6, { anchor: 11, cursor: 6, linewise: false }],
+    [6, { anchor: 11, cursor: 6 }],
   );
   const redone = document.redo();
   assert.deepEqual([redone.cursor, redone.selection], [11, null]);
 });
 
-test('selection metadata is independent of undo caret and maps back', () => {
+test('visual marks are recorded on the first actual change', () => {
   const document = new Document('abcdefgh');
-  document.beginGroup(null, null);
-  document.replace(0, 1, '');
-  document.beginGroup(1, { anchor: 0, cursor: 1, linewise: false });
+  const visual = { anchor: { row: 0, col: 1 }, cursor: { row: 0, col: 2 }, linewise: false };
+  document.beginGroup(null);
+  document.nextVisual = visual;
+  document.replace(0, 1, 'a'); // No-op: it does not start the step.
+  document.replace(7, 8, ''); // First actual change had no visual marks.
+  document.beginGroup(0);
+  document.nextVisual = visual;
   document.replace(0, 2, '');
-  document.endGroup(0, null);
-  document.endGroup(null, null);
-
-  const undone = document.undo();
+  document.endGroup(0);
+  document.endGroup(null);
+  const undone = document.undo(visual);
   assert.equal(document.buffer.toString(), 'abcdefgh');
-  assert.deepEqual([undone.cursor, undone.selection], [null, { anchor: 1, cursor: 2, linewise: false }]);
+  assert.deepEqual([undone.cursor, undone.visual], [null, undefined]);
 });
 
 test('Document.depth tracks open undo group nesting', () => {
