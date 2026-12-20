@@ -142,8 +142,10 @@ removes it:
 
 - `onKey(key, editor)` sees each vi key, in vici's spelling, before core
   dispatch. Return `true` to consume it.
-- `onEdit(text, edits, editor)` runs after each logical edit. `edits` is `null`
-  when `setText` replaced the whole buffer.
+- `onEdit(text, edits, editor, context)` runs after each logical edit. `edits`
+  is `null` when `setText` replaced the whole buffer. `context.origin` is
+  `"typed"`, `"completion"` or `"host"`. `context.undoGroupId` identifies
+  the group still open after the edit, or is `null` when there is no open group.
 - `onRender(editor)` runs after each redraw.
 - `onModeChange(mode, previous, editor)` runs once per actual change of mode,
   whatever caused it.
@@ -250,10 +252,11 @@ Ctrl+V is ignored and that command stays.
 ### The completion popup
 
 In Plain, typing at a collapsed caret outside IME preedit can open the popup.
-Up and Down navigate, Enter accepts a selected item, Tab accepts a current
-visible item, and Escape dismisses. Tab keeps its normal action when there
-is no current list. Ctrl+Y redoes. Accepting a suggestion is one undo step
-of its own. Use the handle's `open()` to request suggestions explicitly.
+With unmodified keys, Up and Down navigate, Enter accepts a selected item,
+Tab accepts a current visible item, and Escape dismisses. Tab keeps its normal
+action when there is no current list. Ctrl+Y redoes. Accepting a suggestion is
+one undo step of its own. Use the handle's `open()` to request suggestions
+explicitly.
 
 In vi Insert mode, while an answer for the current text is awaited:
 
