@@ -84,9 +84,13 @@ const editor = new VimEditor(host, { input: new Plain(), text: "Hello" });
 ```
 
 The browser closes a typing group after 500 ms of inactivity. Paste, cut
-and each IME commit undo in one step. Plain highlights keyboard selections
-and supports clipboard operations. The completion popup currently uses vi
-insert mode.
+and each IME commit undo in one step. As in a text field, a click places
+Plain's caret, a drag selects and Shift+click extends the selection; the
+browser's own mouse selection is cancelled, so the highlighted selection is
+the one that copy, cut and typing act on. Copy and cut with nothing selected
+leave the clipboard alone. Double- and triple-click selection, drag
+autoscroll and drag-and-drop are not supported. The completion popup
+currently uses vi insert mode.
 
 When running the editor's type checks in a checkout, first run
 `pnpm --dir js run types` to generate vici's declarations.
@@ -224,7 +228,7 @@ if (editor.text() === text) {
 
 The clipboard's `text/plain` goes through vici; the browser never edits the
 view. CRLF and lone CR become LF, and pasted lines get no autoindent and no
-continued comment marker. Cut and drop are refused.
+continued comment marker. Drop is refused, and so is cut in vi.
 
 - **Insert and Replace mode**: typed at the cursor as part of the session, so
   one `u` takes back the session and `.` types the pasted text again. Replace

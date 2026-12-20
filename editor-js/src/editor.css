@@ -54,12 +54,15 @@
   color: inherit;
   box-shadow: inset 0 0 0 1px var(--editor-cursor, var(--editor-accent, #2c5b48));
 }
+/* Top-aligned and one line tall, so the caret never deepens its row: aligned
+   to the text bottom, a font whose glyphs outgrow the line height pushed the
+   rows below it down as the caret moved between rows. */
 .vici-insertion-caret {
   display: inline-block;
   position: relative;
   width: 0;
-  height: 1em;
-  vertical-align: text-bottom;
+  height: 1lh;
+  vertical-align: top;
 }
 .vici-insertion-caret::before {
   content: "";
@@ -67,16 +70,21 @@
   inset-block: 0;
   border-inline-start: 2px solid var(--editor-cursor, var(--editor-accent, #2c5b48));
 }
-.vici-view:not(:focus) .vici-insertion-caret::before { border-inline-start-width: 1px; }
-.vici-selection,
-.vici-selection-break::before { background: var(--editor-selection, #c7e1d5); }
-/* Give a selected line ending a visible cell without adding to the text. */
+/* A text field shows no caret while it is not focused. */
+.vici-view:not(:focus) .vici-insertion-caret::before { display: none; }
+.vici-selection { background: var(--editor-selection, #c7e1d5); }
+/* Paint a selected line ending as a 1ch cell without adding to the text or
+   the layout: the box has no width, sits at the top of its row and is
+   shorter than it, and a shadow takes no space and adds no scrollable
+   overflow. Spread .5ch widens it to 1ch, and the offsets put it back over
+   the row. */
 .vici-selection-break::before {
   content: "";
   display: inline-block;
-  width: 1ch;
-  height: 1em;
-  vertical-align: text-bottom;
+  width: 0;
+  height: calc(1lh - 1ch);
+  vertical-align: top;
+  box-shadow: .5ch .5ch 0 .5ch var(--editor-selection, #c7e1d5);
 }
 .vici-status {
   display: flex;

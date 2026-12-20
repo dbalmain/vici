@@ -209,8 +209,12 @@ export class VimEditor {
     this.exEl = host.querySelector(".vici-ex");
     this.pendingEl = host.querySelector(".vici-pending");
     this.view.addEventListener("keydown", (event) => this.onKeyDown(event));
-    this.view.addEventListener("mousedown", () => this.view.focus());
-    if (this.#plain !== null) this.view.addEventListener("focus", () => this.#placePlainNativeCaret());
+    if (this.#plain === null) {
+      this.view.addEventListener("mousedown", () => this.view.focus());
+    } else {
+      this.view.addEventListener("mousedown", (event) => this.#plainPointerDown(event));
+      this.view.addEventListener("focus", () => this.#placePlainNativeCaret());
+    }
     this.guardEditable();
   }
 
@@ -223,7 +227,8 @@ export class VimEditor {
    * vici in insert, replace and normal modes while still preventing native
    * DOM mutation. The browser draws live IME preedit and the editor redraws
    * from the buffer when it ends or after a noncancelable edit. Vi copies
-   * the native selection. Plain copies the buffer selection and handles cut.
+   * the native selection. Plain copies the buffer selection and handles cut,
+   * and leaves a copy or cut with nothing selected to the browser.
    */
   guardEditable() {
     const view = this.view;
@@ -266,13 +271,14 @@ export class VimEditor {
     if (plain === null) {
       view.addEventListener("cut", refuse);
     } else {
+      // With nothing selected, a text field leaves the clipboard alone. A
+      // cancelled copy with no data would empty it instead.
       const copy = (event) => {
+        const selection = plain.selection(this.editor.surface);
+        if (selection === null) return false;
         event.preventDefault();
         if (event.clipboardData === null) return false;
-        const selection = plain.selection(this.editor.surface);
-        if (selection !== null) {
-          event.clipboardData.setData("text/plain", this.editor.buffer.textIn(...selection));
-        }
+        event.clipboardData.setData("text/plain", this.editor.buffer.textIn(...selection));
         return true;
       };
       view.addEventListener("copy", copy);
@@ -331,7 +337,7 @@ export class VimEditor {
         if (active !== null && active !== doc.body) return;
         // The DOM selection and vici cursor can be at different positions.
         view.focus({ preventScroll: true });
-        if (view.isConnected && doc.hasFocus() && doc.activeElement === view) {
+        if (view.isConnected && doc.hasFocus() && view.getRootNode().activeElement === view) {
           this.handle("<Esc>");
         }
       }, 0);
@@ -777,7 +783,9 @@ export class VimEditor {
 
   #placePlainNativeCaret() {
     const doc = this.view.ownerDocument;
-    if (doc.activeElement !== this.view || !this.cursorEl) return;
+    // The root's, not the document's: inside a shadow root the document
+    // reports the host as active.
+    if (this.view.getRootNode().activeElement !== this.view || !this.cursorEl) return;
     // IMEs need a DOM insertion point. The buffer still owns the selection,
     // so give the browser only a collapsed range at the drawn caret.
     const range = doc.createRange();
@@ -786,6 +794,78 @@ export class VimEditor {
     const selection = doc.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
+  }
+
+  /**
+   * Plain takes the pointer the way a text field does: a press places the
+   * caret, Shift extends from the selection's fixed end, and a drag selects.
+   * The browser's own selection is cancelled, so the only selection on
+   * screen is the one copy, cut and typing act on, and the native insertion
+   * point an IME uses stays at Plain's caret.
+   */
+  #plainPointerDown(event) {
+    event.preventDefault();
+    this.view.focus({ preventScroll: true });
+    // A press mid-composition would move the caret under the IME's preedit.
+    if (event.button !== 0 || this.composing) return;
+    const plain = this.#plain;
+    const surface = this.editor.surface;
+    const at = this.#byteAtPoint(event.clientX, event.clientY);
+    if (at === null) return;
+    const anchor = event.shiftKey ? (plain.anchor(surface) ?? surface.cursor) : at;
+    const select = (cursor) => {
+      this.#runPlain(() => plain.perform(this.editor.surface, { op: "select", anchor, cursor }));
+      this.render();
+    };
+    select(at);
+    const doc = this.view.ownerDocument;
+    const stop = () => {
+      doc.removeEventListener("mousemove", drag);
+      doc.removeEventListener("mouseup", stop);
+    };
+    const drag = (move) => {
+      if ((move.buttons & 1) === 0 || this.composing) return stop();
+      const to = this.#byteAtPoint(move.clientX, move.clientY);
+      if (to !== null) select(to);
+    };
+    doc.addEventListener("mousemove", drag);
+    doc.addEventListener("mouseup", stop);
+  }
+
+  /**
+   * The buffer byte nearest a viewport point, or null when the browser
+   * cannot say. In Plain the drawn text is exactly the buffer: the caret and
+   * diagnostic markers hold no text, and breaks are elements. A point before
+   * or after the text maps to its start or end.
+   */
+  #byteAtPoint(x, y) {
+    const doc = this.view.ownerDocument;
+    const root = this.view.getRootNode();
+    let node;
+    let offset;
+    if (typeof doc.caretPositionFromPoint === "function") {
+      const shadowRoots = root !== doc && root.host !== undefined ? [root] : [];
+      const position = doc.caretPositionFromPoint(x, y, { shadowRoots });
+      if (position === null) return null;
+      ({ offsetNode: node, offset } = position);
+    } else if (typeof doc.caretRangeFromPoint === "function") {
+      const range = doc.caretRangeFromPoint(x, y);
+      if (range === null) return null;
+      ({ startContainer: node, startOffset: offset } = range);
+    } else {
+      return null;
+    }
+    const before = doc.createRange();
+    before.selectNodeContents(this.code);
+    if (!this.code.contains(node)) {
+      try {
+        return before.comparePoint(node, offset) < 0 ? 0 : this.editor.buffer.length;
+      } catch {
+        return null;
+      }
+    }
+    before.setEnd(node, offset);
+    return encoder.encode(before.toString()).length;
   }
 
   draw() {
@@ -801,7 +881,10 @@ export class VimEditor {
     if (this.#plain !== null) {
       // A contenteditable with only an empty caret span has no native text
       // insertion point. A break gives the empty buffer one without text.
-      if (text === "") this.code.append(document.createElement("br"));
+      // A final line break makes no line box of its own inside `pre`, so the
+      // trailing row would show only while the caret is on it; a break keeps
+      // it.
+      if (text === "" || text.endsWith("\n")) this.code.append(document.createElement("br"));
       this.#placePlainNativeCaret();
     }
     this.drawStatus();

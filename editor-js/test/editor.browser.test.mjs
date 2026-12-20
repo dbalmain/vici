@@ -462,7 +462,7 @@ test("Plain paints selected CRLF and blank lines, with the caret on the trailing
     const caret = editor.code.querySelector('.vici-insertion-caret');
     const top = node => node.getBoundingClientRect().top;
     return [editor.code.textContent, breaks.map(el => el.textContent),
-      breaks.map(el => parseFloat(getComputedStyle(el, '::before').width) > 0),
+      breaks.map(el => getComputedStyle(el, '::before').boxShadow.includes('rgb(199, 225, 213)')),
       caret && breaks[0] && Math.round((top(caret) - top(breaks[0])) / 20),
       editor.code.querySelectorAll('.vici-diag-mark').length];
   })()`), [text, ["\r\n", "\n", "\n"], [true, true, true], 3, 1]);
@@ -663,6 +663,172 @@ test("Plain keeps a native IME insertion point at its caret across redraws and f
   assert.equal(await page("editor.composing"), true);
   await command("Input.insertText", { text: "日" });
   await assertState("editor", "plain", "ab日");
+});
+
+/**
+ * A viewport point on the drawn text: the left or right edge of the UTF-16
+ * unit at `index` in the code's text, at mid-line, nudged by `dx`.
+ */
+async function textPoint(index, side = "left", dx = 0) {
+  return page(`(() => {
+    const walker = document.createTreeWalker(editor.code, NodeFilter.SHOW_TEXT);
+    let left = ${index};
+    let node;
+    while ((node = walker.nextNode()) && left >= node.data.length) left -= node.data.length;
+    const range = document.createRange();
+    range.setStart(node, left);
+    range.setEnd(node, left + 1);
+    const rect = range.getClientRects()[0];
+    return [(${JSON.stringify(side)} === "left" ? rect.left + 1 : rect.right - 1) + ${dx},
+      rect.top + rect.height / 2];
+  })()`);
+}
+
+async function mouse(type, [x, y], { modifiers = 0, buttons = 1, clickCount = 1 } = {}) {
+  const button = type === "mouseMoved" ? "none" : "left";
+  await command("Input.dispatchMouseEvent", { type, x, y, button, buttons, clickCount, modifiers });
+}
+
+async function clickAt(point, modifiers = 0) {
+  await mouse("mousePressed", point, { modifiers });
+  await mouse("mouseReleased", point, { modifiers, buttons: 0 });
+}
+
+async function drag(from, to) {
+  await mouse("mousePressed", from);
+  await mouse("mouseMoved", to);
+  await mouse("mouseReleased", to, { buttons: 0 });
+}
+
+const plainSelection = "editor.editor.input.selection(editor.editor.surface)";
+
+test("Plain IME after a click commits where the preedit was drawn", async () => {
+  await mountPlain("abcdef");
+  assert.equal(await page("editor.cursor"), 0);
+  await clickAt(await textPoint(5, "right", 20));
+  assert.equal(await page("editor.cursor"), 6);
+  await preedit("日");
+  await command("Input.insertText", { text: "日" });
+  await assertState("editor", "plain", "abcdef日");
+});
+
+test("Plain takes clicks, drags and Shift+clicks into its own caret and selection", async () => {
+  await mountPlain("hello world\nsecond");
+  await page(`document.querySelector('#outside').focus()`);
+  await clickAt(await textPoint(14, "left"));
+  assert.equal(await page("state().focus"), "editor");
+  await key("X", "KeyX", 88, "X", SHIFT);
+  await assertState("editor", "plain", "hello world\nseXcond");
+  // Drag backwards over "world": the anchor stays where the press was.
+  await drag(await textPoint(10, "right"), await textPoint(6, "left"));
+  assert.deepEqual(await page(`[${plainSelection}, editor.editor.surface.anchor,
+    editor.code.querySelector('.vici-selection')?.textContent, getSelection().isCollapsed]`),
+  [[6, 11], 11, "world", true]);
+  const copied = await page(`(() => {
+    const clipboard = new DataTransfer();
+    editor.view.dispatchEvent(new ClipboardEvent("copy", {
+      bubbles: true, cancelable: true, clipboardData: clipboard,
+    }));
+    return clipboard.getData("text/plain");
+  })()`);
+  assert.equal(copied, "world");
+  await key("Backspace", "Backspace", 8);
+  await assertState("editor", "plain", "hello \nseXcond");
+  await clickAt(await textPoint(0, "left"));
+  await clickAt(await textPoint(4, "right"), SHIFT);
+  assert.deepEqual(await page(plainSelection), [0, 5]);
+  // A press below the text puts the caret at its end.
+  const [x, bottom] = await page(`(() => {
+    const rect = editor.view.getBoundingClientRect();
+    return [rect.left + 4, rect.bottom - 2];
+  })()`);
+  await page(`editor.view.style.minHeight = "200px"`);
+  await clickAt([x, bottom + 100]);
+  assert.deepEqual(await page(`[${plainSelection}, editor.cursor]`), [null, "hello \nseXcond".length]);
+});
+
+test("Plain copy with nothing selected leaves the clipboard to the browser", async () => {
+  await mountPlain("ab");
+  assert.equal(await page(`(() => {
+    const event = new ClipboardEvent("copy", {
+      bubbles: true, cancelable: true, clipboardData: new DataTransfer(),
+    });
+    editor.view.dispatchEvent(event);
+    return event.defaultPrevented;
+  })()`), false);
+});
+
+test("Plain's selected line ending changes neither layout nor scroll extent", async () => {
+  await mountPlain("1234567890\nX");
+  await loadSheet();
+  const measure = `[editor.code.getBoundingClientRect().height, editor.view.scrollWidth]`;
+  for (const wrap of ["pre-wrap", "pre"]) {
+    await page(`editor.code.style.cssText = "white-space: ${wrap}; width: 10ch; font: 20px/20px monospace";
+      editor.view.style.cssText = "width: 20ch; overflow: auto"`);
+    await key("Home", "Home", 36, undefined, CTRL);
+    await key("End", "End", 35);
+    const before = await page(measure);
+    await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+    assert.equal(await page("editor.code.querySelectorAll('.vici-selection-break').length"), 1);
+    assert.deepEqual(await page(measure), before, wrap);
+    // The cell is still painted.
+    assert.match(await page(`getComputedStyle(editor.code.querySelector('.vici-selection-break'), '::before')
+      .boxShadow`), /rgb\(199, 225, 213\)/);
+  }
+});
+
+test("Plain keeps the trailing empty row wherever the caret is", async () => {
+  await mountPlain("a\n");
+  await loadSheet();
+  await page(`editor.code.style.cssText = "font: 20px/20px monospace"`);
+  const height = "editor.code.getBoundingClientRect().height";
+  await key("End", "End", 35, undefined, CTRL);
+  const atEnd = await page(height);
+  await key("Home", "Home", 36, undefined, CTRL);
+  assert.equal(await page(height), atEnd);
+  assert.equal(atEnd, 40);
+  assert.equal(await page("editor.code.textContent"), "a\n");
+});
+
+test("Plain hides its caret while the editor is not focused", async () => {
+  await mountPlain("ab");
+  await loadSheet();
+  const shown = `getComputedStyle(editor.code.querySelector('.vici-insertion-caret'), '::before').display`;
+  assert.notEqual(await page(shown), "none");
+  await page(`document.querySelector('#outside').focus()`);
+  assert.equal(await page(shown), "none");
+});
+
+test("Plain inside a shadow root keeps the native insertion point and the Escape fallback works", async () => {
+  await page(`(() => {
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    const shadow = outer.attachShadow({ mode: "open" });
+    const host = document.createElement("div");
+    shadow.append(host);
+    window.shadowRootUnderTest = shadow;
+    window.editor = new window.modules.index.VimEditor(host, { text: "abc", input: new window.modules.vici.Plain() });
+    editor.focus();
+  })()`);
+  await key("End", "End", 35);
+  assert.equal(await page(`(() => {
+    const selection = shadowRootUnderTest.getSelection();
+    const before = document.createRange();
+    before.setStart(editor.code, 0);
+    before.setEnd(selection.anchorNode, selection.anchorOffset);
+    return before.toString();
+  })()`), "abc");
+  await clickAt(await textPoint(0, "right"));
+  assert.equal(await page("editor.cursor"), 1);
+  await page(`(() => {
+    const host = document.createElement("div");
+    shadowRootUnderTest.append(host);
+    window.editor = new window.modules.index.VimEditor(host, { text: "abc", extensionEscapeFallback: true });
+    editor.focus();
+    editor.handle("i");
+    editor.view.blur();
+  })()`);
+  await waitFor('editor.mode === "normal"');
 });
 
 test("Plain handles Shift+Enter as an atomic newline on keydown", async () => {

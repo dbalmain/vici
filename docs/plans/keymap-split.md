@@ -170,10 +170,16 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    clipboard and IME. Step 7 adds selection rendering and the demo switch.
 7. **Finish the DOM interpreter integration.** Step 6 introduces the Plain
    opt-in, key claims, keyboard paging, clipboard and committed text. Draw
-   Plain's keyboard selection on top of highlights and diagnostics, including
+   Plain's selection on top of highlights and diagnostics, including
    line endings, with an insertion caret that adds no text. Keep a collapsed
    native insertion point for browser input and IME while Plain owns the
-   selected range. A standalone editor demo switches input by building a new
+   selected range. Plain takes the pointer as a text field does: a click
+   places its caret, a drag selects, Shift+click extends, and the browser's
+   own mouse selection is cancelled, so copy, cut and typing act on what is
+   drawn. The core gains a `select` primitive (anchor and caret at host byte
+   offsets, snapped to graphemes) in Rust and JS for this. Double- and
+   triple-click selection, drag autoscroll and drag-and-drop are left out.
+   A standalone editor demo switches input by building a new
    editor with the current text and caret, clamped for the new interpreter.
    Selection and undo history start fresh. Vi remains the default with its
    leader, `:` and mode label. Markdown accepts vi input only so edits still
