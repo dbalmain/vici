@@ -295,9 +295,13 @@ impl<I: Input> Editor<I> {
     pub fn jump_to(&mut self, offset: usize) {
         self.surface.push_jump();
         let before = self.surface.cursor();
-        self.surface
-            .place_with(offset, self.input.bound(), self.input.eof_includes_cr());
+        let bound = self.input.bound();
+        let eof_cr = self.input.eof_includes_cr();
+        self.surface.place_with(offset, bound, eof_cr);
         let after = self.surface.cursor();
+        if bound == motion::Bound::PastEnd && self.surface.anchor == Some(after) {
+            self.surface.anchor = None;
+        }
         self.input
             .on_jump(&mut HostView::new(&mut self.surface), before, after);
     }

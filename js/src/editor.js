@@ -226,7 +226,10 @@ export class Editor {
     assertByteOffset(offset);
     this.surface.pushJump();
     const before = this.surface.cursor;
-    placeSurface(this.surface, offset, this.#input.bound(), this.#input.eofIncludesCr?.() ?? false);
+    const bound = this.#input.bound();
+    const eofCr = this.#input.eofIncludesCr?.() ?? false;
+    placeSurface(this.surface, offset, bound, eofCr);
+    if (bound === M.PAST_END && this.surface.anchor === this.surface.cursor) this.surface.anchor = null;
     this.#input.onJump?.(new HostView(this.surface), before, this.surface.cursor);
   }
 

@@ -347,8 +347,7 @@ export class VimEditor {
         const op = PLAIN_NATIVE_EDIT[event.inputType];
         if (op !== undefined) {
           this.#takePlainNativeSelection();
-          const origin = op === "undo" || op === "redo" ? "host" : "typed";
-          this.#runPlain(() => plain.perform(this.editor.surface, { op }), origin);
+          this.#runPlainNativeEdit(op);
           this.render();
         }
         return;
@@ -1170,7 +1169,13 @@ export class VimEditor {
       }
       event.preventDefault();
       if (input.key === "PageUp" || input.key === "PageDown") this.#plainViewport();
-      this.#runPlain(() => this.editor.handleInput(input), "key");
+      if (input.key === "Enter") {
+        this.#runPlainNativeEdit("insertNewline");
+      } else {
+        const typing = input.key === "Backspace" || input.key === "Delete"
+          || (!input.ctrl && !input.meta && [...input.key].length === 1);
+        this.#runPlain(() => this.editor.handleInput(input), typing ? "typed" : "host");
+      }
       this.render();
       return;
     }
@@ -1209,6 +1214,11 @@ export class VimEditor {
     });
   }
 
+  #runPlainNativeEdit(op) {
+    const origin = op === "undo" || op === "redo" ? "host" : "typed";
+    this.#runPlain(() => this.#plain.perform(this.editor.surface, { op }), origin);
+  }
+
   #runPlain(run, origin = "host") {
     this.message = "";
     this.applySyntax();
@@ -1239,10 +1249,7 @@ export class VimEditor {
       }, PLAIN_IDLE_MS);
       this.#plainIdleTimer = timer;
     }
-    // Undo, redo and other atomic commands close their group. A key that
-    // leaves a typing or deletion group open can refresh a completion.
-    const editOrigin = origin === "key" ? (group === null ? "host" : "typed") : origin;
-    this.#afterEdit(edits, beforeText, editOrigin, beforePosition);
+    this.#afterEdit(edits, beforeText, origin, beforePosition);
   }
 
   /** Feed one key, in vici's spelling. Also the entry point for tests. */
@@ -1277,9 +1284,13 @@ export class VimEditor {
       } else if (effect.type === "edit") {
         this.#shiftDecorations(effect.edit);
         edits.push(effect.edit);
-        if (autoIndent && (wasInsert || this.editor.mode === INSERT)) {
-          this.autoIndent(effect.edit);
-        }
+      }
+    }
+    if (autoIndent && (wasInsert || this.editor.mode === INSERT)) {
+      // The core applied all the key's edits before returning. The host's
+      // continuation follows those edits in both the buffer and the report.
+      for (const edit of edits.slice()) {
+        this.autoIndent(edit, edits);
       }
     }
     // vici reports an `edit` effect even for a command that lands where it
@@ -1376,7 +1387,7 @@ export class VimEditor {
    * or `O`. Feeding the indentation as keys keeps it in the insert session's
    * undo group and in what `.` replays.
    */
-  autoIndent(edit) {
+  autoIndent(edit, edits) {
     if (this.replaying) return;
     if (edit.newEndPoint.row <= edit.startPoint.row) return;
     const text = this.editor.text();
@@ -1392,7 +1403,10 @@ export class VimEditor {
     try {
       for (const ch of prefix) {
         for (const e of this.editor.handleKey(ch === "\t" ? "<Tab>" : ch)) {
-          if (e.type === "edit") this.#shiftDecorations(e.edit);
+          if (e.type === "edit") {
+            this.#shiftDecorations(e.edit);
+            edits?.push(e.edit);
+          }
         }
       }
     } finally {

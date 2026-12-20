@@ -34,13 +34,10 @@ fn check_plain_invariants(editor: &Editor<Plain>, context: &str) {
     check_pos(cursor, "cursor");
     if let Some(raw_anchor) = editor.surface().anchor() {
         check_pos(raw_anchor, "surface.anchor");
+        assert_ne!(raw_anchor, cursor, "{context}: collapsed anchor retained");
     }
     if let Some(anchor) = editor.input().anchor(editor.surface()) {
         check_pos(anchor, "anchor");
-        assert_ne!(
-            anchor, cursor,
-            "{context}: uncollapsed anchor == cursor ({cursor}) in {text:?}"
-        );
         assert_eq!(
             editor.selection(),
             Some(anchor.min(cursor)..anchor.max(cursor)),
@@ -184,7 +181,7 @@ fn plain_eof_fuzz_short_cr_lf_buffers() {
         );
     }
     assert_eq!(
-        digest, 0x91a6_117f,
+        digest, 0x14bd_eae5,
         "Rust and JS Plain EOF fuzz digests must agree"
     );
 }

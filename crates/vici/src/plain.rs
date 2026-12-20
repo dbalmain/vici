@@ -619,8 +619,16 @@ impl Plain {
         }
         self.ensure_group(surface, kind);
         let edit = surface.replace(range, text);
+        let buf = surface.buffer();
+        let mut caret = edit.new_end_byte;
+        let start = clamp_plain(buf, caret);
+        if !text.is_empty() && start < caret {
+            // Inserting before a combining mark can put the edit end inside
+            // the new cluster. Keep typing after the inserted text.
+            caret = grapheme_right_across(buf, start);
+        }
         surface.anchor = None;
-        place_plain(surface, edit.new_end_byte);
+        place_plain(surface, caret);
         self.note_group_end(surface);
         vec![Effect::Edit(edit)]
     }

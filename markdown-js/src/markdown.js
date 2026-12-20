@@ -832,9 +832,9 @@ export class MarkdownEditor extends VimEditor {
     this.patched = now;
   }
 
-  autoIndent(edit) {
+  autoIndent(edit, edits) {
     this.catchUp();
-    super.autoIndent(edit);
+    super.autoIndent(edit, edits);
   }
 
   forgetView() {

@@ -393,6 +393,27 @@ async function preedit(text) {
   });
 }
 
+test("vi edit hooks can replay the newline and its autoindent", async () => {
+  await page(`mount({ text: "  é" });
+    window.report = null;
+    editor.addHook({ onEdit(text, edits) { window.report = { text, edits }; } });
+    editor.focus();`);
+  await key("A", "KeyA", 65, "A");
+  await key("Enter", "Enter", 13, "\r");
+  const { text, edits } = await page("report");
+  assert.equal(text, "  é\n  ");
+  let end = new TextEncoder().encode("  é").length;
+  for (const edit of edits) {
+    assert.equal(edit.startByte, end);
+    assert.equal(edit.oldEndByte, end);
+    end = edit.newEndByte;
+  }
+  assert.equal(end, new TextEncoder().encode(text).length);
+  assert.deepEqual(edits.map(({ newEndPoint }) => newEndPoint), [
+    { row: 1, col: 0 }, { row: 1, col: 1 }, { row: 1, col: 2 },
+  ]);
+});
+
 async function mountPlain(text = "") {
   await page(`mount({ text: ${JSON.stringify(text)}, input: new window.modules.vici.Plain() }); editor.focus()`);
 }
@@ -1049,6 +1070,23 @@ test("Plain native text editing and history commands use the same groups as keys
   await beforeInput("historyUndo");
   await beforeInput("historyUndo");
   await assertState("editor", "plain", "  abc");
+});
+
+test("Plain keyboard and native Enter both report typed atomic edits", async () => {
+  await mountPlain("  ab");
+  await key("End", "End", 35);
+  await page(`window.reports = [];
+    editor.addHook({ onEdit(text, _edits, _editor, { origin, undoGroupId }) {
+      reports.push([text, origin, undoGroupId]);
+    } });`);
+  await key("Enter", "Enter", 13);
+  await page(`editor.view.dispatchEvent(new InputEvent("beforeinput", {
+    inputType: "insertParagraph", bubbles: true, cancelable: true,
+  }))`);
+  assert.deepEqual(await page("reports"), [
+    ["  ab\n  ", "typed", null],
+    ["  ab\n  \n  ", "typed", null],
+  ]);
 });
 
 test("Plain applies native replacement text to the reported DOM range as one undo step", async () => {

@@ -676,6 +676,14 @@ effects:
   edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
   edit 3..4 -> 3; (0,3)..(0,4) -> (0,3)
 
+== host-jump-through-anchor-collapses-selection ==
+text: "abcXd"
+cursor: 4 @ 0:4; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: [2, 0]
+effects:
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+
 == host-apply-with-selection-undo-restores-pre-selection ==
 text: "abcdef"
 cursor: 4 @ 0:4; anchor: 1; selection: 1..4
@@ -934,7 +942,7 @@ effects:
 
 == insert-cr-before-lf-does-not-land-mid-crlf ==
 text: "a\r\nb"
-cursor: 1 @ 0:1; anchor: -; selection: -
+cursor: 3 @ 1:0; anchor: -; selection: -
 history: undo=0 redo=0
 jumps: []
 effects:
@@ -1420,3 +1428,27 @@ effects:
   edit 0..2 -> 4; (0,0)..(0,2) -> (0,4)
   edit 0..4 -> 2; (0,0)..(0,4) -> (0,2)
   edit 0..2 -> 4; (0,0)..(0,2) -> (0,4)
+
+== typing-before-combining-mark-keeps-caret-after-cluster ==
+text: "a\u{301}b"
+cursor: 4 @ 0:4; anchor: -; selection: -
+history: undo=1 redo=0
+jumps: []
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 3..4 -> 3; (0,3)..(0,4) -> (0,3)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+
+== typing-before-regional-indicator-redoes-after-the-flag ==
+text: "🇦🇺x"
+cursor: 9 @ 0:9; anchor: -; selection: -
+history: undo=1 redo=0
+jumps: []
+effects:
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+  edit 8..8 -> 9; (0,8)..(0,8) -> (0,9)

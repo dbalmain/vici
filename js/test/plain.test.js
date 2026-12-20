@@ -8,7 +8,7 @@ const all = plainCases();
 const expected = plainSnapshot();
 
 test('the plain fixture file still holds every case', () => {
-  assert.equal(all.length, 160);
+  assert.equal(all.length, 163);
 });
 
 test('Plain select rejects invalid byte offsets before changing selection or history', () => {
@@ -95,11 +95,13 @@ function checkPlainInvariants(editor, plain, context) {
   };
   const cursor = editor.cursor;
   checkPos(cursor, 'cursor');
-  if (editor.surface.anchor !== null) checkPos(editor.surface.anchor, 'surface.anchor');
+  if (editor.surface.anchor !== null) {
+    checkPos(editor.surface.anchor, 'surface.anchor');
+    assert.notEqual(editor.surface.anchor, cursor, `${context}: collapsed anchor retained`);
+  }
   const anchor = plain.anchor(editor.surface);
   if (anchor !== null) {
     checkPos(anchor, 'anchor');
-    assert.notEqual(anchor, cursor, `${context}: uncollapsed anchor == cursor (${cursor})`);
     assert.deepEqual(plain.selection(editor.surface), [Math.min(anchor, cursor), Math.max(anchor, cursor)], context);
   } else {
     assert.equal(plain.selection(editor.surface), null, `${context}: unexpected selection`);
@@ -193,5 +195,5 @@ test('short CR/LF/CRLF buffers keep valid caret and anchor across Plain operatio
     }
     assert.equal(editor.text(), initial, `case ${c}: full undo did not restore initial buffer`);
   }
-  assert.equal(digest, 0x91a6117f, 'Rust and JS Plain EOF fuzz digests must agree');
+  assert.equal(digest, 0x14bdeae5, 'Rust and JS Plain EOF fuzz digests must agree');
 });

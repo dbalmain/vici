@@ -483,6 +483,13 @@ jump 3
 do insert Y
 do undo
 ---
+case host-jump-through-anchor-collapses-selection
+text abcd
+do select 0 2
+jump 0
+jump 3
+key X
+---
 case host-apply-with-selection-undo-restores-pre-selection
 text abcdef
 do right
@@ -1046,3 +1053,17 @@ key shift Right
 apply 0..2="lo"
 key ctrl z
 key ctrl y
+---
+case typing-before-combining-mark-keeps-caret-after-cluster
+text ́
+key a
+key b
+key ctrl z
+key ctrl y
+---
+case typing-before-regional-indicator-redoes-after-the-flag
+text 🇺
+key 🇦
+key ctrl z
+key ctrl y
+key x

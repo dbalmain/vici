@@ -621,8 +621,15 @@ export class Plain {
     }
     this.#ensureGroup(surface, kind);
     const edit = surface.replace(start, end, text);
+    let caret = edit.newEndByte;
+    const clusterStart = clampPlain(surface.buffer, caret);
+    if (text !== '' && clusterStart < caret) {
+      // A combining mark can leave the edit end inside the new cluster.
+      // Keep typing after the inserted text.
+      caret = graphemeRightAcross(surface.buffer, clusterStart);
+    }
     surface.anchor = null;
-    placePlain(surface, edit.newEndByte);
+    placePlain(surface, caret);
     this.#noteGroupEnd(surface);
     return [{ type: 'edit', edit }];
   }
