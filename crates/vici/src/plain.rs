@@ -166,7 +166,7 @@ impl Plain {
     pub fn move_left(&mut self, surface: &mut Surface, extend: bool) {
         if !extend && let Some(selection) = self.selection(surface) {
             surface.anchor = None;
-            surface.place(selection.start, Bound::PastEnd);
+            place_plain(surface, selection.start);
             return;
         }
         let target = grapheme_left_across(surface.buffer(), surface.cursor);
@@ -178,7 +178,7 @@ impl Plain {
     pub fn move_right(&mut self, surface: &mut Surface, extend: bool) {
         if !extend && let Some(selection) = self.selection(surface) {
             surface.anchor = None;
-            surface.place(selection.end, Bound::PastEnd);
+            place_plain(surface, selection.end);
             return;
         }
         let target = grapheme_right_across(surface.buffer(), surface.cursor);
@@ -214,15 +214,15 @@ impl Plain {
     /// Move to column 0 of the current row.
     pub fn move_row_start(&mut self, surface: &mut Surface, extend: bool) {
         let row = surface.buffer().byte_to_point(surface.cursor).row;
-        let target = surface.buffer().row_content_range(row).start;
+        let target = surface.buffer().row_range(row).start;
         move_to(surface, target, extend, None);
     }
 
-    /// Move to the content end of the current row (before LF/CRLF) and set the
-    /// row-end vertical goal.
+    /// Move to the end of the current row (before LF/CRLF, or EOF on the last
+    /// row) and set the row-end vertical goal.
     pub fn move_row_end(&mut self, surface: &mut Surface, extend: bool) {
         let row = surface.buffer().byte_to_point(surface.cursor).row;
-        let target = surface.buffer().row_content_range(row).end;
+        let target = plain_row_end(surface.buffer(), row);
         move_to(surface, target, extend, Some(STICKY_END));
     }
 
@@ -231,10 +231,9 @@ impl Plain {
         move_to(surface, 0, extend, None);
     }
 
-    /// Move to the end of the document (content end of the last row).
+    /// Move to the end of the document (`len_bytes`).
     pub fn move_doc_end(&mut self, surface: &mut Surface, extend: bool) {
-        let last = surface.buffer().len_rows() - 1;
-        let target = surface.buffer().row_content_range(last).end;
+        let target = surface.buffer().len_bytes();
         move_to(surface, target, extend, None);
     }
 
@@ -261,12 +260,10 @@ impl Plain {
     }
 
     /// Select the entire buffer (`anchor = 0`, `cursor = len_bytes`), or
-    /// collapse if empty. Covers the whole buffer rather than just row content
-    /// so a lone `\r` at EOF is included.
+    /// collapse if empty.
     pub fn select_all(&mut self, surface: &mut Surface) {
         let end = surface.buffer().len_bytes();
-        surface.cursor = end;
-        surface.sticky = motion::grapheme_col(surface.buffer(), end);
+        place_plain(surface, end);
         surface.anchor = (end > 0).then_some(0);
     }
 
@@ -274,7 +271,7 @@ impl Plain {
         let buf = surface.buffer();
         let (base, sticky) = if !extend && let Some(selection) = self.selection(surface) {
             let base = if up { selection.start } else { selection.end };
-            (base, motion::grapheme_col(buf, base))
+            (base, plain_grapheme_col(buf, base))
         } else {
             (surface.cursor, surface.sticky)
         };
@@ -285,19 +282,13 @@ impl Plain {
                 (0, None)
             } else {
                 let target_row = row.saturating_sub(amount);
-                (
-                    motion::byte_at_col(buf, target_row, sticky, Bound::PastEnd),
-                    Some(sticky),
-                )
+                (plain_byte_at_col(buf, target_row, sticky), Some(sticky))
             }
         } else if row == last_row {
-            (buf.row_content_range(last_row).end, None)
+            (plain_row_end(buf, last_row), None)
         } else {
             let target_row = row.saturating_add(amount).min(last_row);
-            (
-                motion::byte_at_col(buf, target_row, sticky, Bound::PastEnd),
-                Some(sticky),
-            )
+            (plain_byte_at_col(buf, target_row, sticky), Some(sticky))
         };
         move_to(surface, target, extend, sticky_override);
     }
@@ -445,9 +436,9 @@ impl Plain {
             anchor = anchor.map(|a| edit.shift(a));
             effects.push(Effect::Edit(edit));
         }
-        surface.place(cursor, Bound::PastEnd);
+        place_plain(surface, cursor);
         surface.anchor = anchor
-            .map(|a| motion::clamp(surface.buffer(), a, Bound::PastEnd))
+            .map(|a| clamp_plain(surface.buffer(), a))
             .filter(|&a| a != surface.cursor);
         self.note_group_end(surface);
         effects
@@ -490,13 +481,13 @@ impl Plain {
     ) -> Vec<Effect> {
         if range.len() == text.len() && surface.buffer().text_in(range.clone()) == text {
             surface.anchor = None;
-            surface.place(range.end, Bound::PastEnd);
+            place_plain(surface, range.end);
             return Vec::new();
         }
         self.ensure_group(surface);
         let edit = surface.replace(range, text);
         surface.anchor = None;
-        surface.place(edit.new_end_byte, Bound::PastEnd);
+        place_plain(surface, edit.new_end_byte);
         self.note_group_end(surface);
         vec![Effect::Edit(edit)]
     }
@@ -526,7 +517,7 @@ impl Plain {
         let start = range.start;
         let edit = surface.replace(range, "");
         surface.anchor = None;
-        surface.place(start, Bound::PastEnd);
+        place_plain(surface, start);
         self.note_group_end(surface);
         vec![Effect::Edit(edit)]
     }
@@ -544,6 +535,10 @@ impl Input for Plain {
 
     fn bound(&self) -> Bound {
         Bound::PastEnd
+    }
+
+    fn eof_includes_cr(&self) -> bool {
+        true
     }
 
     fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
@@ -575,6 +570,30 @@ impl Input for Plain {
 // pure helpers
 // ---------------------------------------------------------------------------
 
+fn plain_row_end(buf: &Buffer, row: usize) -> usize {
+    motion::row_end(buf, row, true)
+}
+
+fn plain_boundaries(buf: &Buffer, row: usize) -> Vec<usize> {
+    motion::boundaries_with(buf, row, true)
+}
+
+fn plain_grapheme_col(buf: &Buffer, byte: usize) -> usize {
+    motion::grapheme_col_with(buf, byte, true)
+}
+
+fn plain_byte_at_col(buf: &Buffer, row: usize, col: usize) -> usize {
+    motion::byte_at_col_with(buf, row, col, Bound::PastEnd, true)
+}
+
+fn clamp_plain(buf: &Buffer, byte: usize) -> usize {
+    motion::clamp_with(buf, byte, Bound::PastEnd, true)
+}
+
+fn place_plain(surface: &mut Surface, byte: usize) {
+    surface.place_with(byte, Bound::PastEnd, true);
+}
+
 fn move_to(surface: &mut Surface, target: usize, extend: bool, sticky: Option<usize>) {
     if extend {
         if surface.anchor.is_none() || surface.anchor == Some(surface.cursor) {
@@ -588,15 +607,7 @@ fn move_to(surface: &mut Surface, target: usize, extend: bool, sticky: Option<us
         surface.anchor = None;
         surface.cursor = target;
     }
-    surface.sticky = sticky.unwrap_or_else(|| motion::grapheme_col(surface.buffer(), target));
-}
-
-fn clamp_plain(buf: &Buffer, byte: usize) -> usize {
-    if byte == buf.len_bytes() {
-        byte
-    } else {
-        motion::clamp(buf, byte, Bound::PastEnd)
-    }
+    surface.sticky = sticky.unwrap_or_else(|| plain_grapheme_col(surface.buffer(), target));
 }
 
 fn apply_step(surface: &mut Surface, step: HistoryStep) -> Vec<Effect> {
@@ -606,9 +617,7 @@ fn apply_step(surface: &mut Surface, step: HistoryStep) -> Vec<Effect> {
     let at = step
         .cursor
         .unwrap_or_else(|| step.changes[step.changes.len() - 1].edit.start_byte);
-    let cursor = clamp_plain(surface.buffer(), at);
-    surface.cursor = cursor;
-    surface.sticky = motion::grapheme_col(surface.buffer(), cursor);
+    place_plain(surface, at);
     surface.anchor = step
         .selection
         .map(|sel| clamp_plain(surface.buffer(), sel.anchor))
@@ -621,22 +630,22 @@ fn apply_step(surface: &mut Surface, step: HistoryStep) -> Vec<Effect> {
 
 fn grapheme_left_across(buf: &Buffer, byte: usize) -> usize {
     let row = buf.byte_to_point(byte).row;
-    let start = buf.row_content_range(row).start;
+    let start = buf.row_range(row).start;
     if byte <= start {
         if row == 0 {
             0
         } else {
-            buf.row_content_range(row - 1).end
+            plain_row_end(buf, row - 1)
         }
     } else {
-        let col = motion::grapheme_col(buf, byte);
-        motion::byte_at_col(buf, row, col - 1, Bound::PastEnd)
+        let col = plain_grapheme_col(buf, byte);
+        plain_byte_at_col(buf, row, col.saturating_sub(1))
     }
 }
 
 fn grapheme_right_across(buf: &Buffer, byte: usize) -> usize {
     let row = buf.byte_to_point(byte).row;
-    let end = buf.row_content_range(row).end;
+    let end = plain_row_end(buf, row);
     if byte >= end {
         if row + 1 < buf.len_rows() {
             buf.row_range(row + 1).start
@@ -644,8 +653,8 @@ fn grapheme_right_across(buf: &Buffer, byte: usize) -> usize {
             end
         }
     } else {
-        let col = motion::grapheme_col(buf, byte);
-        motion::byte_at_col(buf, row, col + 1, Bound::PastEnd)
+        let col = plain_grapheme_col(buf, byte);
+        plain_byte_at_col(buf, row, col + 1)
     }
 }
 
@@ -655,16 +664,16 @@ fn grapheme_class(buf: &Buffer, byte: usize) -> Class {
 
 fn word_left(buf: &Buffer, byte: usize) -> usize {
     let row = buf.byte_to_point(byte).row;
-    let start = buf.row_content_range(row).start;
+    let start = buf.row_range(row).start;
     if byte <= start {
         return if row == 0 {
             0
         } else {
-            buf.row_content_range(row - 1).end
+            plain_row_end(buf, row - 1)
         };
     }
-    let bounds = motion::boundaries(buf, row);
-    let mut col = motion::grapheme_col(buf, byte);
+    let bounds = plain_boundaries(buf, row);
+    let mut col = plain_grapheme_col(buf, byte);
     while col > 0 && grapheme_class(buf, bounds[col - 1]) == Class::Blank {
         col -= 1;
     }
@@ -680,7 +689,7 @@ fn word_left(buf: &Buffer, byte: usize) -> usize {
 
 fn word_right(buf: &Buffer, byte: usize) -> usize {
     let row = buf.byte_to_point(byte).row;
-    let end = buf.row_content_range(row).end;
+    let end = plain_row_end(buf, row);
     if byte >= end {
         return if row + 1 < buf.len_rows() {
             buf.row_range(row + 1).start
@@ -688,9 +697,9 @@ fn word_right(buf: &Buffer, byte: usize) -> usize {
             end
         };
     }
-    let bounds = motion::boundaries(buf, row);
+    let bounds = plain_boundaries(buf, row);
     let last = bounds.len() - 1;
-    let mut col = motion::grapheme_col(buf, byte);
+    let mut col = plain_grapheme_col(buf, byte);
     while col < last && grapheme_class(buf, bounds[col]) == Class::Blank {
         col += 1;
     }
@@ -708,9 +717,9 @@ fn word_right(buf: &Buffer, byte: usize) -> usize {
 /// inside indentation does not duplicate the spaces still to the right.
 fn leading_whitespace(buf: &Buffer, at: usize) -> String {
     let row = buf.byte_to_point(at).row;
-    let content = buf.row_content_range(row);
-    let limit = at.min(content.end);
-    let prefix = buf.text_in(content.start..limit);
+    let start = buf.row_range(row).start;
+    let limit = at.min(plain_row_end(buf, row));
+    let prefix = buf.text_in(start..limit);
     let len = prefix
         .bytes()
         .take_while(|byte| matches!(byte, b' ' | b'\t'))
@@ -731,7 +740,7 @@ fn covered_rows(buf: &Buffer, selection: Range<usize>) -> (usize, usize) {
 
 fn visual_col(buf: &Buffer, byte: usize, tab_width: usize) -> usize {
     let row = buf.byte_to_point(byte).row;
-    let bounds = motion::boundaries(buf, row);
+    let bounds = plain_boundaries(buf, row);
     let tab_width = tab_width.max(1);
     let mut col = 0;
     for &at in &bounds[..bounds.len() - 1] {

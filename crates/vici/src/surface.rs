@@ -268,8 +268,12 @@ impl Surface {
     /// Put the caret at `byte`, clamped by `bound` to the buffer and a
     /// grapheme boundary, and aim vertical movement at its new column.
     pub fn place(&mut self, byte: usize, bound: Bound) {
-        self.cursor = motion::clamp(self.buffer(), byte, bound);
-        self.sticky = motion::grapheme_col(self.buffer(), self.cursor);
+        self.place_with(byte, bound, false);
+    }
+
+    pub(crate) fn place_with(&mut self, byte: usize, bound: Bound, include_eof_cr: bool) {
+        self.cursor = motion::clamp_with(self.buffer(), byte, bound, include_eof_cr);
+        self.sticky = motion::grapheme_col_with(self.buffer(), self.cursor, include_eof_cr);
     }
 
     /// Put the caret where edits carried it. The column vertical movement
@@ -278,15 +282,26 @@ impl Surface {
     /// its row's end: an edit elsewhere, including a line added or removed
     /// above, must not change where the next vertical move goes.
     pub fn carry(&mut self, byte: usize, before: usize, bound: Bound) {
+        self.carry_with(byte, before, bound, false);
+    }
+
+    pub(crate) fn carry_with(
+        &mut self,
+        byte: usize,
+        before: usize,
+        bound: Bound,
+        include_eof_cr: bool,
+    ) {
         let sticky = self.sticky;
-        self.place(byte, bound);
+        self.place_with(byte, bound, include_eof_cr);
         let row = self.buffer().byte_to_point(self.cursor).row;
-        let row_end = motion::clamp(
+        let row_end = motion::clamp_with(
             self.buffer(),
-            self.buffer().row_content_range(row).end,
+            motion::row_end(self.buffer(), row, include_eof_cr),
             bound,
+            include_eof_cr,
         );
-        let col = motion::grapheme_col(self.buffer(), self.cursor);
+        let col = motion::grapheme_col_with(self.buffer(), self.cursor, include_eof_cr);
         if col == before || (sticky == STICKY_END && self.cursor == row_end) {
             self.sticky = sticky;
         }
@@ -295,9 +310,9 @@ impl Surface {
     /// Normalize the selection anchor against the current buffer so a host
     /// edit that merges graphemes cannot leave it mid-cluster. Under
     /// [`Bound::PastEnd`] (Plain), an anchor equal to the caret collapses.
-    pub(crate) fn clamp_anchor(&mut self, bound: Bound) {
+    pub(crate) fn clamp_anchor(&mut self, bound: Bound, include_eof_cr: bool) {
         self.anchor = self.anchor.and_then(|anchor| {
-            let clamped = motion::clamp(self.buffer(), anchor, bound);
+            let clamped = motion::clamp_with(self.buffer(), anchor, bound, include_eof_cr);
             (bound == Bound::OnChar || clamped != self.cursor).then_some(clamped)
         });
     }

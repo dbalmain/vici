@@ -9,7 +9,7 @@
 
 import * as M from './motion.js';
 import { keys as parseKeys } from './keys.js';
-import { HostView, Surface } from './surface.js';
+import { HostView, Surface, carrySurface, clampAnchor, placeSurface } from './surface.js';
 import { Vi } from './vi.js';
 
 export { EditError } from './surface.js';
@@ -240,7 +240,7 @@ export class Editor {
     byteOffset(offset);
     this.surface.pushJump();
     const before = this.surface.cursor;
-    this.surface.place(offset, this.#input.bound());
+    placeSurface(this.surface, offset, this.#input.bound(), this.#input.eofIncludesCr?.() ?? false);
     this.#input.onJump?.(new HostView(this.surface), before, this.surface.cursor);
   }
 
@@ -301,21 +301,22 @@ export class Editor {
     Object.freeze(batch.changes);
     this.#input.beforeHostEdit?.(new HostView(this.surface), Object.freeze(batch));
     const bound = this.#input.bound();
+    const eofCr = this.#input.eofIncludesCr?.() ?? false;
     const start = this.surface.cursor;
     /** @type {Edit[]} */
     let applied = [];
     let carried = start;
     if (batch.changes.length > 0) {
-      const before = M.graphemeCol(this.buffer, start);
+      const before = M.graphemeCol(this.buffer, start, eofCr);
       this.surface.beginGroup(start);
       ({ edits: applied, caret: carried } = this.surface.applyBatch(batch, start));
-      if (batch.placed !== null) this.surface.place(batch.placed, bound);
-      else this.surface.carry(carried, before, bound);
-      this.surface.clampAnchor(bound);
+      if (batch.placed !== null) placeSurface(this.surface, batch.placed, bound, eofCr);
+      else carrySurface(this.surface, carried, before, bound, eofCr);
+      clampAnchor(this.surface, bound, eofCr);
       this.surface.endGroup(this.surface.cursor);
     } else if (batch.placed !== null) {
-      this.surface.place(batch.placed, bound);
-      this.surface.clampAnchor(bound);
+      placeSurface(this.surface, batch.placed, bound, eofCr);
+      clampAnchor(this.surface, bound, eofCr);
     }
     // Copies: the applied edits are the history's own records and the effects
     // the host gets, so a hook must not be able to rewrite them.

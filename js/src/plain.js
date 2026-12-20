@@ -8,7 +8,7 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
 import { shift } from './buffer.js';
-import { rowShift, surfaceOf } from './surface.js';
+import { placeSurface, rowShift, surfaceOf } from './surface.js';
 
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
 /** @typedef {import('./document.js').Step} Step */
@@ -165,7 +165,7 @@ export class Plain {
       const sel = this.selection(surface);
       if (sel !== null) {
         surface.anchor = null;
-        surface.place(sel[0], M.PAST_END);
+        placePlain(surface, sel[0]);
         return;
       }
     }
@@ -183,7 +183,7 @@ export class Plain {
       const sel = this.selection(surface);
       if (sel !== null) {
         surface.anchor = null;
-        surface.place(sel[1], M.PAST_END);
+        placePlain(surface, sel[1]);
         return;
       }
     }
@@ -237,7 +237,7 @@ export class Plain {
    */
   moveRowEnd(surface, extend = false) {
     const row = surface.buffer.rowOf(surface.cursor);
-    moveTo(surface, surface.buffer.rowContentEnd(row), extend, M.STICKY_END);
+    moveTo(surface, plainRowEnd(surface.buffer, row), extend, M.STICKY_END);
   }
 
   /**
@@ -253,8 +253,7 @@ export class Plain {
    * @param {boolean} [extend]
    */
   moveDocEnd(surface, extend = false) {
-    const last = surface.buffer.rowCount - 1;
-    moveTo(surface, surface.buffer.rowContentEnd(last), extend, null);
+    moveTo(surface, surface.buffer.length, extend, null);
   }
 
   /**
@@ -286,8 +285,7 @@ export class Plain {
   /** @param {Surface} surface */
   selectAll(surface) {
     const end = surface.buffer.length;
-    surface.cursor = end;
-    surface.sticky = M.graphemeCol(surface.buffer, end);
+    placePlain(surface, end);
     surface.anchor = end > 0 ? 0 : null;
   }
 
@@ -304,7 +302,7 @@ export class Plain {
       const sel = this.selection(surface);
       if (sel !== null) {
         base = delta < 0 ? sel[0] : sel[1];
-        sticky = M.graphemeCol(buf, base);
+        sticky = plainGraphemeCol(buf, base);
       }
     }
     const row = buf.rowOf(base);
@@ -318,15 +316,15 @@ export class Plain {
         stickyOverride = null;
       } else {
         const targetRow = Math.max(row + delta, 0);
-        target = M.byteAtCol(buf, targetRow, sticky, M.PAST_END);
+        target = plainByteAtCol(buf, targetRow, sticky);
         stickyOverride = sticky;
       }
     } else if (row === lastRow) {
-      target = buf.rowContentEnd(lastRow);
+      target = plainRowEnd(buf, lastRow);
       stickyOverride = null;
     } else {
       const targetRow = Math.min(row + delta, lastRow);
-      target = M.byteAtCol(buf, targetRow, sticky, M.PAST_END);
+      target = plainByteAtCol(buf, targetRow, sticky);
       stickyOverride = sticky;
     }
     moveTo(surface, target, extend, stickyOverride);
@@ -465,9 +463,9 @@ export class Plain {
       if (anchor !== null) anchor = shift(edit, anchor);
       effects.push({ type: 'edit', edit });
     }
-    surface.place(cursor, M.PAST_END);
+    placePlain(surface, cursor);
     if (anchor !== null) {
-      const clamped = M.clamp(surface.buffer, anchor, M.PAST_END);
+      const clamped = clampPlain(surface.buffer, anchor);
       surface.anchor = clamped !== surface.cursor ? clamped : null;
     } else {
       surface.anchor = null;
@@ -516,13 +514,13 @@ export class Plain {
   #replaceAndCollapse(surface, start, end, text) {
     if (end > start && surface.buffer.textIn(start, end) === text) {
       surface.anchor = null;
-      surface.place(end, M.PAST_END);
+      placePlain(surface, end);
       return [];
     }
     this.#ensureGroup(surface);
     const edit = surface.replace(start, end, text);
     surface.anchor = null;
-    surface.place(edit.newEndByte, M.PAST_END);
+    placePlain(surface, edit.newEndByte);
     this.#noteGroupEnd(surface);
     return [{ type: 'edit', edit }];
   }
@@ -553,7 +551,7 @@ export class Plain {
     this.#ensureGroup(surface);
     const edit = surface.replace(start, end, '');
     surface.anchor = null;
-    surface.place(start, M.PAST_END);
+    placePlain(surface, start);
     this.#noteGroupEnd(surface);
     return [{ type: 'edit', edit }];
   }
@@ -578,6 +576,11 @@ export class Plain {
   /** @returns {number} */
   bound() {
     return M.PAST_END;
+  }
+
+  /** @returns {boolean} */
+  eofIncludesCr() {
+    return true;
   }
 
   /**
@@ -616,6 +619,60 @@ export class Plain {
 // ---------------------------------------------------------------------------
 
 /**
+ * @param {TextBuffer} buf
+ * @param {number} row
+ * @returns {number}
+ */
+function plainRowEnd(buf, row) {
+  return M.rowEnd(buf, row, true);
+}
+
+/**
+ * @param {TextBuffer} buf
+ * @param {number} row
+ * @returns {number[]}
+ */
+function plainBoundaries(buf, row) {
+  return M.boundaries(buf, row, true);
+}
+
+/**
+ * @param {TextBuffer} buf
+ * @param {number} byte
+ * @returns {number}
+ */
+function plainGraphemeCol(buf, byte) {
+  return M.graphemeCol(buf, byte, true);
+}
+
+/**
+ * @param {TextBuffer} buf
+ * @param {number} row
+ * @param {number} col
+ * @returns {number}
+ */
+function plainByteAtCol(buf, row, col) {
+  return M.byteAtCol(buf, row, col, M.PAST_END, true);
+}
+
+/**
+ * @param {TextBuffer} buf
+ * @param {number} byte
+ * @returns {number}
+ */
+function clampPlain(buf, byte) {
+  return M.clamp(buf, byte, M.PAST_END, true);
+}
+
+/**
+ * @param {Surface} surface
+ * @param {number} byte
+ */
+function placePlain(surface, byte) {
+  placeSurface(surface, byte, M.PAST_END, true);
+}
+
+/**
  * @param {Surface} surface
  * @param {number} target
  * @param {boolean} extend
@@ -632,16 +689,7 @@ function moveTo(surface, target, extend, sticky) {
     surface.anchor = null;
     surface.cursor = target;
   }
-  surface.sticky = sticky ?? M.graphemeCol(surface.buffer, target);
-}
-
-/**
- * @param {TextBuffer} buf
- * @param {number} byte
- * @returns {number}
- */
-function clampPlain(buf, byte) {
-  return byte === buf.length ? byte : M.clamp(buf, byte, M.PAST_END);
+  surface.sticky = sticky ?? plainGraphemeCol(surface.buffer, target);
 }
 
 /**
@@ -652,9 +700,7 @@ function clampPlain(buf, byte) {
 function applyStep(surface, step) {
   if (step.changes.length === 0) return [];
   const at = step.cursor ?? step.changes[step.changes.length - 1].edit.startByte;
-  const cursor = clampPlain(surface.buffer, at);
-  surface.cursor = cursor;
-  surface.sticky = M.graphemeCol(surface.buffer, cursor);
+  placePlain(surface, at);
   if (step.selection !== null) {
     const clamped = clampPlain(surface.buffer, step.selection.anchor);
     surface.anchor = clamped !== surface.cursor ? clamped : null;
@@ -673,9 +719,9 @@ function graphemeLeftAcross(buf, byte) {
   const row = buf.rowOf(byte);
   const start = buf.rowStart(row);
   if (byte <= start) {
-    return row === 0 ? 0 : buf.rowContentEnd(row - 1);
+    return row === 0 ? 0 : plainRowEnd(buf, row - 1);
   }
-  return M.byteAtCol(buf, row, M.graphemeCol(buf, byte) - 1, M.PAST_END);
+  return plainByteAtCol(buf, row, Math.max(plainGraphemeCol(buf, byte) - 1, 0));
 }
 
 /**
@@ -685,11 +731,11 @@ function graphemeLeftAcross(buf, byte) {
  */
 function graphemeRightAcross(buf, byte) {
   const row = buf.rowOf(byte);
-  const end = buf.rowContentEnd(row);
+  const end = plainRowEnd(buf, row);
   if (byte >= end) {
     return row + 1 < buf.rowCount ? buf.rowStart(row + 1) : end;
   }
-  return M.byteAtCol(buf, row, M.graphemeCol(buf, byte) + 1, M.PAST_END);
+  return plainByteAtCol(buf, row, plainGraphemeCol(buf, byte) + 1);
 }
 
 /**
@@ -711,18 +757,18 @@ function wordLeft(buf, byte) {
   const row = buf.rowOf(byte);
   const start = buf.rowStart(row);
   if (byte <= start) {
-    return row === 0 ? 0 : buf.rowContentEnd(row - 1);
+    return row === 0 ? 0 : plainRowEnd(buf, row - 1);
   }
   if (buf.asciiRow(row)) {
-    let at = byte;
+    let at = Math.min(byte, plainRowEnd(buf, row));
     while (at > start && classOf(buf.byteAt(at - 1), false) === BLANK) at -= 1;
     if (at === start) return start;
     const run = classOf(buf.byteAt(at - 1), false);
     while (at > start && classOf(buf.byteAt(at - 1), false) === run) at -= 1;
     return at;
   }
-  const bounds = M.boundaries(buf, row);
-  let col = M.graphemeCol(buf, byte);
+  const bounds = plainBoundaries(buf, row);
+  let col = plainGraphemeCol(buf, byte);
   while (col > 0 && graphemeClass(buf, bounds[col - 1]) === BLANK) col -= 1;
   if (col === 0) return bounds[0];
   const run = graphemeClass(buf, bounds[col - 1]);
@@ -737,7 +783,7 @@ function wordLeft(buf, byte) {
  */
 function wordRight(buf, byte) {
   const row = buf.rowOf(byte);
-  const end = buf.rowContentEnd(row);
+  const end = plainRowEnd(buf, row);
   if (byte >= end) {
     return row + 1 < buf.rowCount ? buf.rowStart(row + 1) : end;
   }
@@ -749,9 +795,9 @@ function wordRight(buf, byte) {
     while (at < end && classOf(buf.byteAt(at), false) === run) at += 1;
     return at;
   }
-  const bounds = M.boundaries(buf, row);
+  const bounds = plainBoundaries(buf, row);
   const last = bounds.length - 1;
-  let col = M.graphemeCol(buf, byte);
+  let col = plainGraphemeCol(buf, byte);
   while (col < last && graphemeClass(buf, bounds[col]) === BLANK) col += 1;
   if (col === last) return bounds[last];
   const run = graphemeClass(buf, bounds[col]);
@@ -767,7 +813,7 @@ function wordRight(buf, byte) {
 function leadingWhitespace(buf, at) {
   const row = buf.rowOf(at);
   const start = buf.rowStart(row);
-  const limit = Math.min(at, buf.rowContentEnd(row));
+  const limit = Math.min(at, plainRowEnd(buf, row));
   let end = start;
   while (end < limit) {
     const byte = buf.byteAt(end);
@@ -801,12 +847,13 @@ function visualCol(buf, byte, tabWidth) {
   const width = Math.max(tabWidth, 1);
   let col = 0;
   if (buf.asciiRow(row)) {
-    for (let at = buf.rowStart(row); at < byte; at += 1) {
+    const limit = Math.min(byte, plainRowEnd(buf, row));
+    for (let at = buf.rowStart(row); at < limit; at += 1) {
       col += buf.byteAt(at) === 0x09 ? width - (col % width) : 1;
     }
     return col;
   }
-  const bounds = M.boundaries(buf, row);
+  const bounds = plainBoundaries(buf, row);
   for (let i = 0; i + 1 < bounds.length; i += 1) {
     const at = bounds[i];
     if (at >= byte) break;

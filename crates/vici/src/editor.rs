@@ -278,7 +278,8 @@ impl<I: Input> Editor<I> {
     pub fn jump_to(&mut self, offset: usize) {
         self.surface.push_jump();
         let before = self.surface.cursor();
-        self.surface.place(offset, self.input.bound());
+        self.surface
+            .place_with(offset, self.input.bound(), self.input.eof_includes_cr());
         let after = self.surface.cursor();
         self.input
             .on_jump(&mut HostView::new(&mut self.surface), before, after);
@@ -341,22 +342,23 @@ impl<I: Input> Editor<I> {
         self.input
             .before_host_edit(&mut HostView::new(&mut self.surface), &batch);
         let bound = self.input.bound();
+        let eof_cr = self.input.eof_includes_cr();
         let start = self.surface.cursor();
         let (applied, carried) = if batch.changes_text() {
-            let before = motion::grapheme_col(self.buffer(), start);
+            let before = motion::grapheme_col_with(self.buffer(), start, eof_cr);
             self.surface.begin_group(start);
             let (applied, carried) = self.surface.apply_batch(&batch, start);
             match batch.placed() {
-                Some(at) => self.surface.place(at, bound),
-                None => self.surface.carry(carried, before, bound),
+                Some(at) => self.surface.place_with(at, bound, eof_cr),
+                None => self.surface.carry_with(carried, before, bound, eof_cr),
             }
-            self.surface.clamp_anchor(bound);
+            self.surface.clamp_anchor(bound, eof_cr);
             self.surface.end_group(self.surface.cursor());
             (applied, carried)
         } else {
             if let Some(at) = batch.placed() {
-                self.surface.place(at, bound);
-                self.surface.clamp_anchor(bound);
+                self.surface.place_with(at, bound, eof_cr);
+                self.surface.clamp_anchor(bound, eof_cr);
             }
             (Vec::new(), start)
         };

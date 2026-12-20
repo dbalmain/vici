@@ -592,3 +592,75 @@ case select-all-delete-sole-cr
 text \r
 do select-all
 do delete
+---
+case select-all-shift-left-on-sole-cr
+text \r
+do select-all
+do select-left
+---
+case select-all-delete-undo-shift-left-on-sole-cr
+text \r
+do select-all
+do delete
+do undo
+do select-left
+---
+case select-all-right-collapses-to-eof-after-lone-cr
+text a\r
+do select-all
+do right
+---
+case select-all-shift-left-on-lone-cr-at-eof
+text a\r
+do select-all
+do select-left
+---
+case doc-end-and-backspace-on-lone-cr-at-eof
+text a\r
+do doc-end
+do backspace
+---
+case right-and-delete-forward-on-sole-cr
+text \r
+do right
+do left
+do delete
+---
+case end-and-word-movement-on-lone-cr-at-eof
+text a\r
+do end
+do word-left
+do word-right 2
+---
+case insert-cr-at-eof-places-caret-after-cr
+text a
+do end
+do insert \r
+---
+case insert-cr-before-lf-does-not-land-mid-crlf
+text a\nb
+do right
+do insert \r
+---
+case indent-selection-preserves-eof-after-lone-cr
+text a\r
+do select-all
+do indent
+---
+case host-apply-preserves-selection-through-lone-cr-at-eof
+text a\r
+do select-all
+apply 0..0=X
+do undo
+do redo
+---
+case host-jump-to-eof-after-lone-cr
+text a\r
+jump 2
+---
+case non-ascii-with-lone-cr-at-eof
+text é\r
+do select-all
+do select-left
+do right
+do right

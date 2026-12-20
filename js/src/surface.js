@@ -275,6 +275,56 @@ export function surfaceOf(view) {
 }
 
 /**
+ * Put `surface`'s caret at `byte`, clamped by `bound` and `includeEofCr`.
+ * Package-private counterpart to `Surface.place` for interpreters with
+ * `eofIncludesCr`.
+ * @param {Surface} surface
+ * @param {number} byte
+ * @param {number} bound
+ * @param {boolean} includeEofCr
+ */
+export function placeSurface(surface, byte, bound, includeEofCr) {
+  surface.cursor = M.clamp(surface.buffer, byte, bound, includeEofCr);
+  surface.sticky = M.graphemeCol(surface.buffer, surface.cursor, includeEofCr);
+}
+
+/**
+ * Package-private counterpart to `Surface.carry` for interpreters with
+ * `eofIncludesCr`.
+ * @param {Surface} surface
+ * @param {number} byte
+ * @param {number} before
+ * @param {number} bound
+ * @param {boolean} includeEofCr
+ */
+export function carrySurface(surface, byte, before, bound, includeEofCr) {
+  const sticky = surface.sticky;
+  placeSurface(surface, byte, bound, includeEofCr);
+  const row = surface.buffer.rowOf(surface.cursor);
+  const rowEnd = M.clamp(surface.buffer, M.rowEnd(surface.buffer, row, includeEofCr), bound, includeEofCr);
+  if (
+    M.graphemeCol(surface.buffer, surface.cursor, includeEofCr) === before ||
+    (sticky === M.STICKY_END && surface.cursor === rowEnd)
+  ) {
+    surface.sticky = sticky;
+  }
+}
+
+/**
+ * Normalize `surface`'s selection anchor against the current buffer so a host
+ * edit that merges graphemes cannot leave it mid-cluster. Under `PAST_END`
+ * (Plain), an anchor equal to the caret collapses.
+ * @param {Surface} surface
+ * @param {number} bound
+ * @param {boolean} includeEofCr
+ */
+export function clampAnchor(surface, bound, includeEofCr) {
+  if (surface.anchor === null) return;
+  const clamped = M.clamp(surface.buffer, surface.anchor, bound, includeEofCr);
+  surface.anchor = bound === M.ON_CHAR || clamped !== surface.cursor ? clamped : null;
+}
+
+/**
  * The document an interpreter edits, the transactions that change it, and the
  * positions every interpreter shares.
  */
@@ -309,8 +359,7 @@ export class Surface {
    * @param {number} bound
    */
   place(byte, bound) {
-    this.cursor = M.clamp(this.buffer, byte, bound);
-    this.sticky = M.graphemeCol(this.buffer, this.cursor);
+    placeSurface(this, byte, bound, false);
   }
 
   /**
@@ -324,25 +373,7 @@ export class Surface {
    * @param {number} bound
    */
   carry(byte, before, bound) {
-    const sticky = this.sticky;
-    this.place(byte, bound);
-    const row = this.buffer.rowOf(this.cursor);
-    const rowEnd = M.clamp(this.buffer, this.buffer.rowContentEnd(row), bound);
-    if (M.graphemeCol(this.buffer, this.cursor) === before || (sticky === M.STICKY_END && this.cursor === rowEnd)) {
-      this.sticky = sticky;
-    }
-  }
-
-  /**
-   * Normalize the selection anchor against the current buffer so a host edit
-   * that merges graphemes cannot leave it mid-cluster. Under `PAST_END`
-   * (Plain), an anchor equal to the caret collapses.
-   * @param {number} bound
-   */
-  clampAnchor(bound) {
-    if (this.anchor === null) return;
-    const clamped = M.clamp(this.buffer, this.anchor, bound);
-    this.anchor = bound === M.ON_CHAR || clamped !== this.cursor ? clamped : null;
+    carrySurface(this, byte, before, bound, false);
   }
 
   // -- the jump list ---------------------------------------------------

@@ -130,21 +130,33 @@ fn retreat_char(buf: &Buffer, byte: usize) -> usize {
 // grapheme stepping, row-local
 // ---------------------------------------------------------------------------
 
+/// End of `row`'s editable content: excludes `\n` and any `\r` paired with it;
+/// when `include_eof_cr` is true (Plain), a trailing lone `\r` at EOF stays in
+/// content instead of being stripped.
+pub(crate) fn row_end(buf: &Buffer, row: usize, include_eof_cr: bool) -> usize {
+    if include_eof_cr && row + 1 == buf.len_rows() {
+        buf.len_bytes()
+    } else {
+        buf.row_content_range(row).end
+    }
+}
+
 /// Byte offsets of every grapheme boundary in `row`, absolute, including the
 /// row's end.
-pub(crate) fn boundaries(buf: &Buffer, row: usize) -> Vec<usize> {
-    let range = buf.row_content_range(row);
-    let text = buf.text_in(range.clone());
+pub(crate) fn boundaries_with(buf: &Buffer, row: usize, include_eof_cr: bool) -> Vec<usize> {
+    let start = buf.row_range(row).start;
+    let end = row_end(buf, row, include_eof_cr);
+    let text = buf.text_in(start..end);
     // No two ASCII characters share a grapheme, short of a CRLF, which a row's
-    // content never holds. Segmenting a long row is slow enough to notice.
+    // content never holds (rows split on LF, and CRLF is stripped before LF).
     if text.is_ascii() {
-        return (range.start..=range.end).collect();
+        return (start..=end).collect();
     }
     let mut out: Vec<usize> = text
         .grapheme_indices(true)
-        .map(|(offset, _)| range.start + offset)
+        .map(|(offset, _)| start + offset)
         .collect();
-    out.push(range.end);
+    out.push(end);
     out
 }
 
@@ -162,8 +174,12 @@ fn max_col(boundaries: &[usize], bound: Bound) -> usize {
 /// The grapheme column of `byte` within its row.
 #[must_use]
 pub fn grapheme_col(buf: &Buffer, byte: usize) -> usize {
+    grapheme_col_with(buf, byte, false)
+}
+
+pub(crate) fn grapheme_col_with(buf: &Buffer, byte: usize, include_eof_cr: bool) -> usize {
     let row = buf.byte_to_point(byte).row;
-    let boundaries = boundaries(buf, row);
+    let boundaries = boundaries_with(buf, row, include_eof_cr);
     boundaries
         .iter()
         .rposition(|&offset| offset <= byte)
@@ -172,7 +188,17 @@ pub fn grapheme_col(buf: &Buffer, byte: usize) -> usize {
 
 /// The byte offset of grapheme column `col` on `row`, clamped.
 pub(crate) fn byte_at_col(buf: &Buffer, row: usize, col: usize, bound: Bound) -> usize {
-    let boundaries = boundaries(buf, row);
+    byte_at_col_with(buf, row, col, bound, false)
+}
+
+pub(crate) fn byte_at_col_with(
+    buf: &Buffer,
+    row: usize,
+    col: usize,
+    bound: Bound,
+    include_eof_cr: bool,
+) -> usize {
+    let boundaries = boundaries_with(buf, row, include_eof_cr);
     boundaries[col.min(max_col(&boundaries, bound))]
 }
 
@@ -182,9 +208,13 @@ pub(crate) fn byte_at_col(buf: &Buffer, row: usize, col: usize, bound: Bound) ->
 /// `jump_to(offset)` will rely on it.
 #[must_use]
 pub fn clamp(buf: &Buffer, byte: usize, bound: Bound) -> usize {
+    clamp_with(buf, byte, bound, false)
+}
+
+pub(crate) fn clamp_with(buf: &Buffer, byte: usize, bound: Bound, include_eof_cr: bool) -> usize {
     let byte = byte.min(buf.len_bytes());
     let row = buf.byte_to_point(byte).row;
-    let boundaries = boundaries(buf, row);
+    let boundaries = boundaries_with(buf, row, include_eof_cr);
     let boundaries = &boundaries[..=max_col(&boundaries, bound)];
     boundaries[boundaries
         .partition_point(|&offset| offset <= byte)

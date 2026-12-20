@@ -43,6 +43,9 @@
  * - `status()`: what a host shows of its state.
  * - `bound()`: where the caret may sit when a host places it, `ON_CHAR` or
  *   `PAST_END` from `motion.js`.
+ * - `eofIncludesCr?()`: whether a trailing lone `\r` at EOF counts as ordinary
+ *   content on the last row (`false` by default, keeping vi's row-content
+ *   rule; `Plain` returns `true`).
  * - `beforeHostEdit(view, batch)`: a host batch is validated and trimmed,
  *   and nothing has changed yet. The batch is frozen.
  * - `afterHostEdit(view, edit)`: the batch is applied, inside its group if it
@@ -70,6 +73,7 @@
  *   handleInput(surface: Surface, key: InputKey): Effect[],
  *   status(): Status,
  *   bound(): number,
+ *   eofIncludesCr?(): boolean,
  *   beforeHostEdit?(view: HostView, batch: Readonly<EditBatch>): void,
  *   afterHostEdit?(view: HostView, edit: Readonly<HostEdit>): void,
  *   beforeReset?(view: HostView): void,

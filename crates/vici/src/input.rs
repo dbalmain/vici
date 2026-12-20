@@ -115,6 +115,14 @@ pub trait Input {
     /// also past a row's last one.
     fn bound(&self) -> Bound;
 
+    /// Whether a trailing lone `\r` at EOF counts as ordinary content on the
+    /// last row. `false` (the default) keeps vi's row-content rule;
+    /// [`crate::Plain`] returns `true` so placement, movement, deletion and
+    /// undo share one EOF rule.
+    fn eof_includes_cr(&self) -> bool {
+        false
+    }
+
     /// A host batch has been validated and trimmed, and nothing has changed
     /// yet.
     ///
