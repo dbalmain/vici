@@ -126,6 +126,15 @@ from them.
   impossible, the missing seam is a more interesting finding than another
   built-in, and a better README argument than the one currently made in prose.
 
+## Later vi fidelity pass
+
+- Keep a newer visual area on the original row when redoing a column-zero Enter that saved no visual area.
+- Match Vim's column-zero clamp when J trims a second-row indent wider than the join column.
+- Keep visual marks on their row when P inserts multiline characterwise text at column zero.
+- Include the line break at a characterwise Visual endpoint beyond the row end, including gv after shortening a row and Visual $.
+- Ignore dot in Visual mode, as Vim does.
+- Give '< and '> the same stored area as gv and revisit legacy mark snapshots against Vim.
+
 ## How to check vi fidelity
 
 Worth keeping: every behaviour question in this stretch was settled by running

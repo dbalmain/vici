@@ -1,8 +1,7 @@
 # Plan: split the input interpreter out of the editor
 
-Status: reviewed (Sol, five rounds, closed 2026-12-20); open questions 1, 2, 4
-and 5 answered 2026-12-20 (question 3 still open for step 6); steps 1 to 4
-closed on `keymap-impl`, step 5 in progress. Branch `keymap-split`, from
+Status: reviewed (Sol, five rounds, closed 2026-12-20); open questions 1 to 5
+answered 2026-12-20; steps 1 to 5 closed on `keymap-impl`. Branch `keymap-split`, from
 `merge-edit-tools`.
 
 ## Why
@@ -147,14 +146,24 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    Code's: runs of word characters, runs of punctuation, whitespace skipped);
    Enter copies the row's leading whitespace, with continuation left to the
    host. Fixture runners in both runtimes.
-6. **Plain's bindings.** Typing; arrows, Home/End, Ctrl+arrows, PageUp/Down
-   (needs the viewport height); Shift variants extend the selection;
-   Backspace/Delete and their Ctrl forms; Enter; Tab and Shift+Tab on a
-   selection; Ctrl+A; Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y. Cut, copy and paste are host
-   effects. Undo groups break deterministically: on a caret move, a change of
-   edit kind, undo or redo, and a host edit; paste and completion are a group of
-   their own. These land first. A host-requested break (open question 3) names
-   the typing group it was armed for, so a stale timer cannot close a newer one.
+6. **Plain's bindings.** Insert printable characters using the case the host
+   reports. Arrows, Home/End and PageUp/PageDown move the caret. Control with
+   Left/Right moves by word and Control with Home/End moves to the document
+   boundary. Shift extends each motion. Backspace/Delete erase by grapheme,
+   or by word with Control. Enter copies leading whitespace. Tab and
+   Shift+Tab indent or dedent a selection. Control or Command with A selects
+   all, Z undoes, and Shift+Z redoes. Control+Y also redoes.
+   The browser owns copy, cut and paste. Leave collapsed Tab to browser focus
+   navigation. Defer platform-specific word and line shortcuts, line editing
+   commands, remapping, and interactive multiple cursors.
+
+   Typing and each deletion kind coalesce independently. A caret or selection
+   change, a different edit kind, undo, redo and a validated host edit close
+   an open group. Enter, indent/dedent, paste, cut, a completion edit, an IME
+   commit and a host batch of edits for multiple cursors are each atomic.
+   The browser signals an idle break after 500 ms, naming the group it was
+   armed for. Step 6 wires the Plain browser input needed for the timer,
+   clipboard and IME. Step 7 adds selection rendering and the demo switch.
 7. **The DOM editor takes an interpreter.** An `input` option, vi by default
    with its leader, `:` and mode label. The interpreter says which keys it
    claims. Plain needs a selection drawn (today only a block caret is), the
@@ -199,14 +208,11 @@ Sol's answers (round 1) are folded into the recommendations. Dave answered on
    in steps 1 to 5 is expensive; step 6 is mostly table-driven.
 
    **Answered: B, with review.** Claude writes; Sol reviews each step.
-3. **How Plain groups typing for undo.** VS Code also breaks a group after a
-   pause, which needs a clock the core does not have. A: deterministic breaks
-   only. B: those, plus a host-requested break the DOM editor makes after an
-   idle interval. Recommendation: B, with the timer in the host so the core
-   stays clock-free.
-
-   **Pending:** research first into what VS Code, Zed and other editors do.
-   It affects steps 5 and 6, not steps 1 to 4.
+3. **How Plain groups typing for undo.** Answered 2026-12-20, option B.
+   Apply the fixed boundaries in step 6 and let the browser explicitly close
+   a group after a pause. Use CodeMirror's 500 ms rather than Zed's 300 ms to
+   let a brief hesitation stay within the same typing run. Monaco's inspected
+   history path uses fixed boundaries. The core has no clock.
 4. **Name.** `Plain`, `Standard` or `VsCode`. Recommendation: `Plain`; it is a
    text field's default behaviour, and VS Code is one flavour of it.
 
