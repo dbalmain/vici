@@ -610,7 +610,7 @@ export function attachCompletion(editor, options) {
   const removeHook = editor.addHook({
     onEdit(text, edits, _editor, { origin }) {
       if (text !== editor.text()) return;
-      if (origin === "completion") return;
+      if (origin === "completion" && isCurrent(asked)) return;
       if (edits === null || !input.refreshes(origin) || !input.eligible()) {
         close();
         return;

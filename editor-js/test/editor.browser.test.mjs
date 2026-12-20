@@ -4277,6 +4277,7 @@ test("accepting a completion ending in a trigger character re-triggers completio
 test("completion contract: a Plain range replacement is its own undo and redo step", async () => {
   await mountPlain("é old\nlast");
   await page(`window.changes = [];
+    window.replacement = "new\\nrow";
     editor.addHook({ onEdit(text, edits, _editor, info) {
       changes.push([text, edits.length, info.origin, info.undoGroupId]);
     } });
@@ -4286,7 +4287,7 @@ test("completion contract: a Plain range replacement is its own undo and redo st
       complete: () => [{
         label: "lastword",
         textEdit: { range: { start: { line: 0, character: 2 }, end: { line: 1, character: 1 } },
-          newText: "new\\nrow" },
+          newText: window.replacement },
       }],
     });`);
   await key("t", "KeyT", 84, "t");
@@ -4306,7 +4307,7 @@ test("completion contract: a Plain range replacement is its own undo and redo st
   await key("z", "KeyZ", 90, undefined, CTRL);
   assert.deepEqual(await page("[editor.text(), editor.cursor]"), ["é old\nlastt", 12]);
   // An open, selected item must not steal Ctrl+Y from Plain's redo.
-  await page("comp.open()");
+  await page("window.replacement = 'a different completion'; comp.open()");
   await waitFor("comp.isOpen && comp.selectedIndex === 0");
   await key("y", "KeyY", 89, undefined, CTRL);
   assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen]"), ["é new\nrowastt", 10, false]);
@@ -4509,6 +4510,22 @@ test("completion contract: Plain host edits close a list and only typing request
   assert.deepEqual(await page("[editor.text(), comp.isOpen, calls]"), ["abczz", false, ["a", "abc"]]);
 });
 
+test("completion contract: Plain does not refresh a superseded typing notification", async () => {
+  await page(`mount({ input: new window.modules.vici.Plain(), text: "", onChange(text) {
+      if (text === "s") editor.applyEdits([{ from: 1, to: 1, text: "t" }]);
+    } });
+    window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: "status" }];
+      },
+    });
+    editor.focus();`);
+  await key("s", "KeyS", 83, "s");
+  assert.deepEqual(await page("[editor.text(), comp.isOpen, calls]"), ["st", false, []]);
+});
+
 test("completion contract: a joined host edit never becomes vi replayable text", async () => {
   await page(`mount({ text: "left\\nright" });
     editor.focus();
@@ -4542,9 +4559,20 @@ test("completion contract: accepting a Plain suggestion with a trigger requests 
     });`);
   await key("k", "KeyK", 75, "k");
   await waitFor("comp.isOpen");
-  await key("Tab", "Tab", 9);
+  await page("editor.batch(() => comp.accept())");
   await waitFor("comp.isOpen && comp.items[0].label === 'value'");
   assert.deepEqual(await page("calls"), [["k", null], ["key:", ":"]]);
+});
+
+test("completion contract: accepting an item invalidates another list for the old buffer", async () => {
+  await mountPlain("");
+  await page(`const { attachCompletion } = window.modules.completion;
+    window.first = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "start" }] });
+    window.second = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "status" }] });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("first.isOpen && second.isOpen");
+  await key("Tab", "Tab", 9);
+  assert.deepEqual(await page("[editor.text(), first.isOpen, second.isOpen]"), ["start", false, false]);
 });
 
 test("completion contract: Plain LSP completes without firing format-on-insert-leave", async () => {
