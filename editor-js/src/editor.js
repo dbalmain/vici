@@ -23,6 +23,7 @@
 
 import { EditError, Editor, PAGE_DOWN, PAGE_UP, Plain, editsBetween, keys, keyText } from "@dbalmain/vici";
 import { splitAroundCaret } from "./caret-edits.js";
+import { applyViCompletion } from "./vi-completion.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT } from "@dbalmain/vici";
 import {
   keyOf,
@@ -89,6 +90,16 @@ const PLAIN_NATIVE_EDIT = Object.freeze({
   historyRedo: "redo",
 });
 
+const PLAIN_COMPLETION_KEYS = new Map([
+  ["Tab", "<Tab>"], ["Enter", "<CR>"], ["Esc", "<Esc>"],
+  ["Up", "<Up>"], ["Down", "<Down>"],
+  ["Left", "<Left>"], ["Right", "<Right>"], ["Home", "<Home>"], ["End", "<End>"],
+]);
+
+// Private to this package. The popup gets the browser interpreter's policy,
+// rather than branching on vi modes or reaching into its history.
+export let completionInput;
+
 /** vici's mode constants as the public names `VimEditor#mode` reports. */
 export const MODE_KEY = new Map([
   [NORMAL, "normal"],
@@ -118,14 +129,62 @@ export class VimEditor {
   #spans = [];
   #diagnostics = [];
   #hooks = new Set();
+  #plainCompletionKeys = new Set();
   #highlightGen = 0;
   #batchDepth = 0;
   #batchEdits = null;
   #batchBeforeText = null;
+  #batchOrigin = null;
+  #editOrigin = null;
+  #quietEdits = new WeakSet();
   /** The mode last reported to `onModeChange` hooks (a vici constant). */
   #reportedMode = NORMAL;
   /** Mode reports not yet delivered to every hook; [0] is being delivered. */
   #modeReports = [];
+
+  static {
+    completionInput = (editor) => editor.#completionInput();
+  }
+
+  #completionInput() {
+    const plain = this.#plain;
+    const eligible = () => plain === null
+      ? this.ex === null && this.editor.mode === INSERT
+      : !this.composing && plain.selection(this.editor.surface) === null && this.#plainNativeRange() === null;
+    return {
+      eligible,
+      tabRequests: plain === null,
+      escapeConsumes: plain !== null,
+      refreshes: (origin) => origin === "typed" || (plain === null && origin === "host"),
+      hookKey: (onKey) => {
+        if (plain === null) return this.addHook({ onKey });
+        const handle = ({ key, ctrl, shift, alt, meta }) =>
+          onKey(ctrl || shift || alt || meta ? null : PLAIN_COMPLETION_KEYS.get(key) ?? null);
+        this.#plainCompletionKeys.add(handle);
+        return () => this.#plainCompletionKeys.delete(handle);
+      },
+      apply: (from, to, text) => this.#applyCompletion(from, to, text),
+    };
+  }
+
+  #applyCompletion(from, to, text) {
+    this.batch(() => {
+      const previousOrigin = this.#editOrigin;
+      this.#editOrigin = "completion";
+      try {
+        if (this.#plain !== null) this.replaceRange(from, to, text);
+        else {
+          // These records include key replay and autoindent. Host replacements
+          // are tracked by edit identity, so a split cannot mistake an old
+          // index for an edit in the current undo group.
+          const edits = this.editor.vi.insertGroupEdits(this.editor.surface);
+          applyViCompletion(this, from, to, text, edits, this.#quietEdits);
+        }
+      } finally {
+        this.#editOrigin = previousOrigin;
+      }
+    });
+  }
 
   /**
    * @param {HTMLElement} host container to build the view in
@@ -272,7 +331,8 @@ export class VimEditor {
         const op = PLAIN_NATIVE_EDIT[event.inputType];
         if (op !== undefined) {
           this.#takePlainNativeSelection();
-          this.#runPlain(() => plain.perform(this.editor.surface, { op }));
+          const origin = op === "undo" || op === "redo" ? "host" : "typed";
+          this.#runPlain(() => plain.perform(this.editor.surface, { op }), origin);
           this.render();
         }
         return;
@@ -438,7 +498,7 @@ export class VimEditor {
     this.message = "";
     if (plain !== null) {
       this.#takePlainNativeSelection();
-      this.#commitAtomicText(raw);
+      this.#commitAtomicText(raw, "host");
     } else if (mode === NORMAL) {
       const at = normalPasteAt(this.editor.buffer, this.editor.cursor);
       const text = raw.replace(/\r\n?/g, "\n");
@@ -464,7 +524,7 @@ export class VimEditor {
     const plain = this.#plain;
     if (plain !== null) {
       if (!text) return false;
-      this.#runPlain(() => plain.insertText(this.editor.surface, text.replace(/\r\n?/g, "\n")));
+      this.#runPlain(() => plain.insertText(this.editor.surface, text.replace(/\r\n?/g, "\n")), "typed");
       return true;
     }
     const mode = this.editor.mode;
@@ -481,12 +541,12 @@ export class VimEditor {
     return true;
   }
 
-  #commitAtomicText(text) {
+  #commitAtomicText(text, origin = "typed") {
     const plain = this.#plain;
     if (plain === null) {
       this.commitText(text);
     } else if (text) {
-      this.#runPlain(() => plain.commitText(this.editor.surface, text.replace(/\r\n?/g, "\n")));
+      this.#runPlain(() => plain.commitText(this.editor.surface, text.replace(/\r\n?/g, "\n")), origin);
     }
   }
 
@@ -502,15 +562,18 @@ export class VimEditor {
     this.#batchDepth = 1;
     this.#batchBeforeText = this.editor.text();
     this.#batchEdits = [];
+    this.#batchOrigin = null;
     try {
       return run();
     } finally {
       const edits = this.#batchEdits;
       const before = this.#batchBeforeText;
+      const origin = this.#batchOrigin;
       this.#batchDepth = 0;
       this.#batchEdits = null;
       this.#batchBeforeText = null;
-      if (edits.length > 0 && this.editor.text() !== before) this.onEdited(edits);
+      this.#batchOrigin = null;
+      if (edits.length > 0 && this.editor.text() !== before) this.onEdited(edits, origin);
     }
   }
 
@@ -547,6 +610,7 @@ export class VimEditor {
     const applied = [];
     for (const effect of ed.applyEdits(split.edits, options)) {
       if (effect.type !== "edit") continue;
+      if (this.#plain === null) this.#quietEdits.add(effect.edit);
       this.#shiftDecorations(effect.edit);
       applied.push(effect.edit);
     }
@@ -555,13 +619,13 @@ export class VimEditor {
       const row = Math.min(point.row, buffer.rowCount - 1);
       ed.jumpTo(Math.min(buffer.rowStart(row) + point.col, buffer.rowContentEnd(row)));
     }
-    this.#afterEdit(applied, beforeText);
+    this.#afterEdit(applied, beforeText, "host");
     return applied;
   }
 
   /**
-   * Replace `[startByte, endByte)` with `newText` inside the open insert
-   * session and leave the caret after it. This is the seam completion
+   * Replace `[startByte, endByte)` with `newText` and leave the caret after it.
+   * Vi joins the open insert session. This is the seam completion
    * acceptance uses for server `textEdit`s whose range does not end at the
    * cursor: replaying relative `<Right>`/`<BS>` keys cannot cross lines,
    * deletes text outside the range when the range ends before the cursor,
@@ -586,7 +650,7 @@ export class VimEditor {
     if (empty) to = from;
     while (inside(to)) to += 1;
     try {
-      return this.applyEdits([{ from, to, text: newText }], { joinInsert: true, cursorAfter: 0 })[0] ?? null;
+      return this.applyEdits([{ from, to, text: newText }], { joinInsert: this.#plain === null, cursorAfter: 0 })[0] ?? null;
     } catch (error) {
       if (!(error instanceof EditError)) throw error;
       this.message = `edit dropped: ${error.message}`;
@@ -599,10 +663,13 @@ export class VimEditor {
    * Inside a batch that comparison is left to the batch's end: making the
    * whole text for every key of a large paste is quadratic in its length.
    */
-  #afterEdit(edits, beforeText) {
+  #afterEdit(edits, beforeText, origin) {
     if (edits.length === 0) return;
-    if (this.#batchDepth > 0) this.#batchEdits.push(...edits);
-    else if (this.editor.text() !== beforeText) this.onEdited(edits);
+    origin = this.#editOrigin ?? origin;
+    if (this.#batchDepth > 0) {
+      this.#batchEdits.push(...edits);
+      this.#batchOrigin = this.#batchOrigin === null || this.#batchOrigin === origin ? origin : "host";
+    } else if (this.editor.text() !== beforeText) this.onEdited(edits, origin);
   }
 
   focus() {
@@ -893,7 +960,7 @@ export class VimEditor {
     return () => {
       if (target !== null) this.#selectPlain(...target);
       if (text === "") this.#runPlain(() => this.#plain.cut(this.editor.surface));
-      else this.#commitAtomicText(text);
+      else this.#commitAtomicText(text, "host");
     };
   }
 
@@ -1069,13 +1136,19 @@ export class VimEditor {
       const input = plainInputKeyOf(event);
       if (input === null) return;
       const selected = this.#takePlainNativeSelection();
+      for (const handle of this.#plainCompletionKeys) {
+        if (handle(input)) {
+          event.preventDefault();
+          return;
+        }
+      }
       if (!this.#plain.claimsKey(this.editor.surface, input)) {
         if (selected) this.render();
         return;
       }
       event.preventDefault();
       if (input.key === "PageUp" || input.key === "PageDown") this.#plainViewport();
-      this.#runPlain(() => this.editor.handleInput(input));
+      this.#runPlain(() => this.editor.handleInput(input), "key");
       this.render();
       return;
     }
@@ -1114,7 +1187,7 @@ export class VimEditor {
     });
   }
 
-  #runPlain(run) {
+  #runPlain(run, origin = "host") {
     this.message = "";
     this.applySyntax();
     const beforeText = this.#batchDepth > 0 ? null : this.editor.text();
@@ -1143,7 +1216,10 @@ export class VimEditor {
       }, PLAIN_IDLE_MS);
       this.#plainIdleTimer = timer;
     }
-    this.#afterEdit(edits, beforeText);
+    // Undo, redo and other atomic commands close their group. A key that
+    // leaves a typing or deletion group open can refresh a completion.
+    const editOrigin = origin === "key" ? (group === null ? "host" : "typed") : origin;
+    this.#afterEdit(edits, beforeText, editOrigin);
   }
 
   /** Feed one key, in vici's spelling. Also the entry point for tests. */
@@ -1187,7 +1263,7 @@ export class VimEditor {
     // started (`ra` on an `a`, `guw` on lowercase text). Only a buffer that
     // actually changed counts as an edit for hosts and reparses (review
     // Finding 1.1); decorations above already shifted by a zero delta.
-    this.#afterEdit(edits, beforeText);
+    this.#afterEdit(edits, beforeText, "typed");
     this.#reportMode();
   }
 
@@ -1223,11 +1299,12 @@ export class VimEditor {
   }
 
   /** Called after one or more buffer edits inside `dispatch`. */
-  onEdited(edits) {
+  onEdited(edits, origin = "host") {
     const text = this.editor.text();
+    const context = Object.freeze({ origin, undoGroupId: this.editor.input.undoGroupId });
     this.#refreshHighlight();
     this.options.onChange?.(text);
-    for (const hook of this.#hooks) hook.onEdit?.(text, edits, this);
+    for (const hook of this.#hooks) hook.onEdit?.(text, edits, this, context);
   }
 
   /**
@@ -1398,9 +1475,11 @@ export class VimEditor {
     if (this.#batchDepth > 0) {
       this.#batchEdits = [];
       this.#batchBeforeText = this.editor.text();
+      this.#batchOrigin = null;
     }
     this.#refreshHighlight();
-    for (const hook of this.#hooks) hook.onEdit?.(text, null, this);
+    const context = Object.freeze({ origin: "host", undoGroupId: null });
+    for (const hook of this.#hooks) hook.onEdit?.(text, null, this, context);
     this.#reportMode();
   }
 

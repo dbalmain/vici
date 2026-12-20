@@ -813,10 +813,10 @@ export class MarkdownEditor extends VimEditor {
     }
   }
 
-  onEdited(edits) {
+  onEdited(edits, origin) {
     this.catchUp();
     this.scheduleReparse();
-    super.onEdited(edits);
+    super.onEdited(edits, origin);
   }
 
   /**

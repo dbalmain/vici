@@ -174,6 +174,9 @@ function pushesJump(motion) {
 
 /** vi's state, and what keys mean to it. */
 export class Vi {
+  /** @type {number | null} */
+  #insertGroup = null;
+  #nextGroupId = 0;
   /**
    * The surface of the call in progress, and null between calls. Every entry
    * point sets it and puts it back in a `finally`, which is what Rust's
@@ -238,8 +241,6 @@ export class Vi {
     this.refused = false;
     /** What is left of `MAX_REPEATED` for the keystroke being handled. */
     this.allowance = MAX_REPEATED;
-    /** True while an insert session's undo group is open. */
-    this.insertGroup = false;
     /**
      * Non-null exactly while in insert or replace mode.
      * @type {InsertSession | null}
@@ -320,6 +321,27 @@ export class Vi {
     return this.pending.keys;
   }
 
+  /** The open insert undo group. A host edit that splits it starts a new one. */
+  get undoGroupId() {
+    return this.#insertGroup;
+  }
+
+  /** Whether an insert undo group is open. */
+  get insertGroup() {
+    return this.#insertGroup !== null;
+  }
+
+  /**
+   * The edits still pending in the insert undo group, in application order.
+   * A host can recognize its own edits by identity. Treat the records as
+   * read-only, just as when they are returned by an editing operation.
+   * @param {Surface} surface
+   * @returns {readonly Readonly<Edit>[]}
+   */
+  insertGroupEdits(surface) {
+    return this.insertGroup ? surface.doc.open.map((change) => change.edit) : [];
+  }
+
   /** What a host shows of vi's state: the mode's name. @returns {{ name: string }} */
   status() {
     return { name: MODE_NAMES[this.mode] };
@@ -383,7 +405,7 @@ export class Vi {
   beforeHostEdit(view, batch) {
     const outer = this.#enter(surfaceOf(view));
     try {
-      this.hostSplit = batch.changes.length > 0 && this.insertGroup && !batch.joinInsert;
+      this.hostSplit = batch.changes.length > 0 && this.#insertGroup !== null && !batch.joinInsert;
       if (this.hostSplit) {
         this.#dropCopies();
         this.#closeInsertGroup();
@@ -1528,15 +1550,15 @@ export class Vi {
    * keystroke so highlighting keeps up, but the user gets one `u`.
    */
   #openInsertGroup() {
-    if (this.insertGroup) return;
+    if (this.#insertGroup !== null) return;
     this.#surface.beginGroupAt(this.#surface.cursor, null);
-    this.insertGroup = true;
+    this.#insertGroup = ++this.#nextGroupId;
   }
 
   #closeInsertGroup() {
-    if (!this.insertGroup) return;
+    if (this.#insertGroup === null) return;
     this.#surface.endGroupAt(this.#surface.cursor, null);
-    this.insertGroup = false;
+    this.#insertGroup = null;
   }
 
   // -- edits that need more than a span --------------------------------

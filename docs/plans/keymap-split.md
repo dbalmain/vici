@@ -194,17 +194,31 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    default with its leader, `:` and mode label. Markdown accepts vi input
    only so edits still pass through its dispatch override. The formatter
    and LSP demos keep their vi commands.
-8. **Completion's contract.** Hosts pass edit origin (typed, completion, host)
-   and typing-group identity instead of completion reading `changeKeys`,
-   `doc.open` and the mode name. The interpreter answers whether completion is
-   eligible, replacing the `mode === "insert"` gate everywhere it is checked:
-   opening, keeping the popup, accepting, and when an asynchronous result
-   returns. It also says which keys accept, and the acceptance policy is its
-   too: vi keeps its replayable backspaces plus a quiet edit joined to the
-   insert group; Plain replaces the range atomically, in a group of its own.
-   Ctrl+Y's precedence between redo and accept is decided per interpreter;
-   `formatOnInsertLeave` stays with vi. Until this step, completion's current
-   vi accessors keep working through the façade.
+8. **Completion's contract.** The DOM editor sends edit origin (typed,
+   completion or host) and the identity of the open undo group with each
+   logical edit. The browser interpreter adapter supplies eligibility, the
+   keys the popup can consume, and the acceptance operation. The popup
+   checks eligibility on open, redraw, accept and asynchronous return.
+   A result belongs to the text and caret it was requested for. An idle
+   undo boundary alone does not invalidate the result.
+
+   Vi retains its Insert-mode convention and refreshes after edits in
+   Insert mode. Its accepted completion uses replayable backspaces and a
+   quiet edit joined to the insert group. The core exposes the open vi
+   group identity and its pending edits in both runtimes. The browser
+   adapter recognizes quiet edits by identity, including edits from another
+   host hook that joined the group. The popup does not read the mode,
+   replay keys or undo records. `formatOnInsertLeave` stays on vi's mode
+   transition hook.
+
+   Plain offers completion at a collapsed caret outside IME preedit. Typed
+   changes refresh the list, including committed IME text. Host edits close
+   it. Unmodified Up/Down navigate, Enter accepts a selected item, and Escape
+   dismisses. Tab accepts a current visible item. Otherwise Tab keeps its
+   existing browser or indentation action. Ctrl+Y always goes to Plain
+   for redo. Plain accepts a replacement as one undo step, separated from
+   typing before and after. Both interpreters request again after accepting
+   a completion ending in a declared trigger character.
 
 Out of this plan, each its own later piece: markdown's extension contract, the
 instance-scoped language service, and an emacs interpreter.

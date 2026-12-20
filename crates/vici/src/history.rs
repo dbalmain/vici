@@ -144,6 +144,10 @@ impl LinearHistory {
         self.groups.len() - self.cursor
     }
 
+    pub(crate) fn open_changes(&self) -> &[Change] {
+        &self.open
+    }
+
     /// Observe a change about to be applied to `buf`.
     ///
     /// The buffer is the change's pre-image. [`crate::Document`] maintains this

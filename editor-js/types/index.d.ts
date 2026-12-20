@@ -56,6 +56,13 @@ export interface ByteEdit {
  */
 export type FormatResult = string | { text: string; message?: string };
 
+export interface EditContext {
+  /** Where the logical edit came from. A mixed batch reports `host`. */
+  readonly origin: "typed" | "completion" | "host";
+  /** The currently open undo group, if any. The identity is local to this editor. */
+  readonly undoGroupId: number | null;
+}
+
 export interface VimEditorOptions {
   /** Initial buffer text. */
   text?: string;
@@ -99,7 +106,7 @@ export interface VimEditorHook {
    * After each logical edit. `edits` is `null` when `setText` replaced the
    * whole buffer, so hosts know to resync rather than patch.
    */
-  onEdit?(text: string, edits: readonly Edit[] | null, editor: VimEditor): void;
+  onEdit?(text: string, edits: readonly Edit[] | null, editor: VimEditor, context: EditContext): void;
   /** After each redraw. */
   onRender?(editor: VimEditor): void;
   /** Once per actual change of `mode`, whatever caused it (a key, a popup's `<Esc>`, `setText`). */

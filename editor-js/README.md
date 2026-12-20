@@ -90,9 +90,8 @@ browser's own mouse selection is cancelled, so the highlighted selection is
 the one that copy, cut and typing act on. Browser Select All updates that
 selection, and browser Copy and Cut act on it. Copy and cut with nothing
 selected leave the clipboard alone. Native text corrections are one undo
-step. Double- and triple-click selection, drag
-autoscroll and drag-and-drop are not supported. The completion popup
-currently uses vi insert mode.
+step. Double- and triple-click selection, drag autoscroll and drag-and-drop
+are not supported.
 
 When running the editor's type checks in a checkout, first run
 `pnpm --dir js run types` to generate vici's declarations.
@@ -111,7 +110,7 @@ counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
 | Export                                                                      | What it is                                                                   |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `VimEditor`                                                                 | The editor: `new VimEditor(host, options)` builds it inside `host`           |
-| `attachCompletion(editor, { complete })`                                    | An insert-mode completion popup fed by your function                         |
+| `attachCompletion(editor, { complete })`                                    | A completion popup fed by your function                                     |
 | `attachDiagnostics(editor)`                                                 | Diagnostic underlines and the bar that shows the one under the cursor        |
 | `attachLsp(editor, client, options)`                                        | Both of the above plus semantic tokens, wired to an `LspClient`              |
 | `LspClient`                                                                 | A JSON-RPC 2.0 LSP client over `postMessage` (a Web Worker or `MessagePort`) |
@@ -250,8 +249,13 @@ Ctrl+V is ignored and that command stays.
 
 ### The completion popup
 
-While an answer for the current text is awaited, in the debounce or at the
-server:
+In Plain, typing at a collapsed caret outside IME preedit can open the popup.
+Up and Down navigate, Enter accepts a selected item, Tab accepts a current
+visible item, and Escape dismisses. Tab keeps its normal action when there
+is no current list. Ctrl+Y redoes. Accepting a suggestion is one undo step
+of its own. Use the handle's `open()` to request suggestions explicitly.
+
+In vi Insert mode, while an answer for the current text is awaited:
 
 - typing never waits for it;
 - `<Tab>` or `<C-y>` asks at once and accepts the first item when it lands. Any

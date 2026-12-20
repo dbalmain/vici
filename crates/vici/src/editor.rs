@@ -562,6 +562,39 @@ mod tests {
     }
 
     #[test]
+    fn vi_reports_new_insert_undo_groups_to_the_host() {
+        let mut editor = Editor::from_text("");
+        assert_eq!(editor.input().undo_group_id(), None);
+        editor.type_keys("iab").expect("valid keys");
+        let typing = editor.input().undo_group_id().expect("insert group");
+        editor
+            .apply_edits(
+                &[TextEdit::new(2..2, "c")],
+                ApplyOptions::default().join_insert(),
+            )
+            .expect("valid edit");
+        assert_eq!(editor.input().undo_group_id(), Some(typing));
+        assert_eq!(
+            editor.input().insert_group_edits(editor.surface()).count(),
+            3
+        );
+        editor
+            .apply_edits(&[TextEdit::new(2..3, "d")], ApplyOptions::default())
+            .expect("valid edit");
+        let reopened = editor
+            .input()
+            .undo_group_id()
+            .expect("reopened insert group");
+        assert_ne!(reopened, typing);
+        assert_eq!(
+            editor.input().insert_group_edits(editor.surface()).count(),
+            0
+        );
+        editor.type_keys("e<Esc>").expect("valid keys");
+        assert_eq!(editor.input().undo_group_id(), None);
+    }
+
+    #[test]
     fn set_text_ends_an_open_insert_session() {
         // (keys before, keys after, text then, what `.` repeats)
         for (before, after, text, change) in [

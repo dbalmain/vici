@@ -26,6 +26,7 @@ import {
   type Diagnostic,
   type DiagnosticsHandle,
   type Edit,
+  type EditContext,
   type FormatResult,
   type LspBinding,
   type LspDiagnostic,
@@ -54,8 +55,11 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     onModeChange(mode: Mode, previous: Mode) {
       if (previous === "insert" && mode === "normal") editor.setSpans([]);
     },
-    onEdit(_text, edits) {
+    onEdit(_text, edits, _editor, context) {
       if (edits !== null) void edits[0]?.startByte;
+      const info: EditContext = context;
+      const group: number | null = info.undoGroupId;
+      void [info.origin, group];
     },
   };
   const unhook: () => void = editor.addHook(hook);

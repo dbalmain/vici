@@ -4273,3 +4273,299 @@ test("accepting a completion ending in a trigger character re-triggers completio
   assert.equal(await page("window.noSpaceCalls.length"), await page("window.callsBeforeSpace"), "undeclared space must not request completion");
   await page("lsp2.destroy(); client2.dispose()");
 });
+
+test("completion contract: a Plain range replacement is its own undo and redo step", async () => {
+  await mountPlain("é old\nlast");
+  await page(`window.changes = [];
+    editor.addHook({ onEdit(text, edits, _editor, info) {
+      changes.push([text, edits.length, info.origin, info.undoGroupId]);
+    } });
+    editor.jumpTo(11);
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{
+        label: "lastword",
+        textEdit: { range: { start: { line: 0, character: 2 }, end: { line: 1, character: 1 } },
+          newText: "new\\nrow" },
+      }],
+    });`);
+  await key("t", "KeyT", 84, "t");
+  await waitFor("comp.isOpen");
+  assert.equal(await page("comp.selectedIndex"), -1);
+  await key("Tab", "Tab", 9);
+  assert.deepEqual(await page("[editor.text(), editor.cursor]"), ["é new\nrowastt", 10]);
+  const [typed, accepted] = await page("changes");
+  assert.deepEqual(typed.slice(0, 3), ["é old\nlastt", 1, "typed"]);
+  assert.equal(typeof typed[3], "number");
+  assert.deepEqual(accepted, ["é new\nrowastt", 1, "completion", null]);
+  assert.equal(await page("changes.length"), 2);
+
+  await key("!", "Digit1", 49, "!", SHIFT);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page("[editor.text(), editor.cursor]"), ["é new\nrowastt", 10]);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page("[editor.text(), editor.cursor]"), ["é old\nlastt", 12]);
+  // An open, selected item must not steal Ctrl+Y from Plain's redo.
+  await page("comp.open()");
+  await waitFor("comp.isOpen && comp.selectedIndex === 0");
+  await key("y", "KeyY", 89, undefined, CTRL);
+  assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen]"), ["é new\nrowastt", 10, false]);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "é old\nlast");
+});
+
+test("completion contract: Plain Enter needs a selection and Shift+Enter remains a newline", async () => {
+  await mountPlain("");
+  await page(`window.comp = window.modules.completion.attachCompletion(editor, {
+    debounceMs: 0, complete: () => [{ label: "status" }],
+  });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await key("Enter", "Enter", 13);
+  assert.deepEqual(await page("[editor.text(), comp.isOpen]"), ["s\n", false]);
+
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await key("ArrowDown", "ArrowDown", 40);
+  assert.equal(await page("comp.selectedIndex"), 0);
+  await key("Enter", "Enter", 13);
+  assert.deepEqual(await page("[editor.text(), comp.isOpen]"), ["s\nstatus", false]);
+
+  await page("comp.open()");
+  await waitFor("comp.isOpen && comp.selectedIndex === 0");
+  await key("Enter", "Enter", 13, undefined, SHIFT);
+  assert.deepEqual(await page("[editor.text(), comp.isOpen]"), ["s\nstatus\n", false]);
+});
+
+test("completion contract: Plain Tab with an answer pending leaves focus navigation alone", async () => {
+  await mountPlain("");
+  await page(`window.resolve = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: () => new Promise((done) => { window.resolve = done; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("window.resolve !== null");
+  await key("Tab", "Tab", 9);
+  assert.equal(await page("document.activeElement === editor.view"), false);
+  await page("window.resolve([{ label: 'status' }]);");
+  assert.deepEqual(await page("[editor.text(), comp.isOpen]"), ["s", false]);
+});
+
+test("completion contract: Plain Escape dismisses a live popup", async () => {
+  await mountPlain("");
+  await page(`window.comp = window.modules.completion.attachCompletion(editor, {
+    debounceMs: 0, complete: () => [{ label: "status" }],
+  });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  assert.deepEqual(await page(`[
+    !editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape", bubbles: true, cancelable: true,
+    })), comp.isOpen, editor.text(), document.activeElement === editor.view,
+  ]`), [true, false, "s", true]);
+});
+
+test("completion contract: Plain selection blocks open, keep, accept and an answer in flight", async () => {
+  await mountPlain("start");
+  await page(`window.asks = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      complete: () => new Promise((resolve) => asks.push(resolve)),
+    });
+    editor.jumpTo(5);`);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  // Restore eligibility in the same task. A rejected open must not have
+  // queued a request that becomes valid by the time its microtask runs.
+  await page("comp.open(); editor.editor.input.select(editor.editor.surface, 4, 4)");
+  assert.equal(await page("asks.length"), 0, "a selected buffer range is ineligible");
+  await key("ArrowRight", "ArrowRight", 39);
+  await page("comp.open()");
+  await waitFor("asks.length === 1");
+  await page("asks[0]([{ label: 'starter' }])");
+  await waitFor("comp.isOpen");
+
+  // Keep the same caret and text while extending the range from the other
+  // end, so a context check using only text and caret cannot detect it.
+  const selectWithoutRender = "editor.editor.input.select(editor.editor.surface, 0, 5)";
+  await page(`${selectWithoutRender}; editor.render()`);
+  assert.equal(await page("comp.isOpen"), false, "selection alone closes the popup on draw");
+
+  await key("ArrowRight", "ArrowRight", 39);
+  await page("comp.open()");
+  await waitFor("asks.length === 2");
+  await page("asks[1]([{ label: 'starter' }])");
+  await waitFor("comp.isOpen");
+  assert.deepEqual(await page(`${selectWithoutRender}; [comp.accept(), editor.text()]`),
+    [false, "start"], "accept checks eligibility without waiting for a render");
+
+  await key("ArrowRight", "ArrowRight", 39);
+  await page("comp.open()");
+  await waitFor("asks.length === 3");
+  await page(`${selectWithoutRender}; asks[2]([{ label: 'starter' }])`);
+  assert.equal(await page("comp.isOpen"), false, "the async answer checks eligibility again");
+});
+
+test("completion contract: Plain preedit dismisses the list and committed IME text requests again", async () => {
+  await mountPlain("");
+  await page(`window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, wordPattern: /[\\p{L}]+$/u,
+      complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: text + "語" }];
+      },
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await preedit("日");
+  assert.deepEqual(await page("[editor.composing, comp.isOpen, editor.text()]"), [true, false, "s"]);
+  await page("comp.open()");
+  assert.deepEqual(await page("calls"), ["s"]);
+  await command("Input.insertText", { text: "日" });
+  await waitFor("comp.isOpen && calls.at(-1) === 's日'");
+  assert.deepEqual(await page("calls"), ["s", "s日"]);
+});
+
+test("completion contract: Plain never accepts over a pending native selection", async () => {
+  await mountPlain("start");
+  await page(`editor.jumpTo(5);
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      complete: () => [{ label: "starter" }],
+    });
+    comp.open();`);
+  await waitFor("comp.isOpen");
+  assert.deepEqual(await page(`[
+    document.execCommand("selectAll"), getSelection().toString(), comp.accept(), editor.text(),
+  ]`, true), [true, "start", false, "start"]);
+});
+
+test("completion contract: Plain idle closes undo grouping without invalidating the request", async () => {
+  await mountPlain("");
+  await page(`window.resolve = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: () => new Promise((done) => { window.resolve = done; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("window.resolve !== null && editor.editor.input.undoGroupId !== null");
+  await waitFor("editor.editor.input.undoGroupId === null");
+  await page("window.resolve([{ label: 'status' }]);");
+  await waitFor("comp.isOpen");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "plain", "status");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "s");
+});
+
+test("completion contract: vi notifications distinguish typing, a host edit and group identity", async () => {
+  await page(`mount({ text: "" });
+    window.reports = [];
+    window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: text + "zz" }];
+      },
+    });
+    editor.addHook({ onEdit(text, _edits, _editor, { origin, undoGroupId }) {
+      reports.push([text, origin, undoGroupId]);
+    } });
+    editor.focus();`);
+  await key("i", "KeyI", 73, "i");
+  await key("a", "KeyA", 65, "a");
+  await waitFor("comp.isOpen");
+  await key("b", "KeyB", 66, "b");
+  await waitFor("comp.isOpen && calls.at(-1) === 'ab'");
+  await page("editor.applyEdits([{ from: 2, to: 2, text: 'c' }]); editor.render()");
+  await waitFor("comp.isOpen && calls.at(-1) === 'abc'");
+  await key("d", "KeyD", 68, "d");
+  await waitFor("comp.isOpen");
+  const [a, b, host, d] = await page("reports");
+  assert.deepEqual([a.slice(0, 2), b.slice(0, 2), host.slice(0, 2), d.slice(0, 2)],
+    [["a", "typed"], ["ab", "typed"], ["abc", "host"], ["abcd", "typed"]]);
+  assert.equal(typeof a[2], "number");
+  assert.equal(a[2], b[2]);
+  assert.notEqual(host[2], b[2]);
+  assert.equal(host[2], d[2]);
+});
+
+test("completion contract: Plain host edits close a list and only typing requests again", async () => {
+  await mountPlain("");
+  await page(`window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0,
+      complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: text + "zz" }];
+      },
+    });`);
+  await key("a", "KeyA", 65, "a");
+  await waitFor("comp.isOpen");
+  await page("editor.applyEdits([{ from: 1, to: 1, text: 'b' }]); editor.render()");
+  assert.deepEqual(await page("[comp.isOpen, calls]"), [false, ["a"]]);
+  await key("c", "KeyC", 67, "c");
+  await waitFor("comp.isOpen");
+  assert.deepEqual(await page("calls"), ["a", "abc"]);
+  await key("Tab", "Tab", 9);
+  assert.deepEqual(await page("[editor.text(), comp.isOpen, calls]"), ["abczz", false, ["a", "abc"]]);
+});
+
+test("completion contract: a joined host edit never becomes vi replayable text", async () => {
+  await page(`mount({ text: "left\\nright" });
+    editor.focus();
+    editor.handle("i"); editor.handle("s");
+    editor.applyEdits([{ from: 0, to: 1, text: "xx" }], { joinInsert: true, cursorAfter: 0 });
+    editor.render();
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      complete: () => [{
+        label: "done",
+        textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 2 } },
+          newText: "done" },
+      }],
+    });
+    comp.open();`);
+  await waitFor("comp.isOpen");
+  await key("y", "KeyY", 89, undefined, CTRL);
+  await assertState("editor", "insert", "doneleft\nright");
+  await page('editor.handle("<Esc>"); editor.handle("j"); editor.handle("0"); editor.handle(".")');
+  await assertState("editor", "normal", "doneleft\nsright");
+});
+
+test("completion contract: accepting a Plain suggestion with a trigger requests exactly once", async () => {
+  await mountPlain("");
+  await page(`window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, triggerCharacters: [":"],
+      complete: ({ text, triggerCharacter }) => {
+        calls.push([text, triggerCharacter]);
+        return [{ label: text.endsWith(":") ? "value" : "key:" }];
+      },
+    });`);
+  await key("k", "KeyK", 75, "k");
+  await waitFor("comp.isOpen");
+  await key("Tab", "Tab", 9);
+  await waitFor("comp.isOpen && comp.items[0].label === 'value'");
+  assert.deepEqual(await page("calls"), [["k", null], ["key:", ":"]]);
+});
+
+test("completion contract: Plain LSP completes without firing format-on-insert-leave", async () => {
+  await mountPlain("");
+  await page(`(async () => { window.events = [];
+    const client = {
+      initialized: true,
+      capabilities: { documentFormattingProvider: true },
+      didOpen(_uri, _language, text) { events.push(["open", text]); },
+      didChange(_uri, text) { events.push(["change", text]); },
+      didClose() {},
+      onDiagnostics: () => () => {},
+      completion() { return [{ label: "status" }]; },
+      formatting() { events.push(["format"]); return []; },
+    };
+    window.lsp = await window.modules.completion.attachLsp(editor, client, {
+      formatOnInsertLeave: true, debounceMs: 0,
+    }); })()`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("lsp.completion.isOpen");
+  await key("Tab", "Tab", 9);
+  await key("Escape", "Escape", 27);
+  assert.deepEqual(await page("events"), [["open", ""], ["change", "s"], ["change", "status"]]);
+});

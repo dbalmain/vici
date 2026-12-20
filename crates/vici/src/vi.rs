@@ -143,8 +143,8 @@ pub struct Vi {
     refused: bool,
     /// What is left of [`MAX_REPEATED`] for the keystroke being handled.
     allowance: usize,
-    /// True while an insert session's undo group is open.
-    insert_group: bool,
+    insert_group: Option<u64>,
+    next_group_id: u64,
     /// `Some` exactly while in insert or replace mode.
     session: Option<InsertSession>,
     /// A host edit split the insert session's undo group, which reopens once
@@ -183,7 +183,8 @@ impl Vi {
             replay_depth: 0,
             refused: false,
             allowance: MAX_REPEATED,
-            insert_group: false,
+            insert_group: None,
+            next_group_id: 0,
             session: None,
             host_split: false,
         }
@@ -205,6 +206,23 @@ impl Vi {
     #[must_use]
     pub fn mode(&self) -> Mode {
         self.mode
+    }
+
+    /// The open insert undo group. A host edit that splits it starts a new one.
+    #[must_use]
+    pub fn undo_group_id(&self) -> Option<u64> {
+        self.insert_group
+    }
+
+    /// The edits still pending in the insert undo group, in application order.
+    /// A host can distinguish its own edits from those made through key replay.
+    pub fn insert_group_edits<'a>(&self, surface: &'a Surface) -> impl Iterator<Item = Edit> + 'a {
+        let changes = if self.insert_group.is_some() {
+            surface.document().history().open_changes()
+        } else {
+            &[]
+        };
+        changes.iter().map(|change| change.edit)
     }
 
     /// The offset remembered under a named or automatic mark name.
@@ -294,7 +312,8 @@ impl Input for Vi {
     /// batch that changes nothing leaves the group open, so one undo still
     /// removes the typing on both sides of it.
     fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
-        self.host_split = batch.changes_text() && self.insert_group && !batch.join_insert();
+        self.host_split =
+            batch.changes_text() && self.insert_group.is_some() && !batch.join_insert();
         if batch.changes_text() {
             let mut cx = Cx::hooked(self, view);
             if cx.vi.host_split {
@@ -1617,18 +1636,18 @@ impl<'a> Cx<'a> {
     /// reports one edit per keystroke so highlighting keeps up, but the user gets
     /// one `u`.
     fn open_insert_group(&mut self) {
-        if !self.vi.insert_group {
+        if self.vi.insert_group.is_none() {
             // Nested inside the current command's group, so the caret passed here
             // is never the one recorded — see `run`.
             self.surface.begin_group_at(self.surface.cursor, None);
-            self.vi.insert_group = true;
+            self.vi.next_group_id += 1;
+            self.vi.insert_group = Some(self.vi.next_group_id);
         }
     }
 
     fn close_insert_group(&mut self) {
-        if self.vi.insert_group {
+        if self.vi.insert_group.take().is_some() {
             self.surface.end_group_at(self.surface.cursor, None);
-            self.vi.insert_group = false;
         }
     }
 
