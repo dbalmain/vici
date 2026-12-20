@@ -212,9 +212,12 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    transition hook.
 
    Plain offers completion at a collapsed caret outside IME preedit. Typed
-   changes refresh the list, including committed IME text. Host edits close
-   it. A host edit or caret move can supersede a typing notification before
-   the popup sees it, even when the host restores the same text and caret.
+   changes refresh the list, including committed IME text. A host edit or
+   caret move closes the visible list and invalidates older requests when
+   the change happens, even if a batch restores the original text and caret
+   and emits no edit notification. If a host change supersedes a typing
+   notification, that notification starts no refresh. An explicit request
+   made after the last change stays active.
    Unmodified Up/Down navigate and Enter accepts a selected item. Escape
    dismisses a visible popup. An unseen request is cancelled without consuming
    Escape. Tab accepts a current visible item, holds focus while a visible

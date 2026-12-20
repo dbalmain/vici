@@ -4598,16 +4598,87 @@ for (const [name, initial, caret, host, expected] of [
   });
 }
 
-const netZeroCompletionBatch = `editor.batch(() => {
-  editor.applyEdits([{ from: 2, to: 2, text: "x" }]);
-  editor.applyEdits([{ from: 2, to: 3, text: "" }]);
+const netZeroCompletionBatch = (at) => `editor.batch(() => {
+  editor.applyEdits([{ from: ${at}, to: ${at}, text: "x" }]);
+  editor.applyEdits([{ from: ${at}, to: ${at + 1}, text: "" }]);
 });`;
 
+for (const [path, usePopup] of [
+  ["redraw", "editor.render(); true"],
+  ["accept before redraw", "!comp.accept()"],
+]) {
+  test(`completion contract: Plain net-zero host batch invalidates a visible list on ${path}`, async () => {
+    await mountPlain("");
+    await page(`window.reports = [];
+      editor.addHook({ onEdit: (text) => reports.push(text) });
+      window.comp = window.modules.completion.attachCompletion(editor, {
+        debounceMs: 0, complete: () => [{ label: "start" }],
+      });`);
+    await key("s", "KeyS", 83, "s");
+    await waitFor("comp.isOpen");
+    await page(`editor.applyEdits([{ from: 0, to: 1, text: "s" }])`);
+    assert.equal(await page("comp.isOpen"), true, "a no-op replacement leaves the list valid");
+    assert.equal(await page(`${netZeroCompletionBatch(1)} ${usePopup}`), true);
+    assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, comp.popupEl.hidden, reports]"),
+      ["s", 1, false, true, ["s"]]);
+    await key("Tab", "Tab", 9);
+    assert.deepEqual(await page("[document.activeElement === editor.view, editor.text()]"), [false, "s"]);
+  });
+}
+
+test("completion contract: Plain discards an in-flight reply after a direct net-zero host batch without redraw", async () => {
+  await mountPlain("");
+  await page(`window.reply = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: () => new Promise((resolve) => { window.reply = resolve; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("window.reply !== null");
+  await page(`${netZeroCompletionBatch(1)} window.reply([{ label: 'start' }])`);
+  assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, comp.popupEl.hidden]"),
+    ["s", 1, false, true]);
+});
+
+test("completion contract: Plain keeps an explicit request made after the host mutation", async () => {
+  await page(`mount({ input: new window.modules.vici.Plain(), text: "", onChange(text) {
+      if (text === "st") comp.open();
+    } });
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: ({ text }) => [{ label: text + "art" }],
+    });
+    editor.focus();`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await page(`editor.applyEdits([{ from: 1, to: 1, text: "t" }]); editor.render()`);
+  await waitFor("comp.isOpen && comp.items[0].label === 'start'");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "plain", "start");
+});
+
+test("completion contract: a Plain host move supersedes typing still inside a batch", async () => {
+  await mountPlain("");
+  await page(`window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: text + "art" }];
+      },
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  assert.equal(await page(`editor.batch(() => {
+    editor.commitText("t");
+    editor.jumpTo(1);
+    return comp.isOpen;
+  })`), false, "the jump closes the old list before the typing notification");
+  assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, calls]"), ["st", 1, false, ["s"]]);
+});
+
 for (const [name, callback, caret, keepRequest] of [
-  ["an older visible list after a net-zero batch", netZeroCompletionBatch, 2, false],
+  ["an older visible list after a net-zero batch", netZeroCompletionBatch(2), 2, false],
   ["an older visible list after a host jump", "editor.jumpTo(0);", 0, false],
-  ["a request made before a same-context batch", `comp.open(); ${netZeroCompletionBatch}`, 2, false],
-  ["only the old list when a newer request survives", `${netZeroCompletionBatch} comp.open();`, 2, true],
+  ["a request made before a same-context batch", `comp.open(); ${netZeroCompletionBatch(2)}`, 2, false],
+  ["only the old list when a newer request survives", `${netZeroCompletionBatch(2)} comp.open();`, 2, true],
 ]) {
   test(`completion contract: superseded Plain notification retires ${name}`, async () => {
     await page(`mount({ input: new window.modules.vici.Plain(), text: "", onChange(text) {

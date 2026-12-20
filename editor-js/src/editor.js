@@ -130,6 +130,7 @@ export class VimEditor {
   #diagnostics = [];
   #hooks = new Set();
   #plainCompletionKeys = new Set();
+  #plainCompletionInvalidators = new Set();
   #highlightGen = 0;
   #batchDepth = 0;
   #batchEdits = null;
@@ -172,6 +173,11 @@ export class VimEditor {
           onKey(ctrl || shift || alt || meta ? null : PLAIN_COMPLETION_KEYS.get(key) ?? null);
         this.#plainCompletionKeys.add(handle);
         return () => this.#plainCompletionKeys.delete(handle);
+      },
+      hookHostMutation: (invalidate) => {
+        if (plain === null) return () => {};
+        this.#plainCompletionInvalidators.add(invalidate);
+        return () => this.#plainCompletionInvalidators.delete(invalidate);
       },
       apply: (from, to, text) => this.#applyCompletion(from, to, text),
     };
@@ -610,6 +616,7 @@ export class VimEditor {
   applyEdits(edits, options = undefined) {
     const ed = this.editor;
     const beforeText = ed.text();
+    const beforePosition = this.#plain === null ? null : this.#plainPosition();
     const { cursorAfter = null } = options ?? {};
     // Plain uses the core's range mapping for both selection endpoints.
     const split =
@@ -629,7 +636,7 @@ export class VimEditor {
       const row = Math.min(point.row, buffer.rowCount - 1);
       ed.jumpTo(Math.min(buffer.rowStart(row) + point.col, buffer.rowContentEnd(row)));
     }
-    this.#afterEdit(applied, beforeText, "host");
+    this.#afterEdit(applied, beforeText, "host", beforePosition);
     return applied;
   }
 
@@ -673,13 +680,14 @@ export class VimEditor {
    * Inside a batch that comparison is left to the batch's end: making the
    * whole text for every key of a large paste is quadratic in its length.
    */
-  #afterEdit(edits, beforeText, origin) {
+  #afterEdit(edits, beforeText, origin, beforePosition = null) {
     if (edits.length === 0) {
-      this.#checkPlainCompletionPosition();
+      this.#afterPlainMove(beforePosition);
       return;
     }
-    this.#plainCompletionState = null;
     origin = this.#editOrigin ?? origin;
+    if (origin === "typed") this.#plainCompletionState = null;
+    else this.#invalidatePlainCompletion();
     if (this.#batchDepth > 0) {
       this.#batchEdits.push(...edits);
       this.#batchOrigin = this.#batchOrigin === null || this.#batchOrigin === origin ? origin : "host";
@@ -1205,6 +1213,7 @@ export class VimEditor {
     this.message = "";
     this.applySyntax();
     const beforeText = this.#batchDepth > 0 ? null : this.editor.text();
+    const beforePosition = this.#plainPosition();
     const edits = [];
     for (const effect of run()) {
       if (effect.type === "edit") {
@@ -1233,7 +1242,7 @@ export class VimEditor {
     // Undo, redo and other atomic commands close their group. A key that
     // leaves a typing or deletion group open can refresh a completion.
     const editOrigin = origin === "key" ? (group === null ? "host" : "typed") : origin;
-    this.#afterEdit(edits, beforeText, editOrigin);
+    this.#afterEdit(edits, beforeText, editOrigin, beforePosition);
   }
 
   /** Feed one key, in vici's spelling. Also the entry point for tests. */
@@ -1317,16 +1326,31 @@ export class VimEditor {
     this.#reportEdit(this.editor.text(), edits, origin);
   }
 
-  #checkPlainCompletionPosition() {
-    const state = this.#plainCompletionState;
-    if (state !== null && (state.cursor !== this.cursor || state.anchor !== this.editor.surface.anchor)) {
-      this.#plainCompletionState = null;
-    }
+  #plainPosition() {
+    return { cursor: this.cursor, anchor: this.editor.surface.anchor };
+  }
+
+  #plainPositionChanged({ cursor, anchor }) {
+    return cursor !== this.cursor || anchor !== this.editor.surface.anchor;
+  }
+
+  #afterPlainMove(before) {
+    if (before === null || !this.#plainPositionChanged(before)) return;
+    this.#invalidatePlainCompletion();
+    if (this.#batchOrigin !== null) this.#batchOrigin = "host";
+  }
+
+  #invalidatePlainCompletion() {
+    this.#plainCompletionState = null;
+    // Cancel at the mutation. A batch can restore the original buffer and
+    // skip onEdit, and a caller can try to accept before the next redraw.
+    for (const invalidate of this.#plainCompletionInvalidators) invalidate();
   }
 
   #completionState() {
-    this.#checkPlainCompletionPosition();
-    return this.#plainCompletionState ??= { cursor: this.cursor, anchor: this.editor.surface.anchor };
+    const state = this.#plainCompletionState;
+    if (state === null || this.#plainPositionChanged(state)) this.#plainCompletionState = this.#plainPosition();
+    return this.#plainCompletionState;
   }
 
   #reportEdit(text, edits, origin) {
@@ -1506,7 +1530,7 @@ export class VimEditor {
     this.#spans = [];
     this.#diagnostics = [];
     this.editor.setText(text);
-    this.#plainCompletionState = null;
+    this.#invalidatePlainCompletion();
     // Discard any pre-replacement edits collected by an enclosing batch()
     // so its finally block does not emit a stale onEdited after wholesale
     // replacement (Finding 2.7).
@@ -1547,8 +1571,9 @@ export class VimEditor {
    * call: this does not take it.
    */
   jumpTo(offset) {
+    const beforePosition = this.#plain === null ? null : this.#plainPosition();
     this.editor.jumpTo(offset);
-    this.#checkPlainCompletionPosition();
+    this.#afterPlainMove(beforePosition);
     this.render();
   }
 }

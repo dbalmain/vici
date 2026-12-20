@@ -1,9 +1,8 @@
 // Opt-in completion popup, diagnostics rendering, and LSP wiring for `VimEditor`.
 //
 // Editors that do not import this module never load it and pay nothing.
-// Everything attaches through `VimEditor`'s public extension hooks (`addHook`,
-// `setSpans`, `setDiagnostics`) and places its DOM chrome outside `.vici-view`
-// so `contenteditable`, native copy, and IME preedit stay untouched.
+// The UI lives outside `.vici-view` so `contenteditable`, native copy, and
+// IME preedit stay untouched.
 
 import { isEscape, sliceToByte } from "./host.js";
 import { completionInput } from "./editor.js";
@@ -621,20 +620,22 @@ export function attachCompletion(editor, options) {
   }
 
   const removeKeyHook = input.hookKey(onKey);
+  const removeMutationHook = input.hookHostMutation(close);
   const removeHook = editor.addHook({
     onEdit(text, edits, _editor, context) {
-      if (!input.isCurrentEdit(context)) {
-        // Drop anything superseded along with this report. A nested request
-        // for the current state can survive with the older list hidden.
+      const { origin } = context;
+      const refreshes = input.refreshes(origin);
+      if (!input.isCurrentEdit(context) || (!refreshes && input.state() !== null)) {
+        // Plain host changes have already invalidated the old popup. A
+        // request started after the last mutation can survive this report.
         const state = input.state();
         if (asked.state !== state || !isCurrent(asked)) close();
         else if (open && listState !== state) hideList();
         return;
       }
       if (text !== editor.text()) return;
-      const { origin } = context;
       if (origin === "completion" && isCurrent(asked)) return;
-      if (edits === null || !input.refreshes(origin) || !input.eligible()) {
+      if (edits === null || !refreshes || !input.eligible()) {
         close();
         return;
       }
@@ -723,6 +724,7 @@ export function attachCompletion(editor, options) {
     destroy() {
       close();
       removeKeyHook();
+      removeMutationHook();
       removeHook();
       editor.view.removeEventListener("scroll", onScroll);
       document.removeEventListener("scroll", onScroll);
