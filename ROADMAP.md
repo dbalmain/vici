@@ -13,15 +13,13 @@ this list is the current one.
   `Plain` with VS Code-style keys. Steps 1 to 4 are being written on branch
   `keymap-impl`. Plain's undo grouping waits on a survey of what VS Code, Zed
   and similar editors do.
-- **Selection on undo.** History will store the selection before and after
-  each step, for Plain, which restores it on undo. vi keeps Vim's behaviour,
-  where undo moves only the cursor, and `gv` straight after an undo reselects
-  exactly what the undone change had selected.
+- **Selection on undo.** History stores the selection before and after each
+  step, for Plain, which restores it on undo. vi follows Vim's rule: each undo
+  step saves the `'<` and `'>` marks when its first change is made, and undo
+  restores them, so `gv` after an undo reselects them.
 - **`replaceText(text)` in the editor package**: replace the whole buffer as
   one undo step, keeping the caret on its character, marks and mode; a named
   wrapper over `applyEdits(editsBetween(text(), next))`.
-- **Later: try vi without the `gv` rule**, plain Vim behaviour, and compare it
-  with the rule above in use.
 - **Later, each its own piece:** markdown's extension contract, an
   instance-scoped language service in place of the module-wide data URL (see
   `docs/ARCHITECTURE-LOG.md`), and an emacs interpreter.
