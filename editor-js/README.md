@@ -1,6 +1,6 @@
 # @dbalmain/vici-editor
 
-A vi-mode editor for the browser, built on the headless editing core
+A browser editor with vi and non-modal input, built on the headless editing core
 [vici](https://github.com/dbalmain/vici), with an opt-in LSP client, a
 completion popup and diagnostics. No build step: the package is plain ES
 modules, one stylesheet, and hand-written type declarations.
@@ -70,6 +70,26 @@ and keeps one copy:
 
 The demo pages in `../languages/web/` use the same import map with relative
 paths into the repository's `editor-js/src/` and `js/src/`.
+
+### Non-modal input
+
+The editor defaults to vi. For Plain keyboard bindings, give each editor a
+fresh interpreter from the same vici package.
+
+```js
+import { Plain } from "@dbalmain/vici";
+import { VimEditor } from "@dbalmain/vici-editor";
+
+const editor = new VimEditor(host, { input: new Plain(), text: "Hello" });
+```
+
+The browser closes a typing group after 500 ms of inactivity. Paste, cut
+and an IME commit each undo in one step. This step supports keyboard
+selection and clipboard operations. Drawing the selection and enabling the
+completion popup for Plain are follow-up steps.
+
+When running the editor's type checks in a checkout, first run
+`pnpm --dir js run types` to generate vici's declarations.
 
 ## The public API
 

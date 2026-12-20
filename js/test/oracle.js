@@ -360,6 +360,7 @@ const PLAIN_OPS = {
  * @returns {PlainStep}
  */
 function parsePlainDo(value, name) {
+  if (value === 'commit') return { action: { op: 'commitText', text: '' }, count: 1 };
   if (value.startsWith('commit ')) {
     return { action: { op: 'commitText', text: unescape(value.slice(7), name) }, count: 1 };
   }

@@ -12,8 +12,8 @@
 
 // -- the editor --------------------------------------------------------
 
-/** The vi mode, as `VimEditor#mode` and `onModeChange` name it. */
-export type Mode = "normal" | "insert" | "replace" | "visual" | "visual-line";
+/** The interpreter status, as `VimEditor#mode` names it. */
+export type Mode = "normal" | "insert" | "replace" | "visual" | "visual-line" | "plain";
 
 /** A highlight span: `scope` paints as `.hl-<scope>` (dots become dashes, cumulatively). */
 export interface Span {
@@ -59,6 +59,8 @@ export type FormatResult = string | { text: string; message?: string };
 export interface VimEditorOptions {
   /** Initial buffer text. */
   text?: string;
+  /** Supply a fresh Plain interpreter for non-modal editing. Defaults to vi. */
+  input?: import("@dbalmain/vici").Plain;
   /** Shown in the status line, and the default LSP `languageId`. */
   language?: string | null;
   /** Indent width for `>>`, `<<` and autoindent. Default 4. */
@@ -115,7 +117,7 @@ export class VimEditor {
   readonly language: string | null;
   /** The cursor's byte offset. */
   readonly cursor: number;
-  /** The vi mode. */
+  /** The vi mode or `"plain"`. */
   readonly mode: Mode;
   /**
    * The status line's message. Set it to show one; the next key clears it,
@@ -141,11 +143,11 @@ export class VimEditor {
   /**
    * Apply edits whose offsets are all in the current buffer's coordinates,
    * through vici's `applyEdits`. Each edit is trimmed to the bytes it
-   * changes; a batch that changes nothing leaves no undo step. The caret
-   * stays on its character, even under an edit that covers it (the edit is
-   * split into the changes it makes; past 1,000 changed characters the caret
-   * keeps its row and column), or goes after `edits[cursorAfter]`. The batch is
-   * one undo step of its own unless `joinInsert` folds it into the open
+   * changes; a batch that changes nothing leaves no undo step. Vi tries to
+   * keep the caret on its character by splitting the edit that covers it.
+   * Plain maps both endpoints through the supplied edits. With either input,
+   * `cursorAfter` places the caret after `edits[cursorAfter]`. The batch is one
+   * undo step of its own unless vi's `joinInsert` folds it into the open
    * insert session. Hooks see it as one edit; the caller redraws.
    *
    * Edits must not overlap, and may share a start only if all but the last
@@ -155,7 +157,7 @@ export class VimEditor {
    * Returns the edits that changed something, last first.
    */
   applyEdits(edits: readonly ByteEdit[], options?: { cursorAfter?: number; joinInsert?: boolean }): Edit[];
-  /** Feed one key in vici's spelling (`"i"`, `"<Esc>"`, `"<C-n>"`), as if typed. */
+  /** In vi mode, feed one key in vici's spelling (`"i"`, `"<Esc>"`, `"<C-n>"`), as if typed. */
   handle(key: string): void;
   focus(): void;
   /** Release focus deliberately, without triggering the Escape fallback. */

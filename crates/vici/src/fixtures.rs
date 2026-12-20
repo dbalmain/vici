@@ -651,6 +651,9 @@ fn parse_plain_do(value: &str, name: &str) -> PlainStep {
     if let Some(rest) = value.strip_prefix("insert ") {
         return PlainStep::Op(PlainOp::InsertText(unescape(rest, name)), 1);
     }
+    if value == "commit" {
+        return PlainStep::Op(PlainOp::CommitText(String::new()), 1);
+    }
     if let Some(rest) = value.strip_prefix("commit ") {
         return PlainStep::Op(PlainOp::CommitText(unescape(rest, name)), 1);
     }

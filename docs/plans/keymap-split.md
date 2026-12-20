@@ -154,8 +154,9 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    Shift+Tab indent or dedent a selection. Control or Command with A selects
    all, Z undoes, and Shift+Z redoes. Control+Y also redoes.
    The browser owns copy, cut and paste. Leave collapsed Tab to browser focus
-   navigation. Defer platform-specific word and line shortcuts, line editing
-   commands, remapping, and interactive multiple cursors.
+   navigation. Leave Shift+Enter, Alt navigation, platform-specific word and
+   line shortcuts, line editing commands, remapping, and interactive
+   multiple cursors out of this step.
 
    Typing and each deletion kind coalesce independently. A caret or selection
    change, a different edit kind, undo, redo and a validated host edit close
@@ -164,12 +165,10 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    The browser signals an idle break after 500 ms, naming the group it was
    armed for. Step 6 wires the Plain browser input needed for the timer,
    clipboard and IME. Step 7 adds selection rendering and the demo switch.
-7. **The DOM editor takes an interpreter.** An `input` option, vi by default
-   with its leader, `:` and mode label. The interpreter says which keys it
-   claims. Plain needs a selection drawn (today only a block caret is), the
-   viewport height reported, clipboard routing (today copy uses the native
-   selection and cut is cancelled), and committed text (paste, IME) told apart
-   from Enter. Markdown's dispatch route stays. The demo gets a vi/plain switch.
+7. **Finish the DOM interpreter integration.** Step 6 introduces the Plain
+   opt-in, key claims, keyboard paging, clipboard and committed text. Draw
+   Plain's selection and add the vi/plain demo switch. Vi remains the default
+   with its leader, `:` and mode label. Markdown's dispatch route stays.
 8. **Completion's contract.** Hosts pass edit origin (typed, completion, host)
    and typing-group identity instead of completion reading `changeKeys`,
    `doc.open` and the mode name. The interpreter answers whether completion is

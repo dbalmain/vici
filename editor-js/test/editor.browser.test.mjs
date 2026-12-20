@@ -393,6 +393,198 @@ async function preedit(text) {
   });
 }
 
+async function mountPlain(text = "") {
+  await page(`mount({ text: ${JSON.stringify(text)}, input: new window.modules.vici.Plain() }); editor.focus()`);
+}
+
+test("Plain keeps lossless browser keys and leaves an unselected Tab to the browser", async () => {
+  await mountPlain("ab");
+  await key("End", "End", 35);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [1, 2]);
+  await key("I", "KeyI", 73, "I", SHIFT);
+  await assertState("editor", "plain", "aI");
+  await key("i", "KeyI", 73, undefined, CTRL);
+  await assertState("editor", "plain", "aI");
+  const claimed = await page(`!editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+    key: "Tab", bubbles: true, cancelable: true,
+  }))`);
+  assert.equal(claimed, false);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [1, 2]);
+  await key("Z", "KeyZ", 90, undefined, CTRL | SHIFT);
+  await assertState("editor", "plain", "aI");
+});
+
+test("Plain keyboard paging uses the visible height to extend a selection", async () => {
+  const text = Array.from({ length: 20 }, (_, n) => "r" + n).join("\n");
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.view.style.cssText = "height:100px; padding:0";
+    editor.code.style.lineHeight = "20px"`);
+  await key("PageDown", "PageDown", 34, undefined, SHIFT);
+  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 9]);
+  await key("PageUp", "PageUp", 33, undefined, SHIFT);
+  assert.equal(await page("editor.editor.input.selection(editor.editor.surface)"), null);
+});
+
+test("Plain browser idle closes one typing group without issuing a change", async () => {
+  await mountPlain();
+  await page(`window.changes = []; editor.addHook({ onEdit: (text) => changes.push(text) });`);
+  assert.equal(await page(`(() => {
+    editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "a", bubbles: true, cancelable: true,
+    }));
+    return editor.editor.doc.undoDepth;
+  })()`), 0);
+  await waitFor("editor.editor.doc.undoDepth === 1");
+  assert.deepEqual(await page("changes"), ["a"]);
+  await key("b", "KeyB", 66, "b");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a");
+});
+
+test("Plain rearms the 500 ms timeout and ignores a superseded callback", async () => {
+  await mountPlain();
+  const result = await page(`(() => {
+    const timers = [];
+    const set = window.setTimeout;
+    const clear = window.clearTimeout;
+    const cancelled = [];
+    window.setTimeout = (callback, delay) => {
+      timers.push({ callback, delay });
+      return timers.length;
+    };
+    window.clearTimeout = (timer) => cancelled.push(timer);
+    const type = (key) => editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+      key, bubbles: true, cancelable: true,
+    }));
+    try {
+      type("a");
+      type("b");
+      // The host already rearmed the same core group. Even a queued
+      // callback from its original deadline cannot close it now.
+      timers[0].callback();
+      const afterStale = editor.editor.doc.undoDepth;
+      timers[1].callback();
+      return {
+        delays: timers.map((timer) => timer.delay), cancelled, afterStale,
+        afterIdle: editor.editor.doc.undoDepth,
+      };
+    } finally {
+      window.setTimeout = set;
+      window.clearTimeout = clear;
+    }
+  })()`);
+  assert.deepEqual(result, { delays: [500, 500], cancelled: [1], afterStale: 0, afterIdle: 1 });
+});
+
+test("Plain copy, cut and paste use the core's directed selection", async () => {
+  await mountPlain("abé");
+  await key("End", "End", 35);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  for (const type of ["copy", "cut"]) {
+    const result = await page(`(() => {
+      const clipboard = new DataTransfer();
+      const event = new ClipboardEvent(${JSON.stringify(type)}, {
+        bubbles: true, cancelable: true, clipboardData: clipboard,
+      });
+      editor.view.dispatchEvent(event);
+      return [event.defaultPrevented, clipboard.getData("text/plain"), editor.text()];
+    })()`);
+    assert.deepEqual(result, [true, "é", type === "copy" ? "abé" : "ab"]);
+  }
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page("[editor.editor.surface.anchor, editor.cursor]"), [4, 2]);
+  await paste("X\r\nY");
+  await assertState("editor", "plain", "abX\nY");
+  await key("!", "Digit1", 49, "!", SHIFT);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "abX\nY");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "abé");
+  assert.deepEqual(await page("[editor.editor.surface.anchor, editor.cursor]"), [4, 2]);
+});
+
+test("Plain empty paste is a group break with no undo step of its own", async () => {
+  await mountPlain();
+  await key("a", "KeyA", 65, "a");
+  await paste("");
+  await key("b", "KeyB", 66, "b");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "");
+});
+
+test("Plain native composition is one undo step between typing groups", async () => {
+  await mountPlain();
+  await key("a", "KeyA", 65, "a");
+  await page("getSelection().collapseToStart()");
+  await preedit("日");
+  assert.equal(await page("editor.composing"), true);
+  await assertState("editor", "plain", "a");
+  await command("Input.insertText", { text: "日本" });
+  await assertState("editor", "plain", "a日本");
+  assert.equal(await page("editor.composing"), false);
+  await key("b", "KeyB", 66, "b");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a日本");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "");
+});
+
+test("Plain native text editing and history commands use the same groups as keys", async () => {
+  await mountPlain("  ab");
+  await key("End", "End", 35);
+  await command("Input.insertText", { text: "c" });
+  const beforeInput = async (type) => page(`!editor.view.dispatchEvent(new InputEvent("beforeinput", {
+    inputType: ${JSON.stringify(type)}, bubbles: true, cancelable: true,
+  }))`);
+  assert.equal(await beforeInput("insertLineBreak"), true);
+  await assertState("editor", "plain", "  abc\n  ");
+  assert.equal(await beforeInput("deleteContentBackward"), true);
+  await assertState("editor", "plain", "  abc\n ");
+  await beforeInput("historyUndo");
+  await assertState("editor", "plain", "  abc\n  ");
+  await beforeInput("historyRedo");
+  await assertState("editor", "plain", "  abc\n ");
+  await beforeInput("historyUndo");
+  await beforeInput("historyUndo");
+  await assertState("editor", "plain", "  abc");
+});
+
+test("Plain host edits for multiple carets and completion stay separate from typing", async () => {
+  await mountPlain("ab");
+  await key("x", "KeyX", 88, "x");
+  await page(`editor.applyEdits([{ from: 1, to: 1, text: "1" }, { from: 3, to: 3, text: "2" }]);`);
+  await assertState("editor", "plain", "x1ab2");
+  await page(`editor.applyEdits([{ from: 0, to: 1, text: "xyz" }], { cursorAfter: 0, joinInsert: true });`);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "x1ab2");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "xab");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "ab");
+});
+
+test("Plain browser host edits restore the mapped post-edit selection on redo", async () => {
+  await mountPlain("lo here");
+  await key("End", "End", 35);
+  await key("Home", "Home", 36, undefined, SHIFT);
+  await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+  const endpoints = "[editor.editor.surface.anchor, editor.cursor]";
+  assert.deepEqual(await page(endpoints), [7, 1]);
+  await page(`editor.applyEdits([{ from: 0, to: 2, text: '"lo"' }])`);
+  assert.deepEqual(await page(endpoints), [9, 0]);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page(endpoints), [7, 1]);
+  await key("y", "KeyY", 89, undefined, CTRL);
+  assert.deepEqual(await page(endpoints), [9, 0]);
+});
+
 test("Markdown's idle reparse preserves native preedit until it commits", async () => {
   const source = "First paragraph with words.\n\nSecond paragraph with words.\n";
   const typed = source.replace("words.", "words.x");

@@ -5,6 +5,7 @@
 // Every return value lands in a local with an explicit type, so a declared
 // return type that changes shape fails here rather than being discarded.
 
+import { Plain } from "@dbalmain/vici";
 import {
   VimEditor,
   attachCompletion,
@@ -103,4 +104,8 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     lsp.destroy();
     client.dispose();
   };
+}
+
+export function mountPlain(host: HTMLElement): Mode {
+  return new VimEditor(host, { input: new Plain() }).mode;
 }

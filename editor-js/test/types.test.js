@@ -80,7 +80,7 @@ test("the options editor.js reads are the VimEditorOptions keys", () => {
 });
 
 test("the mode names VimEditor reports are the Mode union", () => {
-  assert.deepEqual([...MODE_KEY.values()].sort(), unions.Mode);
+  assert.deepEqual([...MODE_KEY.values(), "plain"].sort(), unions.Mode);
 });
 
 test("a typed consumer of every export type-checks against the declarations", () => {

@@ -21,11 +21,12 @@
 // hosts -- the discrepancy app and the markdown surface -- and anything either
 // of them needs from it should be visible in one place.
 
-import { EditError, Editor, editsBetween, keys, keyText } from "@dbalmain/vici";
+import { EditError, Editor, Plain, editsBetween, keys, keyText } from "@dbalmain/vici";
 import { splitAroundCaret } from "./caret-edits.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT } from "@dbalmain/vici";
 import {
   keyOf,
+  inputKeyOf,
   isEscape,
   continuation,
   sliceToByte,
@@ -75,6 +76,18 @@ function normalizeRanges(list) {
 }
 
 const lastPointerDown = new WeakMap();
+const PLAIN_IDLE_MS = 500;
+const PLAIN_NATIVE_EDIT = Object.freeze({
+  __proto__: null,
+  deleteContentBackward: "deleteBack",
+  deleteContentForward: "deleteForward",
+  deleteWordBackward: "deleteWordBack",
+  deleteWordForward: "deleteWordForward",
+  insertLineBreak: "insertNewline",
+  insertParagraph: "insertNewline",
+  historyUndo: "undo",
+  historyRedo: "redo",
+});
 
 /** vici's mode constants as the public names `VimEditor#mode` reports. */
 export const MODE_KEY = new Map([
@@ -94,6 +107,8 @@ const MODE_NAME = new Map([
 ]);
 
 export class VimEditor {
+  #plain;
+  #plainIdleTimer = null;
   #extensionEscapeTimer = null;
   #suppressExtensionEscape = false;
   #spans = [];
@@ -112,6 +127,7 @@ export class VimEditor {
    * @param {HTMLElement} host container to build the view in
    * @param {object} options
    * @param {string} [options.text]
+   * @param {Plain} [options.input] optional Plain interpreter
    * @param {string} [options.language]
    * @param {number} [options.indent]
    * @param {string|null} [options.lineComment]
@@ -126,7 +142,10 @@ export class VimEditor {
    */
   constructor(host, options = {}) {
     this.options = { indent: 4, lineComment: null, leader: "\\", ...options };
-    this.editor = new Editor(options.text ?? "");
+    this.#plain = options.input ?? null;
+    this.editor = this.#plain === null
+      ? new Editor(options.text ?? "")
+      : Editor.withInput(options.text ?? "", this.#plain);
     this.language = options.language ?? null;
     this.#spans = normalizeRanges(options.spans);
     this.#diagnostics = normalizeRanges(options.diagnostics);
@@ -202,17 +221,27 @@ export class VimEditor {
    * in insert and replace modes, and plain-text pastes are routed through
    * vici in insert, replace and normal modes while still preventing native
    * DOM mutation. The browser draws live IME preedit and the editor redraws
-   * from the buffer when it ends or after a noncancelable edit. Copy uses
-   * the native selection.
+   * from the buffer when it ends or after a noncancelable edit. Vi copies
+   * the native selection. Plain copies the buffer selection and handles cut.
    */
   guardEditable() {
     const view = this.view;
     for (const [name, value] of Object.entries(EDITABLE)) view.setAttribute(name, value);
     const refuse = (event) => event.preventDefault();
+    const plain = this.#plain;
     view.addEventListener("beforeinput", (event) => {
       if (event.defaultPrevented) return;
       event.preventDefault();
-      if (!event.cancelable || event.inputType !== "insertText" || event.isComposing) return;
+      if (!event.cancelable || event.isComposing) return;
+      if (plain !== null && event.inputType !== "insertText" && !this.composing) {
+        const op = PLAIN_NATIVE_EDIT[event.inputType];
+        if (op !== undefined) {
+          this.#runPlain(() => plain.perform(this.editor.surface, { op }));
+          this.render();
+        }
+        return;
+      }
+      if (event.inputType !== "insertText") return;
       // Chromium can end a composition with a plain insertText and no
       // compositionend, when the native selection sits on the view itself
       // rather than in its text. Then this is the commit: take it, and let a
@@ -225,10 +254,34 @@ export class VimEditor {
         this.committed = true;
         this.forgetView();
       }
-      if (this.commitText(event.data) || endedPreedit) this.render();
+      if (endedPreedit) {
+        this.#commitAtomicText(event.data);
+        this.render();
+      } else if (this.commitText(event.data)) {
+        this.render();
+      }
     });
     view.addEventListener("paste", (event) => this.#onPaste(event));
-    view.addEventListener("cut", refuse);
+    if (plain === null) {
+      view.addEventListener("cut", refuse);
+    } else {
+      const copy = (event) => {
+        event.preventDefault();
+        if (event.clipboardData === null) return false;
+        const selection = plain.selection(this.editor.surface);
+        if (selection !== null) {
+          event.clipboardData.setData("text/plain", this.editor.buffer.textIn(...selection));
+        }
+        return true;
+      };
+      view.addEventListener("copy", copy);
+      view.addEventListener("cut", (event) => {
+        if (this.composing) return refuse(event);
+        if (!copy(event)) return;
+        this.#runPlain(() => plain.cut(this.editor.surface));
+        this.render();
+      });
+    }
     view.addEventListener("drop", refuse);
     view.addEventListener("input", (event) => {
       if (event.isComposing) return;
@@ -241,7 +294,7 @@ export class VimEditor {
     });
     view.addEventListener("compositionend", (event) => {
       this.composing = false;
-      if (!this.committed) this.commitText(event.data);
+      if (!this.committed) this.#commitAtomicText(event.data);
       this.committed = false;
       this.forgetView();
       this.render();
@@ -303,11 +356,16 @@ export class VimEditor {
    */
   #onPaste(event) {
     event.preventDefault();
-    if (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0) return;
+    const plain = this.#plain;
+    if (plain === null && (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0)) return;
     const raw = event.clipboardData?.getData("text/plain");
-    if (!raw) return;
-    const mode = this.editor.mode;
-    if (mode !== INSERT && mode !== REPLACE && mode !== NORMAL) return;
+    if (!raw) {
+      // An empty clipboard has no edit, but a Plain paste still ends typing.
+      plain?.breakGroup(this.editor.surface);
+      return;
+    }
+    const mode = plain === null ? this.editor.mode : null;
+    if (plain === null && mode !== INSERT && mode !== REPLACE && mode !== NORMAL) return;
     if (this.composing) {
       // The paste replaces the preedit, which the redraw below takes off the
       // screen. Marked committed, so that a compositionend still to come
@@ -317,7 +375,9 @@ export class VimEditor {
       this.forgetView();
     }
     this.message = "";
-    if (mode === NORMAL) {
+    if (plain !== null) {
+      this.#commitAtomicText(raw);
+    } else if (mode === NORMAL) {
       const at = normalPasteAt(this.editor.buffer, this.editor.cursor);
       const text = raw.replace(/\r\n?/g, "\n");
       this.applyEdits([{ from: at, to: at, text }], { cursorAfter: 0 });
@@ -335,10 +395,16 @@ export class VimEditor {
   }
 
   /**
-   * Type committed browser text at the vici cursor in insert or replace
-   * mode, keeping the supplied indentation. Return whether the text was accepted.
+   * Type browser text in Plain or in vi's insert and replace modes, keeping
+   * the supplied indentation. Return whether the text was accepted.
    */
   commitText(text) {
+    const plain = this.#plain;
+    if (plain !== null) {
+      if (!text) return false;
+      this.#runPlain(() => plain.insertText(this.editor.surface, text.replace(/\r\n?/g, "\n")));
+      return true;
+    }
     const mode = this.editor.mode;
     if (!text || this.ex !== null || (mode !== INSERT && mode !== REPLACE)) return false;
     const normalized = text.replace(/\r\n?/g, "\n");
@@ -351,6 +417,15 @@ export class VimEditor {
       }
     });
     return true;
+  }
+
+  #commitAtomicText(text) {
+    const plain = this.#plain;
+    if (plain === null) {
+      this.commitText(text);
+    } else if (text) {
+      this.#runPlain(() => plain.commitText(this.editor.surface, text.replace(/\r\n?/g, "\n")));
+    }
   }
 
   /**
@@ -401,8 +476,9 @@ export class VimEditor {
     const ed = this.editor;
     const beforeText = ed.text();
     const { cursorAfter = null } = options ?? {};
+    // Plain uses the core's range mapping for both selection endpoints.
     const split =
-      cursorAfter === null
+      this.#plain === null && cursorAfter === null
         ? splitAroundCaret(edits, ed.cursor, (from, to) => ed.buffer.textIn(from, to), ed.buffer.length)
         : { edits, exact: true };
     const point = split.exact ? null : ed.cursorPoint();
@@ -522,13 +598,13 @@ export class VimEditor {
     // ```ruby block and the status line says ruby, because that is now what
     // <CR> continues, what >> shifts by, and what a parse of the region used.
     this.langEl.textContent = this.syntax().language ?? "";
-    this.modeEl.textContent = MODE_NAME.get(this.editor.mode) ?? "";
+    const vi = this.#plain === null;
+    this.modeEl.textContent = vi ? (MODE_NAME.get(this.editor.mode) ?? "") : "";
     this.messageEl.textContent = this.message;
     this.exEl.textContent = this.ex === null ? "" : `:${this.ex}`;
-    this.pendingEl.textContent = this.editor
-      .pendingKeys()
-      .map((k) => (k === " " ? "<Space>" : k))
-      .join("");
+    this.pendingEl.textContent = vi
+      ? this.editor.pendingKeys().map((k) => (k === " " ? "<Space>" : k)).join("")
+      : "";
     this.cursorEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
     for (const hook of this.#hooks) hook.onRender?.(this);
   }
@@ -697,6 +773,15 @@ export class VimEditor {
       // native copy.
       this.render();
     }
+    if (this.#plain !== null) {
+      const input = inputKeyOf(event);
+      if (input === null || !this.#plain.claimsKey(this.editor.surface, input)) return;
+      event.preventDefault();
+      if (input.key === "PageUp" || input.key === "PageDown") this.#plainViewport();
+      this.#runPlain(() => this.editor.handleInput(input));
+      this.render();
+      return;
+    }
     const key = keyOf(event);
     if (key === null) return;
     // A browser shortcut the page has no business eating. Ctrl-r is vici's
@@ -716,8 +801,47 @@ export class VimEditor {
     this.handle(key);
   }
 
+  #plainViewport() {
+    const style = getComputedStyle(this.code);
+    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+    const viewStyle = getComputedStyle(this.view);
+    const padding = Number.parseFloat(viewStyle.paddingTop) + Number.parseFloat(viewStyle.paddingBottom);
+    const height = this.view.clientHeight - padding;
+    this.editor.setViewport({
+      topRow: Math.floor(this.view.scrollTop / lineHeight),
+      height: Math.max(1, Math.floor(height / lineHeight)),
+    });
+  }
+
+  #runPlain(run) {
+    this.message = "";
+    this.applySyntax();
+    const beforeText = this.#batchDepth > 0 ? null : this.editor.text();
+    const edits = [];
+    for (const effect of run()) {
+      if (effect.type !== "edit") continue;
+      this.#shiftDecorations(effect.edit);
+      edits.push(effect.edit);
+    }
+    const group = this.#plain.undoGroupId;
+    if (group === null || edits.length > 0) {
+      if (this.#plainIdleTimer !== null) clearTimeout(this.#plainIdleTimer);
+      this.#plainIdleTimer = null;
+    }
+    if (group !== null && edits.length > 0) {
+      const timer = setTimeout(() => {
+        if (this.#plainIdleTimer !== timer) return;
+        this.#plainIdleTimer = null;
+        this.#plain.breakIdleGroup(this.editor.surface, group);
+      }, PLAIN_IDLE_MS);
+      this.#plainIdleTimer = timer;
+    }
+    this.#afterEdit(edits, beforeText);
+  }
+
   /** Feed one key, in vici's spelling. Also the entry point for tests. */
   handle(key) {
+    if (this.#plain !== null) return;
     this.message = "";
     if (this.ex !== null) return this.exKey(key);
     if (this.leaderPending) return this.leaderKey(key);
@@ -772,6 +896,7 @@ export class VimEditor {
    * finding 8).
    */
   #reportMode() {
+    if (this.#plain !== null) return;
     const now = this.editor.mode;
     if (now === this.#reportedMode) return;
     this.#modeReports.push([MODE_KEY.get(now), MODE_KEY.get(this.#reportedMode)]);
@@ -985,12 +1110,11 @@ export class VimEditor {
   }
 
   /**
-   * The vi mode: `"normal"`, `"insert"`, `"replace"`, `"visual"` or
-   * `"visual-line"`. A name rather than vici's numeric constant, so a host
+   * The vi mode or `"plain"`. A name rather than vici's numeric constant, so a host
    * never needs to import vici to read it.
    */
   get mode() {
-    return MODE_KEY.get(this.editor.mode);
+    return this.#plain === null ? MODE_KEY.get(this.editor.mode) : "plain";
   }
 
   /**
