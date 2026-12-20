@@ -368,6 +368,13 @@ function parsePlainDo(value, name) {
   if (value.startsWith('insert ')) {
     return { action: { op: 'insertText', text: unescape(value.slice(7), name) }, count: 1 };
   }
+  if (value.startsWith('select ')) {
+    const [anchor, cursor, ...extra] = value.slice(7).split(' ').map(Number);
+    if (extra.length > 0 || ![anchor, cursor].every((n) => Number.isSafeInteger(n) && n >= 0)) {
+      throw new Error(`${name}: select needs an anchor and a cursor`);
+    }
+    return { action: { op: 'select', anchor, cursor }, count: 1 };
+  }
   const space = value.indexOf(' ');
   const word = space < 0 ? value : value.slice(0, space);
   const count = space < 0 ? 1 : Number(value.slice(space + 1));

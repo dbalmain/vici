@@ -195,6 +195,71 @@ history: undo=0 redo=0
 jumps: []
 effects:
 
+== pointer-select-sets-directed-range-then-collapses ==
+text: "abcdef"
+cursor: 2 @ 0:2; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== pointer-select-keeps-backward-direction ==
+text: "abcdef"
+cursor: 1 @ 0:1; anchor: 4; selection: 1..4
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== pointer-select-snaps-into-graphemes-crlf-and-bounds ==
+text: "e\u{301}x\r\ny"
+cursor: 4 @ 0:4; anchor: 0; selection: 0..4
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== pointer-select-clamps-past-end ==
+text: "e\u{301}x\r\ny"
+cursor: 6 @ 1:0; anchor: 7; selection: 6..7
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== pointer-select-of-equal-ends-inside-crlf-collapses ==
+text: "a\r\nb"
+cursor: 1 @ 0:1; anchor: -; selection: -
+history: undo=0 redo=0
+jumps: []
+effects:
+
+== pointer-select-elsewhere-closes-typing-group ==
+text: "a"
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=1 redo=1
+jumps: []
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== pointer-select-in-place-keeps-typing-group ==
+text: ""
+cursor: 0 @ 0:0; anchor: -; selection: -
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== typing-replaces-pointer-selection-and-undo-restores-it ==
+text: "abc"
+cursor: 2 @ 0:2; anchor: 0; selection: 0..2
+history: undo=0 redo=1
+jumps: []
+effects:
+  edit 0..2 -> 1; (0,0)..(0,2) -> (0,1)
+  edit 0..1 -> 2; (0,0)..(0,1) -> (0,2)
+
 == word-right-runs-of-word-punct-and-whitespace ==
 text: "foo_bar::baz + (qux)"
 cursor: 12 @ 0:12; anchor: -; selection: -

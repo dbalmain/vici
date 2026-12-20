@@ -660,6 +660,18 @@ fn parse_plain_do(value: &str, name: &str) -> PlainStep {
     if value == "insert" {
         return PlainStep::Op(PlainOp::InsertText(String::new()), 1);
     }
+    if let Some(rest) = value.strip_prefix("select ") {
+        let (anchor, cursor) = rest
+            .split_once(' ')
+            .unwrap_or_else(|| panic!("{name}: select needs an anchor and a cursor"));
+        return PlainStep::Op(
+            PlainOp::Select {
+                anchor: number(anchor, name),
+                cursor: number(cursor, name),
+            },
+            1,
+        );
+    }
     let (word, count) = match value.split_once(' ') {
         Some((word, count)) => {
             let n = number(count, name);

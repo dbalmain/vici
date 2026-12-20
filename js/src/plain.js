@@ -32,6 +32,7 @@ import { placeSurface, rowShift, surfaceOf } from './surface.js';
  *   | { op: 'pageUp', extend: boolean }
  *   | { op: 'pageDown', extend: boolean }
  *   | { op: 'selectAll' }
+ *   | { op: 'select', anchor: number, cursor: number }
  *   | { op: 'insertText', text: string }
  *   | { op: 'commitText', text: string }
  *   | { op: 'cut' }
@@ -130,6 +131,9 @@ export class Plain {
         return this.pageDown(surface, action.extend);
       case 'selectAll':
         this.selectAll(surface);
+        return [];
+      case 'select':
+        this.select(surface, action.anchor, action.cursor);
         return [];
       case 'insertText':
         return this.insertText(surface, action.text);
@@ -298,6 +302,23 @@ export class Plain {
     placePlain(surface, end);
     surface.anchor = end > 0 ? 0 : null;
     if (cursor !== surface.cursor || anchor !== surface.anchor) this.breakGroup(surface);
+  }
+
+  /**
+   * Set the directed selection from host byte offsets, such as a pointer's
+   * press and its current position. Each end is clamped to the buffer and
+   * moved back to a grapheme boundary, so it never splits a character or a
+   * CRLF. Equal ends collapse to a caret.
+   * @param {Surface} surface
+   * @param {number} anchor
+   * @param {number} cursor
+   */
+  select(surface, anchor, cursor) {
+    const clamped = clampPlain(surface.buffer, anchor);
+    const before = { cursor: surface.cursor, anchor: surface.anchor };
+    placePlain(surface, cursor);
+    surface.anchor = clamped !== surface.cursor ? clamped : null;
+    if (before.cursor !== surface.cursor || before.anchor !== surface.anchor) this.breakGroup(surface);
   }
 
   /**

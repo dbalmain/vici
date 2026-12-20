@@ -3,7 +3,8 @@
 # Both Rust (`crates/vici/tests/plain_cases.rs`) and JS (`js/test/plain.test.js`)
 # run every case here and must produce the exact same snapshot block.
 #
-# `do` calls a primitive. `key` and `pass` send a lossless input key and
+# `do` calls a primitive; `do select ANCHOR CURSOR` places both ends at byte
+# offsets, as a pointer does. `key` and `pass` send a lossless input key and
 # assert whether Plain claims it. `arm-idle` / `idle` model a host timeout.
 
 input plain
@@ -159,6 +160,48 @@ do select-all
 case select-all-on-empty-buffer-stays-collapsed
 text
 do select-all
+---
+case pointer-select-sets-directed-range-then-collapses
+text abcdef
+do select 4 1
+do select 2 2
+---
+case pointer-select-keeps-backward-direction
+text abcdef
+do select 4 1
+---
+case pointer-select-snaps-into-graphemes-crlf-and-bounds
+text e\u{0301}x\r\ny
+do select 2 5
+---
+case pointer-select-clamps-past-end
+text e\u{0301}x\r\ny
+do select 99 6
+---
+case pointer-select-of-equal-ends-inside-crlf-collapses
+text a\r\nb
+do select-all
+do select 2 2
+---
+case pointer-select-elsewhere-closes-typing-group
+text
+do insert a
+do select 0 0
+do insert b
+do undo
+---
+case pointer-select-in-place-keeps-typing-group
+text
+do insert a
+do select 1 1
+do insert b
+do undo
+---
+case typing-replaces-pointer-selection-and-undo-restores-it
+text abc
+do select 0 2
+do insert X
+do undo
 ---
 # -- VS Code word policy ---------------------------------------------------
 

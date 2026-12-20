@@ -67,6 +67,11 @@ pub enum PlainOp {
         extend: bool,
     },
     SelectAll,
+    /// Place the anchor and the caret at host byte offsets, as a pointer does.
+    Select {
+        anchor: usize,
+        cursor: usize,
+    },
     InsertText(String),
     /// Insert committed clipboard or IME text as one undo step.
     CommitText(String),
@@ -194,6 +199,10 @@ impl Plain {
                 self.select_all(surface);
                 Vec::new()
             }
+            PlainOp::Select { anchor, cursor } => {
+                self.select(surface, anchor, cursor);
+                Vec::new()
+            }
             PlainOp::InsertText(text) => self.insert_text(surface, &text),
             PlainOp::CommitText(text) => self.commit_text(surface, &text),
             PlainOp::Cut => self.cut(surface),
@@ -318,6 +327,20 @@ impl Plain {
         let before = (surface.cursor, surface.anchor);
         place_plain(surface, end);
         surface.anchor = (end > 0).then_some(0);
+        if before != (surface.cursor, surface.anchor) {
+            self.break_group(surface);
+        }
+    }
+
+    /// Set the directed selection from host byte offsets, such as a pointer's
+    /// press and its current position. Each end is clamped to the buffer and
+    /// moved back to a grapheme boundary, so it never splits a character or a
+    /// CRLF. Equal ends collapse to a caret.
+    pub fn select(&mut self, surface: &mut Surface, anchor: usize, cursor: usize) {
+        let anchor = clamp_plain(surface.buffer(), anchor);
+        let before = (surface.cursor, surface.anchor);
+        place_plain(surface, cursor);
+        surface.anchor = (anchor != surface.cursor).then_some(anchor);
         if before != (surface.cursor, surface.anchor) {
             self.break_group(surface);
         }
