@@ -55,19 +55,30 @@ Each is ignorant of the ones above it, and each is usable on its own.
 | `Keymap`        | key sequences → bindings                    | buffers, cursors            |
 | `Pending`       | vi's command grammar                        | buffers, cursors            |
 | `Vi`            | all of the above: what keys mean to vi      | rendering, terminals, files |
+| `Plain`         | text-field keys, selection and typing groups | rendering, terminals, files |
 | `Editor`        | a `Surface` and the `Input` that drives it  | rendering, terminals, files |
 
 `Editor` is generic over its `Input` interpreter and defaults to `Vi`, so
-`Editor::from_text` is a vi editor. Another interpreter implements `Input` and
+`Editor::from_text` is a vi editor. Use `Editor::plain` for a non-modal text
+field with VS Code-style bindings. Another interpreter implements `Input` and
 gets the same host operations — `apply_edits`, `set_text`, `jump_to` — through
 hooks that tell it where its own state has to follow. A hook gets a `HostView`,
 which reads the surface and opens or closes undo groups and does nothing else,
 so it cannot change the batch being applied; a batch is an undo step of its
 own only if the interpreter closes any group it holds open around it. Keys reach an `Input` as
 an `InputKey`, every modifier kept as the host reported it, through
-`Editor::handle_input`; vi reads them through `vi_key`, the spelling browser
-hosts have always given it, so Shift+Left is Left to vi but not to an
-interpreter that selects with it.
+`Editor::handle_input`. Generic vi dispatch keeps Alt, shifted named keys and
+function keys. The browser's vi adapter uses its historical spelling for
+filters and hooks.
+
+```rust
+use vici::{Editor, PlainOp};
+
+let mut editor = Editor::plain("old");
+editor.perform(PlainOp::SelectAll);
+editor.perform(PlainOp::InsertText("new".into()));
+assert_eq!(editor.buffer().to_string(), "new");
+```
 
 A change carries the text it displaced, so it is self-inverting: undoing one is
 applying its inverse. Undo therefore stores no document snapshots and needs to

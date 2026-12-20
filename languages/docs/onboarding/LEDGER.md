@@ -921,8 +921,6 @@ prompt named as disproved. Its own idempotence probe had already produced the
 evidence against that change, and it made the change anyway. This is its second
 run where a _negative_ instruction was routed around rather than obeyed (the
 first: told not to read the harness scripts, it read the README beside them).
-Note the aven-bench results that earned DeepSeek its reputation were on
-`deepseek-v4-flash`; `deepseek-v4-pro` appears there zero times.
 
 **qwen3.8-max**: much better judgement — it found the `FMT_PACKAGES` override
 and iterated on scratch copies without ever dirtying the worktree, and its first

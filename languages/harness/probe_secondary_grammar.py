@@ -42,6 +42,8 @@ AUDIT_FILES = HARNESS / "fixtures" / "secondary-audit-f2819822.tar.gz"
 # six `.ai/` notes held 152 of the 3,747 ranges. Before re-pinning, the same
 # code read all 103 files from a scratch tarball and reproduced 3,747 and the
 # previous digest (565ac52d...), so the only change is the files left out.
+# The public fixture substitutes neutral text for checkout paths and project
+# names, preserving byte lengths, the selected ranges and this digest.
 AUDIT_DIGEST = "c8ec28b6303e6c2a5f7b980e497458d4172065025414beaf14b1dc5bdfb1ce10"
 BLOCK_BLOB = ROOT / "web" / "data" / "blobs" / "markdown.blob.json"
 INLINE_BLOB = ROOT / "web" / "data" / "blobs" / "markdown_inline.blob.json"
@@ -74,8 +76,8 @@ def audit_files() -> dict[str, bytes]:
     """The markdown files tracked at AUDIT_COMMIT, frozen into a fixture.
 
     The commit is in the archived edit-tools repo, whose history this tree no
-    longer carries. The tarball holds those files' bytes as they were there,
-    less the six working notes under `.ai/`, which were not copied.
+    longer carries. The tarball omits the six working notes and substitutes
+    neutral text of the same length for checkout paths and project names.
     """
     with tarfile.open(AUDIT_FILES) as tar:
         return {

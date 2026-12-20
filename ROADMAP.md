@@ -61,11 +61,11 @@ same way, so the stash is now of historical interest only.
 
 ## Position store and jump list
 
-Remembered positions that survive edits are editor navigation state, so the
-store lives in `Editor`, not `Document`. `Editor::edit` and `Editor::revert`
-shift entries through each applied `Edit`; `set_text` clears them because it
-replaces the whole buffer. Normal-mode `<C-o>`/`<C-i>` navigate the jump list,
-and `Editor::jump_to(offset)` is the public host landing move.
+The jump list, caret and active selection anchor live on `Surface`. Its
+replace and history operations carry the jump list and anchor through each
+`Edit`. `Editor::set_text` clears them when it replaces the buffer. Normal-mode
+`<C-o>`/`<C-i>` navigate the jump list, and `Editor::jump_to(offset)` is the
+public host landing move.
 
 Edits a host makes on the user's behalf — a formatter run on `<Esc>`, an
 accepted completion — go through `Editor::apply_edits`, which shifts the same
@@ -96,12 +96,11 @@ real Prettier bunched-wrapping case: 13,237/14,400 same spelling, 430/14,400
 exact occurrence). `editor.vici` drives them with `apply` and `diff` lines, so
 both engines are held to the same semantics.
 
-Marks landed in the next slice: `Editor` holds a named-position table alongside
-the jump list, shifts both through the same edit helper, and clears both in
-`set_text`. `m{a-z}`, `` `a `` and `'a` are the grammar; mark motions become a
-concrete `Motion::ToOffset` before the pure motion resolver runs. Automatic `'<`
-and `'>` preserve the latest visual selection; a future `gv` should reselect
-from them.
+Vi holds its named-position table and carries its marks through edits.
+`set_text` clears them through vi's reset hooks. `m{a-z}`, `` `a `` and `'a`
+are the grammar; mark motions become a concrete `Motion::ToOffset` before
+the motion resolver runs. `gv` reselects the saved visual area. Undo and
+redo restore that area according to vi's history rule.
 
 ## Bigger, later
 
@@ -181,6 +180,3 @@ a throwaway `crates/vici/tests/probe.rs`, then delete it.
 - The harness is the acceptance test: drive it over a pty, then `:w` and read
   the file from disk. Screen-scraping is unreliable because ratatui only
   repaints changed cells.
-- Session memory is keyed to the project's directory path, so nothing remembered
-  under `~/w/headless-vi` follows the rename to `~/w/vici`. That is why this is
-  a file in the repo.

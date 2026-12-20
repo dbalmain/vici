@@ -1,8 +1,8 @@
 # Plan: split the input interpreter out of the editor
 
-Status: reviewed (Sol, five rounds, closed 2026-12-20); open questions 1 to 5
-answered 2026-12-20; steps 1 to 5 closed on `keymap-impl`. Branch `keymap-split`, from
-`merge-edit-tools`.
+Status: steps 1–8 are implemented on `keymap-impl` and passed their individual
+reviews. Whole-branch sign-off is open. The implementation fixes and the
+remaining design decisions from that review are recorded below.
 
 ## Why
 
@@ -37,7 +37,7 @@ Editor<I = Vi>   the façade hosts hold; Editor (no parameter) is today's API
   Surface        document, history, caret, directed selection, preferred
                  column, jump list, viewport, indent; offset remapping;
                  edit transactions and undo groups
-  I: Input       handle_key(&mut Surface, InputKey) -> effects
+  I: Input       handle_input(&mut Surface, InputKey) -> effects
                  phased host-operation hooks (below); status() for hosts
 Vi               today's interpreter, unchanged in behaviour (the default)
 Plain            a non-modal interpreter with VS Code-style keys
@@ -61,8 +61,9 @@ the points where vi acts today:
   the caret lands at byte 0 either way.)
 - `set_text`: `before_reset` at the old caret (vi closes its insert group
   there) and `after_reset` once the buffer is replaced (vi clears its state).
-- `jump_to`: `on_jump` with the clamped carets before and after (a count
-  survives a jump that does not move the caret).
+- `jump_to`: place the caret and clear a collapsed past-end selection, then
+  call `on_jump` with the clamped carets before and after (a count survives
+  a jump that does not move the caret).
 
 Every hook gets a `HostView`, not the surface: it reads the surface and may
 open or close undo groups, and changes nothing else, so a hook cannot
@@ -134,14 +135,15 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    state moves into `Vi`. A test-only interpreter proves the seam: with a
    committed group already in history, type `x` at the end of `ab`, undo, redo;
    text, caret and effects round-trip, and the earlier group is untouched.
-4. **Lossless keys.** `InputKey`, its projection to today's browser spelling,
-   and the fold at core entry. Browser tests both ways: the step 3 test
-   interpreter receives Shift+Left and Ctrl+Shift+Z distinctly, and vi's hooks
-   see exactly the strings they see today, Ctrl+I apart from Tab included (so
-   Ctrl+I neither triggers nor accepts completion).
+4. **Lossless keys.** Generic dispatch keeps the reported keys. Vi normalizes
+   them using its terminal-compatible key notation, including Alt, shifted
+   named keys and function keys. The browser adapter keeps vi's historical
+   spelling for host hooks and filters. Ctrl+I stays distinct from Tab there
+   (so it neither triggers nor accepts completion), then folds to Tab at
+   core entry.
 5. **Plain's primitives, specified by fixtures before bindings.** Selection
-   preserve-or-collapse on each edit kind; whether undo restores the selection
-   (history stores only a caret today; see open question 5); arrows across row
+   preserve-or-collapse on each edit kind; directed selection checkpoints
+   on undo and redo (see question 5); arrows across row
    ends, CRLF included; deletion by grapheme and by word; the word policy (VS
    Code's: runs of word characters, runs of punctuation, whitespace skipped);
    Enter copies the row's leading whitespace, with continuation left to the
@@ -196,7 +198,9 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    and LSP demos keep their vi commands.
 8. **Completion's contract.** The DOM editor sends edit origin (typed,
    completion or host) and the identity of the open undo group with each
-   logical edit. The browser interpreter adapter supplies eligibility, the
+   logical edit. A vi newline's report includes the subsequent autoindent
+   geometry. Plain reports keyboard and native newlines as typed and
+   atomic. The browser interpreter adapter supplies eligibility, the
    keys the popup can consume, and the acceptance operation. The popup
    checks eligibility on open, redraw, accept and asynchronous return.
    A result belongs to the text and caret it was requested for. An idle
@@ -229,6 +233,34 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
 
 Out of this plan, each its own later piece: markdown's extension contract, the
 instance-scoped language service, and an emacs interpreter.
+
+## Whole-branch review
+
+The attached interpreter and surface keep their pairing for the editor's
+lifetime. Configure a custom interpreter before attaching it. Use
+`Editor::keymap_mut` to reconfigure vi in place. An interpreter can use
+`Surface::place_selection` and the selection-restoring history operations
+without changing the shape of Rust's `Step`. The editor keeps batch
+preparation and application together; hooks inspect the validated batch.
+
+Two seam decisions remain:
+
+1. **Interpreter checkpoints in history.** History currently saves vi's
+   visual area at the first text change and owns the exchange rule. Give each
+   undo step an optional interpreter-owned checkpoint. History should own
+   its timing, truncation and lifetime. Vi should decide whether to exchange
+   saved and live marks on each walk, including when a reset cleared the
+   live area. Decide how Rust carries a typed checkpoint through
+   `Editor<I>`, `Surface` and `Document` while keeping the public `Step`
+   unchanged. Use the existing vi fixtures to hold the move to Vim's rule.
+2. **An adapter for a third browser interpreter.** The shipped DOM component
+   accepts a Plain instance or defaults to vi. Introduce a host adapter
+   paired with its headless editor. Give it the decisions for key claims
+   and dispatch, caret and selection presentation, DOM gestures and edits,
+   and completion policy. Keep focus, layout, clipboard, IME and the idle
+   clock in the DOM component. Mount a third adapter through the production
+   component and drive keys and selection there. The current key recorder
+   uses a separate headless editor.
 
 ## Open questions for Dave
 

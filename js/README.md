@@ -18,7 +18,7 @@ editor.text(); // 'SELECT id, name\nfrom users'
 
 This is a second implementation of the [Rust core](../README.md) in the same
 repository, not a binding to it. The Rust crate is the behavioural oracle: this
-engine passes all **481** of its fixture cases, rendering the same state block
+engine passes all **706 vi** fixture cases, rendering the same state block
 character for character, and a differential fuzzer keeps it that way.
 
 ## Why not WASM
@@ -26,9 +26,8 @@ character for character, and a differential fuzzer keeps it that way.
 A WASM build of the Rust core is a fine thing to ship, and this package is not
 an argument against it. It is an argument that a host which already runs
 JavaScript should not pay to cross a boundary for an editing core this small.
-The comparison below is against the sibling `beetle` experiment's TypeScript
-engine, which implements the same contract; its WASM column is in that project's
-own report.
+The comparison below used a separate TypeScript engine implementing the same
+contract.
 
 ## Design
 
@@ -64,7 +63,7 @@ Node v24.18.1, AMD Ryzen 9 9955HX, linux/x64. Both engines in one process, same
 workloads, same harness; p50 of bulk `typeKeys`. Full tables, including per-key
 dispatch and p95, are in [reports/bench.md](reports/bench.md).
 
-| Workload                              |    vici.js |    beetle vici-js |      |
+| Workload                              |    vici.js | Comparison engine |      |
 | ------------------------------------- | ---------: | ----------------: | ---- |
 | cold start (fresh process)            |  **10 ms** | 92 ms<sup>†</sup> | 9×   |
 | `insert-1k` — type 1 000 characters   | **737 µs** |           8.41 ms | 11×  |
@@ -78,7 +77,7 @@ dispatch and p95, are in [reports/bench.md](reports/bench.md).
 | `operator-all` — `ggdG`, 100 KiB      |      28 µs |        **7.7 µs** | 0.3× |
 | `edit-session` — mixed script, 19 KiB | **112 µs** |           1.85 ms | 17×  |
 
-<sup>†</sup> the sibling project's published cold-start figure, measured the
+<sup>†</sup> the comparison engine's cold-start figure, measured the
 same way on the same machine; the others are measured here, side by side.
 
 `operator-all` is the honest loss, and it is the trade-off working as designed:
@@ -98,13 +97,13 @@ downloads. Same pipeline for both. See [reports/size.md](reports/size.md).
 | Artifact       |          raw |         gzip |       brotli |
 | -------------- | -----------: | -----------: | -----------: |
 | vici.js        | **40.9 KiB** | **13.2 KiB** | **12.0 KiB** |
-| beetle vici-js |     47.9 KiB |     14.3 KiB |     12.9 KiB |
+| Comparison JS  |     47.9 KiB |     14.3 KiB |     12.9 KiB |
 
 ## Staying in step with the Rust core
 
 Two mechanisms, both cheap to run.
 
-**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 481 cases
+**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 706 vi cases
 and `tests/snapshots/` holds the state each one produces. `pnpm test` runs every
 case through this engine and compares the rendered block — text, cursor, mode,
 selection, register, history depth, jumps, marks, pending keys, last change,
@@ -118,23 +117,25 @@ answer rebuilds the new text through `apply_edits`, and snapshots the edits;
 for line.
 
 **The differential fuzzer.** `pnpm run fuzz` generates buffers and keystroke
-scripts, runs them through a WASM build of the Rust core (the sibling `beetle`
-artefact) and this engine in the same process, and diffs the same blocks.
+scripts, runs them through the in-tree Rust oracle and this engine, and diffs
+the resulting state blocks.
 Grapheme-cluster traps and regex-shaped search patterns are out of scope; the
 generator hunts for differences in how editing commands are interpreted.
 
 ```sh
 pnpm run fuzz --cases 8000 --seed 7
-pnpm run fuzz --campaign soup --until
-pnpm run fuzz --oracle rust --cases 200   # native `vici-oracle`, needs cargo
+pnpm run fuzz --campaign soup --cases 5000
+pnpm run fuzz --oracle rust --cases 200   # explicit native oracle; needs cargo
 ```
 
 Campaigns (`--campaign`, or all of them by default): a hand-picked corpus, a
 cartesian grid of edge buffers × scripts, random key-soup, structured
 operator/visual/surround/mark/indent/search families, and fixture mutations.
-Failing cases are shrunk to the shortest disagreeing key prefix and written in
-`editor.vici` format, so they paste straight into the fixture file. The
-generator is seeded, so a reported seed reproduces a run exactly.
+The generator writes cases in `editor.vici` format and takes a seed for
+reproducibility. To use a separate WASM oracle and shrink failing cases, pass
+`--oracle wasm --wasm <file>` with a CommonJS module exporting
+`run_case(name, text, keys, viewport, indent)`. Add `--until` to that command
+to run until the first disagreement.
 
 Both mechanisms read the same block from the same code: `vici::fixtures` holds
 one parser and one renderer, used by the crate's snapshot test and by
@@ -144,13 +145,13 @@ one parser and one renderer, used by the crate's snapshot test and by
 
 ```sh
 pnpm install       # once, at the repo root: the JS packages are one pnpm workspace
-pnpm test          # 481 oracle cases, 600 diff pairs + layer tests, and a TypeScript caller
+pnpm test          # vi and Plain oracle cases, diff pairs, layer tests and a TypeScript caller
                    # type-checked against the emitted declarations; no dependencies at runtime
 pnpm run check     # typecheck the JSDoc types
 pnpm run types     # emit types/*.d.ts
 pnpm run bench     # speed, to stdout
 pnpm run size      # bundle size, to stdout
-pnpm run fuzz      # WASM vs JS differential fuzz (needs beetle's wasm build)
+pnpm run fuzz      # Rust vs JS differential fuzz (needs cargo)
 ```
 
 `pnpm run bench` and `pnpm run size` accept `--vs <entry>` to measure another
@@ -187,7 +188,9 @@ editing `buffer` or the document directly, skips the bookkeeping that keeps
 marks, the jump list and undo in step; `jumpTo` and `applyEdits` are the ways
 in.
 
-`new Editor(text)` is vi. `Editor.withInput(text, input)` takes another
+`new Editor(text)` is vi. `Editor.plain(text)` uses non-modal bindings and
+offers `plainSelection()` and `performPlain(action)`.
+`Editor.withInput(text, input)` takes another
 interpreter: an object with `handleInput(surface, key)`, `status()` and
 `bound()`, and optional hooks the host operations call (`src/input.js` lists
 them, and the undo-step rule). Hooks get a `HostView`: they read the surface
@@ -200,12 +203,11 @@ same contract.
 
 `editor.handleInput(inputKey("Left", { shift: true }))` feeds a key as the host
 reported it, every modifier kept, to whichever interpreter drives the editor.
-vi reads it through `coreKey`, the canonical key its keymap is bound on:
-Shift+Left is `<Left>`, Ctrl+Shift+Z is `<C-z>`, a space is `<Space>`, Ctrl+<
-is `<C-lt>`, Ctrl+> is `<C-gt>` and Ctrl+I is `<Tab>`. `viKey` gives the same
-key in the spelling browser hosts have always handed their filters and hooks,
-where `<C-i>` is still `<C-i>` and Ctrl+> is `<C->>`. vi's `handleKey` reads
-those spellings as the canonical keys, so `<C->>` fires a `<C-gt>` binding.
+Generic vi dispatch preserves bindings such as `<S-Left>`, `<M-x>` and
+`<F5>` and folds Ctrl+I to Tab. For browser hosts, `viKey` gives the historical
+spelling used by filters and hooks, where Ctrl+I is `<C-i>` and Ctrl+> is
+`<C->>`. `coreKey` gives the canonical form of that browser projection.
+`handleKey` accepts the browser spellings, so `<C->>` fires a `<C-gt>` binding.
 
 ### Edits from outside
 
@@ -400,8 +402,7 @@ are where to look first if one turns up.
 
 ## Next
 
-- A first-party WASM entry point in this same package; the fuzzer currently
-  loads the sibling `beetle` WASM artefact.
+- A first-party WASM entry point in this package.
 
 ## Releases
 

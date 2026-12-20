@@ -13,7 +13,7 @@ formatter changed under you.
 **Why these are committed rather than run live.** The scorer used to import
 `black` and call it in-process, which worked because black is a Python library
 and Python was one language. The other fourteen references are `npx prettier`,
-`nix run nixpkgs#taplo`, `gofmt`, `aven fmt`. Running them from the scorer would
+`nix run nixpkgs#taplo`, `gofmt`, or a native formatter. Running them from the scorer would
 put a network fetch and a few hundred process spawns inside `./test.sh`, and
 `build.sh` promises to be hermetic. So the slow, networked, non-reproducible step
 happens here, once, and its output is ground truth in the tree.

@@ -1,10 +1,11 @@
-// Differential fuzzing: WASM (Rust core) vs this JavaScript engine.
+// Differential fuzzing: the Rust core vs this JavaScript engine.
 //
 // Generates buffers and keystroke scripts, runs both engines, and diffs the
 // rendered state blocks. A divergence is pasteable into `editor.vici`.
 //
 //     node test/fuzz.js [--cases 8000] [--seed 1] [--campaign soup]
 //                       [--until] [--keep <dir>] [--oracle wasm|rust]
+//                       [--wasm <file>]
 //
 // The generator is seeded. Grapheme-cluster traps (flags, combining marks,
 // ZWJ) and regex-shaped search patterns are out of scope — this hunts for
@@ -15,7 +16,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { keys as parseKeys, render as renderKeys } from '../src/keys.js';
@@ -26,7 +27,6 @@ import { cases as fixtureCases, runCase } from './oracle.js';
 const FIXTURES = fixtureCases().filter((entry) => (entry.then ?? []).length === 0);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CRATE = join(HERE, '../..');
-const DEFAULT_WASM = join(HERE, '../../../beetle/packages/vici-wasm/pkg/vici_wasm.cjs');
 
 /**
  * @param {number} seed
@@ -629,10 +629,10 @@ function blocks(blob) {
 function loadWasm(wasmPath) {
   const require = createRequire(import.meta.url);
   try {
-    return require(wasmPath);
+    return require(resolve(wasmPath));
   } catch (error) {
     throw new Error(
-      `WASM oracle not found at ${wasmPath}. Build beetle's wasm first (cd ../beetle && npm run build:wasm).`,
+      `Could not load the WASM oracle at ${wasmPath}.`,
       { cause: error },
     );
   }
@@ -771,9 +771,24 @@ function main() {
   const total = Number(flag('--cases', '8000'));
   const seed = Number(flag('--seed', '1'));
   const campaignArg = flag('--campaign', 'all');
-  const oracle = flag('--oracle', 'wasm');
+  const oracle = flag('--oracle', 'rust');
   const until = args.includes('--until');
-  const wasmPath = flag('--wasm', DEFAULT_WASM);
+  const wasmPath = flag('--wasm', undefined);
+  if (oracle !== 'rust' && oracle !== 'wasm') {
+    console.error('Choose --oracle rust or --oracle wasm.');
+    process.exitCode = 2;
+    return;
+  }
+  if (until && oracle === 'rust') {
+    console.error('--until requires --oracle wasm; the native oracle runs a bounded batch.');
+    process.exitCode = 2;
+    return;
+  }
+  if (oracle === 'wasm' && (!wasmPath || wasmPath.startsWith('--'))) {
+    console.error('--oracle wasm requires --wasm <file> (a CommonJS module exporting run_case).');
+    process.exitCode = 2;
+    return;
+  }
   const campaigns = campaignArg === 'all' ? CAMPAIGNS : [campaignArg];
   for (const name of campaigns) {
     if (!CAMPAIGNS.includes(name)) {

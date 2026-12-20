@@ -34,10 +34,8 @@ error: unable to execute '.../bin/syntax_tree': No such file or directory
 `$out/bin/` contains `stree` and `yarv`. `nix shell nixpkgs#rubyPackages.syntax_tree
 -c stree version` prints `6.3.0`. That is the pinned runner.
 
-The brief said there is no ruby on PATH. There is: `/home/dave/.nix-profile/bin/ruby`
-is `ruby 3.4.9 (2026-03-11 revision 76cca827ab) +PRISM [x86_64-linux]`. LANGUAGES.md
-was the accurate one. The reference still goes through nix so a profile ruby
-cannot leak a different gem.
+The local Ruby on PATH was `ruby 3.4.9 (2026-03-11 revision 76cca827ab) +PRISM
+[x86_64-linux]`. The reference uses the pinned runner through Nix.
 
 No fake filename is needed. The CLI default `--extension` is `.rb`, which is
 this manifest's own `extensions` entry. `--extension=.rb` is byte-identical to

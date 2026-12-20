@@ -132,7 +132,7 @@ forbids overlap; it does not require coverage.
 **C-1 is the hardest and least general clause here**, and a parse layer can be
 useful without it. It demands the adapter reproduce one grammar's exact node
 inventory, which is what makes every merged package portable — but a parse layer
-with its own vocabulary (route E, Aven) fails C-1 by construction and can still
+with its own vocabulary (route E, a custom parser) fails C-1 by construction and can still
 satisfy every other clause. Read a C-1 failure as "this is a different
 vocabulary", not as "this is broken", and see `docs/parse-layer.md` on the
 acceptance-bar choice.
