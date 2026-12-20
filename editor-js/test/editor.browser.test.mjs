@@ -80,9 +80,9 @@ function command(method, params = {}, target = session) {
   });
 }
 
-async function page(expression) {
+async function page(expression, userGesture = false) {
   const { result, exceptionDetails } = await command("Runtime.evaluate", {
-    expression, returnByValue: true, awaitPromise: true, includeCommandLineAPI: true,
+    expression, userGesture, returnByValue: true, awaitPromise: true, includeCommandLineAPI: true,
   });
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   return result.value;
@@ -758,6 +758,38 @@ test("Plain copy with nothing selected leaves the clipboard to the browser", asy
   })()`), false);
 });
 
+test("Plain enables the browser's Copy and Cut commands only for a selection", async () => {
+  await mountPlain("hello");
+  const enabled = () => page(`[document.queryCommandEnabled('copy'), document.queryCommandEnabled('cut')]`, true);
+  assert.deepEqual(await enabled(), [false, false]);
+  await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+  assert.deepEqual(await enabled(), [true, true]);
+  assert.equal(await page("document.execCommand('copy')", true), true);
+  await assertState("editor", "plain", "hello");
+  assert.equal(await page("document.execCommand('cut')", true), true);
+  await assertState("editor", "plain", "ello");
+  assert.deepEqual(await enabled(), [false, false]);
+});
+
+test("Plain takes the browser's Select All into the buffer before typing or cutting", async () => {
+  const text = "héllo\nworld\n";
+  await mountPlain(text);
+  assert.equal(await page("document.execCommand('selectAll')", true), true);
+  await waitFor(`${plainSelection}?.[1] === ${Buffer.byteLength(text)}`);
+  assert.equal(await page("document.getSelection().isCollapsed"), true);
+  await key("x", "KeyX", 88, "x");
+  await assertState("editor", "plain", "x");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", text);
+
+  // Both commands can run before the queued selectionchange reaches the editor.
+  await mountPlain(text);
+  assert.deepEqual(await page(`[document.execCommand('selectAll'), document.execCommand('cut')]`, true), [true, true]);
+  await assertState("editor", "plain", "");
+  await ctrlV();
+  await assertState("editor", "plain", text);
+});
+
 test("Plain collapsed Cut leaves the clipboard alone and splits typing", async () => {
   await mountPlain();
   await page(`editor.view.addEventListener("cut", (event) => { window.cutCancelled = event.defaultPrevented; })`);
@@ -784,6 +816,65 @@ test("Plain dragging into the status line selects to the visible edge", async ()
   assert.ok(selection[1] > rows.indexOf("row2") && selection[1] < rows.indexOf("row7"),
     `selection ended at byte ${selection[1]}`);
   assert.equal(scroll, 0);
+});
+
+test("Plain reveals the insertion line after moving and typing at the bottom of the viewport", async () => {
+  const text = Array.from({ length: 30 }, (_, n) => `row ${n}`).join("\n");
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.host.style.cssText = "width:240px;height:130px"`);
+  await key("End", "End", 35, undefined, CTRL);
+  const visible = () => page(`(() => {
+    const view = editor.view;
+    const caret = editor.cursorEl.getBoundingClientRect();
+    const viewport = view.getBoundingClientRect();
+    const mid = (caret.top + caret.bottom) / 2;
+    const halfLine = parseFloat(getComputedStyle(editor.code).lineHeight) / 2;
+    return mid - halfLine >= viewport.top - 1 && mid + halfLine <= viewport.bottom + 1;
+  })()`);
+  assert.equal(await visible(), true, "the full caret stroke is in the scrollport after Ctrl+End");
+  await key("X", "KeyX", 88, "X", SHIFT);
+  assert.equal(await visible(), true, "the full caret stroke stays visible after an edit");
+  await assertState("editor", "plain", text + "X");
+});
+
+test("Plain leaves both scrollbars to the browser without changing its selection", async () => {
+  const text = Array.from({ length: 50 }, (_, n) => `row ${n} ${"x".repeat(120)}`).join("\n");
+  await mountPlain(text);
+  await loadSheet();
+  const [vertical, horizontal] = await page(`(() => {
+    editor.host.style.cssText = "width:240px;height:130px";
+    const style = document.createElement('style');
+    style.textContent = '.vici-view::-webkit-scrollbar { width: 16px; height: 16px; background: #eee }' +
+      '.vici-view::-webkit-scrollbar-thumb { background: #999 }';
+    document.head.append(style);
+    editor.view.addEventListener('mousedown', (event) => { window.barPressCancelled = event.defaultPrevented; });
+    const { left, top, right, bottom } = editor.view.getBoundingClientRect();
+    return [[right - 8, top + 8], [left + 8, bottom - 8]];
+  })()`);
+  await drag(vertical, [vertical[0], vertical[1] + 40]);
+  assert.deepEqual(await page(`[window.barPressCancelled ?? false, editor.cursor, ${plainSelection}]`), [false, 0, null]);
+  await drag(horizontal, [horizontal[0] + 40, horizontal[1]]);
+  assert.deepEqual(await page(`[window.barPressCancelled ?? false, editor.cursor, ${plainSelection}]`), [false, 0, null]);
+  const moved = await page("editor.view.scrollTop");
+  await clickAt([vertical[0], vertical[1] + 44]);
+  await waitFor(`editor.view.scrollTop > ${moved}`);
+  await clickAt([horizontal[0] + 122, horizontal[1]]);
+  await waitFor("editor.view.scrollLeft > 0");
+  assert.deepEqual(await page(`[editor.cursor, ${plainSelection}]`), [0, null]);
+});
+
+test("Plain keyboard movement reveals the caret even while the mouse is held down", async () => {
+  const text = Array.from({ length: 40 }, (_, n) => `row ${n}`).join("\n");
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.host.style.cssText = "width:240px;height:130px"`);
+  const press = await textPoint(1);
+  await mouse("mousePressed", press);
+  await key("End", "End", 35, undefined, CTRL);
+  const position = await page("[editor.cursor, editor.view.scrollTop > 0]");
+  await mouse("mouseReleased", press, { buttons: 0 });
+  assert.deepEqual(position, [text.length, true]);
 });
 
 test("Plain ends a drag when release is over another control", async () => {
@@ -886,10 +977,10 @@ test("Plain keeps the trailing empty row wherever the caret is", async () => {
 test("Plain hides its caret while the editor is not focused", async () => {
   await mountPlain("ab");
   await loadSheet();
-  const shown = `getComputedStyle(editor.code.querySelector('.vici-insertion-caret'), '::before').display`;
-  assert.notEqual(await page(shown), "none");
+  const shown = `getComputedStyle(editor.code.querySelector('.vici-insertion-stroke')).visibility`;
+  assert.equal(await page(shown), "visible");
   await page(`document.querySelector('#outside').focus()`);
-  assert.equal(await page(shown), "none");
+  assert.equal(await page(shown), "hidden");
 });
 
 test("Plain inside a shadow root keeps the native insertion point and the Escape fallback works", async () => {
@@ -958,6 +1049,54 @@ test("Plain native text editing and history commands use the same groups as keys
   await beforeInput("historyUndo");
   await beforeInput("historyUndo");
   await assertState("editor", "plain", "  abc");
+});
+
+test("Plain applies native replacement text to the reported DOM range as one undo step", async () => {
+  await mountPlain("é teh cat");
+  await command("Input.insertText", { text: "!" });
+  assert.equal(await page(`(() => {
+    const text = editor.code.lastChild;
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData("text/plain", "the");
+    const event = new InputEvent("beforeinput", {
+      inputType: "insertReplacementText", bubbles: true, cancelable: true, dataTransfer,
+    });
+    event.getTargetRanges = () => [new StaticRange({
+      startContainer: text, startOffset: 2, endContainer: text, endOffset: 5,
+    })];
+    return !editor.view.dispatchEvent(event);
+  })()`), true);
+  await assertState("editor", "plain", "!é the cat");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "!é teh cat");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "é teh cat");
+
+  await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+  await page(`editor.view.dispatchEvent(new InputEvent("beforeinput", {
+    inputType: "insertReplacementText", data: "E", bubbles: true, cancelable: true,
+  }))`);
+  await assertState("editor", "plain", "E teh cat");
+
+  // Some spelling services cannot be cancelled. Keep the core unchanged
+  // until the native input arrives, then redraw from the same byte range.
+  const during = await page(`(() => {
+    const text = editor.code.lastChild;
+    const event = new InputEvent("beforeinput", {
+      inputType: "insertReplacementText", data: "the", bubbles: true,
+    });
+    event.getTargetRanges = () => [new StaticRange({
+      startContainer: text, startOffset: 1, endContainer: text, endOffset: 4,
+    })];
+    editor.view.dispatchEvent(event);
+    const before = [editor.text(), ${plainSelection}];
+    text.replaceData(1, 3, "the");
+    editor.view.dispatchEvent(new InputEvent("input", { inputType: "insertReplacementText", bubbles: true }));
+    return before;
+  })()`);
+  assert.deepEqual(during, ["E teh cat", null]);
+  await assertState("editor", "plain", "E the cat");
+  assert.equal(await page("editor.code.textContent"), "E the cat");
 });
 
 test("Plain host edits for multiple carets and completion stay separate from typing", async () => {

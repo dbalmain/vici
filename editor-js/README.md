@@ -87,8 +87,10 @@ The browser closes a typing group after 500 ms of inactivity. Paste, cut
 and each IME commit undo in one step. As in a text field, a click places
 Plain's caret, a drag selects and Shift+click extends the selection; the
 browser's own mouse selection is cancelled, so the highlighted selection is
-the one that copy, cut and typing act on. Copy and cut with nothing selected
-leave the clipboard alone. Double- and triple-click selection, drag
+the one that copy, cut and typing act on. Browser Select All updates that
+selection, and browser Copy and Cut act on it. Copy and cut with nothing
+selected leave the clipboard alone. Native text corrections are one undo
+step. Double- and triple-click selection, drag
 autoscroll and drag-and-drop are not supported. The completion popup
 currently uses vi insert mode.
 

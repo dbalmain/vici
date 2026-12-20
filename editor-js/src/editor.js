@@ -216,9 +216,19 @@ export class VimEditor {
     if (this.#plain === null) {
       this.view.addEventListener("mousedown", () => this.view.focus());
     } else {
-      this.view.addEventListener("mousedown", (event) => this.#plainPointerDown(event));
-      this.view.addEventListener("focus", () => this.#placePlainNativeCaret());
-      this.view.addEventListener("blur", () => {
+      const view = this.view;
+      const doc = view.ownerDocument;
+      const selectionChanged = () => {
+        if (!view.isConnected) doc.removeEventListener("selectionchange", selectionChanged);
+        else if (this.#takePlainNativeSelection()) this.render();
+      };
+      view.addEventListener("mousedown", (event) => this.#plainPointerDown(event));
+      view.addEventListener("focus", () => {
+        this.#placePlainNativeCaret();
+        doc.addEventListener("selectionchange", selectionChanged);
+      });
+      view.addEventListener("blur", () => {
+        doc.removeEventListener("selectionchange", selectionChanged);
         this.#endPlainDrag?.();
         this.#plainPreeditPress = null;
       });
@@ -243,13 +253,25 @@ export class VimEditor {
     for (const [name, value] of Object.entries(EDITABLE)) view.setAttribute(name, value);
     const refuse = (event) => event.preventDefault();
     const plain = this.#plain;
+    let pendingReplacement = null;
     view.addEventListener("beforeinput", (event) => {
+      pendingReplacement = null;
       if (event.defaultPrevented) return;
       event.preventDefault();
+      if (plain !== null && event.inputType === "insertReplacementText" && !event.isComposing && !this.composing) {
+        const replace = this.#plainReplacement(event);
+        if (!event.cancelable) pendingReplacement = replace;
+        else if (replace !== null) {
+          replace();
+          this.render();
+        }
+        return;
+      }
       if (!event.cancelable || event.isComposing) return;
       if (plain !== null && event.inputType !== "insertText" && !this.composing) {
         const op = PLAIN_NATIVE_EDIT[event.inputType];
         if (op !== undefined) {
+          this.#takePlainNativeSelection();
           this.#runPlain(() => plain.perform(this.editor.surface, { op }));
           this.render();
         }
@@ -269,14 +291,22 @@ export class VimEditor {
         this.forgetView();
         this.#commitAtomicText(event.data);
         this.#renderAfterPreedit();
-      } else if (this.commitText(event.data)) {
-        this.render();
+      } else {
+        const selected = plain !== null && this.#takePlainNativeSelection();
+        if (this.commitText(event.data) || selected) this.render();
       }
     });
     view.addEventListener("paste", (event) => this.#onPaste(event));
     if (plain === null) {
       view.addEventListener("cut", refuse);
     } else {
+      // Chromium asks whether a page handles these commands when it builds
+      // its editing menu. The collapsed native caret alone disables both.
+      const enableClipboard = (event) => {
+        if (!this.composing && plain.selection(this.editor.surface) !== null) refuse(event);
+      };
+      view.addEventListener("beforecopy", enableClipboard);
+      view.addEventListener("beforecut", enableClipboard);
       // With nothing selected, a text field leaves the clipboard alone. A
       // cancelled copy with no data would empty it instead.
       const copy = (event) => {
@@ -287,21 +317,33 @@ export class VimEditor {
         event.clipboardData.setData("text/plain", this.editor.buffer.textIn(...selection));
         return true;
       };
-      view.addEventListener("copy", copy);
+      view.addEventListener("copy", (event) => {
+        const selected = this.#takePlainNativeSelection();
+        copy(event);
+        if (selected) this.render();
+      });
       view.addEventListener("cut", (event) => {
         if (this.composing) return refuse(event);
+        const selected = this.#takePlainNativeSelection();
         if (plain.selection(this.editor.surface) === null) {
           plain.breakGroup(this.editor.surface);
+          if (selected) this.render();
           return;
         }
-        if (!copy(event)) return;
+        if (!copy(event)) {
+          if (selected) this.render();
+          return;
+        }
         this.#runPlain(() => plain.cut(this.editor.surface));
         this.render();
       });
     }
     view.addEventListener("drop", refuse);
     view.addEventListener("input", (event) => {
+      const replace = pendingReplacement;
+      pendingReplacement = null;
       if (event.isComposing) return;
+      if (event.inputType === "insertReplacementText") replace?.();
       this.forgetView();
       this.render();
     });
@@ -395,6 +437,7 @@ export class VimEditor {
     }
     this.message = "";
     if (plain !== null) {
+      this.#takePlainNativeSelection();
       this.#commitAtomicText(raw);
     } else if (mode === NORMAL) {
       const at = normalPasteAt(this.editor.buffer, this.editor.cursor);
@@ -585,6 +628,8 @@ export class VimEditor {
       node.textContent = under;
     } else {
       node.className = "vici-insertion-caret";
+      const stroke = node.appendChild(document.createElement("span"));
+      stroke.className = "vici-insertion-stroke";
     }
     this.cursorEl = node;
     return node;
@@ -639,7 +684,7 @@ export class VimEditor {
     if (after) into.append(document.createTextNode(after));
   }
 
-  drawStatus() {
+  drawStatus(revealCaret = true) {
     // The language chip is how a fenced block announces itself: step into a
     // ```ruby block and the status line says ruby, because that is now what
     // <CR> continues, what >> shifts by, and what a parse of the region used.
@@ -651,7 +696,8 @@ export class VimEditor {
     this.pendingEl.textContent = vi
       ? this.editor.pendingKeys().map((k) => (k === " " ? "<Space>" : k)).join("")
       : "";
-    if (this.#endPlainDrag === null) this.cursorEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const scrollTarget = vi ? this.cursorEl : this.cursorEl?.firstElementChild;
+    if (revealCaret) scrollTarget?.scrollIntoView({ block: "nearest", inline: "nearest" });
     for (const hook of this.#hooks) hook.onRender?.(this);
   }
 
@@ -803,9 +849,52 @@ export class VimEditor {
     const range = doc.createRange();
     range.setStartBefore(this.cursorEl);
     range.collapse(true);
-    const selection = doc.getSelection();
+    const selection = this.#nativeSelection();
     selection.removeAllRanges();
     selection.addRange(range);
+  }
+
+  #nativeSelection() {
+    return this.view.getRootNode().getSelection?.() ?? this.view.ownerDocument.getSelection();
+  }
+
+  #plainNativeRange() {
+    if (this.composing || this.view.getRootNode().activeElement !== this.view) return null;
+    const selection = this.#nativeSelection();
+    if (selection === null || selection.isCollapsed ||
+        !this.view.contains(selection.anchorNode) || !this.view.contains(selection.focusNode)) return null;
+    return [this.#byteAtDomPoint(selection.anchorNode, selection.anchorOffset),
+      this.#byteAtDomPoint(selection.focusNode, selection.focusOffset)];
+  }
+
+  // A browser command such as Select All can create a native range between
+  // redraws. Take its direction from the DOM and give ownership back to Plain.
+  #takePlainNativeSelection() {
+    const range = this.#plainNativeRange();
+    if (range === null) return false;
+    this.#selectPlain(...range);
+    return true;
+  }
+
+  #plainReplacement(event) {
+    const transfer = event.dataTransfer;
+    const text = transfer?.types.includes("text/plain") ? transfer.getData("text/plain") : event.data;
+    if (text === null) return null;
+    const ranges = event.getTargetRanges?.() ?? [];
+    let target;
+    if (ranges.length === 0) target = this.#plainNativeRange();
+    else {
+      const [{ startContainer, startOffset, endContainer, endOffset }] = ranges;
+      if (ranges.length !== 1 || !this.view.contains(startContainer) || !this.view.contains(endContainer)) return null;
+      target = [this.#byteAtDomPoint(startContainer, startOffset), this.#byteAtDomPoint(endContainer, endOffset)];
+    }
+    // Some engines report a noncancelable beforeinput for a correction. Save
+    // its target from the intact DOM and commit when the native input arrives.
+    return () => {
+      if (target !== null) this.#selectPlain(...target);
+      if (text === "") this.#runPlain(() => this.#plain.cut(this.editor.surface));
+      else this.#commitAtomicText(text);
+    };
   }
 
   #renderAfterPreedit() {
@@ -826,10 +915,12 @@ export class VimEditor {
    * point an IME uses stays at Plain's caret.
    */
   #plainPointerDown(event) {
+    const { clientX: x, clientY: y, shiftKey: extend } = event;
+    const viewport = this.#plainClientRect();
+    if (x < viewport.left || x >= viewport.right || y < viewport.top || y >= viewport.bottom) return;
     event.preventDefault();
     this.view.focus({ preventScroll: true });
     if (event.button !== 0) return;
-    const { clientX: x, clientY: y, shiftKey: extend } = event;
     if (this.composing) {
       this.#plainPreeditPress = { x, y, extend };
       return;
@@ -867,30 +958,36 @@ export class VimEditor {
     if (at === null) return null;
     const anchor = extend ? (plain.anchor(surface) ?? surface.cursor) : at;
     this.#selectPlain(anchor, at);
+    this.render();
     return anchor;
   }
 
   #selectPlain(anchor, cursor) {
     const plain = this.#plain;
     this.#runPlain(() => plain.perform(this.editor.surface, { op: "select", anchor, cursor }));
-    this.render();
+  }
+
+  #plainClientRect() {
+    const { left, top, right, bottom } = this.view.getBoundingClientRect();
+    const x = left + this.view.clientLeft;
+    const y = top + this.view.clientTop;
+    // clientWidth and clientHeight round to integer pixels. Cap them at the
+    // actual edge. The resulting rectangle excludes native scrollbar gutters.
+    return { left: x, top: y, right: Math.min(right, x + this.view.clientWidth),
+      bottom: Math.min(bottom, y + this.view.clientHeight) };
   }
 
   #dragPlainTo(anchor, pointerX, pointerY) {
     // Outside the view, hit-test its visible edge. Status text and siblings
     // in DOM order say nothing about which buffer row the pointer is beside.
-    const { left, top, right, bottom } = this.view.getBoundingClientRect();
-    const x = left + this.view.clientLeft;
-    const y = top + this.view.clientTop;
-    // clientWidth and clientHeight round to integer pixels. Cap them at the
-    // actual edge before stepping inside for the browser's hit test.
-    const edgeX = Math.min(right, x + this.view.clientWidth) - 1;
-    const edgeY = Math.min(bottom, y + this.view.clientHeight) - 1;
+    const { left, top, right, bottom } = this.#plainClientRect();
     const at = this.#byteAtPoint(
-      Math.max(x, Math.min(pointerX, edgeX)),
-      Math.max(y, Math.min(pointerY, edgeY)),
+      Math.max(left, Math.min(pointerX, right - 1)),
+      Math.max(top, Math.min(pointerY, bottom - 1)),
     );
-    if (at !== null) this.#selectPlain(anchor, at);
+    if (at === null) return;
+    this.#selectPlain(anchor, at);
+    this.draw(false);
   }
 
   /**
@@ -916,20 +1013,21 @@ export class VimEditor {
     } else {
       return null;
     }
-    const before = doc.createRange();
+    if (!this.code.contains(node) && node.getRootNode() !== this.code.getRootNode()) return null;
+    return this.#byteAtDomPoint(node, offset);
+  }
+
+  #byteAtDomPoint(node, offset) {
+    const before = this.view.ownerDocument.createRange();
     before.selectNodeContents(this.code);
     if (!this.code.contains(node)) {
-      try {
-        return before.comparePoint(node, offset) < 0 ? 0 : this.editor.buffer.length;
-      } catch {
-        return null;
-      }
+      return before.comparePoint(node, offset) < 0 ? 0 : this.editor.buffer.length;
     }
     before.setEnd(node, offset);
     return encoder.encode(before.toString()).length;
   }
 
-  draw() {
+  draw(revealCaret = true) {
     this.code.textContent = "";
     const text = this.editor.text();
     const cursor = this.editor.cursor;
@@ -948,7 +1046,7 @@ export class VimEditor {
       if (text === "" || text.endsWith("\n")) this.code.append(document.createElement("br"));
       this.#placePlainNativeCaret();
     }
-    this.drawStatus();
+    this.drawStatus(revealCaret);
   }
 
   // -- input -----------------------------------------------------------
@@ -969,7 +1067,12 @@ export class VimEditor {
     }
     if (this.#plain !== null) {
       const input = plainInputKeyOf(event);
-      if (input === null || !this.#plain.claimsKey(this.editor.surface, input)) return;
+      if (input === null) return;
+      const selected = this.#takePlainNativeSelection();
+      if (!this.#plain.claimsKey(this.editor.surface, input)) {
+        if (selected) this.render();
+        return;
+      }
       event.preventDefault();
       if (input.key === "PageUp" || input.key === "PageDown") this.#plainViewport();
       this.#runPlain(() => this.editor.handleInput(input));

@@ -179,6 +179,12 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    drawn. During IME preedit a click is applied to the rendered buffer when
    composition settles. A drag outside the viewport selects to the
    visible edge. A cut with no selection still closes the typing group.
+   Native scrollbar gestures keep their default action. Only a redraw
+   from the drag itself skips revealing the full insertion caret.
+   Browser Select All becomes a Plain selection, and browser Copy and Cut
+   use that selection. Native text corrections replace the browser's
+   reported range as one undo step, using the Plain selection or caret
+   when the browser supplies no range.
    The core gains a `select` primitive (anchor and caret at host byte
    offsets, snapped to graphemes) in Rust and JS for this. Double- and
    triple-click selection, drag autoscroll and drag-and-drop are left out.
