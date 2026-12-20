@@ -32,7 +32,7 @@
   padding: .5rem .8rem;
   outline-offset: -2px;
   /* The view is contenteditable only so keyboard extensions treat it as a
-     text field (see EDITABLE in host.js). The caret is vici's block cursor;
+     text field (see EDITABLE in host.js). Vici draws its own caret;
      the browser's own would blink at the DOM selection, which means nothing. */
   caret-color: transparent;
 }
@@ -53,6 +53,30 @@
   background: transparent;
   color: inherit;
   box-shadow: inset 0 0 0 1px var(--editor-cursor, var(--editor-accent, #2c5b48));
+}
+.vici-insertion-caret {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 1em;
+  vertical-align: text-bottom;
+}
+.vici-insertion-caret::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  border-inline-start: 2px solid var(--editor-cursor, var(--editor-accent, #2c5b48));
+}
+.vici-view:not(:focus) .vici-insertion-caret::before { border-inline-start-width: 1px; }
+.vici-selection,
+.vici-selection-break::before { background: var(--editor-selection, #c7e1d5); }
+/* Give a selected line ending a visible cell without adding to the text. */
+.vici-selection-break::before {
+  content: "";
+  display: inline-block;
+  width: 1ch;
+  height: 1em;
+  vertical-align: text-bottom;
 }
 .vici-status {
   display: flex;

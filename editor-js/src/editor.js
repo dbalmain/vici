@@ -210,6 +210,7 @@ export class VimEditor {
     this.pendingEl = host.querySelector(".vici-pending");
     this.view.addEventListener("keydown", (event) => this.onKeyDown(event));
     this.view.addEventListener("mousedown", () => this.view.focus());
+    if (this.#plain !== null) this.view.addEventListener("focus", () => this.#placePlainNativeCaret());
     this.guardEditable();
   }
 
@@ -558,30 +559,57 @@ export class VimEditor {
     }
   }
 
-  /** The block cursor, covering one character. */
+  /** Vi's block cursor covers a character; Plain's caret sits between them. */
   caret(under) {
     const node = document.createElement("span");
-    node.className = "vici-cursor";
-    node.textContent = under;
+    if (this.#plain === null) {
+      node.className = "vici-cursor";
+      node.textContent = under;
+    } else {
+      node.className = "vici-insertion-caret";
+    }
     this.cursorEl = node;
     return node;
   }
 
+  #appendText(into, text, selected) {
+    if (!selected) {
+      into.append(document.createTextNode(text));
+      return;
+    }
+    for (const part of text.split(/(\r?\n)/)) {
+      if (part.endsWith("\n")) {
+        const lineBreak = document.createElement("span");
+        lineBreak.className = "vici-selection-break";
+        lineBreak.textContent = part;
+        into.append(lineBreak);
+      } else if (part) {
+        into.append(document.createTextNode(part));
+      }
+    }
+  }
+
   /**
-   * Append `text` to `into`, drawing the block cursor at `cursorByte` if the
+   * Append `text` to `into`, drawing the caret at `cursorByte` if the
    * cursor falls inside this run.
    *
    * Split into its own method because the markdown surface draws the same run
    * of text inside a per-block wrapper, and a second copy of the byte-offset
    * arithmetic is exactly the kind of thing that drifts.
    */
-  drawText(into, text, cursorByte = null) {
+  drawText(into, text, cursorByte = null, selected = false) {
     if (cursorByte === null) {
-      into.append(document.createTextNode(text));
+      this.#appendText(into, text, selected);
       return;
     }
     const before = sliceToByte(text, cursorByte);
     const rest = text.slice(before.length);
+    if (this.#plain !== null) {
+      if (before) this.#appendText(into, before, selected);
+      into.append(this.caret(""));
+      if (rest) this.#appendText(into, rest, selected);
+      return;
+    }
     // The character *under* the cursor, which is what a block cursor covers.
     // At end of text, and on an empty line, there is none -- draw a space, so
     // the block still has something to be.
@@ -668,23 +696,27 @@ export class VimEditor {
   }
 
   /**
-   * Draw `text` with host-supplied highlight spans and diagnostics merged in
-   * one pass. Falls back to plain `drawText` if stale spans split a UTF-8
-   * character boundary.
+   * Draw `text` with highlight spans, diagnostics and the Plain selection
+   * merged in one pass. Ignore stale decorations that split a UTF-8 character.
    */
-  drawDecorated(into, text, cursor) {
+  drawDecorated(into, text, cursor, selection = null) {
     const bytes = encoder.encode(text);
     const { ranges, marks } = displayDiagnostics(bytes, this.#diagnostics);
     let pieces = decorationPieces(bytes.length, this.#spans, ranges);
+    if (selection !== null && pieces?.some(({ end }) =>
+      !Number.isInteger(end) || (bytes[end] & 0xc0) === 0x80)) {
+      // A stale decoration cannot stop a valid selection from drawing.
+      pieces = null;
+    }
     if (pieces === null) {
-      if (marks.length === 0) {
+      if (marks.length === 0 && selection === null) {
         this.drawText(into, text, cursor);
         return;
       }
       pieces = bytes.length > 0 ? [{ start: 0, end: bytes.length, scope: null, severity: null }] : [];
     }
-    // A marker on an empty line sits between two pieces: cut there.
-    for (const { at } of marks) {
+    // Empty-line markers and selection endpoints both sit between pieces.
+    for (const at of [...marks.map(({ at }) => at), ...(selection ?? [])]) {
       const i = pieces.findIndex((piece) => piece.start < at && at < piece.end);
       if (i >= 0) pieces.splice(i, 1, { ...pieces[i], end: at }, { ...pieces[i], start: at });
     }
@@ -695,13 +727,16 @@ export class VimEditor {
     }
     const frag = document.createDocumentFragment();
     const markAt = new Map(marks.map(({ at, severity }) => [at, severity]));
-    // The marker holds the caret when it is on that line, so the line never
-    // shows two cells; empty, the stylesheet gives it a width.
+    // Vi's block cursor takes the marker's cell. Plain's zero-width caret
+    // sits in front, leaving the marker visible.
     const drawMark = (at) => {
       if (!markAt.has(at)) return false;
       const mark = document.createElement("span");
       mark.className = `vici-diag-mark ${diagClass(markAt.get(at))}`;
-      if (cursor === at) mark.append(this.caret(" "));
+      if (cursor === at) {
+        if (this.#plain === null) mark.append(this.caret(" "));
+        else frag.append(this.caret(""));
+      }
       frag.append(mark);
       return cursor === at;
     };
@@ -712,21 +747,16 @@ export class VimEditor {
       // is drawn after the loop, outside the final decorated span (review
       // Finding 2.1.4); every other cursor belongs to exactly one piece.
       const here = cursor !== null && cursor >= start && cursor < end && !caretDrawn;
-      const cls =
-        scope && severity !== null
-          ? `${scopeClass(scope)} ${diagClass(severity)}`
-          : scope
-            ? scopeClass(scope)
-            : severity !== null
-              ? diagClass(severity)
-              : "";
+      const selected = selection !== null && start >= selection[0] && end <= selection[1];
+      const cls = [scopeClass(scope), severity === null ? "" : diagClass(severity),
+        selected ? "vici-selection" : ""].filter(Boolean).join(" ");
       let target = frag;
       if (cls) {
         target = document.createElement("span");
         target.className = cls;
         frag.append(target);
       }
-      this.drawText(target, texts[i], here ? cursor - start : null);
+      this.drawText(target, texts[i], here ? cursor - start : null, selected);
     }
     if (!drawMark(bytes.length) && cursor !== null && cursor === bytes.length) frag.append(this.caret(" "));
     into.append(frag);
@@ -745,14 +775,34 @@ export class VimEditor {
     if (!this.composing) this.draw();
   }
 
+  #placePlainNativeCaret() {
+    const doc = this.view.ownerDocument;
+    if (doc.activeElement !== this.view || !this.cursorEl) return;
+    // IMEs need a DOM insertion point. The buffer still owns the selection,
+    // so give the browser only a collapsed range at the drawn caret.
+    const range = doc.createRange();
+    range.setStartBefore(this.cursorEl);
+    range.collapse(true);
+    const selection = doc.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
   draw() {
     this.code.textContent = "";
     const text = this.editor.text();
     const cursor = this.editor.cursor;
-    if (this.#spans.length === 0 && this.#diagnostics.length === 0) {
+    const selection = this.#plain?.selection(this.editor.surface) ?? null;
+    if (selection === null && this.#spans.length === 0 && this.#diagnostics.length === 0) {
       this.drawText(this.code, text, cursor);
     } else {
-      this.drawDecorated(this.code, text, cursor);
+      this.drawDecorated(this.code, text, cursor, selection);
+    }
+    if (this.#plain !== null) {
+      // A contenteditable with only an empty caret span has no native text
+      // insertion point. A break gives the empty buffer one without text.
+      if (text === "") this.code.append(document.createElement("br"));
+      this.#placePlainNativeCaret();
     }
     this.drawStatus();
   }

@@ -84,9 +84,9 @@ const editor = new VimEditor(host, { input: new Plain(), text: "Hello" });
 ```
 
 The browser closes a typing group after 500 ms of inactivity. Paste, cut
-and each IME commit undo in one step. Plain supports keyboard selection and
-clipboard operations. Selection highlighting and the completion popup are
-planned for Plain.
+and each IME commit undo in one step. Plain highlights keyboard selections
+and supports clipboard operations. The completion popup currently uses vi
+insert mode.
 
 When running the editor's type checks in a checkout, first run
 `pnpm --dir js run types` to generate vici's declarations.
@@ -378,7 +378,8 @@ blocks, and maps it onto the editor in one block:
 | `--editor-accent`, `--editor-accent-wash`                                                                                           | `#2c5b48`, `#e8f0ea`            | the mode label, info diagnostics, the selected completion                                |
 | `--editor-error`, `--editor-error-wash`                                                                                             | `#9c4230`, `#fbecea`            | error diagnostics and `.hl-error`                                                        |
 | `--editor-warning`, `--editor-warning-wash`                                                                                         | `#8a5a15`, `#fbf2e2`            | warning diagnostics and status messages                                                  |
-| `--editor-cursor`, `--editor-cursor-ink`                                                                                            | `--editor-accent`, `#ffffff`    | the block cursor and the character under it                                              |
+| `--editor-cursor`, `--editor-cursor-ink`                                                                                            | `--editor-accent`, `#ffffff`    | the caret and the character under vi's block cursor                                      |
+| `--editor-selection`                                                                                                              | `#c7e1d5`                       | Plain's selected text and line endings                                                   |
 | `--editor-hl-keyword`, `--editor-hl-string`, `--editor-hl-number`, `--editor-hl-type`, `--editor-hl-function`, `--editor-hl-escape` | a light palette                 | the highlight scopes                                                                     |
 | `--editor-hl-property`, `--editor-hl-parameter`, `--editor-hl-variable`                                                             | the text colour                 | the `property`, `parameter` and `variable` scopes, which are uncoloured until you opt in |
 

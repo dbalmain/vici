@@ -170,8 +170,11 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    clipboard and IME. Step 7 adds selection rendering and the demo switch.
 7. **Finish the DOM interpreter integration.** Step 6 introduces the Plain
    opt-in, key claims, keyboard paging, clipboard and committed text. Draw
-   Plain's selection and add the vi/plain demo switch. Vi remains the default
-   with its leader, `:` and mode label. Markdown's dispatch route stays.
+   Plain's keyboard selection on top of highlights and diagnostics, including
+   line endings, with an insertion caret that adds no text. Keep a collapsed
+   native insertion point for browser input and IME while Plain owns the
+   selected range. Add the vi/plain demo switch. Vi remains the default with
+   its leader, `:` and mode label. Markdown's dispatch route stays.
 8. **Completion's contract.** Hosts pass edit origin (typed, completion, host)
    and typing-group identity instead of completion reading `changeKeys`,
    `doc.open` and the mode name. The interpreter answers whether completion is

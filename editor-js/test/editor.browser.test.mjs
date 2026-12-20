@@ -416,6 +416,63 @@ test("Plain keeps lossless browser keys and leaves an unselected Tab to the brow
   await assertState("editor", "plain", "aI");
 });
 
+test("Plain draws a directed, decorated selection independently of native selection", async () => {
+  const text = "a👩‍💻z";
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.host.style.setProperty('--editor-selection', 'rgb(207, 222, 240)');
+    editor.setSpans([{ start: 0, end: 13, scope: 'keyword' }]);
+    editor.setDiagnostics([{ start: 1, end: 12, severity: 2 }])`);
+  await key("End", "End", 35);
+  await key("ArrowLeft", "ArrowLeft", 37);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  assert.deepEqual(await page(`(() => {
+    const selected = editor.code.querySelector('.vici-selection.hl-keyword.vici-diag-warning');
+    const caret = editor.code.querySelector('.vici-insertion-caret');
+    const before = document.createRange();
+    before.setStart(editor.code, 0);
+    if (caret) before.setEndBefore(caret);
+    return [editor.code.textContent, selected?.textContent,
+      selected && getComputedStyle(selected).backgroundColor,
+      caret && caret.getBoundingClientRect().width,
+      before.toString(),
+      getSelection().toString()];
+  })()`), [text, "👩‍💻", "rgb(207, 222, 240)", 0, "a", ""]);
+  // A host range splitting the emoji can't paint it, but the selection still can.
+  await page(`editor.setSpans([{ start: 2, end: 12, scope: 'keyword' }])`);
+  assert.equal(await page("editor.code.querySelector('.vici-selection')?.textContent"), "👩‍💻");
+  await key("X", "KeyX", 88, "X", SHIFT);
+  await assertState("editor", "plain", "aXz");
+  assert.equal(await page("editor.code.querySelector('.vici-selection')"), null);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.equal(await page("editor.code.querySelector('.vici-selection')?.textContent"), "👩‍💻");
+  await key("Z", "KeyZ", 90, undefined, CTRL | SHIFT);
+  assert.equal(await page("editor.code.querySelector('.vici-selection')"), null);
+});
+
+test("Plain paints selected CRLF and blank lines, with the caret on the trailing row", async () => {
+  const text = "a\r\n\nz\n";
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.code.style.lineHeight = '20px';
+    editor.setDiagnostics([{ start: 3, end: 3, severity: 1 }])`);
+  await key("a", "KeyA", 65, undefined, CTRL);
+  assert.deepEqual(await page(`(() => {
+    const breaks = [...editor.code.querySelectorAll('.vici-selection-break')];
+    const caret = editor.code.querySelector('.vici-insertion-caret');
+    const top = node => node.getBoundingClientRect().top;
+    return [editor.code.textContent, breaks.map(el => el.textContent),
+      breaks.map(el => parseFloat(getComputedStyle(el, '::before').width) > 0),
+      caret && breaks[0] && Math.round((top(caret) - top(breaks[0])) / 20),
+      editor.code.querySelectorAll('.vici-diag-mark').length];
+  })()`), [text, ["\r\n", "\n", "\n"], [true, true, true], 3, 1]);
+  await key("ArrowRight", "ArrowRight", 39);
+  assert.deepEqual(await page(`[editor.code.textContent, editor.cursor,
+    editor.code.querySelectorAll('.vici-selection-break').length]`), [text, text.length, 0]);
+  await command("Input.insertText", { text: "Ω" });
+  await assertState("editor", "plain", text + "Ω");
+});
+
 test("Plain claims editing shortcuts with non-Latin browser keys", async () => {
   await mountPlain("abc");
   await key("ф", "KeyA", 65, undefined, CTRL);
@@ -579,6 +636,33 @@ test("Plain gives a single-character composition its own undo step", async () =>
     await key("z", "KeyZ", 90, undefined, CTRL);
     await assertState("editor", "plain", text);
   }
+});
+
+test("Plain keeps a native IME insertion point at its caret across redraws and focus", async () => {
+  await mountPlain("abc");
+  await key("End", "End", 35);
+  const nativeCaret = `(() => {
+    const selection = getSelection();
+    if (!selection.isCollapsed || !editor.view.contains(selection.anchorNode)) return null;
+    const before = document.createRange();
+    before.setStart(editor.code, 0);
+    before.setEnd(selection.anchorNode, selection.anchorOffset);
+    return before.toString();
+  })()`;
+  assert.equal(await page(nativeCaret), "abc");
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  assert.equal(await page(nativeCaret), "ab");
+  // A host redraw while focus is elsewhere must leave that selection alone.
+  await page(`document.querySelector('#outside').focus();
+    getSelection().selectAllChildren(document.querySelector('#outside-text'));
+    editor.render()`);
+  assert.equal(await page("getSelection().toString()"), "Outside text");
+  await page("editor.focus()");
+  assert.equal(await page(nativeCaret), "ab");
+  await preedit("日");
+  assert.equal(await page("editor.composing"), true);
+  await command("Input.insertText", { text: "日" });
+  await assertState("editor", "plain", "ab日");
 });
 
 test("Plain handles Shift+Enter as an atomic newline on keydown", async () => {
