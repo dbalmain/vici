@@ -5,7 +5,7 @@
 import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
-import { shift } from './buffer.js';
+import { checkedText, shift } from './buffer.js';
 import { assertByteOffset, beginGroupAt, endGroupAt, holdsGroup, indentGrowth, placeSurface, renderIndent, rowIndent, surfaceOf, walkWithSelection } from './surface.js';
 import { MAX_REPEATED } from './vi.js';
 import { checkedName } from './input-key.js';
@@ -151,7 +151,8 @@ export class Plain {
    * @returns {Effect[]}
    */
   #perform(surface, action) {
-    switch (action.op) {
+    const op = action.op;
+    switch (op) {
       case 'moveLeft':
         this.#moveLeft(surface, action.extend);
         return [];
@@ -220,7 +221,7 @@ export class Plain {
       case 'redo':
         return this.#redo(surface);
       default:
-        throw new Error(`unknown plain op: ${String(/** @type {{ op?: unknown }} */ (action).op)}`);
+        throw new Error(`unknown plain op: ${String(op)}`);
     }
   }
 
@@ -1079,15 +1080,4 @@ function tabInsertion(buf, byte, indent) {
   if (indent.shiftWidth === 0) return '';
   const col = visualCol(buf, byte, indent.tabWidth);
   return ' '.repeat(indent.shiftWidth - (col % indent.shiftWidth));
-}
-
-/**
- * `text`, if it is a string. Checked before anything moves: a commit breaks
- * the open group first, and a reset has already opened Plain's bracket.
- * @param {unknown} text
- * @returns {string}
- */
-export function checkedText(text) {
-  if (typeof text !== 'string') throw new TypeError(`text must be a string, not ${typeof text}`);
-  return text;
 }

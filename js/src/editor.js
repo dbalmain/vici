@@ -8,9 +8,10 @@
 // where its state has to follow. `Editor.withInput` takes any other.
 
 import * as M from './motion.js';
+import { checkedText } from './buffer.js';
 import { keys as parseKeys } from './keys.js';
 import { HostView, Surface, applyHostBatch, assertBound, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
-import { Plain, checkedText, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
+import { Plain, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
 import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viUndoGroupId } from './vi.js';
 
 export { EditError } from './surface.js';

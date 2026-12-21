@@ -12,7 +12,7 @@
 
 import * as C from './command.js';
 import * as M from './motion.js';
-import { keys } from './keys.js';
+import { KeyError, keys } from './keys.js';
 
 /** @typedef {import('./keys.js').Key} Key */
 /** @typedef {{ b: number, [field: string]: any }} Binding */
@@ -76,7 +76,7 @@ export class Keymap {
   /**
    * Bind a key sequence written in vi notation. Overwrites whatever occupied
    * that path, including a whole subtree: binding `g` discards any existing
-   * `gg`.
+   * `gg`. A `KeyError` refuses an empty sequence, as Rust's `bind` panics.
    * @param {number} layer
    * @param {string} spec
    * @param {Binding} binding
@@ -87,6 +87,7 @@ export class Keymap {
       throw new RangeError(`not a keymap layer: ${String(layer)}`);
     }
     const path = keys(spec);
+    if (path.length === 0) throw new KeyError('cannot bind an empty key sequence');
     // Read once, here: vi reads a binding's fields many times per key, and a
     // getter could answer each read differently.
     const owned = snapshotBinding(binding);

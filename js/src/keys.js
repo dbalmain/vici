@@ -93,11 +93,13 @@ function bracketed(name) {
 }
 
 /**
- * Parse a key sequence in vi notation.
+ * Parse a key sequence in vi notation. A `TypeError` refuses anything but a
+ * string; the empty string is the empty sequence.
  * @param {string} spec
  * @returns {Key[]}
  */
 export function keys(spec) {
+  if (typeof spec !== 'string') throw new TypeError(`a key sequence must be a string, not ${typeof spec}`);
   const out = [];
   let at = 0;
   while (at < spec.length) {

@@ -1220,6 +1220,41 @@ test('a key or text that is not a string is refused before anything moves', () =
   assert.equal(plain.surface.doc.undoDepth, 1);
 });
 
+// Round 4 of the merge review: these coerced a non-string through
+// TextEncoder (`replace(0, 0, 5)` gave "5ab"), or parsed it as no keys.
+test('replace, reset, bind and typeKeys refuse text or keys that are not strings', () => {
+  for (const bad of [5, {}, null, undefined]) {
+    const document = new Document('ab');
+    assert.throws(() => document.replace(0, 0, /** @type {any} */ (bad)), TypeError);
+    assert.equal(document.buffer.toString(), 'ab');
+    assert.equal(document.undoDepth, 0);
+    const surface = new Surface('ab');
+    surface.place(1, PAST_END);
+    assert.throws(() => surface.replace(0, 0, /** @type {any} */ (bad)), TypeError);
+    assert.throws(() => surface.reset(/** @type {any} */ (bad)), TypeError);
+    assert.equal(surface.buffer.toString(), 'ab');
+    assert.equal(surface.cursor, 1);
+    assert.equal(surface.doc.undoDepth, 0);
+    const keymap = vim();
+    assert.throws(() => keymap.bind(L_NORMAL, /** @type {any} */ (bad), { b: 2 }), TypeError);
+    assert.ok(!keymap.layers[L_NORMAL].has(undefined));
+    assert.throws(() => new Editor('ab').typeKeys(/** @type {any} */ (bad)), TypeError);
+    assert.throws(() => keys(/** @type {any} */ (bad)), TypeError);
+  }
+  const keymap = vim();
+  assert.throws(() => keymap.bind(L_NORMAL, '', { b: 2 }), KeyError);
+  assert.ok(!keymap.layers[L_NORMAL].has(undefined));
+  // Typing nothing is still typing nothing.
+  assert.deepEqual(new Editor('ab').typeKeys(''), []);
+});
+
+test('Plain reads an unknown op once, to refuse it', () => {
+  let reads = 0;
+  const action = { get op() { reads += 1; return 'nope'; } };
+  assert.throws(() => Editor.plain('ab').performPlain(/** @type {any} */ (action)), /unknown plain op: nope/);
+  assert.equal(reads, 1);
+});
+
 test('an options getter that edits the document leaves no group open', () => {
   const p = Editor.plain('abc');
   p.applyEdits([{ from: 0, to: 0, text: 'x' }], {
@@ -1302,7 +1337,7 @@ test('every public offset is a whole number, and inside the buffer where it name
       () => b.byteAt(bad), () => b.rowOf(bad), () => b.pointAt(bad), () => b.charAt(bad),
       () => b.nextChar(bad), () => b.prevChar(bad), () => b.textIn(0, bad), () => b.textIn(bad, 3),
       () => b.slice(bad, 3), () => b.slice(0, bad), () => b.rowStart(bad), () => b.rowEnd(bad),
-      () => b.rowContentEnd(bad), () => b.byteOfPoint({ row: bad, col: 0 }), () => b.byteOfPoint({ row: 0, col: bad }),
+      () => b.rowContentEnd(bad), () => b.asciiRow(bad), () => new TextBuffer('é').asciiRow(bad), () => b.byteOfPoint({ row: bad, col: 0 }), () => b.byteOfPoint({ row: 0, col: bad }),
     ]) {
       assert.throws(read, RangeError, `${read} with ${bad}`);
     }

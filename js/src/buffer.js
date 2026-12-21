@@ -191,6 +191,17 @@ function checkIndex(value, max, what) {
 }
 
 /**
+ * `text`, if it is a string. Checked before anything moves: a commit breaks
+ * the open group first, and a reset has already opened Plain's bracket.
+ * @param {unknown} text
+ * @returns {string}
+ */
+export function checkedText(text) {
+  if (typeof text !== 'string') throw new TypeError(`text must be a string, not ${typeof text}`);
+  return text;
+}
+
+/**
  * Throw a `RangeError` unless `row` is a nonnegative safe integer. Rows past
  * the last are allowed where documented: they read as the last row.
  * @param {number} row
@@ -212,8 +223,7 @@ function checkRow(row) {
 export class TextBuffer {
   /** @param {string} [text] */
   constructor(text = '') {
-    if (typeof text !== 'string') throw new TypeError(`text must be a string, not ${typeof text}`);
-    const bytes = ENCODER.encode(text);
+    const bytes = ENCODER.encode(checkedText(text));
     /** Gap buffer: bytes live in `[0, gap)` and `[gapEnd, data.length)`. */
     this.data = new Uint8Array(Math.max(bytes.length + 64, 256));
     this.data.set(bytes);
@@ -367,6 +377,7 @@ export class TextBuffer {
    * @returns {boolean}
    */
   asciiRow(row) {
+    checkRow(row);
     if (this.wide === 0) return true;
     const end = this.rowContentEnd(row);
     for (let at = this.rowStart(row); at < end; at += 1) {
@@ -479,7 +490,9 @@ export class TextBuffer {
    * without mutating anything — so a history can observe the pre-image.
    * Throws a `RangeError` unless `start..end` is an ordered range inside the
    * buffer whose ends are on character boundaries, where Rust's
-   * `stage_replace` panics: anything else would corrupt the buffer.
+   * `stage_replace` panics: anything else would corrupt the buffer. A
+   * `TypeError` refuses a `text` that is not a string, which `encode` would
+   * otherwise coerce.
    * @param {number} start
    * @param {number} end
    * @param {string} text
@@ -490,7 +503,7 @@ export class TextBuffer {
         this.#inChar(start) || this.#inChar(end)) {
       throw new RangeError(`not a range of whole characters in the buffer: ${String(start)}..${String(end)}`);
     }
-    const inserted = encode(text);
+    const inserted = encode(checkedText(text));
     const startPoint = this.pointAt(start);
     // Keeping `wide` current must not cost a pass over the text. A UTF-8
     // encoding as long as its UTF-16 source is pure ASCII, and an all-ASCII
