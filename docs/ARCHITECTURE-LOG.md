@@ -98,16 +98,28 @@ entry what they show.
     another editor holds, and frees it if `attach` throws. Cloning a whole
     Rust `Editor` copies a live session; the built-in interpreters are driven
     only through the `Editor` that installed them.
-  - _Exception safety._ A failure leaves no partial state. Every check and
-    every host callback that can throw runs before anything moves, or after
-    the group is closed. `Document::grouped` ends its begin when the closure
-    panics, a throwing vi command or replay ends its group and leaves replay,
-    and a history walk hands the checkpoint over before the history moves, so
-    a walk that throws leaves the history where it was.
-  - _Host input (JS)._ Each host object is read once, into a frozen copy,
-    before it is checked: edits and options in `applyEdits`, viewport, indent,
-    group selections, keymap bindings, reported keys, edits handed to `shift`
-    and `invertEdit`. Anything that is not data is refused: text and key
+  - _Exception safety._ Two kinds of failure, with different promises.
+    Refusals come first: argument checks, a host object's getters, the
+    interpreter's `bound` and `eofIncludesCr`, and a key that is not a string
+    all throw before the surface, history or interpreter changes, so the
+    editor is as it was. A failure after that point does not roll back. An
+    `afterHostEdit` or `afterReset` that throws sees, and leaves, a committed
+    edit and its undo step. A vi command that unwinds part way, such as a
+    shift whose indent a host assigned straight to the surface field and
+    whose getter throws between rows, keeps the rows it had shifted and the
+    mode it was in. What is
+    restored is the bookkeeping that would otherwise strand later work:
+    `Document::grouped` ends its begin when the closure panics, a throwing vi
+    command or replay ends its group, leaves replay and keeps the change `.`
+    repeats (keys, edit and visual shape), and a history walk hands the
+    checkpoint over before the history moves, so a walk that throws leaves
+    the history where it was.
+  - _Host input (JS)._ Each host object's fields are read once, and later
+    work uses the values captured then: edits and options in `applyEdits`,
+    viewport, indent, group selections, keymap bindings, reported keys, edits
+    handed to `shift` and `invertEdit`. Edits, bindings, viewport and indent
+    are kept as frozen copies; options and reported keys become private
+    records the host never sees again. Anything that is not data is refused: text and key
     sequences that are not strings (`TypeError`), offsets and rows that are
     not nonnegative safe integers (`TypeError` at the surface, `RangeError` at
     buffer and document, as before), and empty bindings (`KeyError`). History
