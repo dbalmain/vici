@@ -677,6 +677,11 @@ fn steps(from: usize, count: usize, step: impl Fn(usize) -> usize) -> usize {
 /// `last_search` supplies the pattern and direction for [`Motion::RepeatSearch`].
 /// `viewport` is the host's current screen fact for `H`/`M`/`L`.
 ///
+/// A `count` of `Some(0)` repeats nothing: a stepping motion stays where it
+/// is, `$` stays on the current row, a find finds nothing, and the rest treat
+/// it as one. The key parser never produces it; a host resolving its own
+/// motions may.
+///
 /// Returns `None` when the motion cannot be performed at all.
 #[must_use]
 // Resolution is public and each input describes an independent part of vi state.
@@ -712,7 +717,7 @@ pub fn resolve(
         Motion::FirstColumn => buf.row_content_range(row).start,
         Motion::FirstNonBlank => first_non_blank(buf, row),
         Motion::LastColumn => {
-            let target_row = row.saturating_add(repeat - 1).min(rows - 1);
+            let target_row = row.saturating_add(repeat.saturating_sub(1)).min(rows - 1);
             byte_at_col(buf, target_row, STICKY_END, bound)
         }
         Motion::WordForward { big } => steps(from, repeat, |pos| word_forward(buf, pos, big)),
@@ -1134,6 +1139,62 @@ mod tests {
             Viewport::default(),
             Bound::OnChar,
         )
+    }
+
+    /// Astra final review, #3: `$` subtracted one from a zero count before
+    /// adding it to the row. Every motion gets a zero count here; the key
+    /// parser never produces one, so only a host calling `resolve` can.
+    #[test]
+    fn a_zero_count_repeats_nothing() {
+        let text = "ab c\n(x) b\nc a\n\nd";
+        let at = 6; // The `x` on row 1.
+        let find = Find {
+            target: 'b',
+            backward: false,
+            till: false,
+        };
+        for (motion, expected) in [
+            (Motion::Left, Some(at)),
+            (Motion::Right, Some(at)),
+            (Motion::WordForward { big: false }, Some(at)),
+            (Motion::WordBackward { big: false }, Some(at)),
+            (Motion::WordEnd { big: false }, Some(at)),
+            // Row 1's start, as the sticky column is zero.
+            (Motion::Down, Some(5)),
+            (Motion::Up, Some(5)),
+            (Motion::Paragraph { backward: false }, Some(5)),
+            (Motion::Paragraph { backward: true }, Some(5)),
+            // Row 1's last character, as a count of one gives.
+            (Motion::LastColumn, Some(9)),
+            (Motion::Find(find), None),
+            (Motion::RepeatFind { reverse: false }, None),
+            (
+                Motion::Search {
+                    pattern: "a".into(),
+                    backward: false,
+                },
+                Some(13),
+            ),
+            (Motion::GotoRow, Some(0)),
+            (Motion::ScreenBottom, Some(11)),
+        ] {
+            let buffer = Buffer::from_text(text);
+            let landed = super::resolve(
+                &buffer,
+                at,
+                motion.clone(),
+                Some(0),
+                0,
+                Some(find),
+                None,
+                Viewport {
+                    top_row: 0,
+                    height: 3,
+                },
+                Bound::OnChar,
+            );
+            assert_eq!(landed, expected, "{motion:?}");
+        }
     }
 
     #[test]

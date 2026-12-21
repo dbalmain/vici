@@ -1143,6 +1143,40 @@ test('a replay that throws comes back out of replay', () => {
   assert.equal(editor.vi.replayDepth, 0);
 });
 
+// Astra final review, least verified: a counted `.` of a reselected visual
+// change that throws after its first application must leave `.` the same
+// edit and shape, so the next `.` shifts two rows again. One application
+// reads `shiftWidth` six times, so a throw on read 7 or 12 is inside the
+// second, before and after its first row. Infinity is the control.
+test('a shaped repeat that throws keeps its edit and shape', () => {
+  for (const reads of [Infinity, 6, 11]) {
+    const editor = new Editor('a\nb\nc\nd\ne\nf\ng\nh');
+    editor.setIndent({ shiftWidth: 2, tabWidth: 8, useTabs: false });
+    editor.typeKeys('Vj<Esc>gv>2j');
+    const change = [...editor.vi.lastChange];
+    let read = 0;
+    editor.surface.indent = {
+      useTabs: false,
+      tabWidth: 8,
+      get shiftWidth() {
+        read += 1;
+        if (read > reads) throw new Error('host');
+        return 2;
+      },
+    };
+    if (reads === Infinity) editor.typeKeys('2.');
+    else assert.throws(() => editor.typeKeys('2.'), /host/);
+    editor.setIndent({ shiftWidth: 2, tabWidth: 8, useTabs: false });
+    const rows = editor.text().split('\n');
+    assert.ok(rows[2].startsWith('  ') && rows[3].startsWith('  '), `${reads}: the first application landed`);
+    assert.deepEqual(editor.vi.lastChange, change, String(reads));
+    assert.notEqual(editor.vi.lastChangeShape, null, String(reads));
+    // A throw leaves vi where it stopped, inside the reselection.
+    editor.typeKeys('<Esc>7G.');
+    assert.ok(editor.text().endsWith('\ne\nf\n  g\n  h'), `${reads}: ${JSON.stringify(editor.text())}`);
+  }
+});
+
 // Astra round 7, #3: Plain rendered a dedent at the widest tab stop unweighed,
 // and 513 tabs of a mebibyte each is more than a string can hold.
 test('a Plain shift is limited by what its rows render to', () => {
@@ -1161,6 +1195,25 @@ test('a Plain shift is limited by what its rows render to', () => {
   editor.performPlain({ op: 'selectAll' });
   assert.deepEqual(editor.performPlain({ op: 'indent' }), []);
   assert.equal(editor.surface.doc.undoDepth, 0);
+});
+
+// Astra final review, #2, mirrored: Rust's column overflowed a 32-bit usize
+// here. A double holds 2^32 exactly, but a long enough row would pass 2^53,
+// so JS carries the column modulo a period as Rust does. 2^32 is one past a
+// multiple of three: two spaces reach the next stop.
+test('a Plain Tab aligns from a column past 2^32', () => {
+  const editor = Editor.withInput('\t'.repeat(4096), new Plain());
+  editor.setIndent({ tabWidth: MAX_INDENT_WIDTH, shiftWidth: 3, useTabs: false });
+  editor.jumpTo(4096);
+  editor.performPlain({ op: 'indent' });
+  assert.equal(editor.text(), `${'\t'.repeat(4096)}  `);
+  for (const [text, tabWidth, shiftWidth, spaces] of [['a\tb\t', 2, 3, 2], ['a\tb\t', 3, 2, 2], ['\t\tab', 4, 3, 2], ['é\t', 5, 7, 2]]) {
+    const plain = Editor.withInput(/** @type {string} */ (text), new Plain());
+    plain.setIndent({ tabWidth: /** @type {number} */ (tabWidth), shiftWidth: /** @type {number} */ (shiftWidth), useTabs: false });
+    plain.jumpTo(plain.surface.buffer.length);
+    plain.performPlain({ op: 'indent' });
+    assert.equal(plain.text(), `${text}${' '.repeat(/** @type {number} */ (spaces))}`, `${text} ${tabWidth} ${shiftWidth}`);
+  }
 });
 
 // Astra round 7, #4, mirrored: a viewport row that is NaN or a fraction put
@@ -1218,6 +1271,22 @@ test('a key or text that is not a string is refused before anything moves', () =
   plain.performPlain({ op: 'breakGroup' });
   assert.equal(plain.surface.doc.depth, 0);
   assert.equal(plain.surface.doc.undoDepth, 1);
+});
+
+// Astra final review, #1: vi reopened the insert group a host had closed
+// before it checked the key's type, so a refused key left a group open that
+// the host's next edit joined, and vi's next undo took the edit with it.
+test('a refused key does not reopen an insert group a host closed', () => {
+  for (const refused of [false, true]) {
+    const editor = new Editor('Z');
+    editor.typeKeys('ia');
+    editor.surface.endGroup(editor.cursor);
+    if (refused) assert.throws(() => editor.handleKey(/** @type {any} */ (5)), TypeError);
+    assert.equal(editor.surface.doc.depth, 0, String(refused));
+    editor.surface.replace(1, 1, 'H');
+    editor.typeKeys('b<Esc>u');
+    assert.equal(editor.text(), 'aHZ', String(refused));
+  }
 });
 
 // Round 4 of the merge review: these coerced a non-string through

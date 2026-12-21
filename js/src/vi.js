@@ -423,6 +423,10 @@ export class Vi {
    * @returns {Effect[]}
    */
   #handleKey(surface, key) {
+    // Checked before `#enter`, which may reopen an insert group a host
+    // closed: a refused key must leave the group depth as it found it, or
+    // the next host edit joins vi's next undo step.
+    if (typeof key !== 'string') throw new TypeError(`a key is a string, not ${String(key)}`);
     const outer = this.#enter(surface);
     try {
       return this.#key(key);
@@ -587,7 +591,8 @@ export class Vi {
 
   #key(key) {
     // Checked before the recorder and the parser see it: either would keep a
-    // part of a key that then throws.
+    // part of a key that then throws. `#handleKey` has already refused a
+    // host's key; this catches one a host wrote into a macro or `.`'s keys.
     if (typeof key !== 'string') throw new TypeError(`a key is a string, not ${String(key)}`);
     // Rust folds `<C-i>` into `<Tab>` and `<C-[>` into `<Esc>` inside
     // `Key::new`, which every key it builds goes through. Keys here are plain

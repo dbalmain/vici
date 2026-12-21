@@ -825,7 +825,8 @@ export function resolve(buf, from, motion, count, ctx) {
       target = firstNonBlank(buf, row);
       break;
     case LAST_COLUMN:
-      target = byteAtCol(buf, Math.min(row + repeat - 1, rows - 1), STICKY_END, bound);
+      // A count of zero is the current row, as one is; see the Rust `resolve`.
+      target = byteAtCol(buf, Math.min(row + Math.max(repeat - 1, 0), rows - 1), STICKY_END, bound);
       break;
     case WORD_FORWARD:
       target = steps(from, repeat, (pos) => wordForward(buf, pos, Boolean(motion.big)));

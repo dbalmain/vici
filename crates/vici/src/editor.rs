@@ -696,7 +696,7 @@ mod tests {
     #[test]
     fn a_command_that_panics_still_ends_its_own_group() {
         let mut editor = Editor::from_text("abc");
-        crate::vi::PANIC_AFTER_EDIT.set(true);
+        crate::vi::PANIC_AFTER_EDIT.set(1);
         let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             editor.type_keys("x").expect("valid")
         }));
@@ -720,7 +720,7 @@ mod tests {
     fn a_replay_that_panics_comes_back_out_of_replay() {
         let mut editor = Editor::from_text("abcdef");
         editor.type_keys("qaxq").expect("valid");
-        crate::vi::PANIC_AFTER_EDIT.set(true);
+        crate::vi::PANIC_AFTER_EDIT.set(1);
         let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             editor.type_keys("@a").expect("valid")
         }));
@@ -734,12 +734,55 @@ mod tests {
         let mut editor = Editor::from_text("abcdef");
         editor.type_keys("vlx").expect("valid");
         let change = editor.last_change().to_vec();
-        crate::vi::PANIC_AFTER_EDIT.set(true);
+        crate::vi::PANIC_AFTER_EDIT.set(1);
         let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             editor.type_keys(".").expect("valid")
         }));
         assert!(caught.is_err());
         assert_eq!(editor.last_change(), change);
+    }
+
+    /// Astra final review, least verified: a counted `.` of a reselected
+    /// visual change that unwinds after its first application must leave `.`
+    /// the same edit and shape, so the next `.` shifts two rows again. A shift
+    /// edits one row at a time, last row first: the third and fourth edits are
+    /// the second application's. Zero is the control, which never unwinds.
+    #[test]
+    fn a_shaped_repeat_that_panics_keeps_its_edit_and_shape() {
+        for panic_on in [0, 3, 4] {
+            let mut editor = Editor::from_text("a\nb\nc\nd\ne\nf\ng\nh");
+            editor
+                .set_indent(Indent {
+                    shift_width: 2,
+                    tab_width: 8,
+                    use_tabs: false,
+                })
+                .expect("valid");
+            editor.type_keys("Vj<Esc>gv>2j").expect("valid");
+            let change = editor.last_change().to_vec();
+            crate::vi::PANIC_AFTER_EDIT.set(panic_on);
+            let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                editor.type_keys("2.").expect("valid")
+            }));
+            crate::vi::PANIC_AFTER_EDIT.set(0);
+            assert_eq!(caught.is_err(), panic_on > 0, "{panic_on}");
+            let text = editor.buffer().to_string();
+            assert!(
+                text.lines()
+                    .skip(2)
+                    .take(2)
+                    .all(|row| row.starts_with("  ")),
+                "{panic_on}: the first application landed: {text:?}"
+            );
+            assert_eq!(editor.last_change(), change, "{panic_on}");
+            // An unwind leaves vi where it stopped, inside the reselection.
+            editor.type_keys("<Esc>7G.").expect("valid");
+            assert!(
+                editor.buffer().to_string().ends_with("\ne\nf\n  g\n  h"),
+                "{panic_on}: {:?}",
+                editor.buffer().to_string()
+            );
+        }
     }
 
     #[test]

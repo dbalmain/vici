@@ -972,22 +972,36 @@ fn covered_rows(buf: &Buffer, selection: Range<usize>) -> (usize, usize) {
     (first, last)
 }
 
-fn visual_col(buf: &Buffer, byte: usize, tab_width: usize) -> usize {
+/// The visual column of `byte` on its row, modulo `shift_width`, which is all
+/// `tab_insertion` needs. The column itself can pass `usize` on a 32-bit
+/// target (a 4 KiB row of mebibyte tabs), so it is carried modulo a period
+/// both widths divide: at most 2^40, as each is at most `MAX_INDENT_WIDTH`.
+fn shift_remainder(buf: &Buffer, byte: usize, indent: Indent) -> usize {
     let row = buf.byte_to_point(byte).row;
     let bounds = plain_boundaries(buf, row);
-    let tab_width = tab_width.max(1);
+    let tab = indent.tab_width.max(1) as u64;
+    let shift = indent.shift_width as u64;
+    let period = tab / gcd(tab, shift) * shift;
     let mut col = 0;
     for &at in &bounds[..bounds.len() - 1] {
         if at >= byte {
             break;
         }
-        if buf.byte(at) == b'\t' {
-            col += tab_width - (col % tab_width);
+        col += if buf.byte(at) == b'\t' {
+            tab - col % tab
         } else {
-            col += 1;
-        }
+            1
+        };
+        col %= period;
     }
-    col
+    usize::try_from(col % shift).expect("less than a shift width")
+}
+
+fn gcd(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
 }
 
 fn tab_insertion(buf: &Buffer, byte: usize, indent: Indent) -> String {
@@ -997,6 +1011,77 @@ fn tab_insertion(buf: &Buffer, byte: usize, indent: Indent) -> String {
     if indent.shift_width == 0 {
         return String::new();
     }
-    let col = visual_col(buf, byte, indent.tab_width);
-    " ".repeat(indent.shift_width - (col % indent.shift_width))
+    " ".repeat(indent.shift_width - shift_remainder(buf, byte, indent))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Editor;
+
+    /// Astra final review, #2: the column a Tab is aligned from was a `usize`,
+    /// so on a 32-bit target this row reached 2^32 and overflowed. 2^32 is
+    /// one past a multiple of three, so two spaces reach the next stop.
+    #[test]
+    fn a_tab_aligns_from_a_column_past_a_32_bit_usize() {
+        let mut editor = Editor::plain(&"\t".repeat(4096));
+        editor
+            .set_indent(Indent {
+                tab_width: 1 << 20,
+                shift_width: 3,
+                use_tabs: false,
+            })
+            .expect("the widest tab allowed");
+        editor.jump_to(usize::MAX);
+        editor.perform(PlainOp::Indent);
+        assert!(editor.buffer().to_string().ends_with("\t  "));
+        assert_eq!(editor.buffer().len_bytes(), 4098);
+    }
+
+    /// The remainder is carried modulo a period, never as the column itself,
+    /// so it must agree with the column counted out in full. Tab widths that
+    /// share no factor with the shift width are the ones a wrong period
+    /// (the shift width alone, say) gets wrong.
+    #[test]
+    fn the_shift_remainder_is_the_full_columns() {
+        for row in [
+            "\t",
+            "a\tb\t",
+            "\t\tab\tc",
+            "é\t\u{301}\tx",
+            "abcdefg\t\t\t",
+        ] {
+            let buf = Buffer::from_text(row);
+            for tab_width in 0..=7 {
+                for shift_width in 1..=7 {
+                    let indent = Indent {
+                        tab_width,
+                        shift_width,
+                        use_tabs: false,
+                    };
+                    let bounds = plain_boundaries(&buf, 0);
+                    for &byte in &bounds {
+                        let tab = u128::try_from(tab_width.max(1)).expect("small");
+                        let mut col = 0u128;
+                        for &at in bounds.iter().take_while(|&&at| at < byte) {
+                            if at == buf.len_bytes() {
+                                break;
+                            }
+                            col += if buf.byte(at) == b'\t' {
+                                tab - col % tab
+                            } else {
+                                1
+                            };
+                        }
+                        let full = usize::try_from(col % shift_width as u128).expect("small");
+                        assert_eq!(
+                            shift_remainder(&buf, byte, indent),
+                            full,
+                            "{row:?} {tab_width} {shift_width} {byte}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

@@ -39,9 +39,9 @@ const MAX_REPLAY_DEPTH: usize = 64;
 
 #[cfg(test)]
 thread_local! {
-    /// Fault injection for tests: the next edit a command makes panics once
-    /// applied, standing in for any bug that unwinds out of a command.
-    pub(crate) static PANIC_AFTER_EDIT: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+    /// Fault injection for tests: the `n`th edit from now panics once applied,
+    /// standing in for any bug that unwinds out of a command. Zero is off.
+    pub(crate) static PANIC_AFTER_EDIT: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 /// What one keystroke may repeat, in bytes of text. Past it, the command that
 /// would repeat more does nothing and rings the bell.
@@ -603,7 +603,11 @@ impl<'a> Cx<'a> {
     fn edit(&mut self, range: Range<usize>, text: &str, effects: &mut Vec<Effect>) {
         self.edit_with_visual(range, text, effects, VisualEdit::Other);
         #[cfg(test)]
-        assert!(!PANIC_AFTER_EDIT.take(), "injected after an edit");
+        {
+            let left = PANIC_AFTER_EDIT.get();
+            PANIC_AFTER_EDIT.set(left.saturating_sub(1));
+            assert!(left != 1, "injected after an edit");
+        }
     }
 
     fn edit_with_visual(

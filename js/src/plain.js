@@ -1044,29 +1044,41 @@ function coveredRows(buf, start, end) {
 }
 
 /**
+ * The visual column of `byte` on its row, modulo `shiftWidth`, which is all
+ * `tabInsertion` needs. The column itself is a row's length times a tab width
+ * and could pass 2^53, so it is carried modulo a period both widths divide:
+ * at most 2^40, as each is at most `MAX_INDENT_WIDTH`. Rust's
+ * `shift_remainder` does the same for a 32-bit `usize`.
  * @param {TextBuffer} buf
  * @param {number} byte
- * @param {number} tabWidth
+ * @param {{ shiftWidth: number, tabWidth: number }} indent
  * @returns {number}
  */
-function visualCol(buf, byte, tabWidth) {
+function shiftRemainder(buf, byte, { shiftWidth, tabWidth }) {
   const row = buf.rowOf(byte);
-  const width = Math.max(tabWidth, 1);
+  const tab = Math.max(tabWidth, 1);
+  const period = (tab / gcd(tab, shiftWidth)) * shiftWidth;
   let col = 0;
   if (buf.asciiRow(row)) {
     const limit = Math.min(byte, plainRowEnd(buf, row));
     for (let at = buf.rowStart(row); at < limit; at += 1) {
-      col += buf.byteAt(at) === 0x09 ? width - (col % width) : 1;
+      col = (col + (buf.byteAt(at) === 0x09 ? tab - (col % tab) : 1)) % period;
     }
-    return col;
+    return col % shiftWidth;
   }
   const bounds = plainBoundaries(buf, row);
   for (let i = 0; i + 1 < bounds.length; i += 1) {
     const at = bounds[i];
     if (at >= byte) break;
-    col += buf.byteAt(at) === 0x09 ? width - (col % width) : 1;
+    col = (col + (buf.byteAt(at) === 0x09 ? tab - (col % tab) : 1)) % period;
   }
-  return col;
+  return col % shiftWidth;
+}
+
+/** @param {number} a @param {number} b @returns {number} */
+function gcd(a, b) {
+  while (b !== 0) [a, b] = [b, a % b];
+  return a;
 }
 
 /**
@@ -1078,6 +1090,5 @@ function visualCol(buf, byte, tabWidth) {
 function tabInsertion(buf, byte, indent) {
   if (indent.useTabs) return '\t';
   if (indent.shiftWidth === 0) return '';
-  const col = visualCol(buf, byte, indent.tabWidth);
-  return ' '.repeat(indent.shiftWidth - (col % indent.shiftWidth));
+  return ' '.repeat(indent.shiftWidth - shiftRemainder(buf, byte, indent));
 }
