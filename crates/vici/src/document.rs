@@ -9,7 +9,7 @@ use core::ops::Range;
 
 use crate::buffer::Buffer;
 use crate::edit::{Change, Edit};
-use crate::history::{Checkpoint, HistoryStep, LinearHistory, Step};
+use crate::history::{Checkpoint, GroupToken, HistoryStep, LinearHistory, Step};
 
 /// A buffer paired with a linear undo history.
 ///
@@ -80,15 +80,28 @@ impl Document {
     /// Callers that do have one bracket the group themselves — see
     /// [`LinearHistory::begin_group`].
     ///
-    /// Not a drop guard: an unwinding panic inside `edits` leaves the group open.
-    /// That is deliberate — a panic here means buffer and history have already
-    /// diverged, and silently closing the group would hide it.
+    /// The group ends even if `edits` panics, so a caller that catches the
+    /// panic is not left recording into a group nobody will close. Every
+    /// change is recorded and applied together, so the changes made before
+    /// the panic are a consistent step.
     pub fn grouped<T>(&mut self, edits: impl FnOnce(&mut Self) -> T) -> T {
+        /// Ends its begin when dropped, by token: a group `edits` left open is
+        /// its own to close.
+        struct Owned<'a> {
+            document: &'a mut Document,
+            token: GroupToken,
+        }
+        impl Drop for Owned<'_> {
+            fn drop(&mut self) {
+                self.document.history.end_owned(self.token, None, None);
+            }
+        }
         let token = self.history.begin_owned(None, None);
-        let out = edits(self);
-        // By token: a group `edits` left open is its own to close.
-        self.history.end_owned(token, None, None);
-        out
+        let owned = Owned {
+            document: self,
+            token,
+        };
+        edits(&mut *owned.document)
     }
 
     /// Undo the most recent step and return the changes that were applied.
@@ -141,5 +154,25 @@ mod tests {
         assert_eq!(document.to_string(), "abc");
         document.redo();
         assert_eq!(document.to_string(), "Xbc");
+    }
+
+    /// Astra round 5, #3: a caught panic inside `grouped` left its begin
+    /// open, so later edits joined the group and undid with it.
+    #[test]
+    fn a_panic_caught_out_of_grouped_still_ends_its_group() {
+        let mut document = Document::from_text("abc");
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            document.grouped(|document| {
+                document.replace(0..1, "X");
+                panic!("edits failed");
+            })
+        }));
+        assert!(caught.is_err());
+        document.replace(1..2, "Y");
+        assert_eq!(document.history().undo_depth(), 2);
+        document.undo();
+        assert_eq!(document.to_string(), "Xbc");
+        document.undo();
+        assert_eq!(document.to_string(), "abc");
     }
 }
