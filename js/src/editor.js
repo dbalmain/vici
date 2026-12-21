@@ -10,7 +10,7 @@
 import * as M from './motion.js';
 import { keys as parseKeys } from './keys.js';
 import { HostView, Surface, applyHostBatch, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
-import { Plain, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
+import { Plain, checkedText, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
 import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viUndoGroupId } from './vi.js';
 
 export { EditError } from './surface.js';
@@ -355,6 +355,9 @@ export class Editor {
    * @returns {Edit}
    */
   setText(text) {
+    // Before the hook: an interpreter's beforeReset closes its insert group or
+    // opens a bracket around the reset, which a throw in between would strand.
+    checkedText(text);
     this.#drive.beforeReset?.(new HostView(this.#surface));
     const edit = this.#surface.reset(text);
     this.#drive.afterReset?.(new HostView(this.#surface));

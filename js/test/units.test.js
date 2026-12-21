@@ -1192,3 +1192,30 @@ test('host numbers are whole, or refused before they change anything', () => {
   assert.equal(document.buffer.length, 3);
   assert.equal(document.undoDepth, 0);
 });
+
+// Round 7 sweep: a key or text that was not a string got as far as the
+// recorder, an insert group or Plain's reset bracket before it threw.
+test('a key or text that is not a string is refused before anything moves', () => {
+  const vi = new Editor('abc');
+  vi.typeKeys('qaix');
+  for (const bad of [5, null, undefined]) {
+    assert.throws(() => vi.handleKey(/** @type {any} */ (bad)), TypeError);
+    assert.throws(() => vi.setText(/** @type {any} */ (bad)), TypeError);
+  }
+  assert.deepEqual(vi.vi.recording?.script, ['i', 'x']);
+  assert.ok(vi.vi.pending.idle);
+  assert.notEqual(vi.undoGroupId, null);
+  vi.typeKeys('y<Esc>q');
+  assert.equal(vi.text(), 'xyabc');
+  const plain = Editor.withInput('abc', new Plain());
+  plain.performPlain({ op: 'insertText', text: 'z' });
+  for (const op of ['insertText', 'commitText']) {
+    assert.throws(() => plain.performPlain(/** @type {any} */ ({ op, text: 5 })), TypeError);
+  }
+  assert.throws(() => plain.setText(/** @type {any} */ (5)), TypeError);
+  assert.equal(plain.surface.doc.depth, 1);
+  assert.equal(plain.surface.doc.undoDepth, 0);
+  plain.performPlain({ op: 'breakGroup' });
+  assert.equal(plain.surface.doc.depth, 0);
+  assert.equal(plain.surface.doc.undoDepth, 1);
+});

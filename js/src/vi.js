@@ -585,6 +585,9 @@ export class Vi {
   }
 
   #key(key) {
+    // Checked before the recorder and the parser see it: either would keep a
+    // part of a key that then throws.
+    if (typeof key !== 'string') throw new TypeError(`a key is a string, not ${String(key)}`);
     // Rust folds `<C-i>` into `<Tab>` and `<C-[>` into `<Esc>` inside
     // `Key::new`, which every key it builds goes through. Keys here are plain
     // strings a host may write by hand, so this is the equivalent door — and it

@@ -192,9 +192,9 @@ export class Plain {
         this.#select(surface, action.anchor, action.cursor);
         return [];
       case 'insertText':
-        return this.#insertText(surface, action.text);
+        return this.#insertText(surface, checkedText(action.text));
       case 'commitText':
-        return this.#commitText(surface, action.text);
+        return this.#commitText(surface, checkedText(action.text));
       case 'cut':
         return this.#cut(surface);
       case 'insertNewline':
@@ -1077,4 +1077,15 @@ function tabInsertion(buf, byte, indent) {
   if (indent.shiftWidth === 0) return '';
   const col = visualCol(buf, byte, indent.tabWidth);
   return ' '.repeat(indent.shiftWidth - (col % indent.shiftWidth));
+}
+
+/**
+ * `text`, if it is a string. Checked before anything moves: a commit breaks
+ * the open group first, and a reset has already opened Plain's bracket.
+ * @param {unknown} text
+ * @returns {string}
+ */
+export function checkedText(text) {
+  if (typeof text !== 'string') throw new TypeError(`text must be a string, not ${typeof text}`);
+  return text;
 }
