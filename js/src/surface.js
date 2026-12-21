@@ -27,6 +27,15 @@ export function assertByteOffset(value) {
   }
 }
 
+/** Throw unless `bound` is `ON_CHAR` or `PAST_END`.
+ * @param {number} bound
+ */
+export function assertBound(bound) {
+  if (bound !== M.ON_CHAR && bound !== M.PAST_END) {
+    throw new TypeError(`not a caret bound (ON_CHAR or PAST_END): ${String(bound)}`);
+  }
+}
+
 /** @typedef {import('./buffer.js').Edit} Edit */
 /** @typedef {{ from: number, to: number }} Range */
 
@@ -610,11 +619,15 @@ export class Surface {
 
   /**
    * Put the caret at `byte`, clamped by `bound` to the buffer and a grapheme
-   * boundary, and aim vertical movement at its new column.
+   * boundary, and aim vertical movement at its new column. Throws a
+   * `TypeError`, changing nothing, unless `byte` is a nonnegative integer and
+   * `bound` is `ON_CHAR` or `PAST_END`; a `byte` past the buffer clamps.
    * @param {number} byte
    * @param {number} bound
    */
   place(byte, bound) {
+    assertByteOffset(byte);
+    assertBound(bound);
     placeSurface(this, byte, bound, false);
   }
 
@@ -629,6 +642,7 @@ export class Surface {
   placeSelection(anchor, caret, bound, includeEofCr = false) {
     if (anchor !== null) assertByteOffset(anchor);
     assertByteOffset(caret);
+    assertBound(bound);
     placeSurface(this, caret, bound, includeEofCr);
     this.anchor = anchor;
     clampAnchor(this, bound, includeEofCr);
@@ -645,6 +659,9 @@ export class Surface {
    * @param {number} bound
    */
   carry(byte, before, bound) {
+    assertByteOffset(byte);
+    assertByteOffset(before);
+    assertBound(bound);
     carrySurface(this, byte, before, bound, false);
   }
 
@@ -882,6 +899,7 @@ export class Surface {
    * @returns {number}
    */
   beginGroup(caret) {
+    assertByteOffset(caret);
     return beginOwned(this.#doc, caret, this.#selectionAt(caret));
   }
 
@@ -893,6 +911,7 @@ export class Surface {
    * @param {number} caret
    */
   endOwnedGroup(token, caret) {
+    assertByteOffset(caret);
     endOwned(this.#doc, token, caret, this.#selectionAt(caret));
   }
 
@@ -915,6 +934,7 @@ export class Surface {
    * @param {number} caret
    */
   endGroup(caret) {
+    assertByteOffset(caret);
     this.#doc.endGroup(caret, this.#selectionAt(caret));
   }
 
@@ -951,6 +971,7 @@ export class Surface {
    * @param {boolean} [includeEofCr]
    */
   undoWithSelection(bound, includeEofCr = false) {
+    assertBound(bound);
     return this.#restoreSelection(this.#carryThrough(this.#doc.undo()), bound, includeEofCr);
   }
 
@@ -960,6 +981,7 @@ export class Surface {
    * @param {boolean} [includeEofCr]
    */
   redoWithSelection(bound, includeEofCr = false) {
+    assertBound(bound);
     return this.#restoreSelection(this.#carryThrough(this.#doc.redo()), bound, includeEofCr);
   }
 

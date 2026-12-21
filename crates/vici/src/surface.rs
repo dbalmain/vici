@@ -391,7 +391,8 @@ impl Surface {
     /// aims for is refreshed only if the caret's grapheme column (`before`
     /// was it) changed, and "row end" survives while the caret is still at
     /// its row's end: an edit elsewhere, including a line added or removed
-    /// above, must not change where the next vertical move goes.
+    /// above, must not change where the next vertical move goes. A `byte`
+    /// past the buffer clamps, as in [`Self::place`].
     pub fn carry(&mut self, byte: usize, before: usize, bound: Bound) {
         self.carry_with(byte, before, bound, false);
     }
@@ -510,6 +511,10 @@ impl Surface {
     ///
     /// The jump list and the anchor are carried through it; the caret is the
     /// caller's to place.
+    ///
+    /// # Panics
+    /// If `range` is reversed, out of bounds, or not on `char` boundaries, as
+    /// [`Document::replace`] does.
     pub fn replace(&mut self, range: Range<usize>, text: &str) -> Edit {
         let edit = self.doc.replace(range, text);
         self.shift_positions(&edit);
@@ -648,6 +653,9 @@ impl Surface {
     /// too (an interpreter's group held across keys, or one wrapping another
     /// interpreter) ends with [`Self::end_owned_group`], which ends this
     /// begin and no other.
+    ///
+    /// `caret` is kept as given; one past the buffer by the time undo
+    /// restores it is clamped then, as [`Self::place`] clamps.
     pub fn begin_group(&mut self, caret: usize) -> GroupToken {
         let selection = self.selection_at(caret);
         self.doc.history_mut().begin_owned(Some(caret), selection)

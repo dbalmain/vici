@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 
-import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH } from '../src/index.js';
+import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END } from '../src/index.js';
 import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
@@ -1280,4 +1280,58 @@ test('jumpTo remembers nothing when the interpreter cannot say where the caret m
   assert.throws(() => e.jumpTo(1), /no bound/);
   assert.deepEqual(e.jumps, []);
   assert.equal(e.cursor, 0);
+});
+
+test('every public offset is a whole number, and inside the buffer where it names a byte', () => {
+  const NOT = [NaN, -1, 0.5, Infinity, 2 ** 53];
+  for (const bad of NOT) {
+    const s = new Surface('abc');
+    assert.throws(() => s.beginGroup(bad), TypeError);
+    assert.throws(() => s.endGroup(bad), TypeError);
+    assert.throws(() => s.place(bad, PAST_END), TypeError);
+    assert.throws(() => s.carry(bad, 0, PAST_END), TypeError);
+    assert.throws(() => s.carry(0, bad, PAST_END), TypeError);
+    assert.equal(s.cursor, 0);
+    assert.equal(s.doc.depth, 0);
+    const d = new Document('abc');
+    assert.throws(() => d.beginGroup(bad), RangeError);
+    assert.throws(() => d.beginGroup(0, { anchor: bad, cursor: 0 }), RangeError);
+    assert.equal(d.depth, 0);
+    const b = new TextBuffer('abc');
+    for (const read of [
+      () => b.byteAt(bad), () => b.rowOf(bad), () => b.pointAt(bad), () => b.charAt(bad),
+      () => b.nextChar(bad), () => b.prevChar(bad), () => b.textIn(0, bad), () => b.textIn(bad, 3),
+      () => b.slice(bad, 3), () => b.slice(0, bad), () => b.rowStart(bad), () => b.rowEnd(bad),
+      () => b.rowContentEnd(bad), () => b.byteOfPoint({ row: bad, col: 0 }), () => b.byteOfPoint({ row: 0, col: bad }),
+    ]) {
+      assert.throws(read, RangeError, `${read} with ${bad}`);
+    }
+  }
+  // A group opened at NaN used to hand NaN back to undo.
+  const s = new Surface('abc');
+  s.place(1, PAST_END);
+  assert.throws(() => s.place(0, 7), TypeError);
+  assert.throws(() => s.undoWithSelection(7), TypeError);
+  const b = new TextBuffer('abc');
+  assert.throws(() => b.slice(0, 1024), RangeError);
+  assert.throws(() => b.slice(2, 1), RangeError);
+  assert.throws(() => b.pointAt(4), RangeError);
+  assert.throws(() => new TextBuffer(/** @type {any} */ (5)), TypeError);
+  // Past the end where the method says what that means.
+  assert.equal(b.byteAt(3), -1);
+  assert.equal(b.byteAt(99), -1);
+  assert.equal(b.rowStart(99), 0);
+  assert.equal(b.textIn(2, 1), '');
+  // A place past the buffer clamps, as Rust's does.
+  s.place(99, PAST_END);
+  assert.equal(s.cursor, 3);
+  const e = Editor.withInput('abc', {
+    bound() { return /** @type {any} */ (7); },
+    handleInput() { return []; },
+    status() { return { name: 'x' }; },
+  });
+  assert.throws(() => e.jumpTo(1), TypeError);
+  assert.throws(() => e.applyEdits([{ from: 0, to: 0, text: 'x' }]), TypeError);
+  assert.deepEqual(e.jumps, []);
+  assert.equal(e.text(), 'abc');
 });

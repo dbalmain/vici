@@ -9,7 +9,7 @@
 
 import * as M from './motion.js';
 import { keys as parseKeys } from './keys.js';
-import { HostView, Surface, applyHostBatch, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
+import { HostView, Surface, applyHostBatch, assertBound, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
 import { Plain, checkedText, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
 import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viUndoGroupId } from './vi.js';
 
@@ -340,7 +340,8 @@ export class Editor {
     // The interpreter's policy first: a custom `bound` may throw, and the jump
     // must not be remembered for a move that never happened.
     const bound = this.#drive.bound();
-    const eofCr = this.#drive.eofIncludesCr?.() ?? false;
+    assertBound(bound);
+    const eofCr = Boolean(this.#drive.eofIncludesCr?.() ?? false);
     this.#surface.pushJump();
     const before = this.#surface.cursor;
     placeSurface(this.#surface, offset, bound, eofCr);
@@ -415,7 +416,8 @@ export class Editor {
     // Everything that may throw before the interpreter is told: a built-in
     // interpreter's hook opens a group the rest of this call closes.
     const bound = this.#drive.bound();
-    const eofCr = this.#drive.eofIncludesCr?.() ?? false;
+    assertBound(bound);
+    const eofCr = Boolean(this.#drive.eofIncludesCr?.() ?? false);
     if (!unchanged()) throw new TypeError('the document changed during host edit validation');
     this.#drive.beforeHostEdit?.(new HostView(this.#surface), Object.freeze(batch));
     // Only a third-party hook holding the editor can get here; its own state

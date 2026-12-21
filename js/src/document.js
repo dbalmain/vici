@@ -299,6 +299,7 @@ export class Document {
     // Read the caller's selection before anything moves: a getter that
     // throws must leave the history as it was.
     const owned = ownSelection(selection);
+    if (cursor !== null) checkOffset(cursor);
     if (this.#begins.length === 0) {
       this.#openCursor = cursor;
       this.#openSelection = owned;
@@ -330,6 +331,7 @@ export class Document {
   #end(token, cursor, selection) {
     // As in #begin, before anything moves.
     const owned = ownSelection(selection);
+    if (cursor !== null) checkOffset(cursor);
     const at = this.#begins.lastIndexOf(token);
     if (at < 0) return;
     this.#begins.splice(at, 1);
@@ -539,7 +541,24 @@ function freezeEdit(edit) {
  * @returns {Readonly<Selection> | null}
  */
 function ownSelection(selection) {
-  return selection === null ? null : Object.freeze({ anchor: selection.anchor, cursor: selection.cursor });
+  if (selection === null) return null;
+  // Each field read once, and checked, before the history keeps it.
+  const { anchor, cursor } = selection;
+  checkOffset(anchor);
+  checkOffset(cursor);
+  return Object.freeze({ anchor, cursor });
+}
+
+/**
+ * Throw a `RangeError` unless `value` is a nonnegative safe integer: a caret
+ * the history hands back must be one. One past the buffer is the caller's to
+ * clamp when it is restored, as Rust's `usize` allows.
+ * @param {number} value
+ */
+function checkOffset(value) {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`a caret must be a nonnegative integer, not ${String(value)}`);
+  }
 }
 
 /**
