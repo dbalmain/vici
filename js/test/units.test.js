@@ -1062,6 +1062,28 @@ test('undo and redo results share nothing writable with the history', () => {
   // An exhausted walk's empty step is the caller's own as well.
   document.redo().changes.push(undone.changes[0]);
   assert.deepEqual(document.redo().changes, []);
+  // Undo's inverse edits are as read-only as the recorded ones.
+  assert.throws(() => { document.undo().changes[0].edit.startByte = 1; }, TypeError);
+});
+
+// Astra round 6, #1: the history kept the selections a caller offered, and
+// undo and redo returned its own, so writing to either rewrote the next walk.
+test('undo and redo selections are copies on the way in and out', () => {
+  const document = new Document('ab');
+  const before = { anchor: 0, cursor: 1 };
+  const after = { anchor: 1, cursor: 0 };
+  document.beginGroup(0, before);
+  document.replace(0, 1, 'X');
+  before.anchor = 40;
+  document.endGroup(1, after);
+  after.anchor = 41;
+  /** @type {any} */ (document.undo().selection).anchor = 42;
+  /** @type {any} */ (document.redo().selection).anchor = 43;
+  assert.deepEqual(document.undo().selection, { anchor: 0, cursor: 1 });
+  assert.deepEqual(document.redo().selection, { anchor: 1, cursor: 0 });
+  // Inspection hands out the history's own, which is frozen.
+  assert.throws(() => { /** @type {any} */ (document.groups[0].beforeSelection).anchor = 44; }, TypeError);
+  assert.deepEqual(document.undo().selection, { anchor: 0, cursor: 1 });
 });
 
 // The same records reach hosts as edit effects, which editor-js matches by

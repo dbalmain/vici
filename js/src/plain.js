@@ -6,10 +6,10 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
 import { shift } from './buffer.js';
-import { assertByteOffset, beginGroupAt, endGroupAt, holdsGroup, placeSurface, rowShift, surfaceOf } from './surface.js';
+import { assertByteOffset, beginGroupAt, endGroupAt, holdsGroup, placeSurface, rowShift, surfaceOf, walkWithSelection } from './surface.js';
 
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
-/** @typedef {import('./document.js').Step} Step */
+/** @typedef {import('./buffer.js').Edit} Edit */
 /** @typedef {import('./editor.js').Effect} Effect */
 /** @typedef {import('./surface.js').Surface} Surface */
 /** @typedef {import('./surface.js').HostView} HostView */
@@ -118,9 +118,13 @@ export class Plain {
   /** @type {import('./input.js').Input} */
   #driver = {
     handleInput: (surface, key) => this.#handleInput(surface, key),
+    // A subclass may relabel the status, which only a host displays. The
+    // geometry is the built-in policy, not the overridable methods: the editor
+    // asks for it inside the group a host batch opens, where a throwing
+    // override would strand that group.
     status: () => this.status(),
-    bound: () => this.bound(),
-    eofIncludesCr: () => this.eofIncludesCr(),
+    bound: () => M.PAST_END,
+    eofIncludesCr: () => true,
     attach: () => this.#install(),
     beforeHostEdit: (view, batch) => this.#beforeHostEdit(view, batch),
     afterHostEdit: (view) => this.#afterHostEdit(view),
@@ -633,7 +637,7 @@ export class Plain {
    */
   #undo(surface) {
     this.#breakGroup(surface);
-    return stepEffects(surface.undoWithSelection(M.PAST_END, true));
+    return editEffects(walkWithSelection(surface, 'undo', M.PAST_END, true));
   }
 
   /**
@@ -642,7 +646,7 @@ export class Plain {
    */
   #redo(surface) {
     this.#breakGroup(surface);
-    return stepEffects(surface.redoWithSelection(M.PAST_END, true));
+    return editEffects(walkWithSelection(surface, 'redo', M.PAST_END, true));
   }
 
   /**
@@ -726,17 +730,25 @@ export class Plain {
     return action === null ? [] : this.#perform(surface, action);
   }
 
-  /** @returns {import('./input.js').Status} */
+  /**
+   * What a host shows of Plain's state. A subclass may override it to relabel
+   * the status `Editor.status()` reports.
+   * @returns {import('./input.js').Status}
+   */
   status() {
     return { name: 'plain' };
   }
 
-  /** @returns {number} */
+  /**
+   * Where a host may place the caret: always past a row's end. Reports the
+   * policy; overriding it changes what this returns, not what the editor uses.
+   * @returns {number}
+   */
   bound() {
     return M.PAST_END;
   }
 
-  /** @returns {boolean} */
+  /** Whether a final CR belongs to the last row; reports the policy, as `bound` does. @returns {boolean} */
   eofIncludesCr() {
     return true;
   }
@@ -880,11 +892,11 @@ function placePlain(surface, byte) {
 }
 
 /**
- * @param {Step} step
+ * @param {readonly Edit[]} edits
  * @returns {Effect[]}
  */
-function stepEffects(step) {
-  return step.changes.map((change) => ({ type: 'edit', edit: change.edit }));
+function editEffects(edits) {
+  return edits.map((edit) => ({ type: 'edit', edit }));
 }
 
 /**

@@ -236,9 +236,11 @@ export class Vi {
   /** @type {import('./input.js').Input} */
   #driver = {
     handleInput: (surface, input) => this.#handleInput(surface, input),
-    // Private routes, not the public methods a subclass may override: the
-    // editor pairs these answers with its own surface.
-    status: () => ({ name: MODE_NAMES[this.#mode] }),
+    // A subclass may relabel the status, which only a host displays, as with
+    // Plain. Geometry takes the private route, not the public method a
+    // subclass may override: the editor pairs that answer with its own
+    // surface.
+    status: () => this.status(),
     bound: () => this.#bound(),
     attach: () => this.#install(),
     beforeHostEdit: (view, batch) => this.#beforeHostEdit(view, batch),

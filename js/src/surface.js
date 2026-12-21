@@ -167,17 +167,17 @@ export class HostView {
 
   /** @returns {string} */
   text() {
-    return this.#surface.buffer.toString();
+    return bufferOf(this.#surface).toString();
   }
 
   /** Bytes in the buffer. @returns {number} */
   get length() {
-    return this.#surface.buffer.length;
+    return bufferOf(this.#surface).length;
   }
 
   /** @returns {number} */
   get rowCount() {
-    return this.#surface.buffer.rowCount;
+    return bufferOf(this.#surface).rowCount;
   }
 
   /**
@@ -186,7 +186,7 @@ export class HostView {
    * @returns {string}
    */
   textIn(start, end) {
-    return this.#surface.buffer.textIn(start, end);
+    return bufferOf(this.#surface).textIn(start, end);
   }
 
   /**
@@ -194,7 +194,7 @@ export class HostView {
    * @returns {number}
    */
   byteAt(at) {
-    return this.#surface.buffer.byteAt(at);
+    return bufferOf(this.#surface).byteAt(at);
   }
 
   /**
@@ -202,7 +202,7 @@ export class HostView {
    * @returns {number}
    */
   rowStart(row) {
-    return this.#surface.buffer.rowStart(row);
+    return bufferOf(this.#surface).rowStart(row);
   }
 
   /**
@@ -210,7 +210,7 @@ export class HostView {
    * @returns {number}
    */
   rowContentEnd(row) {
-    return this.#surface.buffer.rowContentEnd(row);
+    return bufferOf(this.#surface).rowContentEnd(row);
   }
 
   /**
@@ -218,7 +218,7 @@ export class HostView {
    * @returns {import('./buffer.js').Point}
    */
   pointAt(at) {
-    return this.#surface.buffer.pointAt(at);
+    return bufferOf(this.#surface).pointAt(at);
   }
 
   get cursor() {
@@ -247,11 +247,11 @@ export class HostView {
   }
 
   get undoDepth() {
-    return this.#surface.doc.undoDepth;
+    return documentOf(this.#surface).undoDepth;
   }
 
   get redoDepth() {
-    return this.#surface.doc.redoDepth;
+    return documentOf(this.#surface).redoDepth;
   }
 
   /**
@@ -313,7 +313,7 @@ export function surfaceOf(view) {
  * @returns {number}
  */
 export function beginGroupAt(surface, caret, anchor) {
-  return beginOwned(surface.doc, caret, anchor === null ? null : { anchor, cursor: caret });
+  return beginOwned(documentOf(surface), caret, anchor === null ? null : { anchor, cursor: caret });
 }
 
 /**
@@ -325,7 +325,7 @@ export function beginGroupAt(surface, caret, anchor) {
  * @param {number | null} anchor
  */
 export function endGroupAt(surface, token, caret, anchor) {
-  endOwned(surface.doc, token, caret, anchor === null ? null : { anchor, cursor: caret });
+  endOwned(documentOf(surface), token, caret, anchor === null ? null : { anchor, cursor: caret });
 }
 
 /**
@@ -334,7 +334,7 @@ export function endGroupAt(surface, token, caret, anchor) {
  * @param {number} token
  */
 export function holdsGroup(surface, token) {
-  return holdsBegin(surface.doc, token);
+  return holdsBegin(documentOf(surface), token);
 }
 
 /**
@@ -347,8 +347,9 @@ export function holdsGroup(surface, token) {
  * @param {boolean} includeEofCr
  */
 export function placeSurface(surface, byte, bound, includeEofCr) {
-  surface.cursor = M.clamp(surface.buffer, byte, bound, includeEofCr);
-  surface.sticky = M.graphemeCol(surface.buffer, surface.cursor, includeEofCr);
+  const buffer = bufferOf(surface);
+  surface.cursor = M.clamp(buffer, byte, bound, includeEofCr);
+  surface.sticky = M.graphemeCol(buffer, surface.cursor, includeEofCr);
 }
 
 /**
@@ -363,10 +364,11 @@ export function placeSurface(surface, byte, bound, includeEofCr) {
 export function carrySurface(surface, byte, before, bound, includeEofCr) {
   const sticky = surface.sticky;
   placeSurface(surface, byte, bound, includeEofCr);
-  const row = surface.buffer.rowOf(surface.cursor);
-  const rowEnd = M.clamp(surface.buffer, M.rowEnd(surface.buffer, row, includeEofCr), bound, includeEofCr);
+  const buffer = bufferOf(surface);
+  const row = buffer.rowOf(surface.cursor);
+  const rowEnd = M.clamp(buffer, M.rowEnd(buffer, row, includeEofCr), bound, includeEofCr);
   if (
-    M.graphemeCol(surface.buffer, surface.cursor, includeEofCr) === before ||
+    M.graphemeCol(buffer, surface.cursor, includeEofCr) === before ||
     (sticky === M.STICKY_END && surface.cursor === rowEnd)
   ) {
     surface.sticky = sticky;
@@ -383,12 +385,36 @@ export function carrySurface(surface, byte, before, bound, includeEofCr) {
  */
 export function clampAnchor(surface, bound, includeEofCr) {
   if (surface.anchor === null) return;
-  const clamped = M.clamp(surface.buffer, surface.anchor, bound, includeEofCr);
+  const clamped = M.clamp(bufferOf(surface), surface.anchor, bound, includeEofCr);
   surface.anchor = bound === M.ON_CHAR || clamped !== surface.cursor ? clamped : null;
 }
 
-/** @type {(surface: Surface, direction: 'undo' | 'redo', walk: import('./document.js').Walk) => import('./document.js').Step} */
+/**
+ * The document `surface` owns, read through its private field. Package code
+ * reads geometry through this, never through the `doc` or `buffer` getters,
+ * which a subclass may override: an answer about some other buffer would
+ * place the caret, or close a group, against the wrong text.
+ * @type {(surface: Surface) => Document}
+ */
+let documentOf;
+
+/** @param {Surface} surface */
+function bufferOf(surface) {
+  return documentOf(surface).buffer;
+}
+
+/**
+ * Walk `surface`'s history one step for an interpreter, sharing the
+ * history's records rather than copying them for a host.
+ * @type {(surface: Surface, direction: 'undo' | 'redo', walk: import('./document.js').Walk) => import('./document.js').Step}
+ */
 export let walkHistory;
+/**
+ * `walkHistory` without a checkpoint walk, restoring the step's caret and
+ * selection as `Surface.undoWithSelection` does. Returns the step's edits.
+ * @type {(surface: Surface, direction: 'undo' | 'redo', bound: number, includeEofCr: boolean) => readonly Edit[]}
+ */
+export let walkWithSelection;
 
 /** @type {(surface: Surface, edits: readonly TextEdit[], options?: {cursorAfter?: number, joinInsert?: boolean}) => EditBatch} */
 export let prepareHostBatch;
@@ -403,8 +429,13 @@ export class Surface {
   #doc;
 
   static {
+    documentOf = (surface) => surface.#doc;
     walkHistory = (surface, direction, walk) =>
-      surface.#carryThrough(walkDocumentHistory(surface.doc, direction, walk));
+      surface.#carryThrough(walkDocumentHistory(surface.#doc, direction, walk));
+    walkWithSelection = (surface, direction, bound, includeEofCr) =>
+      surface
+        .#restoreSelection(walkHistory(surface, direction, () => undefined), bound, includeEofCr)
+        .changes.map((change) => change.edit);
     prepareHostBatch = (surface, edits, options) => surface.#prepare(edits, options);
     applyHostBatch = (surface, batch, caret) => surface.#applyBatch(batch, caret);
   }
@@ -482,6 +513,10 @@ export class Surface {
 
   /** Remember the caret and discard destinations beyond it. */
   pushJump() {
+    this.#pushJump();
+  }
+
+  #pushJump() {
     this.jumps.length = this.jumpAt;
     this.jumps.push(this.cursor);
     if (this.jumps.length > MAX_JUMPS) this.jumps.shift();
@@ -499,7 +534,7 @@ export class Surface {
     if (this.jumpAt === this.jumps.length) {
       // Add the present, then skip it to reach the position before the jump
       // that started this traversal.
-      this.pushJump();
+      this.#pushJump();
       this.jumpAt = this.jumps.length - 2;
     } else if (this.jumpAt === 0) {
       return null;
@@ -549,6 +584,11 @@ export class Surface {
    * @returns {Edit}
    */
   replace(start, end, text) {
+    return this.#replace(start, end, text);
+  }
+
+  /** @param {number} start @param {number} end @param {string} text @returns {Edit} */
+  #replace(start, end, text) {
     const edit = this.#doc.replace(start, end, text);
     this.#shiftPositions(edit);
     return edit;
@@ -616,7 +656,7 @@ export class Surface {
     const edits = [];
     for (let i = batch.changes.length - 1; i >= 0; i -= 1) {
       const { from, to, text } = batch.changes[i];
-      const edit = this.replace(from, to, text);
+      const edit = this.#replace(from, to, text);
       caret = stayOnChar(edit, caret);
       edits.push(edit);
     }
@@ -776,7 +816,7 @@ export class Surface {
    * @param {boolean} [includeEofCr]
    */
   undoWithSelection(bound, includeEofCr = false) {
-    return this.#restoreSelection(this.undo(), bound, includeEofCr);
+    return this.#restoreSelection(this.#carryThrough(this.#doc.undo()), bound, includeEofCr);
   }
 
   /**
@@ -785,7 +825,7 @@ export class Surface {
    * @param {boolean} [includeEofCr]
    */
   redoWithSelection(bound, includeEofCr = false) {
-    return this.#restoreSelection(this.redo(), bound, includeEofCr);
+    return this.#restoreSelection(this.#carryThrough(this.#doc.redo()), bound, includeEofCr);
   }
 
   /**
@@ -796,7 +836,9 @@ export class Surface {
   #restoreSelection(step, bound, includeEofCr) {
     const last = step.changes.at(-1);
     if (last !== undefined) {
-      this.placeSelection(step.selection?.anchor ?? null, step.cursor ?? last.edit.startByte, bound, includeEofCr);
+      placeSurface(this, step.cursor ?? last.edit.startByte, bound, includeEofCr);
+      this.anchor = step.selection?.anchor ?? null;
+      clampAnchor(this, bound, includeEofCr);
     }
     return step;
   }

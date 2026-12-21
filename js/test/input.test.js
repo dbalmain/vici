@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { Editor, INSERT, NORMAL, PAST_END, Plain, Vi, inputKey, coreKey, key, viKey, vim, L_INSERT, L_NORMAL } from '../src/index.js';
+import { Editor, HostView, INSERT, NORMAL, PAST_END, Plain, Surface, Vi, inputKey, coreKey, key, viKey, vim, L_INSERT, L_NORMAL } from '../src/index.js';
 import * as M from '../src/motion.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
@@ -841,4 +841,61 @@ test("vi's document state is read-only from outside", () => {
   assert.throws(() => { session.start = 5; }, TypeError);
   editor.typeKeys('x<Esc>');
   assert.deepEqual([editor.text(), editor.doc.depth], ['axa', 0]);
+});
+
+// Astra round 6, #2: the editor asked Plain's overridable bound and EOF rule
+// inside the group Plain opens around a host batch, so an override that threw
+// stranded that group, and the next batch's begin replaced Plain's token.
+test("Plain's host batch does not consult overridable geometry", () => {
+  let calls = 0;
+  class Moody extends Plain {
+    bound() {
+      calls += 1;
+      if (calls === 1) throw Error('bound unavailable');
+      return super.bound();
+    }
+    eofIncludesCr() {
+      calls += 1;
+      throw Error('eof rule unavailable');
+    }
+  }
+  const editor = Editor.withInput('abc', new Moody());
+  editor.applyEdits([{ from: 0, to: 1, text: 'X' }]);
+  editor.applyEdits([{ from: 0, to: 1, text: 'Y' }]);
+  editor.jumpTo(2);
+  assert.deepEqual([editor.text(), editor.doc.depth, editor.doc.undoDepth, calls], ['Ybc', 0, 2, 0]);
+});
+
+// Astra round 6, #7: a subclass's status label reaches the editor, for vi as
+// for Plain.
+test('a status override reaches editor.status() for vi and Plain', () => {
+  class LabelledVi extends Vi {
+    status() { return { name: 'mine' }; }
+  }
+  class LabelledPlain extends Plain {
+    status() { return { name: 'mine' }; }
+  }
+  assert.equal(Editor.withInput('', new LabelledVi()).status().name, 'mine');
+  assert.equal(Editor.withInput('', new LabelledPlain()).status().name, 'mine');
+});
+
+// Astra round 6, #5: a standalone Surface clamped against its virtual buffer
+// getter and restored the selection from its virtual undo, so a subclass could
+// place the caret past its own text or skip the walk it restored after.
+test("a Surface's own geometry ignores its overridable getters and walks", () => {
+  const six = new Surface('abcdef');
+  class Short extends Surface {
+    get buffer() { return six.buffer; }
+    get doc() { return six.doc; }
+    undo() { return { changes: [], cursor: null, selection: null }; }
+  }
+  const short = new Short('a');
+  short.place(5, PAST_END);
+  assert.equal(short.cursor, 1);
+  const own = new HostView(short);
+  short.replace(0, 1, 'bb');
+  short.undoWithSelection(PAST_END);
+  assert.deepEqual([own.text(), own.undoDepth, own.redoDepth, short.cursor], ['a', 0, 1, 0]);
+  short.redoWithSelection(PAST_END);
+  assert.deepEqual([own.text(), short.cursor], ['bb', 0]);
 });

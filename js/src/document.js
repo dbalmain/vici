@@ -15,9 +15,10 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
  */
 
 /**
- * What undo and redo return. The step's changes are the caller's own copies,
- * so changing them cannot reach the history; their edits are the history's
- * own records, which are frozen.
+ * What undo and redo return. The step's changes and selection are the
+ * caller's own copies, so changing them cannot reach the history; their
+ * edits are the history's own records, or undo's inverses of them, and
+ * frozen either way.
  * @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null }} Step
  */
 /** @typedef {import('./buffer.js').Point} Point */
@@ -63,8 +64,8 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
  *   changes: Change[],
  *   beforeCursor: number | null,
  *   afterCursor: number | null,
- *   beforeSelection: Selection | null,
- *   afterSelection: Selection | null,
+ *   beforeSelection: Readonly<Selection> | null,
+ *   afterSelection: Readonly<Selection> | null,
  * }} Group
  */
 
@@ -126,7 +127,7 @@ export class Document {
   #open = [];
   /** @type {number | null} Caret at the moment the outermost open group began. */
   #openCursor = null;
-  /** @type {Selection | null} */
+  /** @type {Readonly<Selection> | null} The history's own copy, frozen. */
   #openSelection = null;
   /** @type {number | null} */
   #limit = null;
@@ -299,7 +300,7 @@ export class Document {
   #begin(cursor, selection) {
     if (this.#begins.length === 0) {
       this.#openCursor = cursor;
-      this.#openSelection = selection;
+      this.#openSelection = ownSelection(selection);
     }
     const token = ++this.#serial;
     this.#begins.push(token);
@@ -356,7 +357,7 @@ export class Document {
         beforeCursor,
         afterCursor: cursor,
         beforeSelection,
-        afterSelection: selection,
+        afterSelection: ownSelection(selection),
       };
       this.#open = [];
       if (shares.length > 0) this.#shares.set(group, shares);
@@ -394,12 +395,14 @@ export class Document {
    * @returns {Step}
    */
   undo() {
-    return this.#undo();
+    return ownStep(this.#undo());
   }
 
   /**
    * `walk` sees the step's checkpoint before its changes apply, and only when
-   * there is a step to walk.
+   * there is a step to walk. The step returned shares the history's records:
+   * fine for an interpreter's walk, which only reads its edits and caret;
+   * `undo` copies it for a host.
    * @param {Walk} [walk] @returns {Step}
    */
   #undo(walk) {
@@ -418,12 +421,13 @@ export class Document {
     // Reverse order: a group applied c1, c2, c3 is undone by inv(c3), inv(c2),
     // inv(c1).
     const changes = group.changes.map(invertChange).reverse();
-    for (const change of changes) this.#buffer.apply(change);
-    return {
-      changes: changes.map(detach),
-      cursor: group.beforeCursor,
-      selection: group.beforeSelection,
-    };
+    for (const change of changes) {
+      // Frozen like the recorded edits: either direction's edit effects are
+      // read-only records.
+      Object.freeze(change.edit);
+      this.#buffer.apply(change);
+    }
+    return { changes, cursor: group.beforeCursor, selection: group.beforeSelection };
   }
 
   /**
@@ -431,10 +435,10 @@ export class Document {
    * @returns {Step}
    */
   redo() {
-    return this.#redo();
+    return ownStep(this.#redo());
   }
 
-  /** @param {Walk} [walk] @returns {Step} */
+  /** As `#undo`, sharing the history's records. @param {Walk} [walk] @returns {Step} */
   #redo(walk) {
     // No #commitOpen: recording a change discards the redo tail, so while an
     // open group holds changes there is nothing to redo, and an exhausted redo
@@ -450,11 +454,7 @@ export class Document {
     }
     this.#at += 1;
     for (const change of group.changes) this.#buffer.apply(change);
-    return {
-      changes: group.changes.map(detach),
-      cursor: group.afterCursor,
-      selection: group.afterSelection,
-    };
+    return { changes: group.changes, cursor: group.afterCursor, selection: group.afterSelection };
   }
 
   /** @param {Group} group @param {Walk} walk */
@@ -530,8 +530,33 @@ function freezeEdit(edit) {
 }
 
 /**
+ * A selection the history keeps: its own, so the caller that offered it
+ * cannot change a step afterwards, and frozen, since inspection hands it out.
+ * @param {Selection | null} selection
+ * @returns {Readonly<Selection> | null}
+ */
+function ownSelection(selection) {
+  return selection === null ? null : Object.freeze({ anchor: selection.anchor, cursor: selection.cursor });
+}
+
+/**
+ * The host's copy of a walked step, sharing nothing writable with the
+ * history. Only the public walk pays for it: an interpreter's private walk
+ * reads the step and drops it.
+ * @param {Step} step
+ * @returns {Step}
+ */
+function ownStep({ changes, cursor, selection }) {
+  return {
+    changes: changes.map(detach),
+    cursor,
+    selection: selection === null ? null : { anchor: selection.anchor, cursor: selection.cursor },
+  };
+}
+
+/**
  * A copy of `change` that shares nothing writable with the history: the
- * arrays are copied, and the edit is either frozen or a fresh inversion.
+ * arrays are copied, and the edit is frozen.
  * Copying the bytes costs no more than applying them did.
  * @param {Change} change
  * @returns {Change}
