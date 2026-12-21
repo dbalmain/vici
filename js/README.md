@@ -197,7 +197,9 @@ them, and the undo-step rule). Hooks get a `HostView`: they read the surface
 (the text through `text()`, `textIn`, `pointAt` and the other buffer queries
 above, never the buffer itself) and may open or close undo groups, nothing
 more; the batch and the applied edits they see are frozen. An interpreter drives one editor: `withInput` throws for one that
-already drives another, since its state belongs to that document. It gets the same `applyEdits`, `setText` and `jumpTo`; vi's own queries
+already drives another, since its state belongs to that document. The editor
+calls the optional `attach(view)` hook once, and from then on the built-in
+interpreters throw a `TypeError` for any other document's surface or view. It gets the same `applyEdits`, `setText` and `jumpTo`; vi's own queries
 (`mode`, `selection()`, `register`, …) throw on it. Rust's `Input` trait is the
 same contract.
 

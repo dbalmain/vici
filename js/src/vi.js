@@ -21,7 +21,7 @@ import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
 import { vim } from './keymap.js';
 import { reportedViKey } from './input-key.js';
-import { noteCheckpoint } from './document.js';
+import { noteCheckpoint, openToken } from './document.js';
 import { rowShift, surfaceOf, walkHistory } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
@@ -177,11 +177,16 @@ export class Vi {
   /** @type {number | null} */
   #insertGroup = null;
   /**
-   * The surface the insert group is open on. While it is open, vi belongs to
-   * that surface; see `#enter`.
-   * @type {Surface | null}
+   * The history's token for the insert group, checked before every use; see
+   * `#enter`.
+   * @type {number | null}
    */
-  #groupSurface = null;
+  #insertToken = null;
+  /**
+   * The document vi belongs to, once attached or first used.
+   * @type {import('./document.js').Document | null}
+   */
+  #home = null;
   #nextGroupId = 0;
   /**
    * The surface of the call in progress, and null between calls. Every entry
@@ -329,12 +334,13 @@ export class Vi {
 
   /** The open insert undo group. A host edit that splits it starts a new one. */
   get undoGroupId() {
-    return this.#insertGroup;
+    const live = this.#home !== null && this.#insertToken === openToken(this.#home);
+    return live ? this.#insertGroup : null;
   }
 
   /** Whether an insert undo group is open. */
   get insertGroup() {
-    return this.#insertGroup !== null;
+    return this.undoGroupId !== null;
   }
 
   /**
@@ -346,7 +352,7 @@ export class Vi {
    * @returns {readonly Readonly<Edit>[]}
    */
   insertGroupEdits(surface) {
-    this.#own(surface);
+    this.#claim(surface);
     return this.insertGroup ? surface.doc.open.map((change) => change.edit) : [];
   }
 
@@ -384,22 +390,40 @@ export class Vi {
    * @returns {Surface}
    */
   #enter(surface) {
-    this.#own(surface);
+    this.#claim(surface);
     const outer = this.#surface;
     this.#surface = surface;
+    if (this.#insertGroup !== null && this.#insertToken !== openToken(surface.doc)) {
+      // Closed behind vi's back, or never open in this document: forget it,
+      // and give an insert session still running a new one.
+      this.#insertGroup = null;
+      this.#insertToken = null;
+      if (this.session !== null) this.#openInsertGroup();
+    }
     return outer;
   }
 
   /**
-   * Refuse a surface other than the one the insert group is open on, before
-   * anything changes: closing or extending the group there would leave the
-   * group's own document open forever.
+   * Take `surface`'s document as vi's on first use and refuse any other,
+   * before anything changes: vi's insert group, marks and session describe
+   * one document.
    * @param {Surface} surface
    */
-  #own(surface) {
-    if (this.#groupSurface !== null && this.#groupSurface !== surface) {
-      throw new TypeError("vi's insert group is open on another surface");
-    }
+  #claim(surface) {
+    this.#home ??= surface.doc;
+    if (this.#home !== surface.doc) throw new TypeError('this Vi belongs to another document');
+  }
+
+  /**
+   * Belong to the view's document from now on; see `Input.attach`. An insert
+   * session carried in from another document gets a new group here, as on
+   * any call that finds its group stale.
+   * @param {HostView} view
+   */
+  attach(view) {
+    this.#home = null;
+    const outer = this.#enter(surfaceOf(view));
+    this.#surface = outer;
   }
 
   /**
@@ -483,7 +507,16 @@ export class Vi {
     }
   }
 
-  afterReset() {
+  /** @param {HostView} view */
+  afterReset(view) {
+    const outer = this.#enter(surfaceOf(view));
+    try {
+      // Closed by `beforeReset` when the editor calls both; closing here too
+      // keeps Normal mode from holding an insert group open.
+      this.#closeInsertGroup();
+    } finally {
+      this.#surface = outer;
+    }
     this.pending.reset();
     this.mode = C.NORMAL;
     this.marks.fill(null);
@@ -1594,14 +1627,14 @@ export class Vi {
     if (this.#insertGroup !== null) return;
     this.#surface.beginGroupAt(this.#surface.cursor, null);
     this.#insertGroup = ++this.#nextGroupId;
-    this.#groupSurface = this.#surface;
+    this.#insertToken = openToken(this.#surface.doc);
   }
 
   #closeInsertGroup() {
     if (this.#insertGroup === null) return;
     this.#surface.endGroupAt(this.#surface.cursor, null);
     this.#insertGroup = null;
-    this.#groupSurface = null;
+    this.#insertToken = null;
   }
 
   // -- edits that need more than a span --------------------------------

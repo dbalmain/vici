@@ -85,6 +85,7 @@ export class Editor {
     const input = given ?? new Vi(keymap);
     given = null;
     this.#input = attach(input);
+    input.attach?.(new HostView(this.#surface));
   }
 
   /**

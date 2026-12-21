@@ -56,6 +56,13 @@
  *   its positions.
  * - `onJump(view, before, after)`: the host moved the caret, leaving
  *   `before` in the jump list.
+ * - `attach?(view)`: the interpreter now drives the view's surface for good;
+ *   the editor calls it when built around the interpreter. State an
+ *   interpreter keeps about a document belongs to that document alone: the
+ *   built-ins take the view's document as theirs, forget an undo group not
+ *   open there (vi mid-insert opens a new one), and throw a `TypeError` for
+ *   any other document's surface from then on. A standalone interpreter
+ *   belongs to the first document it edits.
  *
  * Hooks get a `HostView`, not the surface: they read it and may open or close
  * undo groups, and change nothing else, so a hook cannot invalidate the batch
@@ -79,6 +86,7 @@
  *   beforeReset?(view: HostView): void,
  *   afterReset?(view: HostView): void,
  *   onJump?(view: HostView, before: number, after: number): void,
+ *   attach?(view: HostView): void,
  * }} Input
  */
 

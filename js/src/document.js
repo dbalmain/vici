@@ -45,27 +45,42 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
 export let noteCheckpoint;
 /** @type {(document: Document, direction: 'undo' | 'redo', walk: Walk) => Step} */
 export let walkDocumentHistory;
+/**
+ * The outermost open group's token, unique in the process, or null at depth
+ * zero. Groups nest and collapse into the outermost, so the outermost is what
+ * an interpreter's group really is: vi's insert group outlives the command
+ * group it opened inside. A group whose token is no longer the open one is
+ * closed, whoever closed it.
+ * @type {(document: Document) => number | null}
+ */
+export let openToken;
+
+/** The last group token issued. */
+let serial = 0;
 
 /** A buffer paired with a linear undo history. */
 export class Document {
   /** @param {string} [text] */
   constructor(text = '') {
-    this.buffer = new TextBuffer(text);
-    /** @type {Group[]} `groups[..at]` are applied; `groups[at..]` are the redo tail. */
-    this.groups = [];
-    this.at = 0;
-    /** @type {Change[]} */
-    this.open = [];
-    /** @type {number | null} Caret at the moment the outermost open group began. */
-    this.openCursor = null;
-    /** @type {Selection | null} */
-    this.openSelection = null;
+    this.#buffer = new TextBuffer(text);
     this.#depth = 0;
-    /** @type {number | null} */
-    this.limit = null;
   }
 
+  /** @type {Group[]} `groups[..at]` are applied; `groups[at..]` are the redo tail. */
+  #groups = [];
+  #at = 0;
+  /** @type {Change[]} */
+  #open = [];
+  /** @type {number | null} Caret at the moment the outermost open group began. */
+  #openCursor = null;
+  /** @type {Selection | null} */
+  #openSelection = null;
+  /** @type {number | null} */
+  #limit = null;
   #depth;
+  #buffer;
+  /** @type {number | null} */
+  #token = null;
   /** @type {unknown} */
   #openCheckpoint = null;
   /** @type {unknown} Offered by the interpreter for the next change, including host edits. */
@@ -75,8 +90,52 @@ export class Document {
 
   static {
     noteCheckpoint = (document, checkpoint) => { document.#nextCheckpoint = checkpoint; };
+    openToken = (document) => document.#token;
     walkDocumentHistory = (document, direction, walk) =>
       direction === 'undo' ? document.#undo(walk) : document.#redo(walk);
+  }
+
+  /**
+   * The text, fixed for the document's life: its history's inverses apply
+   * to this buffer and no other.
+   * @returns {TextBuffer}
+   */
+  get buffer() {
+    return this.#buffer;
+  }
+
+  // The history's state is read-only from outside: an interpreter's open
+  // group and the inverses it walks are only as good as the history they
+  // were recorded in.
+
+  /** Committed steps; `groups[..at]` are applied. @returns {readonly Group[]} */
+  get groups() {
+    return this.#groups;
+  }
+
+  /** How many of `groups` are applied. @returns {number} */
+  get at() {
+    return this.#at;
+  }
+
+  /** Changes the open group holds so far. @returns {readonly Change[]} */
+  get open() {
+    return this.#open;
+  }
+
+  /** Caret at the moment the outermost open group began. @returns {number | null} */
+  get openCursor() {
+    return this.#openCursor;
+  }
+
+  /** @returns {Selection | null} */
+  get openSelection() {
+    return this.#openSelection;
+  }
+
+  /** The step limit; see `setLimit`. @returns {number | null} */
+  get limit() {
+    return this.#limit;
   }
 
   /** Number of currently open undo groups. @returns {number} */
@@ -86,12 +145,12 @@ export class Document {
 
   /** Number of steps `undo` can take. @returns {number} */
   get undoDepth() {
-    return this.at;
+    return this.#at;
   }
 
   /** Number of steps `redo` can take. @returns {number} */
   get redoDepth() {
-    return this.groups.length - this.at;
+    return this.#groups.length - this.#at;
   }
 
   /**
@@ -118,9 +177,9 @@ export class Document {
     this.#nextCheckpoint = null;
     if (isNoop(change)) return;
     if (this.#depth > 0) {
-      if (this.open.length === 0) this.#openCheckpoint = checkpoint;
-      this.groups.length = this.at;
-      this.open.push(change);
+      if (this.#open.length === 0) this.#openCheckpoint = checkpoint;
+      this.#groups.length = this.#at;
+      this.#open.push(change);
     } else {
       // Ungrouped, so there is no caret or selection to bracket it with.
       this.#push({
@@ -143,8 +202,9 @@ export class Document {
    */
   beginGroup(cursor, selection = null) {
     if (this.#depth === 0) {
-      this.openCursor = cursor;
-      this.openSelection = selection;
+      this.#openCursor = cursor;
+      this.#openSelection = selection;
+      this.#token = ++serial;
     }
     this.#depth += 1;
   }
@@ -165,19 +225,20 @@ export class Document {
    * @param {Selection | null} selection
    */
   #finishOpen(cursor, selection) {
-    const beforeCursor = this.openCursor;
-    const beforeSelection = this.openSelection;
-    this.openCursor = null;
-    this.openSelection = null;
-    if (this.open.length > 0) {
+    if (this.#depth === 0) this.#token = null;
+    const beforeCursor = this.#openCursor;
+    const beforeSelection = this.#openSelection;
+    this.#openCursor = null;
+    this.#openSelection = null;
+    if (this.#open.length > 0) {
       this.#push({
-        changes: this.open,
+        changes: this.#open,
         beforeCursor,
         afterCursor: cursor,
         beforeSelection,
         afterSelection: selection,
       }, this.#openCheckpoint);
-      this.open = [];
+      this.#open = [];
       this.#openCheckpoint = null;
     }
   }
@@ -191,7 +252,7 @@ export class Document {
    * from no recorded caret. Mirrors Rust's `History::commit_open`.
    */
   #commitOpen() {
-    if (this.open.length > 0) this.#finishOpen(null, null);
+    if (this.#open.length > 0) this.#finishOpen(null, null);
   }
 
   /**
@@ -209,10 +270,10 @@ export class Document {
    */
   #undo(walk) {
     this.#commitOpen();
-    if (this.at === 0) return EMPTY_STEP;
-    this.openSelection = null;
-    this.at -= 1;
-    const group = this.groups[this.at];
+    if (this.#at === 0) return EMPTY_STEP;
+    this.#openSelection = null;
+    this.#at -= 1;
+    const group = this.#groups[this.#at];
     if (walk) this.#walk(group, walk);
     // Reverse order: a group applied c1, c2, c3 is undone by inv(c3), inv(c2),
     // inv(c1).
@@ -238,11 +299,11 @@ export class Document {
     // No #commitOpen: recording a change discards the redo tail, so while an
     // open group holds changes there is nothing to redo, and an exhausted redo
     // must not split the group.
-    if (this.at >= this.groups.length) return EMPTY_STEP;
-    this.openSelection = null;
-    const group = this.groups[this.at];
+    if (this.#at >= this.#groups.length) return EMPTY_STEP;
+    this.#openSelection = null;
+    const group = this.#groups[this.#at];
     if (walk) this.#walk(group, walk);
-    this.at += 1;
+    this.#at += 1;
     for (const change of group.changes) this.buffer.apply(change);
     return {
       changes: group.changes,
@@ -265,13 +326,13 @@ export class Document {
   /** @param {Group} group @param {unknown} checkpoint */
   #push(group, checkpoint) {
     this.#save(group, checkpoint);
-    this.groups.length = this.at;
-    this.groups.push(group);
-    this.at = this.groups.length;
-    if (this.limit !== null && this.groups.length > this.limit) {
-      const excess = this.groups.length - this.limit;
-      this.groups.splice(0, excess);
-      this.at = Math.max(this.at - excess, 0);
+    this.#groups.length = this.#at;
+    this.#groups.push(group);
+    this.#at = this.#groups.length;
+    if (this.#limit !== null && this.#groups.length > this.#limit) {
+      const excess = this.#groups.length - this.#limit;
+      this.#groups.splice(0, excess);
+      this.#at = Math.max(this.#at - excess, 0);
     }
   }
 
@@ -280,11 +341,11 @@ export class Document {
    * @param {number | null} limit
    */
   setLimit(limit) {
-    this.limit = limit;
-    if (limit !== null && this.groups.length > limit) {
-      const excess = this.groups.length - limit;
-      this.groups.splice(0, excess);
-      this.at = Math.max(this.at - excess, 0);
+    this.#limit = limit;
+    if (limit !== null && this.#groups.length > limit) {
+      const excess = this.#groups.length - limit;
+      this.#groups.splice(0, excess);
+      this.#at = Math.max(this.#at - excess, 0);
     }
   }
 }

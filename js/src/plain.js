@@ -6,6 +6,7 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
 import { shift } from './buffer.js';
+import { openToken } from './document.js';
 import { assertByteOffset, placeSurface, rowShift, surfaceOf } from './surface.js';
 
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
@@ -54,11 +55,17 @@ import { assertByteOffset, placeSurface, rowShift, surfaceOf } from './surface.j
 /** Non-modal editing interpreter. */
 export class Plain {
   /**
-   * The undo group Plain is extending, and the surface it is open on. While
-   * it is open, Plain belongs to that surface; see `#own`.
-   * @type {{ kind: EditKind, id: number, cursor: number, anchor: number | null, surface: Surface } | null}
+   * The undo group Plain is extending, with the history's token for it,
+   * checked before every use: whoever closed it, a group no longer open is
+   * no longer Plain's. See `#adopt`.
+   * @type {{ kind: EditKind, id: number, cursor: number, anchor: number | null, token: number } | null}
    */
   #openGroup = null;
+  /**
+   * The document Plain belongs to, once attached or first used.
+   * @type {import('./document.js').Document | null}
+   */
+  #home = null;
   #nextGroupId = 0;
 
   /**
@@ -301,7 +308,7 @@ export class Plain {
 
   /** @param {Surface} surface */
   selectAll(surface) {
-    this.#own(surface);
+    this.#adopt(surface);
     const end = surface.buffer.length;
     const { cursor, anchor } = surface;
     placePlain(surface, end);
@@ -320,7 +327,7 @@ export class Plain {
    * @param {number} cursor
    */
   select(surface, anchor, cursor) {
-    this.#own(surface);
+    this.#adopt(surface);
     assertByteOffset(anchor);
     const before = { cursor: surface.cursor, anchor: surface.anchor };
     surface.placeSelection(anchor, cursor, M.PAST_END, true);
@@ -375,7 +382,7 @@ export class Plain {
    * @param {number | null} sticky
    */
   #moveTo(surface, target, extend, sticky) {
-    this.#own(surface);
+    this.#adopt(surface);
     const { cursor, anchor } = surface;
     if (extend) {
       if (surface.anchor === null || surface.anchor === surface.cursor) {
@@ -575,7 +582,7 @@ export class Plain {
    * @param {Surface} surface
    */
   breakGroup(surface) {
-    this.#own(surface);
+    this.#adopt(surface);
     if (this.#openGroup !== null) {
       const { cursor, anchor } = this.#openGroup;
       this.#openGroup = null;
@@ -585,7 +592,8 @@ export class Plain {
 
   /** The open group a host can arm an idle timeout for. */
   get undoGroupId() {
-    return this.#openGroup?.id ?? null;
+    const group = this.#openGroup;
+    return group !== null && this.#home !== null && openToken(this.#home) === group.token ? group.id : null;
   }
 
   /**
@@ -648,25 +656,38 @@ export class Plain {
    * @param {EditKind} kind
    */
   #ensureGroup(surface, kind) {
-    this.#own(surface);
+    this.#adopt(surface);
     if (this.#openGroup?.kind === kind) return;
     this.breakGroup(surface);
     const anchor = this.anchor(surface);
     surface.beginGroupAt(surface.cursor, anchor);
-    this.#openGroup = { kind, id: ++this.#nextGroupId, cursor: surface.cursor, anchor, surface };
+    const token = /** @type {number} */ (openToken(surface.doc));
+    this.#openGroup = { kind, id: ++this.#nextGroupId, cursor: surface.cursor, anchor, token };
   }
 
   /**
-   * Refuse a surface other than the one Plain's undo group is open on, before
-   * anything changes: closing or extending the group there would leave the
-   * group's own document open forever. Every public operation that moves,
-   * edits or groups reaches this first.
+   * Take `surface`'s document as Plain's on first use and refuse any other,
+   * before anything changes: Plain's group and the editor it is attached to
+   * belong to one document. Then forget a group that is no longer open
+   * there. Every operation that moves, edits or groups, and every hook,
+   * reaches this first.
    * @param {Surface} surface
    */
-  #own(surface) {
-    if (this.#openGroup !== null && this.#openGroup.surface !== surface) {
-      throw new TypeError("this Plain's undo group is open on another surface");
+  #adopt(surface) {
+    this.#home ??= surface.doc;
+    if (this.#home !== surface.doc) throw new TypeError('this Plain belongs to another document');
+    if (this.#openGroup !== null && this.#openGroup.token !== openToken(surface.doc)) {
+      this.#openGroup = null;
     }
+  }
+
+  /**
+   * Belong to the view's document from now on; see `Input.attach`.
+   * @param {HostView} view
+   */
+  attach(view) {
+    this.#home = null;
+    this.#adopt(surfaceOf(view));
   }
 
   /** @param {Surface} surface */
@@ -711,6 +732,7 @@ export class Plain {
    */
   beforeHostEdit(view, batch) {
     const surface = surfaceOf(view);
+    this.#adopt(surface);
     this.breakGroup(surface);
     if (batch.changes.length === 0) return;
     // Enclose the caret-only batch group with Plain's selection checkpoints.
@@ -722,14 +744,16 @@ export class Plain {
    * @param {import('./input.js').HostEdit} edit
    */
   afterHostEdit(view, { edits }) {
-    if (edits.length === 0) return;
     const surface = surfaceOf(view);
+    this.#adopt(surface);
+    if (edits.length === 0) return;
     surface.endGroupAt(surface.cursor, this.anchor(surface));
   }
 
   /** @param {HostView} view */
   beforeReset(view) {
     const surface = surfaceOf(view);
+    this.#adopt(surface);
     this.breakGroup(surface);
     surface.beginGroupAt(surface.cursor, this.anchor(surface));
   }
@@ -737,6 +761,7 @@ export class Plain {
   /** @param {HostView} view */
   afterReset(view) {
     const surface = surfaceOf(view);
+    this.#adopt(surface);
     surface.endGroupAt(surface.cursor, null);
   }
 
@@ -746,6 +771,7 @@ export class Plain {
    * @param {number} after
    */
   onJump(view, before, after) {
+    this.#adopt(surfaceOf(view));
     if (before !== after) this.breakGroup(surfaceOf(view));
   }
 }

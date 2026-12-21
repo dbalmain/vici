@@ -43,10 +43,22 @@ pub enum Effect {
 }
 
 /// An editing surface driven by an input interpreter, vi by default.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Editor<I = Vi> {
     surface: Surface,
     input: I,
+}
+
+impl<I: Input + Clone> Clone for Editor<I> {
+    /// A copy of the document, history included, and of the interpreter,
+    /// attached to the copy: an undo group open in one carries on in the
+    /// other, and from then on the two are independent.
+    fn clone(&self) -> Self {
+        let mut surface = self.surface.clone();
+        let mut input = self.input.clone();
+        input.attach(&mut HostView::new(&mut surface));
+        Self { surface, input }
+    }
 }
 
 impl Default for Editor {
@@ -171,7 +183,7 @@ impl Editor<Plain> {
     /// The open Plain group for which a host can arm an idle timeout.
     #[must_use]
     pub fn undo_group_id(&self) -> Option<u64> {
-        self.input.undo_group_id()
+        self.input.open_group_on(&self.surface)
     }
 
     /// Close the group if it is still the one the host armed.
@@ -183,11 +195,10 @@ impl Editor<Plain> {
 impl<I: Input> Editor<I> {
     /// An editor over `text`, driven by `input`.
     #[must_use]
-    pub fn with_input(text: &str, input: I) -> Self {
-        Self {
-            surface: Surface::from_text(text),
-            input,
-        }
+    pub fn with_input(text: &str, mut input: I) -> Self {
+        let mut surface = Surface::from_text(text);
+        input.attach(&mut HostView::new(&mut surface));
+        Self { surface, input }
     }
 
     /// Configure indentation before returning this editor.

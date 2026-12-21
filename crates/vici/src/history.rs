@@ -7,6 +7,7 @@
 use core::any::Any;
 use core::fmt;
 use core::panic::{RefUnwindSafe, UnwindSafe};
+use core::sync::atomic::{AtomicU64, Ordering};
 
 use crate::buffer::Buffer;
 use crate::edit::Change;
@@ -143,13 +144,37 @@ struct Group {
     checkpoint: Option<Checkpoint>,
 }
 
+/// A number no history or open group has had before in this process.
+fn fresh_serial() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Which history an interpreter belongs to; see [`LinearHistory::id`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct HistoryId(u64);
+
+/// One outermost open group, as issued by [`LinearHistory::open_token`].
+///
+/// Groups nest and collapse into the outermost, so the outermost is what an
+/// interpreter's group really is: vi's insert group outlives the command
+/// group it opened inside. The token is unique in the process, and a cloned
+/// history holds the same one, so the copy of an editor keeps extending it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct GroupToken(u64);
+
 /// A linear undo stack with grouping.
 ///
 /// `u` walks back through groups, `C-r` walks forward, and a new change
 /// truncates the redo tail.
 ///
-#[derive(Debug, Clone, Default)]
+/// Each history has an identity, and a clone is a new history: an
+/// interpreter's open group and per-document state belong to one of them.
+#[derive(Debug)]
 pub struct LinearHistory {
+    id: HistoryId,
+    /// The outermost open group, while `depth > 0`.
+    token: Option<GroupToken>,
     /// `groups[..cursor]` are applied to the buffer; `groups[cursor..]` are the
     /// redo tail.
     groups: Vec<Group>,
@@ -165,10 +190,63 @@ pub struct LinearHistory {
     limit: Option<usize>,
 }
 
+impl Default for LinearHistory {
+    fn default() -> Self {
+        Self {
+            id: HistoryId(fresh_serial()),
+            token: None,
+            groups: Vec::new(),
+            cursor: 0,
+            open: Vec::new(),
+            open_cursor: None,
+            open_selection: None,
+            open_checkpoint: None,
+            next_checkpoint: None,
+            depth: 0,
+            limit: None,
+        }
+    }
+}
+
+impl Clone for LinearHistory {
+    /// A copy with the same steps and open group, under a new identity.
+    fn clone(&self) -> Self {
+        Self {
+            id: HistoryId(fresh_serial()),
+            token: self.token,
+            groups: self.groups.clone(),
+            cursor: self.cursor,
+            open: self.open.clone(),
+            open_cursor: self.open_cursor,
+            open_selection: self.open_selection,
+            open_checkpoint: self.open_checkpoint.clone(),
+            next_checkpoint: self.next_checkpoint.clone(),
+            depth: self.depth,
+            limit: self.limit,
+        }
+    }
+}
+
 impl LinearHistory {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// This history's identity, which no other history shares.
+    pub(crate) fn id(&self) -> HistoryId {
+        self.id
+    }
+
+    /// The outermost open group, or `None` at depth zero.
+    pub(crate) fn open_token(&self) -> Option<GroupToken> {
+        self.token
+    }
+
+    /// Whether `token`'s group is still the one open here. False once it has
+    /// closed, by whoever closed it, and in any other history.
+    pub(crate) fn holds(&self, token: GroupToken) -> bool {
+        self.token == Some(token)
     }
 
     /// Keep at most `limit` undo steps, discarding the oldest immediately.
@@ -263,6 +341,7 @@ impl LinearHistory {
         if self.depth == 0 {
             self.open_cursor = cursor;
             self.open_selection = selection;
+            self.token = Some(GroupToken(fresh_serial()));
         }
         self.depth += 1;
     }
@@ -288,6 +367,9 @@ impl LinearHistory {
     }
 
     fn finish_open(&mut self, cursor: Option<usize>, selection: Option<Selection>) {
+        if self.depth == 0 {
+            self.token = None;
+        }
         let before_cursor = self.open_cursor.take();
         let before_selection = self.open_selection.take();
         if !self.open.is_empty() {

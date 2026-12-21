@@ -24,7 +24,7 @@ use crate::buffer::Buffer;
 use crate::command::{Command, InsertAt, Mode, Motion, Operator, Scroll, Target, VisualKind};
 use crate::edit::{Edit, Point};
 use crate::editor::Effect;
-use crate::history::{Checkpoint, HistoryStep};
+use crate::history::{Checkpoint, GroupToken, HistoryId, HistoryStep};
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
 use crate::key::{Key, Mods};
@@ -172,7 +172,12 @@ pub struct Vi {
     refused: bool,
     /// What is left of [`MAX_REPEATED`] for the keystroke being handled.
     allowance: usize,
-    insert_group: Option<u64>,
+    /// The document vi belongs to, once attached or first used; see
+    /// [`Input::attach`].
+    home: Option<HistoryId>,
+    /// The insert session's undo group: the id reported to hosts, and the
+    /// history's token for it, checked before every use.
+    insert_group: Option<(u64, GroupToken)>,
     next_group_id: u64,
     /// `Some` exactly while in insert or replace mode.
     session: Option<InsertSession>,
@@ -212,6 +217,7 @@ impl Vi {
             replay_depth: 0,
             refused: false,
             allowance: MAX_REPEATED,
+            home: None,
             insert_group: None,
             next_group_id: 0,
             session: None,
@@ -222,12 +228,7 @@ impl Vi {
     /// Feed one key in vi's spelling. Hosts that read keys losslessly go
     /// through [`Input::handle_input`] to retain supported modifiers.
     pub fn handle_key(&mut self, surface: &mut Surface, key: Key) -> Vec<Effect> {
-        Cx {
-            vi: self,
-            surface,
-            dot_replay: false,
-        }
-        .handle_key(key)
+        Cx::new(self, surface).handle_key(key)
     }
 
     // -- queries ---------------------------------------------------------
@@ -240,19 +241,35 @@ impl Vi {
     /// The open insert undo group. A host edit that splits it starts a new one.
     #[must_use]
     pub fn undo_group_id(&self) -> Option<u64> {
-        self.insert_group
+        self.insert_group.map(|(id, _)| id)
     }
 
     /// While an insert group is open, return copies of the pending edits in
     /// the outermost undo group in application order. This can include the
     /// command that entered Insert, such as the deletion from `cw`.
+    ///
+    /// # Panics
+    ///
+    /// If vi belongs to another document's surface.
     pub fn insert_group_edits<'a>(&self, surface: &'a Surface) -> impl Iterator<Item = Edit> + 'a {
-        let changes = if self.insert_group.is_some() {
-            surface.document().history().open_changes()
+        let history = surface.document().history();
+        self.check_home(history.id());
+        let changes = if self
+            .insert_group
+            .is_some_and(|(_, token)| history.holds(token))
+        {
+            history.open_changes()
         } else {
             &[]
         };
         changes.iter().map(|change| change.edit)
+    }
+
+    /// Refuse a document other than vi's own.
+    fn check_home(&self, history: HistoryId) {
+        if let Some(home) = self.home {
+            assert!(home == history, "this Vi belongs to another document");
+        }
     }
 
     /// The offset remembered under a named or automatic mark name.
@@ -338,6 +355,13 @@ impl Input for Vi {
         Vi::bound(self)
     }
 
+    /// An insert session carried in from another document gets a new group
+    /// here, as on any call that finds its group stale.
+    fn attach(&mut self, view: &mut HostView<'_>) {
+        self.home = None;
+        Cx::hooked(self, view);
+    }
+
     /// A batch that changes text gets its own undo step, so the typing before
     /// and after it undo separately, unless it asks to join the insert
     /// session. Splitting also ends a pending insert count (the `3` of
@@ -345,10 +369,10 @@ impl Input for Vi {
     /// batch that changes nothing leaves the group open, so one undo still
     /// removes the typing on both sides of it.
     fn before_host_edit(&mut self, view: &mut HostView<'_>, batch: &EditBatch<'_>) {
-        self.host_split =
-            batch.changes_text() && self.insert_group.is_some() && !batch.join_insert();
+        let mut cx = Cx::hooked(self, view);
+        cx.vi.host_split =
+            batch.changes_text() && cx.vi.insert_group.is_some() && !batch.join_insert();
         if batch.changes_text() {
-            let mut cx = Cx::hooked(self, view);
             if cx.vi.host_split {
                 cx.drop_copies();
                 cx.close_insert_group();
@@ -397,7 +421,10 @@ impl Input for Vi {
         cx.surface.note_checkpoint(|| visual_checkpoint(visual));
     }
 
-    fn after_reset(&mut self, _view: &mut HostView<'_>) {
+    fn after_reset(&mut self, view: &mut HostView<'_>) {
+        // Closed by `before_reset` when the editor calls both; closing here
+        // too keeps Normal mode from holding an insert group open.
+        Cx::hooked(self, view).close_insert_group();
         self.pending.reset();
         self.mode = Mode::Normal;
         self.marks = [None; MARK_COUNT];
@@ -425,11 +452,36 @@ struct Cx<'a> {
 impl<'a> Cx<'a> {
     /// vi and the surface under one of its hooks; see [`HostView`].
     fn hooked(vi: &'a mut Vi, view: &'a mut HostView<'_>) -> Self {
-        Cx {
+        Cx::new(vi, view.surface_mut())
+    }
+
+    /// vi and `surface`, for one call. vi takes the surface's document as its
+    /// own on first use and refuses any other, before anything changes. An
+    /// insert group that is no longer open there, whoever closed it, is
+    /// forgotten; an insert session still running gets a new one.
+    ///
+    /// # Panics
+    ///
+    /// If vi belongs to another document.
+    fn new(vi: &'a mut Vi, surface: &'a mut Surface) -> Self {
+        let history = surface.document().history();
+        vi.check_home(history.id());
+        vi.home = Some(history.id());
+        let stale = vi
+            .insert_group
+            .is_some_and(|(_, token)| !history.holds(token));
+        let mut cx = Cx {
             vi,
-            surface: view.surface_mut(),
+            surface,
             dot_replay: false,
+        };
+        if stale {
+            cx.vi.insert_group = None;
+            if cx.vi.session.is_some() {
+                cx.open_insert_group();
+            }
         }
+        cx
     }
 
     fn buffer(&self) -> &Buffer {
@@ -1688,8 +1740,10 @@ impl<'a> Cx<'a> {
             // Nested inside the current command's group, so the caret passed here
             // is never the one recorded — see `run`.
             self.surface.begin_group_at(self.surface.cursor, None);
+            let token =
+                (self.surface.document().history().open_token()).expect("a group was just opened");
             self.vi.next_group_id += 1;
-            self.vi.insert_group = Some(self.vi.next_group_id);
+            self.vi.insert_group = Some((self.vi.next_group_id, token));
         }
     }
 
