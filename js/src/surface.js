@@ -534,7 +534,7 @@ export class Surface {
 
   /** @returns {import('./buffer.js').TextBuffer} */
   get buffer() {
-    return this.doc.buffer;
+    return this.#doc.buffer;
   }
 
   // -- edits -----------------------------------------------------------
@@ -549,7 +549,7 @@ export class Surface {
    * @returns {Edit}
    */
   replace(start, end, text) {
-    const edit = this.doc.replace(start, end, text);
+    const edit = this.#doc.replace(start, end, text);
     this.#shiftPositions(edit);
     return edit;
   }
@@ -561,7 +561,7 @@ export class Surface {
    * @returns {Edit}
    */
   reset(text) {
-    const edit = this.doc.replace(0, this.buffer.length, text);
+    const edit = this.#doc.replace(0, this.#doc.buffer.length, text);
     this.cursor = 0;
     this.sticky = 0;
     this.anchor = null;
@@ -633,7 +633,7 @@ export class Surface {
     if (!Array.isArray(edits)) {
       throw new EditError('Malformed', 'edits must be an array of { from, to, text }', { index: null });
     }
-    const buf = this.buffer;
+    const buf = this.#doc.buffer;
     const size = buf.length;
     for (let index = 0; index < edits.length; index += 1) {
       const edit = edits[index];
@@ -685,7 +685,7 @@ export class Surface {
    */
   #trimEdit({ from, to, text }) {
     const bytes = encode(text);
-    const [prefix, suffix] = commonEnds(this.buffer.slice(from, to), bytes);
+    const [prefix, suffix] = commonEnds(this.#doc.buffer.slice(from, to), bytes);
     if (prefix + suffix === to - from && prefix + suffix === bytes.length) return null;
     const trimmed = prefix === 0 && suffix === 0 ? text : decodeMiddle(bytes, prefix, suffix);
     return { from: from + prefix, to: to - suffix, text: trimmed };
@@ -707,7 +707,7 @@ export class Surface {
    * @returns {number}
    */
   beginGroup(caret) {
-    return beginOwned(this.doc, caret, this.#selectionAt(caret));
+    return beginOwned(this.#doc, caret, this.#selectionAt(caret));
   }
 
   /**
@@ -718,7 +718,7 @@ export class Surface {
    * @param {number} caret
    */
   endOwnedGroup(token, caret) {
-    endOwned(this.doc, token, caret, this.#selectionAt(caret));
+    endOwned(this.#doc, token, caret, this.#selectionAt(caret));
   }
 
   /**
@@ -728,7 +728,7 @@ export class Surface {
    * @returns {boolean}
    */
   holdsGroup(token) {
-    return holdsBegin(this.doc, token);
+    return holdsBegin(this.#doc, token);
   }
 
   /**
@@ -740,7 +740,7 @@ export class Surface {
    * @param {number} caret
    */
   endGroup(caret) {
-    this.doc.endGroup(caret, this.#selectionAt(caret));
+    this.#doc.endGroup(caret, this.#selectionAt(caret));
   }
 
   /**
@@ -758,7 +758,7 @@ export class Surface {
    * @returns {import('./document.js').Step}
    */
   undo() {
-    return this.#carryThrough(this.doc.undo());
+    return this.#carryThrough(this.#doc.undo());
   }
 
   /**
@@ -766,7 +766,7 @@ export class Surface {
    * @returns {import('./document.js').Step}
    */
   redo() {
-    return this.#carryThrough(this.doc.redo());
+    return this.#carryThrough(this.#doc.redo());
   }
 
   /**

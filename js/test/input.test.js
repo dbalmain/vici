@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { Editor, NORMAL, PAST_END, Plain, VISUAL, Vi, inputKey, coreKey, key, viKey, vim, L_INSERT, L_NORMAL } from '../src/index.js';
+import { Editor, INSERT, NORMAL, PAST_END, Plain, Vi, inputKey, coreKey, key, viKey, vim, L_INSERT, L_NORMAL } from '../src/index.js';
 import * as M from '../src/motion.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
@@ -516,7 +516,6 @@ test('an attach that throws leaves its interpreter free to install, and holds it
 
 test('installing a vi starts its document state over and keeps its configuration', () => {
   const vi = new Vi();
-  vi.mode = VISUAL;
   vi.marks.fill(3);
   vi.lastFind = /** @type {any} */ ({ kind: 0, ch: 'e', forward: true, before: false });
   const lastFind = vi.lastFind;
@@ -782,4 +781,64 @@ test("an insert group the surface closed behind vi is replaced", () => {
   assert.equal(a.undoGroupId, null);
   a.typeKeys('bc<Esc>u');
   assert.deepEqual([a.text(), a.doc.undoDepth, a.doc.depth], ['a', 1, 0]);
+});
+
+// Astra round 5, #2: `handleKey` paired the overridable public `vi` getter with
+// the editor's own surface, so B's Escape closed A's session against B's
+// history and stranded A's group.
+test("an Editor subclass's vi getter cannot drive another editor's vi", () => {
+  const a = new Editor();
+  a.typeKeys('ia');
+  class B extends Editor {
+    get vi() {
+      return a.vi;
+    }
+  }
+  const b = new B();
+  b.typeKeys('<Esc>');
+  b.selection();
+  b.insertGroupEdits();
+  assert.equal(a.mode, INSERT);
+  a.typeKeys('ix<Esc>');
+  assert.deepEqual([a.text(), a.mode, a.undoGroupId, a.doc.depth, a.doc.undoDepth], ['aix', NORMAL, null, 0, 1]);
+  a.typeKeys('u');
+  assert.equal(a.text(), '');
+});
+
+// Astra round 5, #3: a command that threw left its begin open, and the edits
+// after it joined the orphan group.
+test('a command that throws ends its own undo group', () => {
+  const editor = new Editor('abc');
+  editor.setIndent({ get shiftWidth() { throw Error('indent unavailable'); }, tabWidth: 8, useTabs: false });
+  assert.throws(() => editor.typeKeys('>>'), /indent unavailable/);
+  assert.equal(editor.doc.depth, 0);
+  editor.typeKeys('x');
+  assert.deepEqual([editor.text(), editor.doc.depth, editor.doc.undoDepth], ['bc', 0, 1]);
+  editor.typeKeys('u');
+  assert.equal(editor.text(), 'abc');
+});
+
+// A command that hands its begin to insert keeps the hand-over: the session
+// still owns the group after the command returns.
+test('a command entering insert still hands its group to the session', () => {
+  const editor = new Editor('abc');
+  editor.typeKeys('cwx');
+  assert.equal(editor.doc.depth, 1);
+  editor.typeKeys('<Esc>u');
+  assert.deepEqual([editor.text(), editor.doc.depth], ['abc', 0]);
+});
+
+// Astra round 5, #7: vi's mode and session are vi's to change; its buffer
+// exists only during a call.
+test("vi's document state is read-only from outside", () => {
+  const editor = new Editor('a');
+  editor.typeKeys('ia');
+  const vi = editor.vi;
+  assert.throws(() => { /** @type {any} */ (vi).mode = NORMAL; }, TypeError);
+  assert.throws(() => { /** @type {any} */ (vi).session = null; }, TypeError);
+  assert.equal('buffer' in vi, false);
+  const session = /** @type {any} */ (vi.session);
+  assert.throws(() => { session.start = 5; }, TypeError);
+  editor.typeKeys('x<Esc>');
+  assert.deepEqual([editor.text(), editor.doc.depth], ['axa', 0]);
 });

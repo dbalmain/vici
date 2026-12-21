@@ -50,10 +50,21 @@ change.insertedBytes.fill(0);
 // @ts-expect-error
 change.insertedRows.push(1);
 // @ts-expect-error
+change.removedBytes.subarray().fill(122);
+// @ts-expect-error
+change.insertedBytes.buffer;
+// @ts-expect-error
+editor.vi.mode = 0;
+// @ts-expect-error
+editor.vi.session = null;
+// @ts-expect-error
+editor.vi.buffer;
+editor.vi.keymap = editor.vi.keymap;
+// @ts-expect-error
 editor.doc.open.push(change);
 // @ts-expect-error
 editor.insertGroupEdits()[0].newEndByte = 0;
-export const read: number = change.removedBytes[0] + change.removedBytes.length + change.edit.startPoint.row;
+export const read: number = change.removedBytes[0] + change.removedBytes.length + change.edit.startPoint.row + [...change.insertedBytes].length;
 // @ts-expect-error
 new Plain().perform;
 // @ts-expect-error

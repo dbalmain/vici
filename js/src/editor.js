@@ -233,12 +233,12 @@ export class Editor {
 
   /** @returns {string} */
   text() {
-    return this.buffer.toString();
+    return this.#surface.buffer.toString();
   }
 
   /** Cursor position as a row and byte column. @returns {import('./buffer.js').Point} */
   cursorPoint() {
-    return this.buffer.pointAt(this.#surface.cursor);
+    return this.#surface.buffer.pointAt(this.#surface.cursor);
   }
 
   /** What a host shows of the interpreter's state. @returns {import('./input.js').Status} */
@@ -250,38 +250,45 @@ export class Editor {
 
   /** The interpreter, when it is vi. @returns {Vi} */
   get vi() {
+    return this.#vi;
+  }
+
+  // Every internal use goes through this, never the public getter, which a
+  // subclass can override: it would pair another editor's vi with this
+  // editor's surface. Plain's route is `#plain`.
+  get #vi() {
     if (!(this.#input instanceof Vi)) throw new TypeError('this editor is not driven by vi');
     return this.#input;
   }
 
   /** vi's mode. @returns {number} */
   get mode() {
-    return this.vi.mode;
+    return this.#vi.mode;
   }
 
   /** @returns {import('./keymap.js').Keymap} */
   get keymap() {
-    return this.vi.keymap;
+    return this.#vi.keymap;
   }
 
   /** The unnamed register. @returns {import('./buffer.js').Register} */
   get register() {
-    return this.vi.register;
+    return this.#vi.register;
   }
 
   /** The macro being recorded. @returns {{ register: string, script: Key[] } | null} */
   get recording() {
-    return this.vi.recording;
+    return this.#vi.recording;
   }
 
   /** Keys of the last buffer-changing command, for `.`. @returns {Key[]} */
   get lastChange() {
-    return this.vi.lastChange;
+    return this.#vi.lastChange;
   }
 
   /** Keys accumulated while an insert session is open. @returns {Key[] | null} */
   get changeKeys() {
-    return this.vi.changeKeys;
+    return this.#vi.changeKeys;
   }
 
   /**
@@ -290,7 +297,7 @@ export class Editor {
    * @returns {[number, number] | null}
    */
   selection() {
-    return viSelection(this.vi, this.#surface);
+    return viSelection(this.#vi, this.#surface);
   }
 
   /**
@@ -305,7 +312,7 @@ export class Editor {
    * @returns {readonly import('./document.js').ReadonlyEdit[]}
    */
   insertGroupEdits() {
-    return viInsertGroupEdits(this.vi, this.#surface);
+    return viInsertGroupEdits(this.#vi, this.#surface);
   }
 
   /**
@@ -314,12 +321,12 @@ export class Editor {
    * @returns {number | null}
    */
   mark(name) {
-    return this.vi.mark(name);
+    return this.#vi.mark(name);
   }
 
   /** Keys of a partially-typed command, for a `showcmd` indicator. @returns {Key[]} */
   pendingKeys() {
-    return this.vi.pendingKeys();
+    return this.#vi.pendingKeys();
   }
 
   // -- host operations -------------------------------------------------
@@ -390,7 +397,7 @@ export class Editor {
    *   first, so each is in the coordinates of the buffer it was applied to
    */
   applyEdits(edits, options = {}) {
-    const buffer = this.buffer;
+    const buffer = this.#surface.buffer;
     const stamp = buffer.stamp;
     const batch = prepareHostBatch(this.#surface, edits, options);
     // Frozen, so a hook can read the batch but not rewrite what was validated.
@@ -399,7 +406,7 @@ export class Editor {
     this.#drive.beforeHostEdit?.(new HostView(this.#surface), Object.freeze(batch));
     const bound = this.#drive.bound();
     const eofCr = this.#drive.eofIncludesCr?.() ?? false;
-    if (this.buffer !== buffer || buffer.stamp !== stamp) {
+    if (this.#surface.buffer !== buffer || buffer.stamp !== stamp) {
       throw new TypeError('the document changed during host edit validation');
     }
     const start = this.#surface.cursor;
@@ -407,7 +414,7 @@ export class Editor {
     let applied = [];
     let carried = start;
     if (batch.changes.length > 0) {
-      const before = M.graphemeCol(this.buffer, start, eofCr);
+      const before = M.graphemeCol(this.#surface.buffer, start, eofCr);
       const group = beginGroupAt(this.#surface, start, null);
       ({ edits: applied, caret: carried } = applyHostBatch(this.#surface, batch, start));
       if (batch.placed !== null) placeSurface(this.#surface, batch.placed, bound, eofCr);
@@ -453,7 +460,7 @@ export class Editor {
    * @returns {Effect[]}
    */
   handleKey(key) {
-    return viHandleKey(this.vi, this.#surface, key);
+    return viHandleKey(this.#vi, this.#surface, key);
   }
 
   /**
