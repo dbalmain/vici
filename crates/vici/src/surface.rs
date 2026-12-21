@@ -17,7 +17,7 @@ use crate::diff::common_ends;
 use crate::document::Document;
 use crate::edit::{Change, Edit, EditError, TextEdit};
 use crate::history::{Checkpoint, GroupToken, HistoryStep, Selection, Step};
-use crate::host::{Indent, Viewport};
+use crate::host::{Indent, IndentError, Viewport};
 use crate::motion::{self, Bound, STICKY_END};
 
 /// Oldest jump entries are discarded once the list reaches this size.
@@ -127,9 +127,86 @@ pub(crate) fn stay_on_char(edit: &Edit, at: usize) -> usize {
     }
 }
 
+/// A row's leading whitespace and the width it shifts to, worked out before
+/// anything is rendered, so a caller can weigh what rendering would cost.
+pub(crate) struct RowIndent {
+    /// The leading whitespace's bytes.
+    pub(crate) range: Range<usize>,
+    /// The shifted indentation's width, in columns.
+    width: usize,
+}
+
+impl RowIndent {
+    /// `row`'s indentation shifted by `amount` steps right or left under
+    /// `indent`, or `None` when the row is empty.
+    pub(crate) fn shifted(
+        buf: &Buffer,
+        row: usize,
+        indent: Indent,
+        right: bool,
+        amount: usize,
+    ) -> Option<Self> {
+        let content = buf.row_content_range(row);
+        if content.is_empty() {
+            return None;
+        }
+        let columns = indent.shift_width.saturating_mul(amount);
+        let tab_width = indent.tab_width.max(1);
+        let text = buf.text_in(content.clone());
+        let indent_len = text
+            .bytes()
+            .take_while(|byte| matches!(byte, b' ' | b'\t'))
+            .count();
+        let old = text.as_bytes()[..indent_len]
+            .iter()
+            .fold(0_usize, |width, byte| match byte {
+                b' ' => width.saturating_add(1),
+                b'\t' => width.saturating_add(tab_width - width % tab_width),
+                _ => width,
+            });
+        let width = if right {
+            old.saturating_add(columns)
+        } else {
+            old.saturating_sub(columns)
+        };
+        Some(Self {
+            range: content.start..content.start + indent_len,
+            width,
+        })
+    }
+
+    /// The bytes the shifted indentation renders to, without rendering it.
+    pub(crate) const fn rendered_len(&self, indent: Indent) -> usize {
+        if indent.use_tabs {
+            let tab_width = if indent.tab_width == 0 {
+                1
+            } else {
+                indent.tab_width
+            };
+            self.width / tab_width + self.width % tab_width
+        } else {
+            self.width
+        }
+    }
+
+    fn render(&self, indent: Indent) -> String {
+        let tab_width = indent.tab_width.max(1);
+        if indent.use_tabs {
+            format!(
+                "{}{}",
+                "\t".repeat(self.width / tab_width),
+                " ".repeat(self.width % tab_width)
+            )
+        } else {
+            " ".repeat(self.width)
+        }
+    }
+}
+
 /// Compute the leading-whitespace replacement that shifts `row` by `amount`
 /// steps right or left under `indent`, or `None` when the row is empty or its
-/// rendered indentation would not change.
+/// rendered indentation would not change. Renders whatever width it is given:
+/// a caller bounds that first with [`RowIndent::rendered_len`].
 pub(crate) fn row_shift(
     buf: &Buffer,
     row: usize,
@@ -137,40 +214,9 @@ pub(crate) fn row_shift(
     right: bool,
     amount: usize,
 ) -> Option<(Range<usize>, String)> {
-    let content = buf.row_content_range(row);
-    if content.is_empty() {
-        return None;
-    }
-    let columns = indent.shift_width.saturating_mul(amount);
-    let tab_width = indent.tab_width.max(1);
-    let text = buf.text_in(content.clone());
-    let indent_len = text
-        .bytes()
-        .take_while(|byte| matches!(byte, b' ' | b'\t'))
-        .count();
-    let old = text.as_bytes()[..indent_len]
-        .iter()
-        .fold(0_usize, |width, byte| match byte {
-            b' ' => width + 1,
-            b'\t' => width + (tab_width - width % tab_width),
-            _ => width,
-        });
-    let new = if right {
-        old.saturating_add(columns)
-    } else {
-        old.saturating_sub(columns)
-    };
-    let rendered = if indent.use_tabs {
-        format!(
-            "{}{}",
-            "\t".repeat(new / tab_width),
-            " ".repeat(new % tab_width)
-        )
-    } else {
-        " ".repeat(new)
-    };
-    (rendered != text[..indent_len])
-        .then_some((content.start..content.start + indent_len, rendered))
+    let shifted = RowIndent::shifted(buf, row, indent, right, amount)?;
+    let rendered = shifted.render(indent);
+    (rendered != buf.text_in(shifted.range.clone())).then_some((shifted.range, rendered))
 }
 
 /// Where edit `index`'s text ends once the whole batch is applied, given the
@@ -258,8 +304,14 @@ impl Surface {
     }
 
     /// Replace the host-supplied indentation policy.
-    pub fn set_indent(&mut self, indent: Indent) {
-        self.indent = indent;
+    ///
+    /// # Errors
+    ///
+    /// [`IndentError`], changing nothing, if a width is over
+    /// [`crate::MAX_INDENT_WIDTH`].
+    pub fn set_indent(&mut self, indent: Indent) -> Result<(), IndentError> {
+        self.indent = indent.checked()?;
+        Ok(())
     }
 
     /// The viewport facts most recently supplied by the host.

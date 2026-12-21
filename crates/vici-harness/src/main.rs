@@ -96,6 +96,7 @@ impl App {
                     tab_width: TABSTOP,
                     use_tabs: INDENT_WITH_TABS,
                 })
+                .expect("the harness's indent is within MAX_INDENT_WIDTH")
                 .with_viewport(Viewport {
                     top_row: 0,
                     height: 1,

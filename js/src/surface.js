@@ -92,37 +92,90 @@ export function stayOnChar(edit, at) {
     : shift(edit, at);
 }
 
+/** @typedef {{ shiftWidth: number, tabWidth: number, useTabs: boolean }} Indent */
+
 /**
- * Compute the leading-whitespace replacement that shifts `row` by `amount`
- * steps right or left under `indent`, or `null` when the row is empty or its
- * rendered indentation would not change.
+ * `row`'s leading whitespace and the width it shifts to by `amount` steps
+ * right or left under `indent`, worked out before anything is rendered, or
+ * `null` when the row is empty. Mirrors Rust's `RowIndent::shifted`.
  * @param {import('./buffer.js').TextBuffer} buf
  * @param {number} row
- * @param {{ shiftWidth: number, tabWidth: number, useTabs: boolean }} indent
+ * @param {Indent} indent
  * @param {boolean} right
  * @param {number} amount
- * @returns {{ start: number, end: number, text: string } | null}
+ * @returns {{ start: number, end: number, width: number } | null}
  */
-export function rowShift(buf, row, indent, right, amount) {
+export function rowIndent(buf, row, indent, right, amount) {
   const start = buf.rowStart(row);
   const contentEnd = buf.rowContentEnd(row);
   if (start === contentEnd) return null;
   const columns = indent.shiftWidth * amount;
   const tabWidth = Math.max(indent.tabWidth, 1);
-  let indentEnd = start;
+  let end = start;
   let old = 0;
-  for (; indentEnd < contentEnd; indentEnd += 1) {
-    const byte = buf.byteAt(indentEnd);
+  for (; end < contentEnd; end += 1) {
+    const byte = buf.byteAt(end);
     if (byte === 0x20) old += 1;
     else if (byte === 0x09) old += tabWidth - (old % tabWidth);
     else break;
   }
-  const width = right ? old + columns : Math.max(old - columns, 0);
+  return { start, end, width: right ? old + columns : Math.max(old - columns, 0) };
+}
+
+/**
+ * The bytes `width` columns of indentation render to under `indent`, without
+ * rendering them.
+ * @param {number} width
+ * @param {Indent} indent
+ */
+export function renderedLength(width, indent) {
+  const tabWidth = Math.max(indent.tabWidth, 1);
+  return indent.useTabs ? Math.floor(width / tabWidth) + (width % tabWidth) : width;
+}
+
+/**
+ * Compute the leading-whitespace replacement that shifts `row` by `amount`
+ * steps right or left under `indent`, or `null` when the row is empty or its
+ * rendered indentation would not change. Renders whatever width it is given:
+ * a caller bounds that first with `renderedLength`.
+ * @param {import('./buffer.js').TextBuffer} buf
+ * @param {number} row
+ * @param {Indent} indent
+ * @param {boolean} right
+ * @param {number} amount
+ * @returns {{ start: number, end: number, text: string } | null}
+ */
+export function rowShift(buf, row, indent, right, amount) {
+  const shifted = rowIndent(buf, row, indent, right, amount);
+  if (shifted === null) return null;
+  const { start, end, width } = shifted;
+  const tabWidth = Math.max(indent.tabWidth, 1);
   const rendered = indent.useTabs
     ? '\t'.repeat(Math.floor(width / tabWidth)) + ' '.repeat(width % tabWidth)
     : ' '.repeat(width);
-  if (rendered === buf.textIn(start, indentEnd)) return null;
-  return { start, end: indentEnd, text: rendered };
+  if (rendered === buf.textIn(start, end)) return null;
+  return { start, end, text: rendered };
+}
+
+/** The widest shift or tab stop an indent may ask for, in columns. Mirrors Rust's `MAX_INDENT_WIDTH`. */
+export const MAX_INDENT_WIDTH = 1 << 20;
+
+/**
+ * `indent` as the editor keeps it: a frozen copy, so a host changes it only
+ * through `setIndent`. Throws a `RangeError`, changing nothing, unless both
+ * widths are integers from 0 to `MAX_INDENT_WIDTH`. Mirrors Rust's
+ * `Indent::checked`.
+ * @param {Indent} indent
+ * @returns {Readonly<Indent>}
+ */
+export function checkedIndent(indent) {
+  const { shiftWidth, tabWidth, useTabs } = indent;
+  for (const width of [shiftWidth, tabWidth]) {
+    if (!Number.isSafeInteger(width) || width < 0 || width > MAX_INDENT_WIDTH) {
+      throw new RangeError(`indent widths must be integers from 0 to ${MAX_INDENT_WIDTH}, not ${String(width)}`);
+    }
+  }
+  return Object.freeze({ shiftWidth, tabWidth, useTabs: Boolean(useTabs) });
 }
 
 /**
@@ -443,8 +496,12 @@ export class Surface {
   /** @param {string} [text] */
   constructor(text = '') {
     this.#doc = new Document(text);
-    /** Host-supplied indentation policy. Shift width, tab width, and whether to render tabs. */
-    this.indent = { shiftWidth: 4, tabWidth: 8, useTabs: false };
+    /**
+     * Host-supplied indentation policy. Shift width, tab width, and whether to
+     * render tabs. An editor's is frozen and changes through `setIndent`.
+     * @type {Readonly<Indent>}
+     */
+    this.indent = Object.freeze({ shiftWidth: 4, tabWidth: 8, useTabs: false });
     /** Host-supplied viewport facts. Height zero means no host has reported one. */
     this.viewport = { topRow: 0, height: 0 };
     /** The caret, as a byte offset. */

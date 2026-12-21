@@ -22,7 +22,7 @@ import { utf8Length } from './diff.js';
 import { vim } from './keymap.js';
 import { reportedViKey } from './input-key.js';
 import { editsSince, noteCheckpoint } from './document.js';
-import { beginGroupAt, endGroupAt, holdsGroup, rowShift, surfaceOf, walkHistory } from './surface.js';
+import { beginGroupAt, endGroupAt, holdsGroup, renderedLength, rowIndent, rowShift, surfaceOf, walkHistory } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
 /** @typedef {import('./surface.js').Surface} Surface */
@@ -1454,6 +1454,29 @@ export class Vi {
   }
 
   /**
+   * What shifting `span`'s rows renders beyond the indentation they hold and
+   * the columns a right shift was already charged for. Re-rendering expands
+   * tabs, so even a left shift can grow a row by up to a tab width per tab,
+   * and that is counted before anything is rendered. Mirrors Rust's
+   * `shift_growth`.
+   * @param {Span} span
+   * @param {number} operator
+   * @param {number} amount
+   */
+  #shiftGrowth(span, operator, amount) {
+    const indent = this.#surface.indent;
+    const right = operator === C.SHIFT_RIGHT;
+    const charged = right ? indent.shiftWidth * amount : 0;
+    let growth = 0;
+    for (let row = span.a; row <= span.b; row += 1) {
+      const shifted = rowIndent(this.#buffer, row, indent, right, amount);
+      if (shifted === null) continue;
+      growth += Math.max(renderedLength(shifted.width, indent) - (shifted.end - shifted.start + charged), 0);
+    }
+    return growth;
+  }
+
+  /**
    * @param {number} operator
    * @param {Span} span
    * @param {number} amount
@@ -1467,6 +1490,10 @@ export class Vi {
         this.#refuse(effects);
         return;
       }
+    }
+    if ((operator === C.SHIFT_RIGHT || operator === C.SHIFT_LEFT) && !this.#mayRepeat(this.#shiftGrowth(span, operator, amount), 1)) {
+      this.#refuse(effects);
+      return;
     }
     const wasVisual = C.isVisual(this.#mode);
     if (wasVisual) this.#rememberVisualSelection();

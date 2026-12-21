@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { Editor, HostView, INSERT, NORMAL, PAST_END, Plain, Surface, Vi, inputKey, coreKey, key, viKey, vim, L_INSERT, L_NORMAL } from '../src/index.js';
+import { Editor, HostView, INSERT, MAX_INDENT_WIDTH, NORMAL, PAST_END, Plain, Surface, Vi, inputKey, coreKey, key, viKey, vim, L_INSERT, L_NORMAL } from '../src/index.js';
 import * as M from '../src/motion.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
@@ -807,10 +807,15 @@ test("an Editor subclass's vi getter cannot drive another editor's vi", () => {
 
 // Astra round 5, #3: a command that threw left its begin open, and the edits
 // after it joined the orphan group.
+// setIndent now validates a copy, so the throw comes from a register instead.
 test('a command that throws ends its own undo group', () => {
   const editor = new Editor('abc');
-  editor.setIndent({ get shiftWidth() { throw Error('indent unavailable'); }, tabWidth: 8, useTabs: false });
-  assert.throws(() => editor.typeKeys('>>'), /indent unavailable/);
+  /** @type {any} */ (editor.vi).register = {
+    isEmpty: false,
+    linewise: false,
+    get text() { throw Error('register unavailable'); },
+  };
+  assert.throws(() => editor.typeKeys('p'), /register unavailable/);
   assert.equal(editor.doc.depth, 0);
   editor.typeKeys('x');
   assert.deepEqual([editor.text(), editor.doc.depth, editor.doc.undoDepth], ['bc', 0, 1]);
@@ -898,4 +903,33 @@ test("a Surface's own geometry ignores its overridable getters and walks", () =>
   assert.deepEqual([own.text(), own.undoDepth, own.redoDepth, short.cursor], ['a', 0, 1, 0]);
   short.redoWithSelection(PAST_END);
   assert.deepEqual([own.text(), short.cursor], ['bb', 0]);
+});
+
+// Astra round 6, #3, mirrored: indent widths beyond any display are refused
+// when set, and the editor keeps its own frozen copy, so a host cannot change
+// the policy around the check.
+test('setIndent refuses absurd widths and keeps a frozen copy', () => {
+  const editor = new Editor('\tx');
+  for (const [shiftWidth, tabWidth] of [[1, Number.MAX_SAFE_INTEGER], [MAX_INDENT_WIDTH + 1, 8], [1, -1], [1.5, 8], [1, NaN]]) {
+    assert.throws(() => editor.setIndent({ shiftWidth, tabWidth, useTabs: false }), RangeError);
+    assert.deepEqual(editor.indent, { shiftWidth: 4, tabWidth: 8, useTabs: false });
+  }
+  const indent = { shiftWidth: 2, tabWidth: 8, useTabs: false };
+  editor.setIndent(indent);
+  indent.tabWidth = Number.MAX_SAFE_INTEGER;
+  assert.throws(() => { /** @type {any} */ (editor.indent).tabWidth = 3; }, TypeError);
+  editor.typeKeys('<lt><lt>');
+  assert.equal(editor.text(), '      x');
+});
+
+// Mirrors Rust's a_left_shift_is_limited_by_what_its_tabs_expand_to.
+test('a left shift is limited by what its tabs expand to', () => {
+  for (const [tabs, shifted] of [[15, true], [17, false]]) {
+    const text = `${'\t'.repeat(tabs)}x`;
+    const editor = new Editor(text);
+    editor.setIndent({ shiftWidth: 1, tabWidth: MAX_INDENT_WIDTH, useTabs: false });
+    const effects = editor.typeKeys('<lt><lt>');
+    assert.equal(editor.text() !== text, shifted, String(tabs));
+    assert.equal(effects.some((effect) => effect.type === 'bell'), !shifted, String(tabs));
+  }
 });

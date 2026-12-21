@@ -13,7 +13,7 @@ use crate::buffer::Buffer;
 use crate::command::{Mode, Scroll};
 use crate::document::Document;
 use crate::edit::{Edit, EditError, Point, TextEdit};
-use crate::host::{Indent, Viewport};
+use crate::host::{Indent, IndentError, Viewport};
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
 use crate::key::{Key, ParseError, keys};
@@ -233,10 +233,13 @@ impl<I: Input> Editor<I> {
     }
 
     /// Configure indentation before returning this editor.
-    #[must_use]
-    pub fn with_indent(mut self, indent: Indent) -> Self {
-        self.surface.set_indent(indent);
-        self
+    ///
+    /// # Errors
+    ///
+    /// [`IndentError`] if a width is over [`crate::MAX_INDENT_WIDTH`].
+    pub fn with_indent(mut self, indent: Indent) -> Result<Self, IndentError> {
+        self.surface.set_indent(indent)?;
+        Ok(self)
     }
 
     /// Configure viewport facts before returning this editor.
@@ -281,8 +284,13 @@ impl<I: Input> Editor<I> {
     }
 
     /// Replace the host-supplied indentation policy used by shift operators.
-    pub fn set_indent(&mut self, indent: Indent) {
-        self.surface.set_indent(indent);
+    ///
+    /// # Errors
+    ///
+    /// [`IndentError`], changing nothing, if a width is over
+    /// [`crate::MAX_INDENT_WIDTH`].
+    pub fn set_indent(&mut self, indent: Indent) -> Result<(), IndentError> {
+        self.surface.set_indent(indent)
     }
 
     /// The viewport facts most recently supplied by the host.
@@ -528,6 +536,68 @@ mod tests {
     /// Shifting counts what every row gets, so many rows reach the limit with no
     /// count on the width. A refusal leaves everything where it was. Rendered as
     /// tabs, the megabyte a row gets is one byte here.
+    /// Astra round 6, #3: a tab width of `usize::MAX` made `<<` on a tab ask
+    /// for a string of `usize::MAX - 1` spaces, and the capacity overflow
+    /// unwound out of the command. Such a width is refused when set.
+    #[test]
+    fn an_indent_wider_than_the_widest_is_refused_and_changes_nothing() {
+        let mut editor = Editor::from_text("\tx");
+        for (shift_width, tab_width) in [(1, usize::MAX), (usize::MAX, 8), ((1 << 20) + 1, 8)] {
+            let indent = Indent {
+                shift_width,
+                tab_width,
+                use_tabs: false,
+            };
+            assert_eq!(editor.set_indent(indent), Err(IndentError { indent }));
+            assert_eq!(editor.indent(), Indent::default());
+        }
+        editor.type_keys("<lt><lt>").expect("valid");
+        assert_eq!(editor.buffer().to_string(), "    x");
+    }
+
+    /// Re-rendering a row's indentation expands its tabs, so a left shift can
+    /// grow a row by a tab width per tab. That growth is weighed against the
+    /// keystroke's allowance before anything is rendered.
+    #[test]
+    fn a_left_shift_is_limited_by_what_its_tabs_expand_to() {
+        for (tabs, shifted) in [(15, true), (17, false)] {
+            let text = format!("{}x", "\t".repeat(tabs));
+            let mut editor = Editor::from_text(&text);
+            editor
+                .set_indent(Indent {
+                    shift_width: 1,
+                    tab_width: 1 << 20,
+                    use_tabs: false,
+                })
+                .expect("the widest tab allowed");
+            let effects = editor.type_keys("<lt><lt>").expect("valid");
+            assert_eq!(editor.buffer().to_string() != text, shifted, "{tabs}");
+            assert_eq!(effects.contains(&Effect::Bell), !shifted, "{tabs}");
+        }
+    }
+
+    /// Astra round 6, #3: a command that unwound left its begin open, so the
+    /// next command's edits joined that group and nothing could be undone.
+    #[test]
+    fn a_command_that_panics_still_ends_its_own_group() {
+        let mut editor = Editor::from_text("abc");
+        crate::vi::PANIC_AFTER_EDIT.set(true);
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            editor.type_keys("x").expect("valid")
+        }));
+        assert!(caught.is_err());
+        assert_eq!(editor.buffer().to_string(), "bc");
+        editor.type_keys("x").expect("valid");
+        assert_eq!(editor.surface().document().history().undo_depth(), 2);
+        // A command entering insert still hands its begin to the session.
+        editor.type_keys("cwy<Esc>").expect("valid");
+        assert_eq!(editor.buffer().to_string(), "y");
+        editor.type_keys("u").expect("valid");
+        assert_eq!(editor.buffer().to_string(), "c");
+        editor.type_keys("uu").expect("valid");
+        assert_eq!(editor.buffer().to_string(), "abc");
+    }
+
     #[test]
     fn a_shift_is_limited_by_what_all_its_rows_get() {
         for (script, shifted) in [
@@ -539,11 +609,13 @@ mod tests {
             ("lVj9>", false),
         ] {
             let mut editor = Editor::from_text(&format!("{}ab", "ab\n".repeat(16)));
-            editor.set_indent(Indent {
-                shift_width: 1 << 20,
-                tab_width: 1 << 20,
-                use_tabs: true,
-            });
+            editor
+                .set_indent(Indent {
+                    shift_width: 1 << 20,
+                    tab_width: 1 << 20,
+                    use_tabs: true,
+                })
+                .expect("the widest indent allowed");
             editor.type_keys("ix<Esc>").expect("valid");
             let before = editor.buffer().to_string();
             let effects = editor.type_keys(script).expect("valid");

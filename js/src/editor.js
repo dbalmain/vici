@@ -9,7 +9,7 @@
 
 import * as M from './motion.js';
 import { keys as parseKeys } from './keys.js';
-import { HostView, Surface, applyHostBatch, assertByteOffset, beginGroupAt, carrySurface, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
+import { HostView, Surface, applyHostBatch, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
 import { Plain, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
 import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viUndoGroupId } from './vi.js';
 
@@ -221,7 +221,7 @@ export class Editor {
     return this.#surface.viewport;
   }
 
-  /** Host-supplied indentation policy. */
+  /** Host-supplied indentation policy, frozen; see `setIndent`. */
   get indent() {
     return this.#surface.indent;
   }
@@ -437,9 +437,14 @@ export class Editor {
     this.#surface.viewport = viewport;
   }
 
-  /** @param {{ shiftWidth: number, tabWidth: number, useTabs: boolean }} indent */
+  /**
+   * Replace the indentation policy shift operators use. Throws a
+   * `RangeError`, changing nothing, unless both widths are integers from 0 to
+   * `MAX_INDENT_WIDTH`. The editor keeps a frozen copy.
+   * @param {{ shiftWidth: number, tabWidth: number, useTabs: boolean }} indent
+   */
   setIndent(indent) {
-    this.#surface.indent = indent;
+    this.#surface.indent = checkedIndent(indent);
   }
 
   // -- input -----------------------------------------------------------

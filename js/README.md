@@ -174,7 +174,7 @@ editor.selection(); // [start, end] | null
 editor.register.text; // decoded on demand
 editor.mark("a"); // byte offset | null
 editor.setViewport({ topRow, height }); // whenever the host renders or resizes
-editor.setIndent({ shiftWidth, tabWidth, useTabs });
+editor.setIndent({ shiftWidth, tabWidth, useTabs }); // widths 0..MAX_INDENT_WIDTH (2^20), else RangeError
 editor.pendingKeys(); // keys of a half-typed command, for a showcmd indicator
 editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row), pointAt(offset), textIn(start, end), byteAt(offset)
 editor.setText(text); // resets caret, marks, jumps and mode; one undo step, history kept

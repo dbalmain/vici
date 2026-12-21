@@ -31,11 +31,18 @@ use crate::key::{Key, Mods};
 use crate::keymap::Keymap;
 use crate::motion::{self, Bound, Find, STICKY_END, Span};
 use crate::pending::{Pending, Resolution};
-use crate::surface::{EditBatch, Surface, row_shift};
+use crate::surface::{EditBatch, RowIndent, Surface, row_shift};
 
 /// How deep `.` and `@` may nest before the editor refuses, so a macro that plays
 /// itself terminates instead of overflowing the stack.
 const MAX_REPLAY_DEPTH: usize = 64;
+
+#[cfg(test)]
+thread_local! {
+    /// Fault injection for tests: the next edit a command makes panics once
+    /// applied, standing in for any bug that unwinds out of a command.
+    pub(crate) static PANIC_AFTER_EDIT: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
 /// What one keystroke may repeat, in bytes of text. Past it, the command that
 /// would repeat more does nothing and rings the bell.
 ///
@@ -595,6 +602,8 @@ impl<'a> Cx<'a> {
 
     fn edit(&mut self, range: Range<usize>, text: &str, effects: &mut Vec<Effect>) {
         self.edit_with_visual(range, text, effects, VisualEdit::Other);
+        #[cfg(test)]
+        assert!(!PANIC_AFTER_EDIT.take(), "injected after an edit");
     }
 
     fn edit_with_visual(
@@ -646,14 +655,32 @@ impl<'a> Cx<'a> {
     /// pushed, so non-editing commands cost nothing.
     ///
     /// A macro runs commands inside this one, each with a begin of its own.
+    ///
+    /// The begin ends, and the outer command's is restored, even if the
+    /// command panics, so a host that catches the panic is not left recording
+    /// into a group nobody will close. A begin already handed to an insert
+    /// session stays the session's either way.
     fn run(&mut self, command: Command, count: Option<usize>) -> Vec<Effect> {
+        /// Puts the outer command's begin back when dropped, ending this
+        /// command's own if no session took it.
+        struct Restore<'r, 'a> {
+            cx: &'r mut Cx<'a>,
+            outer: Option<GroupToken>,
+        }
+        impl Drop for Restore<'_, '_> {
+            fn drop(&mut self) {
+                if let Some(mine) = core::mem::replace(&mut self.cx.command, self.outer.take()) {
+                    self.cx
+                        .surface
+                        .end_group_at(mine, self.cx.surface.cursor, None);
+                }
+            }
+        }
         let begun = self.surface.begin_group_at(self.surface.cursor, None);
         let outer = self.command.replace(begun);
-        let effects = self.dispatch(command, count);
-        self.remember_change(&effects);
-        if let Some(mine) = core::mem::replace(&mut self.command, outer) {
-            self.surface.end_group_at(mine, self.surface.cursor, None);
-        }
+        let restore = Restore { cx: self, outer };
+        let effects = restore.cx.dispatch(command, count);
+        restore.cx.remember_change(&effects);
         effects
     }
 
@@ -1493,6 +1520,12 @@ impl<'a> Cx<'a> {
                 return;
             }
         }
+        if let (Operator::ShiftRight | Operator::ShiftLeft, Span::Lines(rows)) = (operator, &span)
+            && !self.may_repeat(self.shift_growth(rows.clone(), operator, amount), 1)
+        {
+            self.refuse(effects);
+            return;
+        }
         let was_visual = self.vi.mode.is_visual();
         if was_visual {
             self.remember_visual_selection();
@@ -1574,6 +1607,32 @@ impl<'a> Cx<'a> {
             self.leave_visual(false, effects);
         }
         self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+    }
+
+    /// What shifting `rows` renders beyond the indentation they hold and the
+    /// columns a right shift was already charged for. Re-rendering expands
+    /// tabs, so even a left shift can grow a row by up to a tab width per
+    /// tab, and that is counted before anything is rendered.
+    fn shift_growth(
+        &self,
+        rows: core::ops::RangeInclusive<usize>,
+        operator: Operator,
+        amount: usize,
+    ) -> usize {
+        let indent = self.surface.indent;
+        let right = operator == Operator::ShiftRight;
+        let charged = if right {
+            indent.shift_width.saturating_mul(amount)
+        } else {
+            0
+        };
+        rows.filter_map(|row| RowIndent::shifted(self.buffer(), row, indent, right, amount))
+            .map(|shifted| {
+                shifted
+                    .rendered_len(indent)
+                    .saturating_sub(shifted.range.len().saturating_add(charged))
+            })
+            .fold(0, usize::saturating_add)
     }
 
     /// Shift rows from bottom to top so replacing one indent cannot invalidate an

@@ -243,15 +243,19 @@ pub fn parse_settings(value: &str, name: &str) -> Settings {
             }
             ("indent", [shift_width, tab_width, kind]) => {
                 assert!(settings.indent.is_none(), "{name}: duplicate indent");
-                settings.indent = Some(Indent {
-                    shift_width: number(shift_width, name),
-                    tab_width: number(tab_width, name),
-                    use_tabs: match *kind {
-                        "tabs" => true,
-                        "spaces" => false,
-                        other => panic!("{name}: indent wants tabs or spaces, got {other}"),
-                    },
-                });
+                settings.indent = Some(
+                    Indent {
+                        shift_width: number(shift_width, name),
+                        tab_width: number(tab_width, name),
+                        use_tabs: match *kind {
+                            "tabs" => true,
+                            "spaces" => false,
+                            other => panic!("{name}: indent wants tabs or spaces, got {other}"),
+                        },
+                    }
+                    .checked()
+                    .unwrap_or_else(|error| panic!("{name}: {error}")),
+                );
             }
             _ => panic!("{name}: unsupported setting {setting}"),
         }
@@ -273,7 +277,9 @@ pub fn run_case(case: &Case) -> Result<String, ParseError> {
         editor.set_viewport(viewport);
     }
     if let Some(indent) = case.settings.indent {
-        editor.set_indent(indent);
+        editor
+            .set_indent(indent)
+            .expect("parse_settings checked the indent");
     }
     let mut events: Vec<String> = editor
         .type_keys(&case.keys)?
@@ -743,7 +749,9 @@ pub fn run_plain_case(case: &PlainCase) -> String {
         editor.set_viewport(viewport);
     }
     if let Some(indent) = case.settings.indent {
-        editor.set_indent(indent);
+        editor
+            .set_indent(indent)
+            .expect("parse_settings checked the indent");
     }
     let mut events = Vec::new();
     let mut armed = None;
