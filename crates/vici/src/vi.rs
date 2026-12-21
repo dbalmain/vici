@@ -245,19 +245,20 @@ impl Vi {
     }
 
     /// While an insert group is open, return copies of the edits made since
-    /// its begin, in application order: this session's, from the command
-    /// that entered Insert (such as the deletion from `cw`) on. A host group
-    /// open around several sessions holds them all; only the current one's
-    /// are returned.
+    /// its begin that are still applied, in application order: this
+    /// session's, from the command that entered Insert (such as the deletion
+    /// from `cw`) on, including typing that undo took back and redo restored.
+    /// A host group open around several sessions holds them all; only the
+    /// current one's are returned.
     pub(crate) fn insert_group_edits<'a>(
         &self,
         surface: &'a Surface,
     ) -> impl Iterator<Item = Edit> + 'a {
-        let changes = match self.insert_group {
-            Some((_, token)) => surface.document().history().changes_since(token),
-            None => &[],
-        };
-        changes.iter().map(|change| change.edit)
+        let history = surface.document().history();
+        self.insert_group
+            .into_iter()
+            .flat_map(move |(_, token)| history.changes_since(token))
+            .map(|change| change.edit)
     }
 
     /// The offset remembered under a named or automatic mark name.

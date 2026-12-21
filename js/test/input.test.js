@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { Editor, NORMAL, PAST_END, Plain, VISUAL, Vi, inputKey, coreKey, key, viKey, vim, L_NORMAL } from '../src/index.js';
+import { Editor, NORMAL, PAST_END, Plain, VISUAL, Vi, inputKey, coreKey, key, viKey, vim, L_INSERT, L_NORMAL } from '../src/index.js';
 import * as M from '../src/motion.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
@@ -658,6 +658,22 @@ test('insert group edits are the current session\'s inside a host group', () => 
 /** @param {Editor} editor */
 const spans = (editor) =>
   editor.insertGroupEdits().map(({ startByte, oldEndByte, newEndByte }) => [startByte, oldEndByte, newEndByte]);
+
+// Kimi review 1, P2: undo inside an insert session commits its typing as a
+// step; redo puts it back, and it is the session's again. Completion replays
+// the session's edits as keys, so edits missing here are typing `.` never
+// repeats. Mirrors Rust's insert_group_edits_include_typing_restored_by_redo.
+test('insert group edits include typing restored by redo', () => {
+  const editor = new Editor('a\nb');
+  const undo = editor.keymap.walk(L_NORMAL, ['u'], 0);
+  const redo = editor.keymap.walk(L_NORMAL, ['<C-r>'], 0);
+  editor.keymap.bind(L_INSERT, '<C-z>', undo).bind(L_INSERT, '<C-y>', redo);
+  editor.typeKeys('A s<C-z>');
+  assert.deepEqual(spans(editor), []);
+  editor.typeKeys('<C-y><Right>t');
+  assert.equal(editor.text(), 'a st\nb');
+  assert.deepEqual(spans(editor), [[1, 1, 2], [2, 2, 3], [3, 3, 4]]);
+});
 
 // Kimi review 1, P3: undo commits the open group, so a begin that came after
 // some of its changes must start again from the new step's end. Without that

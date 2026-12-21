@@ -295,8 +295,9 @@ export class Editor {
 
   /**
    * While vi's insert group is open, the edits this insert session has made
-   * so far, in application order. This can include the command that entered
-   * insert, such as the deletion from `cw`. A host group open around several
+   * so far and still applies, in application order: undo inside the session
+   * takes edits out, and redo puts them back. This can include the command
+   * that entered insert, such as the deletion from `cw`. A host group open around several
    * sessions undoes them together, but only the current session's edits are
    * returned. Hosts can recognize their own edits by
    * identity. The records are the history's own: read them, never change

@@ -96,9 +96,12 @@ export let endOwned;
  */
 export let holdsBegin;
 /**
- * The changes the open group took in since `token`'s begin, or none if that
- * begin has ended. A begin nested inside another's sees only its own part
- * of the group they share. Live; never change them.
+ * The changes the open group took in since `token`'s begin and still applies,
+ * or none if that begin has ended. A begin nested inside another's sees only
+ * its own part of the group they share. Undo inside the group commits what it
+ * holds as a step; that step's changes stay this begin's while they are
+ * applied, so redo gives them back. The changes are the history's own; never
+ * change them.
  * @type {(document: Document, token: number) => readonly ReadonlyChange[]}
  */
 export let changesSince;
@@ -126,6 +129,12 @@ export class Document {
   #begins = [];
   /** @type {number[]} For each of `#begins`, how many of `#open`'s changes came before it. */
   #from = [];
+  /**
+   * @type {Change[][]} For each of `#begins`, its changes that undo inside the
+   * group committed as steps and are still applied, in application order: the
+   * part of its share that is no longer in `#open`.
+   */
+  #kept = [];
   /** The last token issued. */
   #serial = 0;
   /** @type {unknown} */
@@ -134,6 +143,13 @@ export class Document {
   #nextCheckpoint = null;
   /** @type {WeakMap<Group, unknown>} Dropped with their groups. */
   #checkpoints = new WeakMap();
+  /**
+   * @type {WeakMap<Group, [number, number][]>} For a step committed while its
+   * group stayed open, each begin then outstanding and where its share of the
+   * step's changes starts. Walking the step takes that share from, or gives it
+   * back to, the begin's `#kept`. Mirrors Rust's `Group::shares`.
+   */
+  #shares = new WeakMap();
 
   static {
     noteCheckpoint = (document, checkpoint) => { document.#nextCheckpoint = checkpoint; };
@@ -142,7 +158,7 @@ export class Document {
     holdsBegin = (document, token) => document.#begins.includes(token);
     changesSince = (document, token) => {
       const at = document.#begins.indexOf(token);
-      return at < 0 ? [] : document.#open.slice(document.#from[at]);
+      return at < 0 ? [] : [...document.#kept[at], ...document.#open.slice(document.#from[at])];
     };
     walkDocumentHistory = (document, direction, walk) =>
       direction === 'undo' ? document.#undo(walk) : document.#redo(walk);
@@ -273,6 +289,7 @@ export class Document {
     const token = ++this.#serial;
     this.#begins.push(token);
     this.#from.push(this.#open.length);
+    this.#kept.push([]);
     return token;
   }
 
@@ -298,6 +315,7 @@ export class Document {
     if (at < 0) return;
     this.#begins.splice(at, 1);
     this.#from.splice(at, 1);
+    this.#kept.splice(at, 1);
     if (this.#begins.length === 0) this.#finishOpen(cursor, selection);
   }
 
@@ -332,11 +350,21 @@ export class Document {
    * from no recorded caret. Mirrors Rust's `History::commit_open`.
    */
   #commitOpen() {
-    if (this.#open.length > 0) {
-      this.#finishOpen(null, null);
-      // Every outstanding begin now starts at the new step's start.
-      this.#from.fill(0);
-    }
+    if (this.#open.length === 0) return;
+    const open = this.#open;
+    /** @type {[number, number][]} */
+    const shares = [];
+    this.#begins.forEach((token, at) => {
+      const from = this.#from[at];
+      if (from < open.length) {
+        this.#kept[at].push(...open.slice(from));
+        shares.push([token, from]);
+      }
+    });
+    this.#finishOpen(null, null);
+    if (shares.length > 0) this.#shares.set(/** @type {Group} */ (this.#groups.at(-1)), shares);
+    // Every outstanding begin now starts at the new step's start.
+    this.#from.fill(0);
   }
 
   /**
@@ -359,6 +387,10 @@ export class Document {
     this.#at -= 1;
     const group = this.#groups[this.#at];
     if (walk) this.#walk(group, walk);
+    for (const [token, from] of this.#shares.get(group) ?? []) {
+      const at = this.#begins.indexOf(token);
+      if (at >= 0) this.#kept[at].length -= group.changes.length - from;
+    }
     // Reverse order: a group applied c1, c2, c3 is undone by inv(c3), inv(c2),
     // inv(c1).
     const changes = group.changes.map(invertChange).reverse();
@@ -387,6 +419,10 @@ export class Document {
     this.#openSelection = null;
     const group = this.#groups[this.#at];
     if (walk) this.#walk(group, walk);
+    for (const [token, from] of this.#shares.get(group) ?? []) {
+      const at = this.#begins.indexOf(token);
+      if (at >= 0) this.#kept[at].push(...group.changes.slice(from));
+    }
     this.#at += 1;
     for (const change of group.changes) this.buffer.apply(change);
     return {

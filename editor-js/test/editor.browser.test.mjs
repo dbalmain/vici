@@ -2749,6 +2749,30 @@ test("dot-repeat and counts still replay a fast-path completion exactly", async 
   assert.equal(await page("editor.text()"), "a status\nb status\nc status status");
 });
 
+// Kimi review 1, P2: undo inside an insert session commits its typing as a
+// step, and redo reapplied that step without reporting it as the session's.
+// "Status" keeps none of "st", so the completion must replay <BS> over the
+// redone "s"; with "s" missing from the session it replaced the word without
+// keys, and `.` on the next row typed only "t".
+test("dot-repeat replays a completion accepted after undo and redo in insert mode", async () => {
+  await page(`(async () => {
+    const { completion: { attachCompletion }, vici } = window.modules;
+    mount({ text: "a\\nb" });
+    const keymap = editor.editor.keymap;
+    const undo = keymap.walk(vici.L_NORMAL, ["u"], 0);
+    const redo = keymap.walk(vici.L_NORMAL, ["<C-r>"], 0);
+    keymap.bind(vici.L_INSERT, "<C-z>", undo).bind(vici.L_INSERT, "<C-y>", redo);
+    window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "Status" }] });
+    editor.focus();
+  })()`);
+  await page('for (const k of ["A", " ", "s", "<C-z>", "<C-y>", "<Right>", "t"]) editor.handle(k)');
+  await waitFor("comp.isOpen && comp.selectedIndex === -1");
+  await page('editor.handle("<C-n>"); editor.handle("<CR>"); editor.handle("<Esc>")');
+  assert.equal(await page("editor.text()"), "a Status\nb");
+  await page('editor.handle("j"); editor.handle(".")');
+  assert.equal(await page("editor.text()"), "a Status\nb Status");
+});
+
 test("Tab inserts a literal tab and renders it when completion finds nothing or throws (Findings 3.4, 2.1)", async () => {
   await page(`(async () => {
     const { attachCompletion } = window.modules.completion;

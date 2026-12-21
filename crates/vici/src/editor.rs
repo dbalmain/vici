@@ -143,8 +143,10 @@ impl Editor {
     }
 
     /// While an insert group is open, copies of the edits this insert
-    /// session has made so far, in application order. This can include the
-    /// command that entered insert, such as the deletion from `cw`. A group
+    /// session has made so far and still applies, in application order:
+    /// undo inside the session takes edits out, and redo puts them back.
+    /// This can include the command that entered insert, such as the
+    /// deletion from `cw`. A group
     /// open around several sessions undoes them together, but only the
     /// current session's edits are returned.
     pub fn insert_group_edits(&self) -> impl Iterator<Item = Edit> + '_ {
@@ -441,7 +443,7 @@ impl<I: Input> Editor<I> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::command::Motion;
+    use crate::command::{Command, Motion};
     use crate::key::{KeyCode, Mods};
     use crate::keymap::{Binding, Layer};
 
@@ -794,6 +796,24 @@ mod tests {
             .insert_group_edits()
             .map(|edit| (edit.start_byte, edit.old_end_byte, edit.new_end_byte))
             .collect()
+    }
+
+    /// Undo inside an insert session commits its typing as a step; redo
+    /// puts that typing back, and it is the session's again. Completion
+    /// replays the session's edits as keys, so edits missing here are
+    /// typing `.` never repeats.
+    #[test]
+    fn insert_group_edits_include_typing_restored_by_redo() {
+        let mut keymap = Keymap::vim();
+        keymap
+            .bind_spec(Layer::Insert, "<C-z>", Binding::Command(Command::Undo))
+            .bind_spec(Layer::Insert, "<C-y>", Binding::Command(Command::Redo));
+        let mut editor = Editor::with("a\nb", keymap);
+        editor.type_keys("A s<C-z>").expect("valid keys");
+        assert_eq!(spans(&editor), []);
+        editor.type_keys("<C-y><Right>t").expect("valid keys");
+        assert_eq!(editor.buffer().to_string(), "a st\nb");
+        assert_eq!(spans(&editor), [(1, 1, 2), (2, 2, 3), (3, 3, 4)]);
     }
 
     /// Undo commits the open group, so a begin that came after some of its

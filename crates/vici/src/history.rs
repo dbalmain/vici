@@ -141,6 +141,22 @@ struct Group {
     after_selection: Option<Selection>,
     /// Offered for the step's first change; each walk hands it to the caller.
     checkpoint: Option<Checkpoint>,
+    /// For a step committed while its group stayed open, each begin then
+    /// outstanding and where its share of `changes` starts. Walking the step
+    /// takes that share from, or gives it back to, the begin's `kept`.
+    shares: Vec<(GroupToken, usize)>,
+}
+
+/// One begin not yet ended.
+#[derive(Debug, Clone)]
+struct Begin {
+    token: GroupToken,
+    /// How many of `open`'s changes came before this begin.
+    from: usize,
+    /// This begin's changes that undo inside the group committed as steps
+    /// and are still applied, in application order: the part of its share
+    /// that is no longer in `open`.
+    kept: Vec<Change>,
 }
 
 /// One begin of an undo group, as returned by [`crate::Surface::begin_group`].
@@ -164,9 +180,9 @@ pub struct GroupToken(u64);
 /// truncates the redo tail.
 #[derive(Debug, Clone, Default)]
 pub struct LinearHistory {
-    /// Every begin not yet ended, oldest first, with how many of `open`'s
-    /// changes came before it. A group is open while any begin is.
-    begins: Vec<(GroupToken, usize)>,
+    /// Every begin not yet ended, oldest first. A group is open while any
+    /// begin is.
+    begins: Vec<Begin>,
     /// The last token issued.
     serial: u64,
     /// `groups[..cursor]` are applied to the buffer; `groups[cursor..]` are the
@@ -192,17 +208,19 @@ impl LinearHistory {
     /// Whether `token`'s begin is still outstanding here. False once it has
     /// ended, whoever ended it.
     pub(crate) fn holds(&self, token: GroupToken) -> bool {
-        self.begins.iter().any(|&(begun, _)| begun == token)
+        self.begins.iter().any(|begin| begin.token == token)
     }
 
-    /// The changes the open group took in since `token`'s begin, or none if
-    /// that begin has ended. A begin nested inside another's sees only its
-    /// own part of the group they share.
-    pub(crate) fn changes_since(&self, token: GroupToken) -> &[Change] {
+    /// The changes the open group took in since `token`'s begin and still
+    /// applies, or none if that begin has ended. A begin nested inside
+    /// another's sees only its own part of the group they share. Undo inside
+    /// the group commits what it holds as a step; that step's changes stay
+    /// this begin's while they are applied, so redo gives them back.
+    pub(crate) fn changes_since(&self, token: GroupToken) -> impl Iterator<Item = &Change> {
         self.begins
             .iter()
-            .find(|&&(begun, _)| begun == token)
-            .map_or(&[], |&(_, from)| &self.open[from..])
+            .filter(move |begin| begin.token == token)
+            .flat_map(|begin| begin.kept.iter().chain(&self.open[begin.from..]))
     }
 
     fn is_open(&self) -> bool {
@@ -254,6 +272,7 @@ impl LinearHistory {
                 before_selection: None,
                 after_selection: None,
                 checkpoint,
+                shares: Vec::new(),
             });
         }
     }
@@ -302,7 +321,11 @@ impl LinearHistory {
         }
         self.serial += 1;
         let token = GroupToken(self.serial);
-        self.begins.push((token, self.open.len()));
+        self.begins.push(Begin {
+            token,
+            from: self.open.len(),
+            kept: Vec::new(),
+        });
         token
     }
 
@@ -316,8 +339,8 @@ impl LinearHistory {
 
     /// [`Self::end_group`] with an optional directed selection.
     pub(crate) fn end_innermost(&mut self, cursor: Option<usize>, selection: Option<Selection>) {
-        if let Some(&(innermost, _)) = self.begins.last() {
-            self.end_owned(innermost, cursor, selection);
+        if let Some(innermost) = self.begins.last() {
+            self.end_owned(innermost.token, cursor, selection);
         }
     }
 
@@ -330,7 +353,7 @@ impl LinearHistory {
         cursor: Option<usize>,
         selection: Option<Selection>,
     ) {
-        let Some(at) = self.begins.iter().rposition(|&(begun, _)| begun == token) else {
+        let Some(at) = self.begins.iter().rposition(|begin| begin.token == token) else {
             return;
         };
         self.begins.remove(at);
@@ -340,6 +363,15 @@ impl LinearHistory {
     }
 
     fn finish_open(&mut self, cursor: Option<usize>, selection: Option<Selection>) {
+        self.finish_open_sharing(cursor, selection, Vec::new());
+    }
+
+    fn finish_open_sharing(
+        &mut self,
+        cursor: Option<usize>,
+        selection: Option<Selection>,
+        shares: Vec<(GroupToken, usize)>,
+    ) {
         let before_cursor = self.open_cursor.take();
         let before_selection = self.open_selection.take();
         if !self.open.is_empty() {
@@ -352,6 +384,7 @@ impl LinearHistory {
                 before_selection,
                 after_selection: selection,
                 checkpoint,
+                shares,
             });
         }
     }
@@ -365,13 +398,19 @@ impl LinearHistory {
     /// stays open; what it collects from here on is a later step, which
     /// starts from no recorded caret.
     fn commit_open(&mut self) {
-        if !self.open.is_empty() {
-            self.finish_open(None, None);
-            // Every outstanding begin now starts at the new step's start.
-            for (_, from) in &mut self.begins {
-                *from = 0;
-            }
+        if self.open.is_empty() {
+            return;
         }
+        let mut shares = Vec::new();
+        for begin in &mut self.begins {
+            if begin.from < self.open.len() {
+                begin.kept.extend_from_slice(&self.open[begin.from..]);
+                shares.push((begin.token, begin.from));
+            }
+            // Every outstanding begin now starts at the new step's start.
+            begin.from = 0;
+        }
+        self.finish_open_sharing(None, None, shares);
     }
 
     /// Changes that undo the most recent step, or an empty step when exhausted.
@@ -397,6 +436,12 @@ impl LinearHistory {
         self.cursor -= 1;
         let group = &mut self.groups[self.cursor];
         walk(&mut group.checkpoint);
+        for &(token, from) in &group.shares {
+            if let Some(begin) = self.begins.iter_mut().find(|begin| begin.token == token) {
+                let len = begin.kept.len() - (group.changes.len() - from);
+                begin.kept.truncate(len);
+            }
+        }
         HistoryStep {
             // Reverse order: a group applied c1, c2, c3 is undone by inv(c3),
             // inv(c2), inv(c1).
@@ -418,6 +463,11 @@ impl LinearHistory {
         self.open_selection = None;
         let group = &mut self.groups[self.cursor];
         walk(&mut group.checkpoint);
+        for &(token, from) in &group.shares {
+            if let Some(begin) = self.begins.iter_mut().find(|begin| begin.token == token) {
+                begin.kept.extend_from_slice(&group.changes[from..]);
+            }
+        }
         let step = HistoryStep {
             changes: group.changes.clone(),
             cursor: group.after_cursor,
