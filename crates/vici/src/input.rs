@@ -166,7 +166,8 @@ pub trait Input {
     /// group, a mode) describes the document it was used on, so the
     /// built-in interpreters drop it here and keep only their
     /// configuration. An interpreter is driven only by the editor it is
-    /// installed in.
+    /// installed in. An interpreter that wraps another must forward this
+    /// call, or the inner one keeps the state of whatever it last drove.
     fn attach(&mut self, view: &mut HostView<'_>) {
         let _ = view;
     }
