@@ -14,12 +14,18 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
  * @typedef {{ anchor: number, cursor: number }} Selection
  */
 
-/** @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null }} Step */
+/**
+ * What undo and redo return. The step's changes are the caller's own copies,
+ * so changing them cannot reach the history; their edits are the history's
+ * own records, which are frozen.
+ * @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null }} Step
+ */
 /** @typedef {import('./buffer.js').Point} Point */
 /**
- * Bytes to read: a `Uint8Array` without its writing methods or index
- * assignment.
- * @typedef {Omit<Uint8Array, number | 'set' | 'fill' | 'copyWithin' | 'reverse' | 'sort'> & { readonly [index: number]: number }} ReadonlyBytes
+ * Bytes to read by index or iteration. Narrower than `Uint8Array` on purpose:
+ * its `subarray` and `buffer` would hand out a writable view of the same
+ * memory.
+ * @typedef {ArrayLike<number> & Iterable<number>} ReadonlyBytes
  */
 /**
  * An edit as history inspection returns it, read-only all the way down.
@@ -177,8 +183,10 @@ export class Document {
   // group and the inverses it walks are only as good as the history they
   // were recorded in. `groups` and `open` hand out the history's own records,
   // not copies, so reading them costs nothing on every keystroke; they are
-  // live, and typed read-only all the way down. Never change them: a change
-  // through them is a change to what undo applies.
+  // live, and typed read-only all the way down: bytes are `ReadonlyBytes`,
+  // which has no view onto writable memory. Their edits are frozen; the rest
+  // is not, so never change them through a cast: a change through them is a
+  // change to what undo applies.
 
   /** Committed steps; `groups[..at]` are applied. Live; never change them. @returns {readonly ReadonlyGroup[]} */
   get groups() {
@@ -234,17 +242,20 @@ export class Document {
    * @returns {Edit}
    */
   replace(start, end, text) {
-    const change = this.buffer.stage(start, end, text);
+    const change = this.#buffer.stage(start, end, text);
     this.#record(change);
-    this.buffer.apply(change);
+    this.#buffer.apply(change);
     return change.edit;
   }
 
   /**
-   * Observe a change about to be applied.
+   * Observe a change about to be applied. Its edit is frozen here: the same
+   * record reaches hosts in edit effects and `insertGroupEdits`, which they
+   * match by identity, and undo applies it.
    * @param {Change} change
    */
   #record(change) {
+    freezeEdit(change.edit);
     const checkpoint = this.#nextCheckpoint;
     this.#nextCheckpoint = null;
     if (isNoop(change)) return;
@@ -365,7 +376,7 @@ export class Document {
     this.#begins.forEach((token, at) => {
       const from = this.#from[at];
       if (from < open.length) {
-        this.#kept[at].push(...open.slice(from));
+        appendFrom(this.#kept[at], open, from);
         shares.push([token, from]);
       }
     });
@@ -389,7 +400,7 @@ export class Document {
    */
   #undo(walk) {
     this.#commitOpen();
-    if (this.#at === 0) return EMPTY_STEP;
+    if (this.#at === 0) return emptyStep();
     const group = this.#groups[this.#at - 1];
     // The walk runs interpreter code, so it goes before anything here moves:
     // if it throws, the history still matches the buffer.
@@ -403,9 +414,9 @@ export class Document {
     // Reverse order: a group applied c1, c2, c3 is undone by inv(c3), inv(c2),
     // inv(c1).
     const changes = group.changes.map(invertChange).reverse();
-    for (const change of changes) this.buffer.apply(change);
+    for (const change of changes) this.#buffer.apply(change);
     return {
-      changes,
+      changes: changes.map(detach),
       cursor: group.beforeCursor,
       selection: group.beforeSelection,
     };
@@ -424,19 +435,19 @@ export class Document {
     // No #commitOpen: recording a change discards the redo tail, so while an
     // open group holds changes there is nothing to redo, and an exhausted redo
     // must not split the group.
-    if (this.#at >= this.#groups.length) return EMPTY_STEP;
+    if (this.#at >= this.#groups.length) return emptyStep();
     const group = this.#groups[this.#at];
     // As in #undo, before anything moves.
     if (walk) this.#walk(group, walk);
     this.#openSelection = null;
     for (const [token, from] of this.#shares.get(group) ?? []) {
       const at = this.#begins.indexOf(token);
-      if (at >= 0) this.#kept[at].push(...group.changes.slice(from));
+      if (at >= 0) appendFrom(this.#kept[at], group.changes, from);
     }
     this.#at += 1;
-    for (const change of group.changes) this.buffer.apply(change);
+    for (const change of group.changes) this.#buffer.apply(change);
     return {
-      changes: group.changes,
+      changes: group.changes.map(detach),
       cursor: group.afterCursor,
       selection: group.afterSelection,
     };
@@ -467,10 +478,14 @@ export class Document {
    * excess immediately: the oldest applied steps first, then the far end of
    * the redo tail. Each undone step redoes onto the one before it, so the
    * redo tail is cut from its far end and never loses a step a kept one
-   * needs. Mirrors Rust's `LinearHistory::set_limit`.
+   * needs. Mirrors Rust's `LinearHistory::set_limit`. Throws a `RangeError`,
+   * changing nothing, unless `limit` is null or a nonnegative safe integer.
    * @param {number | null} limit
    */
   setLimit(limit) {
+    if (limit !== null && !(Number.isSafeInteger(limit) && limit >= 0)) {
+      throw new RangeError(`undo limit must be null or a nonnegative integer, not ${String(limit)}`);
+    }
     this.#limit = limit;
     this.#trim();
   }
@@ -485,5 +500,44 @@ export class Document {
   }
 }
 
-/** @type {Step} */
-const EMPTY_STEP = { changes: [], cursor: null, selection: null };
+/** A fresh empty step, for an exhausted undo or redo: like any step, the caller's own. @returns {Step} */
+function emptyStep() {
+  return { changes: [], cursor: null, selection: null };
+}
+
+/**
+ * Append `source[from..]` to `target` one by one: spreading it into `push`
+ * passes each change as an argument, and one open group can hold more
+ * changes than an engine takes arguments.
+ * @template T
+ * @param {T[]} target
+ * @param {readonly T[]} source
+ * @param {number} from
+ */
+function appendFrom(target, source, from) {
+  for (let i = from; i < source.length; i += 1) target.push(source[i]);
+}
+
+/** @param {import('./buffer.js').Edit} edit */
+function freezeEdit(edit) {
+  Object.freeze(edit.startPoint);
+  Object.freeze(edit.oldEndPoint);
+  Object.freeze(edit.newEndPoint);
+  Object.freeze(edit);
+}
+
+/**
+ * A copy of `change` that shares nothing writable with the history: the
+ * arrays are copied, and the edit is either frozen or a fresh inversion.
+ * Copying the bytes costs no more than applying them did.
+ * @param {Change} change
+ * @returns {Change}
+ */
+function detach(change) {
+  return {
+    ...change,
+    removedBytes: change.removedBytes.slice(),
+    insertedBytes: change.insertedBytes.slice(),
+    insertedRows: change.insertedRows.slice(),
+  };
+}

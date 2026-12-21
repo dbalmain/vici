@@ -688,7 +688,8 @@ export class VimEditor {
     if (origin === "typed") this.#plainCompletionState = null;
     else this.#invalidatePlainCompletion();
     if (this.#batchDepth > 0) {
-      this.#batchEdits.push(...edits);
+      // One by one: a host batch can hold more edits than `push` takes arguments.
+      for (const edit of edits) this.#batchEdits.push(edit);
       this.#batchOrigin = this.#batchOrigin === null || this.#batchOrigin === origin ? origin : "host";
     } else if (this.editor.text() !== beforeText) this.onEdited(edits, origin);
   }

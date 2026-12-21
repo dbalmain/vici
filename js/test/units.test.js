@@ -1004,3 +1004,74 @@ test('a macro that plays itself twice stops', () => {
   assert.equal(editor.buffer.rowCount, 18_728);
   assert.equal(editor.mode, C.NORMAL);
 });
+
+// Astra round 5, #1: every change of one live begin's share went to `push` as
+// an argument, past the engine's limit. The document stays one byte long, so
+// only the number of changes can trip it; an odd count makes the text after
+// redo differ from the text after undo.
+test('undo and redo of one huge open group while its begin is live', () => {
+  const document = new Document('x');
+  document.beginGroup(0);
+  for (let i = 0; i < 139999; i += 1) document.replace(0, 1, i % 2 ? 'x' : 'y');
+  assert.equal(document.buffer.toString(), 'y');
+  document.undo();
+  assert.deepEqual([document.buffer.toString(), document.depth], ['x', 1]);
+  document.redo();
+  assert.deepEqual([document.buffer.toString(), document.depth, document.undoDepth], ['y', 1, 1]);
+});
+
+// Astra round 5, #4: an unchecked limit was stored, then trimmed with.
+test('setLimit refuses a limit that is not a nonnegative integer, and changes nothing', () => {
+  for (const limit of [1.5, -1, NaN, Infinity, 2 ** 53]) {
+    const editor = new Editor('');
+    editor.typeKeys('ia<Esc>ab<Esc>');
+    const { doc } = editor;
+    assert.throws(() => doc.setLimit(limit), RangeError, String(limit));
+    assert.deepEqual([doc.limit, doc.groups.length, doc.at], [null, 2, 2], String(limit));
+    editor.typeKeys('u');
+    assert.equal(editor.text(), 'a', String(limit));
+  }
+  const empty = new Document('');
+  assert.throws(() => empty.setLimit(-1), RangeError);
+  assert.equal(empty.limit, null);
+  empty.setLimit(0);
+  assert.equal(empty.limit, 0);
+});
+
+// Astra round 5, #5: redo handed back the history's own changes array, and
+// undo's inverses shared its bytes, so changing a result changed what the
+// next walk applied.
+test('undo and redo results share nothing writable with the history', () => {
+  const document = new Document('a');
+  document.replace(0, 1, 'b');
+  document.undo();
+  document.redo().changes.length = 0;
+  document.undo();
+  assert.deepEqual([document.buffer.toString(), document.undoDepth], ['a', 0]);
+  document.redo();
+  const undone = document.undo();
+  undone.changes[0].insertedBytes.fill(0x7a);
+  undone.changes[0].removedBytes.fill(0x7a);
+  const redone = document.redo();
+  redone.changes[0].insertedBytes.fill(0x7a);
+  assert.throws(() => { redone.changes[0].edit.startByte = 1; }, TypeError);
+  document.undo();
+  assert.equal(document.buffer.toString(), 'a');
+  document.redo();
+  assert.equal(document.buffer.toString(), 'b');
+  // An exhausted walk's empty step is the caller's own as well.
+  document.redo().changes.push(undone.changes[0]);
+  assert.deepEqual(document.redo().changes, []);
+});
+
+// The same records reach hosts as edit effects, which editor-js matches by
+// identity, so they are frozen rather than copied.
+test('an edit effect is the frozen history record', () => {
+  const editor = new Editor('abc');
+  const [effect] = editor.typeKeys('x');
+  assert.ok(effect.type === 'edit');
+  assert.throws(() => { effect.edit.startByte = 2; }, TypeError);
+  assert.throws(() => { effect.edit.startPoint.col = 2; }, TypeError);
+  editor.typeKeys('u');
+  assert.equal(editor.text(), 'abc');
+});
