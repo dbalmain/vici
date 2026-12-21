@@ -9,15 +9,17 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
 
 /** @typedef {import('./buffer.js').Change} Change */
 /** @typedef {import('./buffer.js').Edit} Edit */
-/** @typedef {import('./buffer.js').Point} Point */
-/** @typedef {{ anchor: Point, cursor: Point, linewise: boolean }} VisualMarks */
 /**
  * Directed selection captured alongside an undo step.
  * @typedef {{ anchor: number, cursor: number }} Selection
  */
 
 /** @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null }} Step */
-/** @typedef {Step & { visual?: VisualMarks }} VisualStep */
+/**
+ * Given the checkpoint saved with a step (`undefined` if none), return the
+ * one to keep with it. Mirrors Rust's walk over `&mut Option<Checkpoint>`.
+ * @typedef {(saved: unknown) => unknown} Walk
+ */
 
 /**
  * One undo step: the changes it applied, bracketed by the caret and optional
@@ -33,13 +35,16 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
  */
 
 /**
- * History access for vi, internal to the package. Public Document undo/redo
- * take no visual state and return only the buffer step.
- * @type {(document: Document, visual: VisualMarks | null) => void}
+ * Checkpoint access for interpreters, internal to the package. A checkpoint
+ * is opaque here: the history saves the one offered for a step's first
+ * change, drops it with the step on truncation or limit eviction, and hands
+ * it to the interpreter's walk on each undo or redo. Public Document
+ * undo/redo leave checkpoints alone.
+ * @type {(document: Document, checkpoint: unknown) => void}
  */
-export let noteVisual;
-/** @type {(document: Document, direction: 'undo' | 'redo', visual: VisualMarks | null) => VisualStep} */
-export let walkDocumentVisualHistory;
+export let noteCheckpoint;
+/** @type {(document: Document, direction: 'undo' | 'redo', walk: Walk) => Step} */
+export let walkDocumentHistory;
 
 /** A buffer paired with a linear undo history. */
 export class Document {
@@ -61,17 +66,17 @@ export class Document {
   }
 
   #depth;
-  /** @type {VisualMarks | null} */
-  #openVisual = null;
-  /** @type {VisualMarks | null} Marks offered by vi for the next replacement. */
-  #nextVisual = null;
-  /** @type {WeakMap<Group, VisualMarks>} */
-  #savedVisuals = new WeakMap();
+  /** @type {unknown} */
+  #openCheckpoint = null;
+  /** @type {unknown} Offered by the interpreter for the next change, including host edits. */
+  #nextCheckpoint = null;
+  /** @type {WeakMap<Group, unknown>} Dropped with their groups. */
+  #checkpoints = new WeakMap();
 
   static {
-    noteVisual = (document, visual) => { document.#nextVisual = visual; };
-    walkDocumentVisualHistory = (document, direction, visual) =>
-      direction === 'undo' ? document.#undo(visual) : document.#redo(visual);
+    noteCheckpoint = (document, checkpoint) => { document.#nextCheckpoint = checkpoint; };
+    walkDocumentHistory = (document, direction, walk) =>
+      direction === 'undo' ? document.#undo(walk) : document.#redo(walk);
   }
 
   /** Number of currently open undo groups. @returns {number} */
@@ -109,11 +114,11 @@ export class Document {
    * @param {Change} change
    */
   #record(change) {
-    const visual = this.#nextVisual;
-    this.#nextVisual = null;
+    const checkpoint = this.#nextCheckpoint;
+    this.#nextCheckpoint = null;
     if (isNoop(change)) return;
     if (this.#depth > 0) {
-      if (this.open.length === 0) this.#openVisual = visual;
+      if (this.open.length === 0) this.#openCheckpoint = checkpoint;
       this.groups.length = this.at;
       this.open.push(change);
     } else {
@@ -124,7 +129,7 @@ export class Document {
         afterCursor: null,
         beforeSelection: null,
         afterSelection: null,
-      }, visual);
+      }, checkpoint);
     }
   }
 
@@ -171,9 +176,9 @@ export class Document {
         afterCursor: cursor,
         beforeSelection,
         afterSelection: selection,
-      }, this.#openVisual);
+      }, this.#openCheckpoint);
       this.open = [];
-      this.#openVisual = null;
+      this.#openCheckpoint = null;
     }
   }
 
@@ -197,13 +202,18 @@ export class Document {
     return this.#undo();
   }
 
-  /** @param {VisualMarks | null} [visual] @returns {VisualStep} */
-  #undo(visual) {
+  /**
+   * `walk` sees the step's checkpoint before its changes apply, and only when
+   * there is a step to walk.
+   * @param {Walk} [walk] @returns {Step}
+   */
+  #undo(walk) {
     this.#commitOpen();
     if (this.at === 0) return EMPTY_STEP;
     this.openSelection = null;
     this.at -= 1;
     const group = this.groups[this.at];
+    if (walk) this.#walk(group, walk);
     // Reverse order: a group applied c1, c2, c3 is undone by inv(c3), inv(c2),
     // inv(c1).
     const changes = group.changes.map(invertChange).reverse();
@@ -212,7 +222,6 @@ export class Document {
       changes,
       cursor: group.beforeCursor,
       selection: group.beforeSelection,
-      ...(visual === undefined ? {} : this.#swapVisual(group, visual)),
     };
   }
 
@@ -224,41 +233,38 @@ export class Document {
     return this.#redo();
   }
 
-  /** @param {VisualMarks | null} [visual] @returns {VisualStep} */
-  #redo(visual) {
+  /** @param {Walk} [walk] @returns {Step} */
+  #redo(walk) {
     // No #commitOpen: recording a change discards the redo tail, so while an
     // open group holds changes there is nothing to redo, and an exhausted redo
     // must not split the group.
     if (this.at >= this.groups.length) return EMPTY_STEP;
     this.openSelection = null;
     const group = this.groups[this.at];
+    if (walk) this.#walk(group, walk);
     this.at += 1;
     for (const change of group.changes) this.buffer.apply(change);
     return {
       changes: group.changes,
       cursor: group.afterCursor,
       selection: group.afterSelection,
-      ...(visual === undefined ? {} : this.#swapVisual(group, visual)),
     };
   }
 
-  /**
-   * A step that saved no visual area leaves the live marks alone. A host
-   * reset can clear the live marks, so keep the saved area in that case.
-   * @param {Group} group
-   * @param {VisualMarks | null} current
-   * @returns {{ visual?: VisualMarks }}
-   */
-  #swapVisual(group, current) {
-    const visual = this.#savedVisuals.get(group);
-    if (!visual) return {};
-    if (current !== null) this.#savedVisuals.set(group, current);
-    return { visual };
+  /** @param {Group} group @param {Walk} walk */
+  #walk(group, walk) {
+    this.#save(group, walk(this.#checkpoints.get(group)));
   }
 
-  /** @param {Group} group @param {VisualMarks | null} visual */
-  #push(group, visual) {
-    if (visual !== null) this.#savedVisuals.set(group, visual);
+  /** @param {Group} group @param {unknown} checkpoint */
+  #save(group, checkpoint) {
+    if (checkpoint == null) this.#checkpoints.delete(group);
+    else this.#checkpoints.set(group, checkpoint);
+  }
+
+  /** @param {Group} group @param {unknown} checkpoint */
+  #push(group, checkpoint) {
+    this.#save(group, checkpoint);
     this.groups.length = this.at;
     this.groups.push(group);
     this.at = this.groups.length;

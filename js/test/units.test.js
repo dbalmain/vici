@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 
 import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL } from '../src/index.js';
-import { noteVisual, walkDocumentVisualHistory } from '../src/document.js';
+import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
 import * as M from '../src/motion.js';
@@ -198,36 +198,56 @@ test('groups record directed selection before and after', () => {
   assert.deepEqual([redone.cursor, redone.selection], [11, null]);
 });
 
-test('visual marks are recorded on the first actual change', () => {
+test('checkpoints are recorded on the first actual change', () => {
   const document = new Document('abcdefgh');
-  const visual = { anchor: { row: 0, col: 1 }, cursor: { row: 0, col: 2 }, linewise: false };
   document.beginGroup(null);
-  noteVisual(document, visual);
+  noteCheckpoint(document, 7);
   document.replace(0, 1, 'a'); // No-op: it does not start the step.
-  document.replace(7, 8, ''); // First actual change had no visual marks.
+  document.replace(7, 8, ''); // First actual change had no checkpoint.
   document.beginGroup(0);
-  noteVisual(document, visual);
+  noteCheckpoint(document, 7);
   document.replace(0, 2, '');
   document.endGroup(0);
   document.endGroup(null);
-  const undone = walkDocumentVisualHistory(document, 'undo', visual);
+  /** @type {unknown} */
+  let saved = 'unwalked';
+  const undone = walkDocumentHistory(document, 'undo', (checkpoint) => (saved = checkpoint));
   assert.equal(document.buffer.toString(), 'abcdefgh');
-  assert.deepEqual([undone.cursor, undone.visual], [null, undefined]);
+  assert.deepEqual([undone.cursor, saved], [null, undefined]);
 });
 
-test('public Document history keeps vi visual state private', () => {
+test('walks hand over the checkpoint and keep what the walk returns', () => {
+  const document = new Document('');
+  noteCheckpoint(document, 1);
+  document.replace(0, 0, 'a');
+  /** @type {unknown[]} */
+  const seen = [];
+  walkDocumentHistory(document, 'undo', (checkpoint) => (seen.push(checkpoint), 2));
+  walkDocumentHistory(document, 'redo', (checkpoint) => (seen.push(checkpoint), checkpoint));
+  // The public walk leaves the checkpoint alone.
+  document.undo();
+  walkDocumentHistory(document, 'redo', (checkpoint) => (seen.push(checkpoint), null));
+  // Returning nothing drops it.
+  walkDocumentHistory(document, 'undo', (checkpoint) => (seen.push(checkpoint), checkpoint));
+  assert.deepEqual(seen, [1, 2, 2, undefined]);
+});
+
+test('public Document history keeps interpreter checkpoints private', () => {
   const editor = new Editor('abcdefgh');
   editor.typeKeys('lvld');
   const document = editor.doc;
-  assert.equal('nextVisual' in document, false);
-  assert.equal('openVisual' in document, false);
+  assert.equal('nextCheckpoint' in document, false);
+  assert.equal('openCheckpoint' in document, false);
   assert.equal('visual' in document.groups[0], false);
+  assert.equal('checkpoint' in document.groups[0], false);
   // Even a caller passing an extra argument to public undo cannot exchange
   // the saved marks with its own. Only vi's history entry point can do so.
   const other = { anchor: { row: 0, col: 4 }, cursor: { row: 0, col: 5 }, linewise: false };
   assert.equal('visual' in Reflect.apply(document.undo, document, [other]), false);
-  const step = walkDocumentVisualHistory(document, 'redo', null);
-  assert.deepEqual(step.visual, {
+  /** @type {unknown} */
+  let saved = null;
+  walkDocumentHistory(document, 'redo', (checkpoint) => (saved = checkpoint));
+  assert.deepEqual(saved, {
     anchor: { row: 0, col: 1 },
     cursor: { row: 0, col: 2 },
     linewise: false,

@@ -10,7 +10,7 @@
 // surface carries the positions it owns; an interpreter carries its own
 // through the edits it is handed. Mirrors Rust's `surface.rs`.
 
-import { Document, walkDocumentVisualHistory } from './document.js';
+import { Document, walkDocumentHistory } from './document.js';
 import { shift, encode } from './buffer.js';
 import { commonEnds, decodeMiddle, utf8Length } from './diff.js';
 import * as M from './motion.js';
@@ -333,8 +333,8 @@ export function clampAnchor(surface, bound, includeEofCr) {
   surface.anchor = bound === M.ON_CHAR || clamped !== surface.cursor ? clamped : null;
 }
 
-/** @type {(surface: Surface, direction: 'undo' | 'redo', visual: import('./document.js').VisualMarks | null) => import('./document.js').VisualStep} */
-export let walkVisualHistory;
+/** @type {(surface: Surface, direction: 'undo' | 'redo', walk: import('./document.js').Walk) => import('./document.js').Step} */
+export let walkHistory;
 
 /** @type {(surface: Surface, edits: readonly TextEdit[], options?: {cursorAfter?: number, joinInsert?: boolean}) => EditBatch} */
 export let prepareHostBatch;
@@ -347,8 +347,8 @@ export let applyHostBatch;
  */
 export class Surface {
   static {
-    walkVisualHistory = (surface, direction, visual) =>
-      surface.#carryThrough(walkDocumentVisualHistory(surface.doc, direction, visual));
+    walkHistory = (surface, direction, walk) =>
+      surface.#carryThrough(walkDocumentHistory(surface.doc, direction, walk));
     prepareHostBatch = (surface, edits, options) => surface.#prepare(edits, options);
     applyHostBatch = (surface, batch, caret) => surface.#applyBatch(batch, caret);
   }

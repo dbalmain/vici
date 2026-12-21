@@ -18,7 +18,7 @@ editor.text(); // 'SELECT id, name\nfrom users'
 
 This is a second implementation of the [Rust core](../README.md) in the same
 repository, not a binding to it. The Rust crate is the behavioural oracle: this
-engine passes all **706 vi** fixture cases, rendering the same state block
+engine passes all **707 vi** fixture cases, rendering the same state block
 character for character, and a differential fuzzer keeps it that way.
 
 ## Why not WASM
@@ -103,7 +103,7 @@ downloads. Same pipeline for both. See [reports/size.md](reports/size.md).
 
 Two mechanisms, both cheap to run.
 
-**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 706 vi cases
+**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 707 vi cases
 and `tests/snapshots/` holds the state each one produces. `pnpm test` runs every
 case through this engine and compares the rendered block — text, cursor, mode,
 selection, register, history depth, jumps, marks, pending keys, last change,

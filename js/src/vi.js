@@ -21,8 +21,8 @@ import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
 import { vim } from './keymap.js';
 import { reportedViKey } from './input-key.js';
-import { noteVisual } from './document.js';
-import { rowShift, surfaceOf, walkVisualHistory } from './surface.js';
+import { noteCheckpoint } from './document.js';
+import { rowShift, surfaceOf, walkHistory } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
 /** @typedef {import('./surface.js').Surface} Surface */
@@ -79,7 +79,7 @@ const VISUAL_KEYS = 0, VISUAL_RESELECTED = 1, VISUAL_REPEATED = 2;
 /** @typedef {import('./keys.js').Key} Key */
 /** @typedef {import('./buffer.js').Edit} Edit */
 /** @typedef {import('./buffer.js').Point} Point */
-/** @typedef {import('./document.js').VisualMarks} VisualMarks */
+/** @typedef {{ anchor: Point, cursor: Point, linewise: boolean }} VisualMarks */
 /** @typedef {import('./motion.js').Span} Span */
 /** @typedef {import('./editor.js').Effect} Effect */
 
@@ -410,7 +410,7 @@ export class Vi {
         this.#dropCopies();
         this.#closeInsertGroup();
       }
-      if (batch.changes.length > 0) noteVisual(this.#surface.doc, this.lastVisual);
+      if (batch.changes.length > 0) noteCheckpoint(this.#surface.doc, this.lastVisual);
     } finally {
       this.#surface = outer;
     }
@@ -457,7 +457,7 @@ export class Vi {
       this.#closeInsertGroup();
       this.changeKeys = null;
       this.changeShape = null;
-      noteVisual(this.#surface.doc, this.#activeVisual() ?? this.lastVisual);
+      noteCheckpoint(this.#surface.doc, this.#activeVisual() ?? this.lastVisual);
     } finally {
       this.#surface = outer;
     }
@@ -636,7 +636,7 @@ export class Vi {
    */
   #edit(start, end, text, effects, visualEdit) {
     if (start === end && text === '') return;
-    noteVisual(this.#surface.doc, this.lastVisual);
+    noteCheckpoint(this.#surface.doc, this.lastVisual);
     const edit = this.#surface.replace(start, end, text);
     this.#shiftPositions(edit, visualEdit);
     effects.push({ type: 'edit', edit });
@@ -836,11 +836,11 @@ export class Vi {
         break;
 
       case C.UNDO:
-        this.#revert(walkVisualHistory(this.#surface, 'undo', this.lastVisual), effects);
+        this.#walk('undo', effects);
         break;
 
       case C.REDO:
-        this.#revert(walkVisualHistory(this.#surface, 'redo', this.lastVisual), effects);
+        this.#walk('redo', effects);
         break;
 
       case C.REPEAT: {
@@ -1214,12 +1214,33 @@ export class Vi {
   }
 
   /**
-   * Apply the outcome of an undo or redo. The caret goes back to where the
-   * history says it was; failing that, to the last edit's site.
-   * @param {import('./document.js').VisualStep} step
+   * Undo or redo under Vim's rule for the area `gv` reselects: the step hands
+   * back the area saved with it and keeps the live one in its place, so
+   * walking it again exchanges them back. A step that saved no area leaves
+   * the live marks alone. A host reset clears the live marks; with nothing to
+   * exchange, the step keeps its saved area for the next walk.
+   * @param {'undo' | 'redo'} direction
    * @param {Effect[]} effects
    */
-  #revert(step, effects) {
+  #walk(direction, effects) {
+    const live = this.lastVisual;
+    /** @type {VisualMarks | null} */
+    let saved = null;
+    const step = walkHistory(this.#surface, direction, (checkpoint) => {
+      saved = /** @type {VisualMarks | undefined} */ (checkpoint) ?? null;
+      return saved !== null && live !== null ? live : checkpoint;
+    });
+    this.#revert(step, saved, effects);
+  }
+
+  /**
+   * Apply the outcome of an undo or redo. The caret goes back to where the
+   * history says it was; failing that, to the last edit's site.
+   * @param {import('./document.js').Step} step
+   * @param {VisualMarks | null} saved The area the step saved, if any.
+   * @param {Effect[]} effects
+   */
+  #revert(step, saved, effects) {
     if (step.changes.length === 0) {
       effects.push(BELL);
       return;
@@ -1229,7 +1250,7 @@ export class Vi {
       effects.push({ type: 'edit', edit: change.edit });
     }
     this.#place(step.cursor ?? step.changes[step.changes.length - 1].edit.startByte);
-    const visual = step.visual ?? this.lastVisual;
+    const visual = saved ?? this.lastVisual;
     if (visual !== null) {
       this.lastVisual = visual;
       this.#setVisualMarks(visual);
