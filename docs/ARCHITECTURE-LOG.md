@@ -65,11 +65,11 @@ entry what they show.
 
 ## 2026-12-21: the input interpreter splits out of the editor
 
-- **Range:** bab1181..abb5a40 on `keymap-impl` (the plan's drafts, steps 1 to
+- **Range:** bab1181..0d2bf6f on `keymap-impl` (the plan's drafts, steps 1 to
   8, the checkpoint seam and the whole-branch fix rounds), plus this entry.
   Closed by a Sol review of every step, an Astra whole-branch series, and four
   Kimi rounds on undo-group ownership, exception safety and host input. Kimi's
-  fourth round (37396d0) said ready to merge; abb5a40 fixes the four optional
+  fourth round (7ba6aaa) said ready to merge; 0d2bf6f fixes the four optional
   validation gaps it listed.
 - **What changed:** `Editor` became a façade over a `Surface` (document,
   history, caret, directed selection, jumps, viewport, indent, host edit
