@@ -10,7 +10,7 @@
 // surface carries the positions it owns; an interpreter carries its own
 // through the edits it is handed. Mirrors Rust's `surface.rs`.
 
-import { Document, walkDocumentHistory } from './document.js';
+import { Document, beginOwned, endOwned, holdsBegin, walkDocumentHistory } from './document.js';
 import { shift, encode } from './buffer.js';
 import { commonEnds, decodeMiddle, utf8Length } from './diff.js';
 import * as M from './motion.js';
@@ -281,6 +281,40 @@ export class HostView {
  */
 export function surfaceOf(view) {
   return /** @type {Surface} */ (SURFACES.get(view));
+}
+
+/**
+ * Open a group on `surface` with an explicit caret and selection anchor, and
+ * return this begin's token: the caller ends this begin, and no other, with
+ * `endGroupAt`. Package-private, like Rust's `Surface::begin_group_at`.
+ * @param {Surface} surface
+ * @param {number} caret
+ * @param {number | null} anchor
+ * @returns {number}
+ */
+export function beginGroupAt(surface, caret, anchor) {
+  return beginOwned(surface.doc, caret, anchor === null ? null : { anchor, cursor: caret });
+}
+
+/**
+ * End `token`'s begin with an explicit caret and selection anchor; nothing if
+ * it has already ended.
+ * @param {Surface} surface
+ * @param {number} token
+ * @param {number} caret
+ * @param {number | null} anchor
+ */
+export function endGroupAt(surface, token, caret, anchor) {
+  endOwned(surface.doc, token, caret, anchor === null ? null : { anchor, cursor: caret });
+}
+
+/**
+ * Whether `token`'s begin is still outstanding on `surface`.
+ * @param {Surface} surface
+ * @param {number} token
+ */
+export function holdsGroup(surface, token) {
+  return holdsBegin(surface.doc, token);
 }
 
 /**
@@ -655,24 +689,6 @@ export class Surface {
    */
   endGroup(caret) {
     this.doc.endGroup(caret, this.#selectionAt(caret));
-  }
-
-  /**
-   * Open a group with an explicit caret and selection anchor.
-   * @param {number} caret
-   * @param {number | null} anchor
-   */
-  beginGroupAt(caret, anchor) {
-    this.doc.beginGroup(caret, anchor === null ? null : { anchor, cursor: caret });
-  }
-
-  /**
-   * Close the innermost group with an explicit caret and selection anchor.
-   * @param {number} caret
-   * @param {number | null} anchor
-   */
-  endGroupAt(caret, anchor) {
-    this.doc.endGroup(caret, anchor === null ? null : { anchor, cursor: caret });
   }
 
   /**

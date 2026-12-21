@@ -15,6 +15,34 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
  */
 
 /** @typedef {{ changes: Change[], cursor: number | null, selection: Selection | null }} Step */
+/** @typedef {import('./buffer.js').Point} Point */
+/**
+ * Bytes to read: a `Uint8Array` without its writing methods or index
+ * assignment.
+ * @typedef {Omit<Uint8Array, number | 'set' | 'fill' | 'copyWithin' | 'reverse' | 'sort'> & { readonly [index: number]: number }} ReadonlyBytes
+ */
+/**
+ * An edit as history inspection returns it, read-only all the way down.
+ * @typedef {Readonly<{
+ *   startByte: number, oldEndByte: number, newEndByte: number,
+ *   startPoint: Readonly<Point>, oldEndPoint: Readonly<Point>, newEndPoint: Readonly<Point>,
+ * }>} ReadonlyEdit
+ */
+/**
+ * A change as history inspection returns it, read-only all the way down.
+ * @typedef {Readonly<{
+ *   edit: ReadonlyEdit, removedBytes: ReadonlyBytes, insertedBytes: ReadonlyBytes,
+ *   insertedRows: readonly number[], insertedWide: number, removedWide: number,
+ * }>} ReadonlyChange
+ */
+/**
+ * An undo step as history inspection returns it, read-only all the way down.
+ * @typedef {Readonly<{
+ *   changes: readonly ReadonlyChange[],
+ *   beforeCursor: number | null, afterCursor: number | null,
+ *   beforeSelection: Readonly<Selection> | null, afterSelection: Readonly<Selection> | null,
+ * }>} ReadonlyGroup
+ */
 /**
  * Given the checkpoint saved with a step (`undefined` if none), return the
  * one to keep with it. Mirrors Rust's walk over `&mut Option<Checkpoint>`.
@@ -46,24 +74,33 @@ export let noteCheckpoint;
 /** @type {(document: Document, direction: 'undo' | 'redo', walk: Walk) => Step} */
 export let walkDocumentHistory;
 /**
- * The outermost open group's token, unique in the process, or null at depth
- * zero. Groups nest and collapse into the outermost, so the outermost is what
- * an interpreter's group really is: vi's insert group outlives the command
- * group it opened inside. A group whose token is no longer the open one is
- * closed, whoever closed it.
- * @type {(document: Document) => number | null}
+ * Open a group and return this begin's token, for `endOwned`. Groups nest
+ * and collapse into the outermost, so every begin still outstanding adds to
+ * the same undo step, but each has its own token: whoever opened a level
+ * closes that level and no other, and an interpreter can tell when a host
+ * closed its level instead. Tokens count up per document and are only
+ * compared with the document that issued them.
+ * @type {(document: Document, cursor: number | null, selection: Selection | null) => number}
  */
-export let openToken;
-
-/** The last group token issued. */
-let serial = 0;
+export let beginOwned;
+/**
+ * End `token`'s begin, wherever it is among those outstanding; nothing if
+ * it has already ended. The group closes when no begin is left.
+ * @type {(document: Document, token: number, cursor: number | null, selection: Selection | null) => void}
+ */
+export let endOwned;
+/**
+ * Whether `token`'s begin is still outstanding: false once it has ended,
+ * whoever ended it.
+ * @type {(document: Document, token: number) => boolean}
+ */
+export let holdsBegin;
 
 /** A buffer paired with a linear undo history. */
 export class Document {
   /** @param {string} [text] */
   constructor(text = '') {
     this.#buffer = new TextBuffer(text);
-    this.#depth = 0;
   }
 
   /** @type {Group[]} `groups[..at]` are applied; `groups[at..]` are the redo tail. */
@@ -77,10 +114,11 @@ export class Document {
   #openSelection = null;
   /** @type {number | null} */
   #limit = null;
-  #depth;
   #buffer;
-  /** @type {number | null} */
-  #token = null;
+  /** @type {number[]} Every begin not yet ended, oldest first; a group is open while any is. */
+  #begins = [];
+  /** The last token issued. */
+  #serial = 0;
   /** @type {unknown} */
   #openCheckpoint = null;
   /** @type {unknown} Offered by the interpreter for the next change, including host edits. */
@@ -90,7 +128,9 @@ export class Document {
 
   static {
     noteCheckpoint = (document, checkpoint) => { document.#nextCheckpoint = checkpoint; };
-    openToken = (document) => document.#token;
+    beginOwned = (document, cursor, selection) => document.#begin(cursor, selection);
+    endOwned = (document, token, cursor, selection) => document.#end(token, cursor, selection);
+    holdsBegin = (document, token) => document.#begins.includes(token);
     walkDocumentHistory = (document, direction, walk) =>
       direction === 'undo' ? document.#undo(walk) : document.#redo(walk);
   }
@@ -106,9 +146,12 @@ export class Document {
 
   // The history's state is read-only from outside: an interpreter's open
   // group and the inverses it walks are only as good as the history they
-  // were recorded in.
+  // were recorded in. `groups` and `open` hand out the history's own records,
+  // not copies, so reading them costs nothing on every keystroke; they are
+  // live, and typed read-only all the way down. Never change them: a change
+  // through them is a change to what undo applies.
 
-  /** Committed steps; `groups[..at]` are applied. @returns {readonly Group[]} */
+  /** Committed steps; `groups[..at]` are applied. Live; never change them. @returns {readonly ReadonlyGroup[]} */
   get groups() {
     return this.#groups;
   }
@@ -118,7 +161,7 @@ export class Document {
     return this.#at;
   }
 
-  /** Changes the open group holds so far. @returns {readonly Change[]} */
+  /** Changes the open group holds so far. Live; never change them. @returns {readonly ReadonlyChange[]} */
   get open() {
     return this.#open;
   }
@@ -128,7 +171,7 @@ export class Document {
     return this.#openCursor;
   }
 
-  /** @returns {Selection | null} */
+  /** @returns {Readonly<Selection> | null} */
   get openSelection() {
     return this.#openSelection;
   }
@@ -140,7 +183,7 @@ export class Document {
 
   /** Number of currently open undo groups. @returns {number} */
   get depth() {
-    return this.#depth;
+    return this.#begins.length;
   }
 
   /** Number of steps `undo` can take. @returns {number} */
@@ -176,7 +219,7 @@ export class Document {
     const checkpoint = this.#nextCheckpoint;
     this.#nextCheckpoint = null;
     if (isNoop(change)) return;
-    if (this.#depth > 0) {
+    if (this.#begins.length > 0) {
       if (this.#open.length === 0) this.#openCheckpoint = checkpoint;
       this.#groups.length = this.#at;
       this.#open.push(change);
@@ -201,23 +244,46 @@ export class Document {
    * @param {Selection | null} [selection]
    */
   beginGroup(cursor, selection = null) {
-    if (this.#depth === 0) {
-      this.#openCursor = cursor;
-      this.#openSelection = selection;
-      this.#token = ++serial;
-    }
-    this.#depth += 1;
+    this.#begin(cursor, selection);
   }
 
   /**
-   * Close the innermost open group. `cursor` and `selection` are restored by
-   * redo when the outermost group closes.
+   * @param {number | null} cursor
+   * @param {Selection | null} selection
+   * @returns {number}
+   */
+  #begin(cursor, selection) {
+    if (this.#begins.length === 0) {
+      this.#openCursor = cursor;
+      this.#openSelection = selection;
+    }
+    const token = ++this.#serial;
+    this.#begins.push(token);
+    return token;
+  }
+
+  /**
+   * Close the innermost open group: the begin most recently made and not yet
+   * ended, whoever made it. `cursor` and `selection` are restored by redo
+   * when the outermost group closes.
    * @param {number | null} cursor
    * @param {Selection | null} [selection]
    */
   endGroup(cursor, selection = null) {
-    this.#depth = Math.max(this.#depth - 1, 0);
-    if (this.#depth === 0) this.#finishOpen(cursor, selection);
+    const innermost = this.#begins.at(-1);
+    if (innermost !== undefined) this.#end(innermost, cursor, selection);
+  }
+
+  /**
+   * @param {number} token
+   * @param {number | null} cursor
+   * @param {Selection | null} selection
+   */
+  #end(token, cursor, selection) {
+    const at = this.#begins.lastIndexOf(token);
+    if (at < 0) return;
+    this.#begins.splice(at, 1);
+    if (this.#begins.length === 0) this.#finishOpen(cursor, selection);
   }
 
   /**
@@ -225,7 +291,6 @@ export class Document {
    * @param {Selection | null} selection
    */
   #finishOpen(cursor, selection) {
-    if (this.#depth === 0) this.#token = null;
     const beforeCursor = this.#openCursor;
     const beforeSelection = this.#openSelection;
     this.#openCursor = null;

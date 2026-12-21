@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { Editor, EditError, Plain, editsBetween, inputKey } from '../src/index.js';
+import { Editor, EditError, editsBetween, inputKey } from '../src/index.js';
 import * as C from '../src/command.js';
 import { render } from '../src/keys.js';
 
@@ -466,13 +466,12 @@ export function parsePlainCases(fixture) {
 /**
  * @param {string} name
  * @param {Editor} editor
- * @param {Plain} plain
  * @param {string[]} events
  * @returns {string}
  */
-export function renderPlainCase(name, editor, plain, events) {
-  const anchor = plain.anchor(editor.surface);
-  const selection = plain.selection(editor.surface);
+export function renderPlainCase(name, editor, events) {
+  const anchor = editor.plainAnchor();
+  const selection = editor.plainSelection();
   const point = editor.cursorPoint();
   const lines = [
     `== ${name} ==`,
@@ -493,8 +492,7 @@ export function renderPlainCase(name, editor, plain, events) {
  * @returns {string}
  */
 export function runPlainCase(entry) {
-  const plain = new Plain();
-  const editor = Editor.withInput(entry.text, plain);
+  const editor = Editor.plain(entry.text);
   if (entry.viewport) editor.setViewport(entry.viewport);
   if (entry.indent) editor.setIndent(entry.indent);
   /** @type {string[]} */
@@ -503,12 +501,12 @@ export function runPlainCase(entry) {
   for (const step of entry.steps) {
     if ('action' in step) {
       for (let i = 0; i < step.count; i += 1) {
-        events.push(...plain.perform(editor.surface, step.action).map(renderEffect));
+        events.push(...editor.performPlain(step.action).map(renderEffect));
       }
       continue;
     }
     if ('key' in step) {
-      if (plain.claimsKey(editor.surface, step.key) !== step.claimed) {
+      if (editor.claimsPlainKey(step.key) !== step.claimed) {
         throw new Error(`${entry.name}: unexpected claim for ${JSON.stringify(step.key)}`);
       }
       events.push(...editor.handleInput(step.key).map(renderEffect));
@@ -516,11 +514,11 @@ export function runPlainCase(entry) {
     }
     if ('idle' in step) {
       if (step.idle === 'arm') {
-        armed = plain.undoGroupId;
+        armed = editor.undoGroupId;
         if (armed === null) throw new Error(`${entry.name}: no open group`);
       } else {
         if (armed === null) throw new Error(`${entry.name}: idle break was not armed`);
-        plain.breakIdleGroup(editor.surface, armed);
+        editor.breakPlainIdleGroup(armed);
         armed = null;
       }
       continue;
@@ -544,7 +542,7 @@ export function runPlainCase(entry) {
       events.push(`refused: ${error.message}`);
     }
   }
-  return renderPlainCase(entry.name, editor, plain, events);
+  return renderPlainCase(entry.name, editor, events);
 }
 
 /** @returns {PlainCase[]} */

@@ -21,8 +21,8 @@ import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
 import { vim } from './keymap.js';
 import { reportedViKey } from './input-key.js';
-import { noteCheckpoint, openToken } from './document.js';
-import { rowShift, surfaceOf, walkHistory } from './surface.js';
+import { noteCheckpoint } from './document.js';
+import { beginGroupAt, endGroupAt, holdsGroup, rowShift, surfaceOf, walkHistory } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
 /** @typedef {import('./surface.js').Surface} Surface */
@@ -172,21 +172,49 @@ function pushesJump(motion) {
   }
 }
 
-/** vi's state, and what keys mean to it. */
+/**
+ * The editor's door into a Vi, package-private: the `Input` it drives, and
+ * vi's own queries and keys on the editor's surface. Nothing else reaches
+ * them, so a Vi is driven only by the editor it is installed in, as in Rust,
+ * where they are crate-private.
+ * @type {(vi: Vi) => import('./input.js').Input}
+ */
+export let viDriver;
+/** @type {(vi: Vi, surface: Surface, key: Key) => Effect[]} */
+export let viHandleKey;
+/**
+ * The visual selection on `surface`. A read: it changes nothing, not even an
+ * insert group a host closed, which the next key replaces.
+ * @type {(vi: Vi, surface: Surface) => [number, number] | null}
+ */
+export let viSelection;
+/** @type {(vi: Vi, surface: Surface) => number | null} */
+export let viUndoGroupId;
+/** @type {(vi: Vi, surface: Surface) => readonly import('./document.js').ReadonlyEdit[]} */
+export let viInsertGroupEdits;
+
+/** Fields an installed vi keeps: configuration and text, never offsets. */
+const KEPT_ON_INSTALL = new Set(['keymap', 'register', 'macros', 'lastFind', 'lastSearch']);
+
+/**
+ * vi's state, and what keys mean to it. Install it in an editor with
+ * `new Editor(text, keymap)` or `Editor.withInput(text, new Vi(keymap))`,
+ * and drive it through the editor.
+ */
 export class Vi {
   /** @type {number | null} */
   #insertGroup = null;
   /**
-   * The history's token for the insert group, checked before every use; see
-   * `#enter`.
+   * vi's begin of the insert group, checked before every use; see `#enter`.
    * @type {number | null}
    */
   #insertToken = null;
   /**
-   * The document vi belongs to, once attached or first used.
-   * @type {import('./document.js').Document | null}
+   * The running command's begin of its undo group, until an insert session
+   * takes it over; see `#run`.
+   * @type {number | null}
    */
-  #home = null;
+  #command = null;
   #nextGroupId = 0;
   /**
    * The surface of the call in progress, and null between calls. Every entry
@@ -197,6 +225,37 @@ export class Vi {
   #surface = /** @type {Surface} */ (/** @type {unknown} */ (null));
   // A normal-mode dot is replaying keys, including any that enter Visual.
   #dotReplay = false;
+
+  /** @type {import('./input.js').Input} */
+  #driver = {
+    handleInput: (surface, input) => this.#handleInput(surface, input),
+    status: () => this.status(),
+    bound: () => this.bound(),
+    attach: () => this.#install(),
+    beforeHostEdit: (view, batch) => this.#beforeHostEdit(view, batch),
+    afterHostEdit: (view, edit) => this.#afterHostEdit(view, edit),
+    beforeReset: (view) => this.#beforeReset(view),
+    afterReset: (view) => this.#afterReset(view),
+    onJump: (view, before, after) => this.#onJump(view, before, after),
+  };
+
+  static {
+    viDriver = (vi) => vi.#driver;
+    viHandleKey = (vi, surface, key) => vi.#handleKey(surface, key);
+    viSelection = (vi, surface) => {
+      const outer = vi.#surface;
+      vi.#surface = surface;
+      try {
+        return vi.#selection();
+      } finally {
+        vi.#surface = outer;
+      }
+    };
+    viUndoGroupId = (vi, surface) =>
+      vi.#insertToken !== null && holdsGroup(surface, vi.#insertToken) ? vi.#insertGroup : null;
+    viInsertGroupEdits = (vi, surface) =>
+      viUndoGroupId(vi, surface) !== null ? surface.doc.open.map((change) => change.edit) : [];
+  }
 
   /** @param {import('./keymap.js').Keymap} [keymap] */
   constructor(keymap = vim()) {
@@ -279,22 +338,6 @@ export class Vi {
     return this.buffer.pointAt(this.#surface.cursor);
   }
 
-  /**
-   * The visual selection on `surface` as a byte range, inclusive of the
-   * character under the cursor — which is what makes `vd` delete what you can
-   * see.
-   * @param {Surface} surface
-   * @returns {[number, number] | null}
-   */
-  selection(surface) {
-    const outer = this.#enter(surface);
-    try {
-      return this.#selection();
-    } finally {
-      this.#surface = outer;
-    }
-  }
-
   /** @returns {[number, number] | null} */
   #selection() {
     if (this.#surface.anchor === null || !C.isVisual(this.mode)) return null;
@@ -332,30 +375,6 @@ export class Vi {
     return this.pending.keys;
   }
 
-  /** The open insert undo group. A host edit that splits it starts a new one. */
-  get undoGroupId() {
-    const live = this.#home !== null && this.#insertToken === openToken(this.#home);
-    return live ? this.#insertGroup : null;
-  }
-
-  /** Whether an insert undo group is open. */
-  get insertGroup() {
-    return this.undoGroupId !== null;
-  }
-
-  /**
-   * While an insert group is open, return the pending edits in the outermost
-   * undo group in application order. This can include the command that
-   * entered Insert, such as the deletion from `cw`. Hosts can recognize
-   * their own edits by identity. Treat the records as read-only.
-   * @param {Surface} surface
-   * @returns {readonly Readonly<Edit>[]}
-   */
-  insertGroupEdits(surface) {
-    this.#claim(surface);
-    return this.insertGroup ? surface.doc.open.map((change) => change.edit) : [];
-  }
-
   /** What a host shows of vi's state: the mode's name. @returns {{ name: string }} */
   status() {
     return { name: MODE_NAMES[this.mode] };
@@ -374,7 +393,7 @@ export class Vi {
    * @param {Key} key
    * @returns {Effect[]}
    */
-  handleKey(surface, key) {
+  #handleKey(surface, key) {
     const outer = this.#enter(surface);
     try {
       return this.#key(key);
@@ -385,17 +404,17 @@ export class Vi {
 
   /**
    * Make `surface` the one this call works on, and return the one to put
-   * back when it ends: null, unless a hook runs inside a key.
+   * back when it ends: null, unless a hook runs inside a key. An insert
+   * group whose begin a host has ended is forgotten, and an insert session
+   * still running gets a new one. Queries do not come here; see
+   * `viSelection`.
    * @param {Surface} surface
    * @returns {Surface}
    */
   #enter(surface) {
-    this.#claim(surface);
     const outer = this.#surface;
     this.#surface = surface;
-    if (this.#insertGroup !== null && this.#insertToken !== openToken(surface.doc)) {
-      // Closed behind vi's back, or never open in this document: forget it,
-      // and give an insert session still running a new one.
+    if (this.#insertToken !== null && !holdsGroup(surface, this.#insertToken)) {
       this.#insertGroup = null;
       this.#insertToken = null;
       if (this.session !== null) this.#openInsertGroup();
@@ -404,26 +423,20 @@ export class Vi {
   }
 
   /**
-   * Take `surface`'s document as vi's on first use and refuse any other,
-   * before anything changes: vi's insert group, marks and session describe
-   * one document.
-   * @param {Surface} surface
+   * Everything vi knows about a document starts over: Normal mode, no
+   * pending keys, insert session, count, marks, remembered selection or undo
+   * group. It keeps configuration and text: the keymap, the register,
+   * recorded macros and the last find and search.
    */
-  #claim(surface) {
-    this.#home ??= surface.doc;
-    if (this.#home !== surface.doc) throw new TypeError('this Vi belongs to another document');
-  }
-
-  /**
-   * Belong to the view's document from now on; see `Input.attach`. An insert
-   * session carried in from another document gets a new group here, as on
-   * any call that finds its group stale.
-   * @param {HostView} view
-   */
-  attach(view) {
-    this.#home = null;
-    const outer = this.#enter(surfaceOf(view));
-    this.#surface = outer;
+  #install() {
+    const fresh = new Vi(this.keymap);
+    for (const [field, value] of Object.entries(fresh)) {
+      if (!KEPT_ON_INSTALL.has(field)) /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (this))[field] = value;
+    }
+    this.#insertGroup = null;
+    this.#insertToken = null;
+    this.#command = null;
+    this.#dotReplay = false;
   }
 
   /**
@@ -433,9 +446,9 @@ export class Vi {
    * @param {import('./input-key.js').InputKey} input
    * @returns {Effect[]}
    */
-  handleInput(surface, input) {
+  #handleInput(surface, input) {
     const key = reportedViKey(input);
-    return key === null ? [] : this.handleKey(surface, key);
+    return key === null ? [] : this.#handleKey(surface, key);
   }
 
   /**
@@ -446,7 +459,7 @@ export class Vi {
    * @param {HostView} view
    * @param {import('./surface.js').EditBatch} batch
    */
-  beforeHostEdit(view, batch) {
+  #beforeHostEdit(view, batch) {
     const outer = this.#enter(surfaceOf(view));
     try {
       this.hostSplit = batch.changes.length > 0 && this.#insertGroup !== null && !batch.joinInsert;
@@ -469,7 +482,7 @@ export class Vi {
    * @param {HostView} view
    * @param {import('./input.js').HostEdit} edit
    */
-  afterHostEdit(view, { edits, placed, carried }) {
+  #afterHostEdit(view, { edits, placed, carried }) {
     const outer = this.#enter(surfaceOf(view));
     try {
       for (const applied of edits) this.#shiftPositions(applied);
@@ -495,7 +508,7 @@ export class Vi {
    * undo, while keeping reset's existing caret and live-mark behavior.
    * @param {HostView} view
    */
-  beforeReset(view) {
+  #beforeReset(view) {
     const outer = this.#enter(surfaceOf(view));
     try {
       this.#closeInsertGroup();
@@ -508,7 +521,7 @@ export class Vi {
   }
 
   /** @param {HostView} view */
-  afterReset(view) {
+  #afterReset(view) {
     const outer = this.#enter(surfaceOf(view));
     try {
       // Closed by `beforeReset` when the editor calls both; closing here too
@@ -531,7 +544,7 @@ export class Vi {
    * @param {number} before
    * @param {number} _after
    */
-  onJump(view, before, _after) {
+  #onJump(view, before, _after) {
     const outer = this.#enter(surfaceOf(view));
     try {
       this.#noteCaret();
@@ -698,17 +711,23 @@ export class Vi {
   /**
    * Every command runs inside an undo group, bracketed by the caret on either
    * side so undo and redo can put it back where the user was. Groups nest, so
-   * this is safe while an insert session's group is already open. An empty
-   * group is never pushed, so non-editing commands cost nothing.
+   * this is safe while an insert session's group is already open. A command
+   * that enters insert hands its begin to the session, which ends it when the
+   * session closes, so undo puts the caret back where the command started. A
+   * macro runs commands inside this one, each with a begin of its own. An
+   * empty group is never pushed, so non-editing commands cost nothing.
    * @param {any} command
    * @param {number | null} count
    * @returns {Effect[]}
    */
   #run(command, count) {
-    this.#surface.beginGroupAt(this.#surface.cursor, null);
+    const outer = this.#command;
+    this.#command = beginGroupAt(this.#surface, this.#surface.cursor, null);
     const effects = this.#dispatch(command, count);
     this.#rememberChange(effects);
-    this.#surface.endGroupAt(this.#surface.cursor, null);
+    const mine = this.#command;
+    this.#command = outer;
+    if (mine !== null) endGroupAt(this.#surface, mine, this.#surface.cursor, null);
     return effects;
   }
 
@@ -1625,14 +1644,16 @@ export class Vi {
    */
   #openInsertGroup() {
     if (this.#insertGroup !== null) return;
-    this.#surface.beginGroupAt(this.#surface.cursor, null);
+    // Inside a command the session takes over the command's begin; outside
+    // one (a host edit splitting the session) it begins its own.
+    this.#insertToken = this.#command ?? beginGroupAt(this.#surface, this.#surface.cursor, null);
+    this.#command = null;
     this.#insertGroup = ++this.#nextGroupId;
-    this.#insertToken = openToken(this.#surface.doc);
   }
 
   #closeInsertGroup() {
-    if (this.#insertGroup === null) return;
-    this.#surface.endGroupAt(this.#surface.cursor, null);
+    if (this.#insertToken === null) return;
+    endGroupAt(this.#surface, this.#insertToken, this.#surface.cursor, null);
     this.#insertGroup = null;
     this.#insertToken = null;
   }

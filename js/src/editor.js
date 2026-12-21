@@ -9,9 +9,9 @@
 
 import * as M from './motion.js';
 import { keys as parseKeys } from './keys.js';
-import { HostView, Surface, applyHostBatch, assertByteOffset, carrySurface, clampAnchor, placeSurface, prepareHostBatch } from './surface.js';
-import { Plain } from './plain.js';
-import { Vi } from './vi.js';
+import { HostView, Surface, applyHostBatch, assertByteOffset, beginGroupAt, carrySurface, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
+import { Plain, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
+import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viUndoGroupId } from './vi.js';
 
 export { EditError } from './surface.js';
 
@@ -41,36 +41,39 @@ function frozenEdit(edit) {
 }
 
 /**
- * Every interpreter that drives an editor. An interpreter's state (vi's mode,
- * its open undo group, its insert session) belongs to one document, so a
- * second editor may not share it.
+ * Every interpreter installed in an editor, from the moment its installation
+ * starts. An interpreter's state (vi's mode, its open undo group, its insert
+ * session) describes one document, so installing is one-way: a second editor
+ * may not take it, even after the first is gone.
  * @type {WeakSet<object>}
  */
-const ATTACHED = new WeakSet();
+const INSTALLED = new WeakSet();
 
 /**
- * @param {Input} input
+ * What the editor drives: a built-in interpreter's package-private door, or
+ * a third-party `Input` itself.
+ * @param {Input | Plain | Vi} input
  * @returns {Input}
  */
-function attach(input) {
-  if (ATTACHED.has(input)) {
-    throw new TypeError('this interpreter already drives an editor; give each editor its own');
-  }
-  ATTACHED.add(input);
+function driverOf(input) {
+  if (input instanceof Plain) return plainDriver(input);
+  if (input instanceof Vi) return viDriver(input);
   return input;
 }
 
 /**
  * The interpreter `withInput` hands the constructor, which takes it in place
  * of a new `Vi`; null otherwise.
- * @type {Input | null}
+ * @type {Input | Plain | Vi | null}
  */
 let given = null;
 
 /** An editing surface driven by an input interpreter, vi by default. */
 export class Editor {
-  /** @type {Input} */
+  /** @type {Input | Plain | Vi} */
   #input;
+  /** @type {Input} What the editor calls; see `driverOf`. */
+  #drive;
   #surface;
 
   // The JSDoc must sit directly on the constructor: the published
@@ -81,20 +84,40 @@ export class Editor {
    * @param {import('./keymap.js').Keymap} [keymap]
    */
   constructor(text = '', keymap = undefined) {
-    this.#surface = new Surface(text);
+    const surface = new Surface(text);
     const input = given ?? new Vi(keymap);
     given = null;
-    this.#input = attach(input);
-    input.attach?.(new HostView(this.#surface));
+    if (INSTALLED.has(input)) {
+      throw new TypeError('this interpreter already drives an editor; give each editor its own');
+    }
+    // Reserved through the hook, so the hook cannot install it elsewhere,
+    // and released if no editor comes of it.
+    INSTALLED.add(input);
+    try {
+      const drive = driverOf(input);
+      drive.attach?.(new HostView(surface));
+      this.#drive = drive;
+    } catch (error) {
+      INSTALLED.delete(input);
+      throw error;
+    }
+    this.#surface = surface;
+    this.#input = input;
   }
 
   /**
    * An editor driven by `input` instead of vi. The vi queries — `mode`,
    * `selection()` and the rest — are vi's alone and throw here unless `input`
-   * is a `Vi`. Throws a `TypeError` if `input` already drives an editor: its
-   * state belongs to that editor's document.
+   * is a `Vi`.
+   *
+   * Installing is a fresh start and one-way. The editor calls `input.attach`,
+   * where the built-in interpreters drop everything they knew about another
+   * document and keep only their configuration (vi's keymap, register,
+   * macros and last find and search). An interpreter installed in one editor
+   * cannot be installed in another: this throws a `TypeError`. If `attach`
+   * throws, no editor is made and `input` may be installed again.
    * @param {string} text
-   * @param {Input} input
+   * @param {Input | Plain | Vi} input
    * @returns {Editor}
    */
   static withInput(text, input) {
@@ -113,7 +136,7 @@ export class Editor {
 
   // -- queries ---------------------------------------------------------
 
-  /** The interpreter, fixed for the editor's life. @returns {Input} */
+  /** The interpreter, fixed for the editor's life. @returns {Input | Plain | Vi} */
   get input() {
     return this.#input;
   }
@@ -130,33 +153,52 @@ export class Editor {
 
   /** The active half-open selection in a Plain editor, if any. */
   plainSelection() {
-    return this.#plain.selection(this.#surface);
+    void this.#plain; // throws unless Plain drives this editor
+    return plainSelection(this.#surface);
   }
 
   /** The fixed end of a Plain selection, if any. */
   plainAnchor() {
-    return this.#plain.anchor(this.#surface);
+    void this.#plain; // throws unless Plain drives this editor
+    return plainAnchor(this.#surface);
   }
 
   /** Run an operation on the attached Plain interpreter.
    * @param {import('./plain.js').PlainOp} action
    */
   performPlain(action) {
-    return this.#plain.perform(this.#surface, action);
+    return performPlain(this.#plain, this.#surface, action);
   }
 
   /** Whether Plain claims a key in the editor's current state.
    * @param {import('./input-key.js').InputKey} input
    */
   claimsPlainKey(input) {
-    return this.#plain.claimsKey(this.#surface, input);
+    void this.#plain; // throws unless Plain drives this editor
+    return plainClaimsKey(this.#surface, input);
   }
 
   /** Close the Plain group if it is still the one the host armed.
    * @param {number} id
    */
   breakPlainIdleGroup(id) {
-    this.#plain.breakIdleGroup(this.#surface, id);
+    if (plainUndoGroupId(this.#plain, this.#surface) === id) {
+      performPlain(this.#plain, this.#surface, { op: 'breakGroup' });
+    }
+  }
+
+  /**
+   * The interpreter's open undo group, for a host to arm an idle timeout
+   * for or tag its edit reports with: Plain's group, or vi's insert
+   * session's. A host edit that splits vi's session starts a new one. Null
+   * when none is open, and for other interpreters.
+   * @returns {number | null}
+   */
+  get undoGroupId() {
+    const input = this.#input;
+    if (input instanceof Plain) return plainUndoGroupId(input, this.#surface);
+    if (input instanceof Vi) return viUndoGroupId(input, this.#surface);
+    return null;
   }
 
   /** @returns {import('./buffer.js').TextBuffer} */
@@ -201,7 +243,7 @@ export class Editor {
 
   /** What a host shows of the interpreter's state. @returns {import('./input.js').Status} */
   status() {
-    return this.#input.status();
+    return this.#drive.status();
   }
 
   // -- vi's queries ----------------------------------------------------
@@ -248,7 +290,19 @@ export class Editor {
    * @returns {[number, number] | null}
    */
   selection() {
-    return this.vi.selection(this.#surface);
+    return viSelection(this.vi, this.#surface);
+  }
+
+  /**
+   * While vi's insert group is open, the edits it holds so far in
+   * application order. This can include the command that entered insert,
+   * such as the deletion from `cw`. Hosts can recognize their own edits by
+   * identity. The records are the history's own: read them, never change
+   * them.
+   * @returns {readonly import('./document.js').ReadonlyEdit[]}
+   */
+  insertGroupEdits() {
+    return viInsertGroupEdits(this.vi, this.#surface);
   }
 
   /**
@@ -275,11 +329,11 @@ export class Editor {
     assertByteOffset(offset);
     this.#surface.pushJump();
     const before = this.#surface.cursor;
-    const bound = this.#input.bound();
-    const eofCr = this.#input.eofIncludesCr?.() ?? false;
+    const bound = this.#drive.bound();
+    const eofCr = this.#drive.eofIncludesCr?.() ?? false;
     placeSurface(this.#surface, offset, bound, eofCr);
     if (bound === M.PAST_END && this.#surface.anchor === this.#surface.cursor) this.#surface.anchor = null;
-    this.#input.onJump?.(new HostView(this.#surface), before, this.#surface.cursor);
+    this.#drive.onJump?.(new HostView(this.#surface), before, this.#surface.cursor);
   }
 
   /**
@@ -291,9 +345,9 @@ export class Editor {
    * @returns {Edit}
    */
   setText(text) {
-    this.#input.beforeReset?.(new HostView(this.#surface));
+    this.#drive.beforeReset?.(new HostView(this.#surface));
     const edit = this.#surface.reset(text);
-    this.#input.afterReset?.(new HostView(this.#surface));
+    this.#drive.afterReset?.(new HostView(this.#surface));
     return edit;
   }
 
@@ -339,9 +393,9 @@ export class Editor {
     // Frozen, so a hook can read the batch but not rewrite what was validated.
     for (const change of batch.changes) Object.freeze(change);
     Object.freeze(batch.changes);
-    this.#input.beforeHostEdit?.(new HostView(this.#surface), Object.freeze(batch));
-    const bound = this.#input.bound();
-    const eofCr = this.#input.eofIncludesCr?.() ?? false;
+    this.#drive.beforeHostEdit?.(new HostView(this.#surface), Object.freeze(batch));
+    const bound = this.#drive.bound();
+    const eofCr = this.#drive.eofIncludesCr?.() ?? false;
     if (this.buffer !== buffer || buffer.stamp !== stamp) {
       throw new TypeError('the document changed during host edit validation');
     }
@@ -351,12 +405,12 @@ export class Editor {
     let carried = start;
     if (batch.changes.length > 0) {
       const before = M.graphemeCol(this.buffer, start, eofCr);
-      this.#surface.beginGroupAt(start, null);
+      const group = beginGroupAt(this.#surface, start, null);
       ({ edits: applied, caret: carried } = applyHostBatch(this.#surface, batch, start));
       if (batch.placed !== null) placeSurface(this.#surface, batch.placed, bound, eofCr);
       else carrySurface(this.#surface, carried, before, bound, eofCr);
       clampAnchor(this.#surface, bound, eofCr);
-      this.#surface.endGroupAt(this.#surface.cursor, null);
+      endGroupAt(this.#surface, group, this.#surface.cursor, null);
     } else if (batch.placed !== null) {
       placeSurface(this.#surface, batch.placed, bound, eofCr);
       clampAnchor(this.#surface, bound, eofCr);
@@ -364,7 +418,7 @@ export class Editor {
     // Copies: the applied edits are the history's own records and the effects
     // the host gets, so a hook must not be able to rewrite them.
     const done = { edits: Object.freeze(applied.map(frozenEdit)), placed: batch.placed !== null, carried };
-    this.#input.afterHostEdit?.(new HostView(this.#surface), Object.freeze(done));
+    this.#drive.afterHostEdit?.(new HostView(this.#surface), Object.freeze(done));
     return applied.map((edit) => /** @type {Effect} */ ({ type: 'edit', edit }));
   }
 
@@ -387,7 +441,7 @@ export class Editor {
    * @returns {Effect[]}
    */
   handleInput(input) {
-    return this.#input.handleInput(this.#surface, input);
+    return this.#drive.handleInput(this.#surface, input);
   }
 
   /**
@@ -396,7 +450,7 @@ export class Editor {
    * @returns {Effect[]}
    */
   handleKey(key) {
-    return this.vi.handleKey(this.#surface, key);
+    return viHandleKey(this.vi, this.#surface, key);
   }
 
   /**

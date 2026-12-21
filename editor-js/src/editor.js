@@ -193,7 +193,7 @@ export class VimEditor {
           // These records include key replay and autoindent. Host replacements
           // are tracked by edit identity, so a split cannot mistake an old
           // index for an edit in the current undo group.
-          const edits = this.editor.vi.insertGroupEdits(this.editor.surface);
+          const edits = this.editor.insertGroupEdits();
           applyViCompletion(this, from, to, text, edits, this.#quietEdits);
         }
       } finally {
@@ -1233,7 +1233,7 @@ export class VimEditor {
         this.view.scrollTop += direction * rows * this.#plainLineHeight();
       }
     }
-    const group = this.#plain.undoGroupId;
+    const group = this.editor.undoGroupId;
     if (group === null || edits.length > 0) {
       if (this.#plainIdleTimer !== null) clearTimeout(this.#plainIdleTimer);
       this.#plainIdleTimer = null;
@@ -1362,7 +1362,7 @@ export class VimEditor {
   }
 
   #reportEdit(text, edits, origin) {
-    const undoGroupId = edits === null ? null : this.editor.input.undoGroupId;
+    const undoGroupId = edits === null ? null : this.editor.undoGroupId;
     const context = Object.freeze({ origin, undoGroupId });
     if (this.#plain !== null) {
       this.#plainEditReport = { context, state: this.#completionState() };

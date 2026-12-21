@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
-import { Editor, Plain } from '../src/index.js';
+import { Editor } from '../src/index.js';
 import { parsePlainCases, plainCases, plainSnapshot, runPlainCase } from './oracle.js';
 
 const all = plainCases();
@@ -12,21 +12,20 @@ test('the plain fixture file still holds every case', () => {
 });
 
 test('Plain select rejects invalid byte offsets before changing selection or history', () => {
-  const plain = new Plain();
-  const editor = Editor.withInput('abcd', plain);
-  const { surface } = editor;
-  plain.insertText(surface, 'A');
-  const group = plain.undoGroupId;
+  const editor = Editor.plain('abcd');
+  editor.performPlain({ op: 'insertText', text: 'A' });
+  const group = editor.undoGroupId;
+  assert.notEqual(group, null);
   for (const invalid of [NaN, Infinity, -1, 2.5, Number.MAX_SAFE_INTEGER + 1]) {
-    assert.throws(() => plain.select(surface, invalid, 0), TypeError);
-    assert.throws(() => plain.perform(surface, { op: 'select', anchor: 0, cursor: invalid }), TypeError);
+    assert.throws(() => editor.performPlain({ op: 'select', anchor: invalid, cursor: 0 }), TypeError);
+    assert.throws(() => editor.performPlain({ op: 'select', anchor: 0, cursor: invalid }), TypeError);
     assert.equal(editor.cursor, 1);
-    assert.equal(plain.selection(surface), null);
-    assert.equal(plain.undoGroupId, group);
+    assert.equal(editor.plainSelection(), null);
+    assert.equal(editor.undoGroupId, group);
   }
-  plain.insertText(surface, 'B');
+  editor.performPlain({ op: 'insertText', text: 'B' });
   assert.equal(editor.text(), 'ABabcd');
-  plain.perform(surface, { op: 'undo' });
+  editor.performPlain({ op: 'undo' });
   assert.equal(editor.text(), 'abcd');
 });
 
@@ -79,10 +78,9 @@ test('every plain case matches the Rust snapshot in order', () => {
 
 /**
  * @param {Editor} editor
- * @param {Plain} plain
  * @param {string} context
  */
-function checkPlainInvariants(editor, plain, context) {
+function checkPlainInvariants(editor, context) {
   const buf = editor.buffer;
   const len = buf.length;
   /** @param {number} pos @param {string} label */
@@ -99,12 +97,12 @@ function checkPlainInvariants(editor, plain, context) {
     checkPos(editor.surface.anchor, 'surface.anchor');
     assert.notEqual(editor.surface.anchor, cursor, `${context}: collapsed anchor retained`);
   }
-  const anchor = plain.anchor(editor.surface);
+  const anchor = editor.plainAnchor();
   if (anchor !== null) {
     checkPos(anchor, 'anchor');
-    assert.deepEqual(plain.selection(editor.surface), [Math.min(anchor, cursor), Math.max(anchor, cursor)], context);
+    assert.deepEqual(editor.plainSelection(), [Math.min(anchor, cursor), Math.max(anchor, cursor)], context);
   } else {
-    assert.equal(plain.selection(editor.surface), null, `${context}: unexpected selection`);
+    assert.equal(editor.plainSelection(), null, `${context}: unexpected selection`);
   }
 }
 
@@ -120,13 +118,13 @@ test('short CR/LF/CRLF buffers keep valid caret and anchor across Plain operatio
   const mix = (value) => {
     digest = Math.imul((digest ^ value) >>> 0, 0x01000193) >>> 0;
   };
-  /** @param {Editor} editor @param {Plain} plain */
-  const mixEditor = (editor, plain) => {
+  /** @param {Editor} editor */
+  const mixEditor = (editor) => {
     const buf = editor.buffer;
     for (let i = 0; i < buf.length; i += 1) mix(buf.byteAt(i));
     mix(0xff);
     mix(editor.cursor);
-    mix(plain.anchor(editor.surface) ?? 0xffffffff);
+    mix(editor.plainAnchor() ?? 0xffffffff);
     mix(editor.doc.undoDepth);
     mix(editor.doc.redoDepth);
   };
@@ -135,40 +133,39 @@ test('short CR/LF/CRLF buffers keep valid caret and anchor across Plain operatio
     const count = next() % 5;
     let initial = '';
     for (let i = 0; i < count; i += 1) initial += atoms[next() % atoms.length];
-    const plain = new Plain();
-    const editor = Editor.withInput(initial, plain);
+    const editor = Editor.plain(initial);
     editor.setViewport({ topRow: 0, height: 3 });
-    checkPlainInvariants(editor, plain, `case ${c} init`);
-    mixEditor(editor, plain);
+    checkPlainInvariants(editor, `case ${c} init`);
+    mixEditor(editor);
 
     for (let step = 0; step < 24; step += 1) {
       const ctx = `case ${c} step ${step}`;
       const extend = (next() & 1) === 0;
       const op = next() % 27;
-      if (op === 0) plain.moveLeft(editor.surface, extend);
-      else if (op === 1) plain.moveRight(editor.surface, extend);
-      else if (op === 2) plain.moveUp(editor.surface, extend);
-      else if (op === 3) plain.moveDown(editor.surface, extend);
-      else if (op === 4) plain.moveWordLeft(editor.surface, extend);
-      else if (op === 5) plain.moveWordRight(editor.surface, extend);
-      else if (op === 6) plain.moveRowStart(editor.surface, extend);
-      else if (op === 7) plain.moveRowEnd(editor.surface, extend);
-      else if (op === 8) plain.moveDocStart(editor.surface, extend);
-      else if (op === 9) plain.moveDocEnd(editor.surface, extend);
-      else if (op === 10) plain.pageUp(editor.surface, extend);
-      else if (op === 11) plain.pageDown(editor.surface, extend);
-      else if (op === 12) plain.selectAll(editor.surface);
-      else if (op === 13) plain.insertText(editor.surface, atoms[next() % atoms.length]);
-      else if (op === 14) plain.insertNewline(editor.surface);
-      else if (op === 15) plain.deleteBack(editor.surface);
-      else if (op === 16) plain.deleteForward(editor.surface);
-      else if (op === 17) plain.deleteWordBack(editor.surface);
-      else if (op === 18) plain.deleteWordForward(editor.surface);
-      else if (op === 19) plain.indent(editor.surface);
-      else if (op === 20) plain.dedent(editor.surface);
-      else if (op === 21) plain.breakGroup(editor.surface);
-      else if (op === 22) plain.undo(editor.surface);
-      else if (op === 23) plain.redo(editor.surface);
+      if (op === 0) editor.performPlain({ op: 'moveLeft', extend });
+      else if (op === 1) editor.performPlain({ op: 'moveRight', extend });
+      else if (op === 2) editor.performPlain({ op: 'moveUp', extend });
+      else if (op === 3) editor.performPlain({ op: 'moveDown', extend });
+      else if (op === 4) editor.performPlain({ op: 'moveWordLeft', extend });
+      else if (op === 5) editor.performPlain({ op: 'moveWordRight', extend });
+      else if (op === 6) editor.performPlain({ op: 'moveRowStart', extend });
+      else if (op === 7) editor.performPlain({ op: 'moveRowEnd', extend });
+      else if (op === 8) editor.performPlain({ op: 'moveDocStart', extend });
+      else if (op === 9) editor.performPlain({ op: 'moveDocEnd', extend });
+      else if (op === 10) editor.performPlain({ op: 'pageUp', extend });
+      else if (op === 11) editor.performPlain({ op: 'pageDown', extend });
+      else if (op === 12) editor.performPlain({ op: 'selectAll' });
+      else if (op === 13) editor.performPlain({ op: 'insertText', text: atoms[next() % atoms.length] });
+      else if (op === 14) editor.performPlain({ op: 'insertNewline' });
+      else if (op === 15) editor.performPlain({ op: 'deleteBack' });
+      else if (op === 16) editor.performPlain({ op: 'deleteForward' });
+      else if (op === 17) editor.performPlain({ op: 'deleteWordBack' });
+      else if (op === 18) editor.performPlain({ op: 'deleteWordForward' });
+      else if (op === 19) editor.performPlain({ op: 'indent' });
+      else if (op === 20) editor.performPlain({ op: 'dedent' });
+      else if (op === 21) editor.performPlain({ op: 'breakGroup' });
+      else if (op === 22) editor.performPlain({ op: 'undo' });
+      else if (op === 23) editor.performPlain({ op: 'redo' });
       else if (op === 24) editor.jumpTo(next() % (editor.buffer.length + 2));
       else if (op === 25) {
         const len = editor.buffer.length;
@@ -182,15 +179,15 @@ test('short CR/LF/CRLF buffers keep valid caret and anchor across Plain operatio
       } else {
         editor.setText(atoms[next() % atoms.length]);
       }
-      checkPlainInvariants(editor, plain, ctx);
-      mixEditor(editor, plain);
+      checkPlainInvariants(editor, ctx);
+      mixEditor(editor);
     }
 
     for (let u = 0; u < 64; u += 1) {
       const depth = editor.doc.undoDepth;
-      plain.undo(editor.surface);
-      checkPlainInvariants(editor, plain, `case ${c} unwind ${u}`);
-      mixEditor(editor, plain);
+      editor.performPlain({ op: 'undo' });
+      checkPlainInvariants(editor, `case ${c} unwind ${u}`);
+      mixEditor(editor);
       if (depth === 0 && editor.text() === initial) break;
     }
     assert.equal(editor.text(), initial, `case ${c}: full undo did not restore initial buffer`);

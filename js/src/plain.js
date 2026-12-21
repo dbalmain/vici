@@ -6,8 +6,7 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
 import { shift } from './buffer.js';
-import { openToken } from './document.js';
-import { assertByteOffset, placeSurface, rowShift, surfaceOf } from './surface.js';
+import { assertByteOffset, beginGroupAt, endGroupAt, holdsGroup, placeSurface, rowShift, surfaceOf } from './surface.js';
 
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
 /** @typedef {import('./document.js').Step} Step */
@@ -52,50 +51,91 @@ import { assertByteOffset, placeSurface, rowShift, surfaceOf } from './surface.j
 
 /** @typedef {'typing' | 'backspace' | 'delete' | 'wordBackspace' | 'wordDelete' | 'atomic'} EditKind */
 
-/** Non-modal editing interpreter. */
+/**
+ * The active selection on `surface` as a non-empty half-open byte range, or
+ * `null` when collapsed.
+ * @param {Surface} surface
+ * @returns {[number, number] | null}
+ */
+export function plainSelection(surface) {
+  const anchor = plainAnchor(surface);
+  if (anchor === null) return null;
+  return [Math.min(anchor, surface.cursor), Math.max(anchor, surface.cursor)];
+}
+
+/**
+ * The selection's fixed end on `surface`, or `null` when collapsed.
+ * @param {Surface} surface
+ * @returns {number | null}
+ */
+export function plainAnchor(surface) {
+  return surface.anchor !== null && surface.anchor !== surface.cursor ? surface.anchor : null;
+}
+
+/**
+ * Whether `key` has a Plain binding in `surface`'s selection state.
+ * @param {Surface} surface
+ * @param {InputKey} key
+ */
+export function plainClaimsKey(surface, key) {
+  return binding(key, plainSelection(surface) !== null) !== null;
+}
+
+/**
+ * The editor's door into a Plain, package-private: the `Input` it drives,
+ * and Plain's own operations on the editor's surface. Nothing else reaches
+ * them, so a Plain is driven only by the editor it is installed in, as in
+ * Rust, where they are crate-private.
+ * @type {(plain: Plain) => import('./input.js').Input}
+ */
+export let plainDriver;
+/** @type {(plain: Plain, surface: Surface, action: PlainOp) => Effect[]} */
+export let performPlain;
+/** @type {(plain: Plain, surface: Surface) => number | null} */
+export let plainUndoGroupId;
+
+/**
+ * Non-modal editing interpreter. Install it in an editor with
+ * `Editor.withInput(text, new Plain())` or `Editor.plain(text)`, and drive
+ * it through the editor.
+ */
 export class Plain {
   /**
-   * The undo group Plain is extending, with the history's token for it,
-   * checked before every use: whoever closed it, a group no longer open is
-   * no longer Plain's. See `#adopt`.
+   * The undo group Plain is extending, with Plain's begin of it, checked
+   * before every use: once a host has ended that begin, the group is no
+   * longer Plain's. See `#forgetEnded`.
    * @type {{ kind: EditKind, id: number, cursor: number, anchor: number | null, token: number } | null}
    */
   #openGroup = null;
   /**
-   * The document Plain belongs to, once attached or first used.
-   * @type {import('./document.js').Document | null}
+   * The group Plain opens around a host batch or reset, from the hook before
+   * it to the hook after.
+   * @type {number | null}
    */
-  #home = null;
+  #bracket = null;
   #nextGroupId = 0;
 
-  /**
-   * Whether this key has a Plain binding in the current selection state.
-   * @param {Surface} surface
-   * @param {InputKey} key
-   */
-  claimsKey(surface, key) {
-    return binding(key, this.selection(surface) !== null) !== null;
-  }
+  /** @type {import('./input.js').Input} */
+  #driver = {
+    handleInput: (surface, key) => this.#handleInput(surface, key),
+    status: () => this.status(),
+    bound: () => this.bound(),
+    eofIncludesCr: () => this.eofIncludesCr(),
+    attach: () => this.#install(),
+    beforeHostEdit: (view, batch) => this.#beforeHostEdit(view, batch),
+    afterHostEdit: (view) => this.#afterHostEdit(view),
+    beforeReset: (view) => this.#beforeReset(view),
+    afterReset: (view) => this.#afterReset(view),
+    onJump: (view, before, after) => this.#onJump(view, before, after),
+  };
 
-  /**
-   * The active selection as a non-empty half-open byte range `[start, end]`,
-   * or `null` when collapsed.
-   * @param {Surface} surface
-   * @returns {[number, number] | null}
-   */
-  selection(surface) {
-    const anchor = this.anchor(surface);
-    if (anchor === null) return null;
-    return [Math.min(anchor, surface.cursor), Math.max(anchor, surface.cursor)];
-  }
-
-  /**
-   * The selection's fixed end, or `null` when collapsed.
-   * @param {Surface} surface
-   * @returns {number | null}
-   */
-  anchor(surface) {
-    return surface.anchor !== null && surface.anchor !== surface.cursor ? surface.anchor : null;
+  static {
+    plainDriver = (plain) => plain.#driver;
+    performPlain = (plain, surface, action) => plain.#perform(surface, action);
+    plainUndoGroupId = (plain, surface) => {
+      const group = plain.#openGroup;
+      return group !== null && holdsGroup(surface, group.token) ? group.id : null;
+    };
   }
 
   /**
@@ -104,75 +144,75 @@ export class Plain {
    * @param {PlainOp} action
    * @returns {Effect[]}
    */
-  perform(surface, action) {
+  #perform(surface, action) {
     switch (action.op) {
       case 'moveLeft':
-        this.moveLeft(surface, action.extend);
+        this.#moveLeft(surface, action.extend);
         return [];
       case 'moveRight':
-        this.moveRight(surface, action.extend);
+        this.#moveRight(surface, action.extend);
         return [];
       case 'moveUp':
-        this.moveUp(surface, action.extend);
+        this.#moveUp(surface, action.extend);
         return [];
       case 'moveDown':
-        this.moveDown(surface, action.extend);
+        this.#moveDown(surface, action.extend);
         return [];
       case 'moveWordLeft':
-        this.moveWordLeft(surface, action.extend);
+        this.#moveWordLeft(surface, action.extend);
         return [];
       case 'moveWordRight':
-        this.moveWordRight(surface, action.extend);
+        this.#moveWordRight(surface, action.extend);
         return [];
       case 'moveRowStart':
-        this.moveRowStart(surface, action.extend);
+        this.#moveRowStart(surface, action.extend);
         return [];
       case 'moveRowEnd':
-        this.moveRowEnd(surface, action.extend);
+        this.#moveRowEnd(surface, action.extend);
         return [];
       case 'moveDocStart':
-        this.moveDocStart(surface, action.extend);
+        this.#moveDocStart(surface, action.extend);
         return [];
       case 'moveDocEnd':
-        this.moveDocEnd(surface, action.extend);
+        this.#moveDocEnd(surface, action.extend);
         return [];
       case 'pageUp':
-        return this.pageUp(surface, action.extend);
+        return this.#pageUp(surface, action.extend);
       case 'pageDown':
-        return this.pageDown(surface, action.extend);
+        return this.#pageDown(surface, action.extend);
       case 'selectAll':
-        this.selectAll(surface);
+        this.#selectAll(surface);
         return [];
       case 'select':
-        this.select(surface, action.anchor, action.cursor);
+        this.#select(surface, action.anchor, action.cursor);
         return [];
       case 'insertText':
-        return this.insertText(surface, action.text);
+        return this.#insertText(surface, action.text);
       case 'commitText':
-        return this.commitText(surface, action.text);
+        return this.#commitText(surface, action.text);
       case 'cut':
-        return this.cut(surface);
+        return this.#cut(surface);
       case 'insertNewline':
-        return this.insertNewline(surface);
+        return this.#insertNewline(surface);
       case 'deleteBack':
-        return this.deleteBack(surface);
+        return this.#deleteBack(surface);
       case 'deleteForward':
-        return this.deleteForward(surface);
+        return this.#deleteForward(surface);
       case 'deleteWordBack':
-        return this.deleteWordBack(surface);
+        return this.#deleteWordBack(surface);
       case 'deleteWordForward':
-        return this.deleteWordForward(surface);
+        return this.#deleteWordForward(surface);
       case 'indent':
-        return this.indent(surface);
+        return this.#indent(surface);
       case 'dedent':
-        return this.dedent(surface);
+        return this.#dedent(surface);
       case 'breakGroup':
-        this.breakGroup(surface);
+        this.#breakGroup(surface);
         return [];
       case 'undo':
-        return this.undo(surface);
+        return this.#undo(surface);
       case 'redo':
-        return this.redo(surface);
+        return this.#redo(surface);
       default:
         throw new Error(`unknown plain op: ${String(/** @type {{ op?: unknown }} */ (action).op)}`);
     }
@@ -186,9 +226,9 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveLeft(surface, extend = false) {
+  #moveLeft(surface, extend = false) {
     if (!extend) {
-      const sel = this.selection(surface);
+      const sel = plainSelection(surface);
       if (sel !== null) {
         this.#moveTo(surface, sel[0], false, null);
         return;
@@ -203,9 +243,9 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveRight(surface, extend = false) {
+  #moveRight(surface, extend = false) {
     if (!extend) {
-      const sel = this.selection(surface);
+      const sel = plainSelection(surface);
       if (sel !== null) {
         this.#moveTo(surface, sel[1], false, null);
         return;
@@ -218,7 +258,7 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveUp(surface, extend = false) {
+  #moveUp(surface, extend = false) {
     this.#moveVertical(surface, -1, extend);
   }
 
@@ -226,7 +266,7 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveDown(surface, extend = false) {
+  #moveDown(surface, extend = false) {
     this.#moveVertical(surface, 1, extend);
   }
 
@@ -234,7 +274,7 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveWordLeft(surface, extend = false) {
+  #moveWordLeft(surface, extend = false) {
     this.#moveTo(surface, wordLeft(surface.buffer, surface.cursor), extend, null);
   }
 
@@ -242,7 +282,7 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveWordRight(surface, extend = false) {
+  #moveWordRight(surface, extend = false) {
     this.#moveTo(surface, wordRight(surface.buffer, surface.cursor), extend, null);
   }
 
@@ -250,7 +290,7 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveRowStart(surface, extend = false) {
+  #moveRowStart(surface, extend = false) {
     const row = surface.buffer.rowOf(surface.cursor);
     this.#moveTo(surface, surface.buffer.rowStart(row), extend, null);
   }
@@ -259,7 +299,7 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveRowEnd(surface, extend = false) {
+  #moveRowEnd(surface, extend = false) {
     const row = surface.buffer.rowOf(surface.cursor);
     this.#moveTo(surface, plainRowEnd(surface.buffer, row), extend, M.STICKY_END);
   }
@@ -268,7 +308,7 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveDocStart(surface, extend = false) {
+  #moveDocStart(surface, extend = false) {
     this.#moveTo(surface, 0, extend, null);
   }
 
@@ -276,7 +316,7 @@ export class Plain {
    * @param {Surface} surface
    * @param {boolean} [extend]
    */
-  moveDocEnd(surface, extend = false) {
+  #moveDocEnd(surface, extend = false) {
     this.#moveTo(surface, surface.buffer.length, extend, null);
   }
 
@@ -285,7 +325,7 @@ export class Plain {
    * @param {boolean} [extend]
    * @returns {Effect[]}
    */
-  pageUp(surface, extend = false) {
+  #pageUp(surface, extend = false) {
     if (surface.viewport.height !== 0) {
       const rows = Math.max(surface.viewport.height - 2, 1);
       this.#moveVertical(surface, -rows, extend);
@@ -298,7 +338,7 @@ export class Plain {
    * @param {boolean} [extend]
    * @returns {Effect[]}
    */
-  pageDown(surface, extend = false) {
+  #pageDown(surface, extend = false) {
     if (surface.viewport.height !== 0) {
       const rows = Math.max(surface.viewport.height - 2, 1);
       this.#moveVertical(surface, rows, extend);
@@ -307,13 +347,12 @@ export class Plain {
   }
 
   /** @param {Surface} surface */
-  selectAll(surface) {
-    this.#adopt(surface);
+  #selectAll(surface) {
     const end = surface.buffer.length;
     const { cursor, anchor } = surface;
     placePlain(surface, end);
     surface.anchor = end > 0 ? 0 : null;
-    if (cursor !== surface.cursor || anchor !== surface.anchor) this.breakGroup(surface);
+    if (cursor !== surface.cursor || anchor !== surface.anchor) this.#breakGroup(surface);
   }
 
   /**
@@ -326,12 +365,11 @@ export class Plain {
    * @param {number} anchor
    * @param {number} cursor
    */
-  select(surface, anchor, cursor) {
-    this.#adopt(surface);
+  #select(surface, anchor, cursor) {
     assertByteOffset(anchor);
     const before = { cursor: surface.cursor, anchor: surface.anchor };
     surface.placeSelection(anchor, cursor, M.PAST_END, true);
-    if (before.cursor !== surface.cursor || before.anchor !== surface.anchor) this.breakGroup(surface);
+    if (before.cursor !== surface.cursor || before.anchor !== surface.anchor) this.#breakGroup(surface);
   }
 
   /**
@@ -344,7 +382,7 @@ export class Plain {
     let base = surface.cursor;
     let sticky = surface.sticky;
     if (!extend) {
-      const sel = this.selection(surface);
+      const sel = plainSelection(surface);
       if (sel !== null) {
         base = delta < 0 ? sel[0] : sel[1];
         sticky = plainGraphemeCol(buf, base);
@@ -382,7 +420,6 @@ export class Plain {
    * @param {number | null} sticky
    */
   #moveTo(surface, target, extend, sticky) {
-    this.#adopt(surface);
     const { cursor, anchor } = surface;
     if (extend) {
       if (surface.anchor === null || surface.anchor === surface.cursor) {
@@ -395,7 +432,7 @@ export class Plain {
       surface.cursor = target;
     }
     surface.sticky = sticky ?? plainGraphemeCol(surface.buffer, target);
-    if (cursor !== surface.cursor || anchor !== surface.anchor) this.breakGroup(surface);
+    if (cursor !== surface.cursor || anchor !== surface.anchor) this.#breakGroup(surface);
   }
 
   // -- edits -----------------------------------------------------------
@@ -405,7 +442,7 @@ export class Plain {
    * @param {string} text
    * @returns {Effect[]}
    */
-  insertText(surface, text) {
+  #insertText(surface, text) {
     return this.#insert(surface, text, 'typing');
   }
 
@@ -415,8 +452,8 @@ export class Plain {
    * @param {string} text
    * @returns {Effect[]}
    */
-  commitText(surface, text) {
-    this.breakGroup(surface);
+  #commitText(surface, text) {
+    this.#breakGroup(surface);
     return this.#insert(surface, text, 'atomic');
   }
 
@@ -428,7 +465,7 @@ export class Plain {
    */
   #insert(surface, text, kind) {
     if (text.length === 0) return [];
-    const sel = this.selection(surface);
+    const sel = plainSelection(surface);
     const start = sel === null ? surface.cursor : sel[0];
     const end = sel === null ? surface.cursor : sel[1];
     return this.#replaceAndCollapse(surface, start, end, text, kind);
@@ -438,8 +475,8 @@ export class Plain {
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  insertNewline(surface) {
-    const sel = this.selection(surface);
+  #insertNewline(surface) {
+    const sel = plainSelection(surface);
     const start = sel === null ? surface.cursor : sel[0];
     const end = sel === null ? surface.cursor : sel[1];
     const indent = leadingWhitespace(surface.buffer, start);
@@ -450,8 +487,8 @@ export class Plain {
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  deleteBack(surface) {
-    const sel = this.selection(surface);
+  #deleteBack(surface) {
+    const sel = plainSelection(surface);
     if (sel !== null) return this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'backspace');
     const start = graphemeLeftAcross(surface.buffer, surface.cursor);
     if (start === surface.cursor) return [];
@@ -462,8 +499,8 @@ export class Plain {
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  deleteForward(surface) {
-    const sel = this.selection(surface);
+  #deleteForward(surface) {
+    const sel = plainSelection(surface);
     if (sel !== null) return this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'delete');
     const end = graphemeRightAcross(surface.buffer, surface.cursor);
     if (end === surface.cursor) return [];
@@ -474,8 +511,8 @@ export class Plain {
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  deleteWordBack(surface) {
-    const sel = this.selection(surface);
+  #deleteWordBack(surface) {
+    const sel = plainSelection(surface);
     if (sel !== null) return this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'wordBackspace');
     const start = wordLeft(surface.buffer, surface.cursor);
     if (start === surface.cursor) return [];
@@ -486,8 +523,8 @@ export class Plain {
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  deleteWordForward(surface) {
-    const sel = this.selection(surface);
+  #deleteWordForward(surface) {
+    const sel = plainSelection(surface);
     if (sel !== null) return this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'wordDelete');
     const end = wordRight(surface.buffer, surface.cursor);
     if (end === surface.cursor) return [];
@@ -499,9 +536,9 @@ export class Plain {
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  cut(surface) {
-    this.breakGroup(surface);
-    const sel = this.selection(surface);
+  #cut(surface) {
+    this.#breakGroup(surface);
+    const sel = plainSelection(surface);
     return sel === null ? [] : this.#replaceAndCollapse(surface, sel[0], sel[1], '', 'atomic');
   }
 
@@ -509,8 +546,8 @@ export class Plain {
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  indent(surface) {
-    const sel = this.selection(surface);
+  #indent(surface) {
+    const sel = plainSelection(surface);
     if (sel === null) {
       return this.#insert(surface, tabInsertion(surface.buffer, surface.cursor, surface.indent), 'atomic');
     }
@@ -523,9 +560,9 @@ export class Plain {
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  dedent(surface) {
+  #dedent(surface) {
     if (surface.indent.shiftWidth === 0) return [];
-    const sel = this.selection(surface);
+    const sel = plainSelection(surface);
     const [first, last] =
       sel !== null
         ? coveredRows(surface.buffer, sel[0], sel[1])
@@ -553,7 +590,7 @@ export class Plain {
     }
     if (edits.length === 0) return [];
     this.#ensureGroup(surface, 'atomic');
-    let anchor = this.anchor(surface);
+    let anchor = plainAnchor(surface);
     let cursor = surface.cursor;
     /** @type {Effect[]} */
     const effects = [];
@@ -577,40 +614,25 @@ export class Plain {
   // -- history ---------------------------------------------------------
 
   /**
-   * Close the open undo group. Throws a `TypeError`, changing nothing, if
-   * `surface` is not the one the group is open on.
+   * Close the open undo group, recording the saved post-edit caret and
+   * selection as its redo checkpoint.
    * @param {Surface} surface
    */
-  breakGroup(surface) {
-    this.#adopt(surface);
+  #breakGroup(surface) {
+    this.#forgetEnded(surface);
     if (this.#openGroup !== null) {
-      const { cursor, anchor } = this.#openGroup;
+      const { cursor, anchor, token } = this.#openGroup;
       this.#openGroup = null;
-      surface.endGroupAt(cursor, anchor);
+      endGroupAt(surface, token, cursor, anchor);
     }
-  }
-
-  /** The open group a host can arm an idle timeout for. */
-  get undoGroupId() {
-    const group = this.#openGroup;
-    return group !== null && this.#home !== null && openToken(this.#home) === group.token ? group.id : null;
-  }
-
-  /**
-   * Close the group if it is still the one the host armed.
-   * @param {Surface} surface
-   * @param {number} id
-   */
-  breakIdleGroup(surface, id) {
-    if (this.undoGroupId === id) this.breakGroup(surface);
   }
 
   /**
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  undo(surface) {
-    this.breakGroup(surface);
+  #undo(surface) {
+    this.#breakGroup(surface);
     return stepEffects(surface.undoWithSelection(M.PAST_END, true));
   }
 
@@ -618,8 +640,8 @@ export class Plain {
    * @param {Surface} surface
    * @returns {Effect[]}
    */
-  redo(surface) {
-    this.breakGroup(surface);
+  #redo(surface) {
+    this.#breakGroup(surface);
     return stepEffects(surface.redoWithSelection(M.PAST_END, true));
   }
 
@@ -656,38 +678,31 @@ export class Plain {
    * @param {EditKind} kind
    */
   #ensureGroup(surface, kind) {
-    this.#adopt(surface);
+    this.#forgetEnded(surface);
     if (this.#openGroup?.kind === kind) return;
-    this.breakGroup(surface);
-    const anchor = this.anchor(surface);
-    surface.beginGroupAt(surface.cursor, anchor);
-    const token = /** @type {number} */ (openToken(surface.doc));
+    this.#breakGroup(surface);
+    const anchor = plainAnchor(surface);
+    const token = beginGroupAt(surface, surface.cursor, anchor);
     this.#openGroup = { kind, id: ++this.#nextGroupId, cursor: surface.cursor, anchor, token };
   }
 
   /**
-   * Take `surface`'s document as Plain's on first use and refuse any other,
-   * before anything changes: Plain's group and the editor it is attached to
-   * belong to one document. Then forget a group that is no longer open
-   * there. Every operation that moves, edits or groups, and every hook,
-   * reaches this first.
+   * Forget a group whose begin a host has ended: the group, or the level
+   * Plain had in it, is no longer Plain's to close. Every operation that
+   * edits or groups reaches this before changing anything.
    * @param {Surface} surface
    */
-  #adopt(surface) {
-    this.#home ??= surface.doc;
-    if (this.#home !== surface.doc) throw new TypeError('this Plain belongs to another document');
-    if (this.#openGroup !== null && this.#openGroup.token !== openToken(surface.doc)) {
-      this.#openGroup = null;
-    }
+  #forgetEnded(surface) {
+    if (this.#openGroup !== null && !holdsGroup(surface, this.#openGroup.token)) this.#openGroup = null;
   }
 
   /**
-   * Belong to the view's document from now on; see `Input.attach`.
-   * @param {HostView} view
+   * Plain's state about a document is its open group and its bracket around
+   * a host change; an editor that installs it starts with neither.
    */
-  attach(view) {
-    this.#home = null;
-    this.#adopt(surfaceOf(view));
+  #install() {
+    this.#openGroup = null;
+    this.#bracket = null;
   }
 
   /** @param {Surface} surface */
@@ -695,8 +710,8 @@ export class Plain {
     const group = this.#openGroup;
     if (group === null) throw new Error('Plain edit has no open group');
     group.cursor = surface.cursor;
-    group.anchor = this.anchor(surface);
-    if (group.kind === 'atomic') this.breakGroup(surface);
+    group.anchor = plainAnchor(surface);
+    if (group.kind === 'atomic') this.#breakGroup(surface);
   }
 
   // -- Input interface -------------------------------------------------
@@ -706,9 +721,9 @@ export class Plain {
    * @param {InputKey} key
    * @returns {Effect[]}
    */
-  handleInput(surface, key) {
-    const action = binding(key, this.selection(surface) !== null);
-    return action === null ? [] : this.perform(surface, action);
+  #handleInput(surface, key) {
+    const action = binding(key, plainSelection(surface) !== null);
+    return action === null ? [] : this.#perform(surface, action);
   }
 
   /** @returns {import('./input.js').Status} */
@@ -730,39 +745,35 @@ export class Plain {
    * @param {HostView} view
    * @param {Readonly<EditBatch>} batch
    */
-  beforeHostEdit(view, batch) {
+  #beforeHostEdit(view, batch) {
     const surface = surfaceOf(view);
-    this.#adopt(surface);
-    this.breakGroup(surface);
+    this.#breakGroup(surface);
     if (batch.changes.length === 0) return;
     // Enclose the caret-only batch group with Plain's selection checkpoints.
-    surface.beginGroupAt(surface.cursor, this.anchor(surface));
-  }
-
-  /**
-   * @param {HostView} view
-   * @param {import('./input.js').HostEdit} edit
-   */
-  afterHostEdit(view, { edits }) {
-    const surface = surfaceOf(view);
-    this.#adopt(surface);
-    if (edits.length === 0) return;
-    surface.endGroupAt(surface.cursor, this.anchor(surface));
+    this.#bracket = beginGroupAt(surface, surface.cursor, plainAnchor(surface));
   }
 
   /** @param {HostView} view */
-  beforeReset(view) {
+  #afterHostEdit(view) {
+    if (this.#bracket === null) return;
     const surface = surfaceOf(view);
-    this.#adopt(surface);
-    this.breakGroup(surface);
-    surface.beginGroupAt(surface.cursor, this.anchor(surface));
+    endGroupAt(surface, this.#bracket, surface.cursor, plainAnchor(surface));
+    this.#bracket = null;
   }
 
   /** @param {HostView} view */
-  afterReset(view) {
+  #beforeReset(view) {
     const surface = surfaceOf(view);
-    this.#adopt(surface);
-    surface.endGroupAt(surface.cursor, null);
+    this.#breakGroup(surface);
+    this.#bracket = beginGroupAt(surface, surface.cursor, plainAnchor(surface));
+  }
+
+  /** @param {HostView} view */
+  #afterReset(view) {
+    if (this.#bracket === null) return;
+    const surface = surfaceOf(view);
+    endGroupAt(surface, this.#bracket, surface.cursor, null);
+    this.#bracket = null;
   }
 
   /**
@@ -770,9 +781,8 @@ export class Plain {
    * @param {number} before
    * @param {number} after
    */
-  onJump(view, before, after) {
-    this.#adopt(surfaceOf(view));
-    if (before !== after) this.breakGroup(surfaceOf(view));
+  #onJump(view, before, after) {
+    if (before !== after) this.#breakGroup(surfaceOf(view));
   }
 }
 

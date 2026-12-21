@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { Editor, HostView, PAST_END, Plain, Surface, Vi, inputKey, coreKey, key, viKey, vim, L_NORMAL } from '../src/index.js';
+import { Editor, NORMAL, PAST_END, Plain, VISUAL, Vi, inputKey, coreKey, key, viKey, vim, L_NORMAL } from '../src/index.js';
 import * as M from '../src/motion.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
@@ -423,25 +423,6 @@ test('a Plain editor keeps its surface while an undo group is open', () => {
   assert.equal(other.text(), 'two');
 });
 
-test("a Plain cannot close its editor's typing group on another editor's surface", () => {
-  const plain = new Plain();
-  const editor = Editor.withInput('', plain);
-  const other = Editor.plain('two');
-  editor.performPlain({ op: 'insertText', text: 'a' });
-  const group = plain.undoGroupId;
-  assert.throws(() => plain.breakGroup(other.surface), TypeError);
-  assert.throws(() => plain.undo(other.surface), TypeError);
-  assert.throws(() => plain.insertText(other.surface, 'x'), TypeError);
-  assert.throws(() => plain.moveLeft(other.surface), TypeError);
-  assert.equal(plain.undoGroupId, group, 'the group stays open');
-  assert.deepEqual([other.text(), other.cursor, other.doc.depth], ['two', 0, 0]);
-  editor.applyEdits([{ from: 1, to: 1, text: 'H' }]);
-  editor.performPlain({ op: 'undo' });
-  assert.deepEqual([editor.text(), editor.doc.depth], ['a', 0]);
-  editor.performPlain({ op: 'undo' });
-  assert.equal(editor.text(), '');
-});
-
 test("a surface's document cannot be swapped for another editor's", () => {
   const editor = Editor.plain('');
   const other = Editor.plain('two');
@@ -453,71 +434,6 @@ test("a surface's document cannot be swapped for another editor's", () => {
   editor.applyEdits([{ from: 1, to: 1, text: 'H' }]);
   editor.performPlain({ op: 'undo' });
   assert.deepEqual([editor.text(), own.depth, other.doc.depth], ['a', 0, 0]);
-});
-
-test("vi cannot type into another editor's surface while its insert group is open", () => {
-  const vi = new Vi();
-  const editor = Editor.withInput('', vi);
-  const other = new Editor('two');
-  editor.typeKeys('ia');
-  assert.throws(() => vi.handleKey(other.surface, key('<Esc>')), TypeError);
-  assert.throws(() => vi.insertGroupEdits(other.surface), TypeError);
-  assert.deepEqual([vi.mode, vi.insertGroup, other.text(), other.doc.depth], [editor.input.mode, true, 'two', 0]);
-  editor.typeKeys('b<Esc>u');
-  assert.deepEqual([editor.text(), editor.doc.depth], ['', 0]);
-});
-
-// -- one document per interpreter -------------------------------------
-//
-// Each route reached an interpreter's undo group from a document that did
-// not own it, through the public API alone.
-
-test("an idle attached Plain cannot start a group on another editor", () => {
-  const a = Editor.plain('');
-  const b = Editor.plain('');
-  b.performPlain({ op: 'insertText', text: 'b' });
-  assert.throws(() => /** @type {Plain} */ (a.input).insertText(b.surface, 'x'), TypeError);
-  assert.deepEqual([b.text(), b.doc.depth], ['b', 1]);
-  a.performPlain({ op: 'insertText', text: 'a' });
-  assert.equal(a.text(), 'a');
-  b.applyEdits([{ from: 1, to: 1, text: 'H' }]);
-  b.performPlain({ op: 'undo' });
-  assert.deepEqual([b.text(), b.doc.depth], ['b', 0]);
-});
-
-test("an idle attached vi cannot enter insert on another editor", () => {
-  const a = new Editor('');
-  const b = new Editor('');
-  const normal = a.mode;
-  assert.throws(() => /** @type {Vi} */ (a.input).handleKey(b.surface, key('i')), TypeError);
-  assert.deepEqual([b.doc.depth, a.mode, b.mode], [0, normal, normal]);
-  a.typeKeys('ia<Esc>');
-  b.typeKeys('ib<Esc>u');
-  assert.deepEqual([a.text(), b.text(), b.doc.depth], ['a', '', 0]);
-});
-
-test("Plain's host hooks refuse another editor's view", () => {
-  const a = Editor.plain('');
-  const b = Editor.plain('');
-  a.performPlain({ op: 'insertText', text: 'a' });
-  b.performPlain({ op: 'insertText', text: 'b' });
-  const plain = /** @type {Plain} */ (a.input);
-  assert.throws(() => plain.afterReset(new HostView(b.surface)), TypeError);
-  assert.throws(() => plain.afterHostEdit(new HostView(b.surface), { edits: [], placed: false, carried: 0 }), TypeError);
-  b.performPlain({ op: 'insertText', text: 'c' });
-  b.performPlain({ op: 'undo' });
-  assert.deepEqual([b.text(), b.doc.depth], ['', 0]);
-});
-
-test("vi's afterReset refuses another editor's view", () => {
-  const a = new Editor('');
-  const b = new Editor('');
-  a.typeKeys('ia');
-  const insert = a.mode;
-  assert.throws(() => /** @type {Vi} */ (a.input).afterReset(new HostView(b.surface)), TypeError);
-  assert.equal(a.mode, insert);
-  a.typeKeys('b<Esc>u');
-  assert.deepEqual([a.text(), a.doc.depth], ['', 0]);
 });
 
 test("a document's buffer is fixed for its life", () => {
@@ -534,48 +450,151 @@ test("a document's buffer is fixed for its life", () => {
   assert.deepEqual([a.text(), b.text()], ['', 'Z']);
 });
 
+// -- interpreters are driven only through an editor --------------------
+//
+// Round 4 retired every route that moved a live interpreter between
+// documents. What a host could call before, and can no longer reach:
+
+test('the built-in interpreters expose nothing that takes a surface or a view', () => {
+  const plain = new Plain();
+  const vi = new Vi();
+  // What is left on each is a query a host may make of an idle interpreter.
+  assert.deepEqual(Object.getOwnPropertyNames(Plain.prototype).sort(), ['bound', 'constructor', 'eofIncludesCr', 'status']);
+  for (const name of [
+    'handleKey', 'handleInput', 'selection', 'insertGroupEdits', 'undoGroupId', 'insertGroup', 'attach',
+    'beforeHostEdit', 'afterHostEdit', 'beforeReset', 'afterReset', 'onJump',
+  ]) {
+    assert.equal(name in vi, false, `Vi.${name}`);
+  }
+  for (const name of ['perform', 'breakGroup', 'breakIdleGroup', 'insertText', 'undo', 'selection', 'anchor', 'claimsKey']) {
+    assert.equal(name in plain, false, `Plain.${name}`);
+  }
+});
+
+test('the package does not export the editor\'s doors into its interpreters', async () => {
+  const pkg = await import('../src/index.js');
+  for (const name of ['plainDriver', 'performPlain', 'plainUndoGroupId', 'viDriver', 'viHandleKey', 'viSelection', 'beginGroupAt', 'surfaceOf']) {
+    assert.equal(name in pkg, false, name);
+  }
+});
+
+test('installing is one-way, even for an interpreter mid-insert with a count', () => {
+  // Rust's round-4 P1 was a copy of this vi in a new editor, whose Escape
+  // copied the counted insertion from the old text's offsets. JS has no
+  // copy of an interpreter; the route is installing the same one twice.
+  const a = new Editor('012345');
+  a.typeKeys('3Ax');
+  assert.throws(() => Editor.withInput('', a.input), TypeError);
+  assert.throws(() => Editor.withInput('', /** @type {any} */ (a).vi), TypeError);
+  a.typeKeys('<Esc>');
+  assert.equal(a.text(), '012345xxx');
+});
+
+test('an attach that throws leaves its interpreter free to install, and holds it while it runs', () => {
+  let calls = 0;
+  /** @type {Editor | null} */
+  let inner = null;
+  /** @type {import('../src/input.js').Input} */
+  const input = {
+    handleInput: () => [],
+    status: () => ({ name: 'custom' }),
+    bound: () => PAST_END,
+    attach() {
+      calls += 1;
+      if (calls === 1) throw new Error('first attach fails');
+      if (calls === 2) {
+        assert.throws(() => { inner = Editor.withInput('', input); }, TypeError, 'reserved during attach');
+      }
+    },
+  };
+  assert.throws(() => Editor.withInput('', input), /first attach fails/);
+  const editor = Editor.withInput('ok', input);
+  assert.deepEqual([editor.text(), editor.input === input, calls, inner], ['ok', true, 2, null]);
+  assert.throws(() => Editor.withInput('', input), TypeError);
+  assert.equal(calls, 2, 'a refused install calls no hook');
+});
+
+test('installing a vi starts its document state over and keeps its configuration', () => {
+  const vi = new Vi();
+  vi.mode = VISUAL;
+  vi.marks.fill(3);
+  vi.lastFind = /** @type {any} */ ({ kind: 0, ch: 'e', forward: true, before: false });
+  const lastFind = vi.lastFind;
+  const keymap = vi.keymap;
+  const editor = Editor.withInput('abcdef', vi);
+  assert.deepEqual([editor.mode, editor.mark('a'), editor.selection()], [NORMAL, null, null]);
+  assert.equal(vi.keymap, keymap);
+  assert.equal(vi.lastFind, lastFind);
+});
+
+// Astra round 4, #3: a host's group around an interpreter's, then the
+// innermost level closed (2 -> 1). That ends the interpreter's begin, not the
+// host's, so the host's bracket stays around everything it covered.
+
+test("closing the inner level ends Plain's begin, not the host's", () => {
+  const editor = Editor.plain('');
+  editor.surface.beginGroup(0);
+  editor.performPlain({ op: 'insertText', text: 'a' });
+  assert.equal(editor.doc.depth, 2);
+  editor.surface.endGroup(1);
+  assert.equal(editor.undoGroupId, null);
+  editor.performPlain({ op: 'breakGroup' });
+  assert.equal(editor.doc.depth, 1, "the host's level is still open");
+  editor.surface.replace(1, 1, 'H');
+  editor.surface.endGroup(2);
+  editor.performPlain({ op: 'undo' });
+  assert.deepEqual([editor.text(), editor.doc.depth], ['', 0]);
+});
+
+test("closing the inner level ends vi's insert begin, not the host's", () => {
+  const editor = new Editor('');
+  editor.surface.beginGroup(0);
+  editor.typeKeys('ia');
+  editor.surface.endGroup(1);
+  // The session goes on in a group of its own, inside the host's.
+  editor.typeKeys('b<Esc>');
+  editor.surface.replace(2, 2, 'H');
+  editor.surface.endGroup(1);
+  editor.typeKeys('u');
+  assert.deepEqual([editor.text(), editor.doc.depth], ['', 0]);
+});
+
+// Astra round 4, #4: reading the selection is a read. It used to reopen an
+// insert group the host had closed, so a repaint decided what undo removed.
+
+test("reading vi's selection does not touch the history", () => {
+  for (const read of [false, true]) {
+    const editor = new Editor('');
+    editor.typeKeys('ia');
+    editor.surface.endGroup(1);
+    if (read) {
+      assert.equal(editor.selection(), null);
+      assert.equal(editor.undoGroupId, null);
+      assert.deepEqual(editor.insertGroupEdits(), []);
+    }
+    assert.equal(editor.doc.depth, 0, `read ${read}`);
+    editor.surface.replace(1, 1, 'H');
+    editor.typeKeys('b<Esc>u');
+    assert.equal(editor.text(), 'aH', `read ${read}`);
+  }
+});
+
 test("a group the surface closed behind Plain is forgotten", () => {
   const a = Editor.plain('');
   a.performPlain({ op: 'insertText', text: 'a' });
   a.surface.endGroup(1);
-  assert.equal(/** @type {Plain} */ (a.input).undoGroupId, null);
+  assert.equal(a.undoGroupId, null);
   a.performPlain({ op: 'insertText', text: 'b' });
   a.performPlain({ op: 'insertText', text: 'c' });
   a.performPlain({ op: 'undo' });
   assert.deepEqual([a.text(), a.doc.depth], ['a', 0]);
 });
 
-test("attaching an active standalone Plain starts it without a group", () => {
-  const plain = new Plain();
-  const loose = new Surface('');
-  plain.insertText(loose, 'a');
-  const editor = Editor.withInput('', plain);
-  editor.performPlain({ op: 'insertText', text: 'b' });
-  editor.performPlain({ op: 'insertText', text: 'c' });
-  editor.performPlain({ op: 'undo' });
-  assert.deepEqual([editor.text(), editor.doc.depth], ['', 0]);
-  assert.throws(() => plain.breakGroup(loose), TypeError);
-});
-
 test("an insert group the surface closed behind vi is replaced", () => {
   const a = new Editor('');
   a.typeKeys('ia');
   a.surface.endGroup(1);
-  assert.equal(/** @type {Vi} */ (a.input).insertGroup, false);
+  assert.equal(a.undoGroupId, null);
   a.typeKeys('bc<Esc>u');
   assert.deepEqual([a.text(), a.doc.undoDepth, a.doc.depth], ['a', 1, 0]);
-});
-
-test("attaching a standalone vi mid-insert gives the session a new group", () => {
-  const vi = new Vi();
-  const loose = new Surface('');
-  vi.handleKey(loose, key('i'));
-  vi.handleKey(loose, key('a'));
-  const carried = vi.undoGroupId;
-  const editor = Editor.withInput('', vi);
-  assert.notEqual(vi.undoGroupId, carried);
-  assert.deepEqual(vi.insertGroupEdits(editor.surface), []);
-  editor.typeKeys('bc<Esc>u');
-  assert.deepEqual([editor.text(), editor.doc.depth], ['', 0]);
-  assert.throws(() => vi.handleKey(loose, key('<Esc>')), TypeError);
 });

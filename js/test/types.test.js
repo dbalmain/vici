@@ -24,6 +24,44 @@ const keymap: Keymap = vim();
 export const editor: Editor = new Editor('abc', keymap);
 `;
 
+// Astra round 4, #7: history inspection hands out the history's own live
+// records, so the declarations must refuse every write through them. Each
+// \`@ts-expect-error\` fails the check if its line type-checks, as
+// \`changes.length = 0\` did when \`groups\` was only a readonly array.
+// The built-ins' surface-taking methods are not declared at all.
+const READ_ONLY = `
+import { Editor, Plain, Vi } from '@dbalmain/vici';
+
+const editor = new Editor('abc');
+const [group] = editor.doc.groups;
+const [change] = group.changes;
+// @ts-expect-error
+group.changes.length = 0;
+// @ts-expect-error
+group.changes[0] = change;
+// @ts-expect-error
+change.edit.startByte = 1;
+// @ts-expect-error
+change.edit.startPoint.row = 1;
+// @ts-expect-error
+change.removedBytes[0] = 1;
+// @ts-expect-error
+change.insertedBytes.fill(0);
+// @ts-expect-error
+change.insertedRows.push(1);
+// @ts-expect-error
+editor.doc.open.push(change);
+// @ts-expect-error
+editor.insertGroupEdits()[0].newEndByte = 0;
+export const read: number = change.removedBytes[0] + change.removedBytes.length + change.edit.startPoint.row;
+// @ts-expect-error
+new Plain().perform;
+// @ts-expect-error
+new Vi().handleKey;
+// @ts-expect-error
+new Vi().attach;
+`;
+
 const TSCONFIG = {
   compilerOptions: {
     target: 'es2022',
@@ -40,7 +78,11 @@ const TSCONFIG = {
   files: ['consumer.ts'],
 };
 
-test('the emitted declarations let a TypeScript caller pass new Editor(text, keymap)', () => {
+/**
+ * Emit the declarations and type-check `consumer` against them.
+ * @param {string} consumer
+ */
+function typeCheck(consumer) {
   const tsc = fileURLToPath(new URL('../node_modules/typescript/bin/tsc', import.meta.url));
   const project = fileURLToPath(new URL('../jsconfig.json', import.meta.url));
   const dir = mkdtempSync(join(tmpdir(), 'vici-types-'));
@@ -53,10 +95,18 @@ test('the emitted declarations let a TypeScript caller pass new Editor(text, key
   };
   try {
     run(['-p', project, '--outDir', join(dir, 'types')]);
-    writeFileSync(join(dir, 'consumer.ts'), CONSUMER);
+    writeFileSync(join(dir, 'consumer.ts'), consumer);
     writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(TSCONFIG));
     run(['-p', join(dir, 'tsconfig.json')]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test('the emitted declarations let a TypeScript caller pass new Editor(text, keymap)', () => {
+  typeCheck(CONSUMER);
+});
+
+test('history inspection is read-only all the way down, and interpreters are driven only by editors', () => {
+  typeCheck(READ_ONLY);
 });

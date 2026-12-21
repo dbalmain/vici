@@ -422,7 +422,7 @@ test("Plain keeps lossless browser keys and leaves an unselected Tab to the brow
   await mountPlain("ab");
   await key("End", "End", 35);
   await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
-  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [1, 2]);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [1, 2]);
   await key("I", "KeyI", 73, "I", SHIFT);
   await assertState("editor", "plain", "aI");
   await key("i", "KeyI", 73, undefined, CTRL);
@@ -432,7 +432,7 @@ test("Plain keeps lossless browser keys and leaves an unselected Tab to the brow
   }))`);
   assert.equal(claimed, false);
   await key("z", "KeyZ", 90, undefined, CTRL);
-  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [1, 2]);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [1, 2]);
   await key("Z", "KeyZ", 90, undefined, CTRL | SHIFT);
   await assertState("editor", "plain", "aI");
 });
@@ -498,7 +498,7 @@ test("Plain claims editing shortcuts with non-Latin browser keys", async () => {
   await mountPlain("abc");
   await key("ф", "KeyA", 65, undefined, CTRL);
   assert.deepEqual(await page(`[
-    editor.editor.input.selection(editor.editor.surface), getSelection().toString(),
+    editor.editor.plainSelection(), getSelection().toString(),
   ]`), [[0, 3], ""]);
   await key("я", "KeyZ", 90, "я");
   await assertState("editor", "plain", "я");
@@ -510,10 +510,10 @@ test("Plain claims editing shortcuts with non-Latin browser keys", async () => {
   await key("н", "KeyY", 89, undefined, CTRL);
   await assertState("editor", "plain", "я");
   await key("ф", "KeyA", 65, undefined, META);
-  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 2]);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 2]);
   await key("ArrowLeft", "ArrowLeft", 37);
   await key("a", "KeyQ", 65, undefined, CTRL);
-  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 2]);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 2]);
 });
 
 test("Plain keyboard paging uses the visible height to extend a selection", async () => {
@@ -523,16 +523,16 @@ test("Plain keyboard paging uses the visible height to extend a selection", asyn
   await page(`editor.view.style.cssText = "height:100px; padding:0";
     editor.code.style.lineHeight = "20px"`);
   await key("PageDown", "PageDown", 34, undefined, SHIFT);
-  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 9]);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 9]);
   assert.equal(await page("editor.view.scrollTop"), 60);
   await key("PageDown", "PageDown", 34, undefined, SHIFT);
-  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 18]);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 18]);
   assert.equal(await page("editor.view.scrollTop"), 120);
   await key("PageUp", "PageUp", 33, undefined, SHIFT);
-  assert.deepEqual(await page("editor.editor.input.selection(editor.editor.surface)"), [0, 9]);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 9]);
   assert.equal(await page("editor.view.scrollTop"), 60);
   await key("PageUp", "PageUp", 33, undefined, SHIFT);
-  assert.equal(await page("editor.editor.input.selection(editor.editor.surface)"), null);
+  assert.equal(await page("editor.editor.plainSelection()"), null);
   assert.equal(await page("editor.view.scrollTop"), 0);
 });
 
@@ -721,7 +721,7 @@ async function drag(from, to) {
   await mouse("mouseReleased", to, { buttons: 0 });
 }
 
-const plainSelection = "editor.editor.input.selection(editor.editor.surface)";
+const plainSelection = "editor.editor.plainSelection()";
 
 test("Plain IME after a click commits where the preedit was drawn", async () => {
   await mountPlain("abcdef");
@@ -815,7 +815,7 @@ test("Plain collapsed Cut leaves the clipboard alone and splits typing", async (
   await mountPlain();
   await page(`editor.view.addEventListener("cut", (event) => { window.cutCancelled = event.defaultPrevented; })`);
   await key("a", "KeyA", 65, "a");
-  assert.notEqual(await page("editor.editor.input.undoGroupId"), null);
+  assert.notEqual(await page("editor.editor.undoGroupId"), null);
   await key("x", "KeyX", 88, undefined, CTRL);
   assert.equal(await page("window.cutCancelled"), false);
   await key("b", "KeyB", 66, "b");
@@ -4455,7 +4455,7 @@ test("completion contract: Plain selection blocks open, keep, accept and an answ
   await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
   // Restore eligibility in the same task. A rejected open must not have
   // queued a request that becomes valid by the time its microtask runs.
-  await page("comp.open(); editor.editor.input.select(editor.editor.surface, 4, 4)");
+  await page("comp.open(); editor.editor.performPlain({ op: 'select', anchor: 4, cursor: 4 })");
   assert.equal(await page("asks.length"), 0, "a selected buffer range is ineligible");
   await key("ArrowRight", "ArrowRight", 39);
   await page("comp.open()");
@@ -4465,7 +4465,7 @@ test("completion contract: Plain selection blocks open, keep, accept and an answ
 
   // Keep the same caret and text while extending the range from the other
   // end, so a context check using only text and caret cannot detect it.
-  const selectWithoutRender = "editor.editor.input.select(editor.editor.surface, 0, 5)";
+  const selectWithoutRender = "editor.editor.performPlain({ op: 'select', anchor: 0, cursor: 5 })";
   await page(`${selectWithoutRender}; editor.render()`);
   assert.equal(await page("comp.isOpen"), false, "selection alone closes the popup on draw");
 
@@ -4525,8 +4525,8 @@ test("completion contract: Plain idle closes undo grouping without invalidating 
       debounceMs: 0, complete: () => new Promise((done) => { window.resolve = done; }),
     });`);
   await key("s", "KeyS", 83, "s");
-  await waitFor("window.resolve !== null && editor.editor.input.undoGroupId !== null");
-  await waitFor("editor.editor.input.undoGroupId === null");
+  await waitFor("window.resolve !== null && editor.editor.undoGroupId !== null");
+  await waitFor("editor.editor.undoGroupId === null");
   await page("window.resolve([{ label: 'status' }]);");
   await waitFor("comp.isOpen");
   await key("Tab", "Tab", 9);

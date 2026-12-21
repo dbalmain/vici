@@ -189,19 +189,26 @@ marks, the jump list and undo in step; `jumpTo` and `applyEdits` are the ways
 in.
 
 `new Editor(text)` is vi. `Editor.plain(text)` uses non-modal bindings and
-offers `plainSelection()` and `performPlain(action)`.
-`Editor.withInput(text, input)` takes another
-interpreter: an object with `handleInput(surface, key)`, `status()` and
+offers `plainSelection()` and `performPlain(action)`. `Vi` and `Plain` are
+driven only through an `Editor`: apart from configuration (`Vi`'s keymap and
+registers, `Plain`'s `status()`), their methods are private, and the editor
+exposes what a host needs (`undoGroupId`, `insertGroupEdits()`, `selection()`,
+`handleKey`). `Editor.withInput(text, input)` installs an interpreter, built-in
+or your own: an object with `handleInput(surface, key)`, `status()` and
 `bound()`, and optional hooks the host operations call (`src/input.js` lists
 them, and the undo-step rule). Hooks get a `HostView`: they read the surface
 (the text through `text()`, `textIn`, `pointAt` and the other buffer queries
 above, never the buffer itself) and may open or close undo groups, nothing
-more; the batch and the applied edits they see are frozen. An interpreter drives one editor: `withInput` throws for one that
-already drives another, since its state belongs to that document. The editor
-calls the optional `attach(view)` hook once, and from then on the built-in
-interpreters throw a `TypeError` for any other document's surface or view. It gets the same `applyEdits`, `setText` and `jumpTo`; vi's own queries
-(`mode`, `selection()`, `register`, …) throw on it. Rust's `Input` trait is the
-same contract.
+more; the batch and the applied edits they see are frozen.
+
+Installing is one-way. The editor calls the optional `attach(view)` hook, and
+the built-ins answer it by starting their document state over (mode, pending
+count, marks, the open undo group) while keeping their configuration (keymap,
+registers, macros, last find and search). `withInput` throws for an
+interpreter another editor has installed; if `attach` throws, the interpreter
+is free to install again. A custom interpreter gets the same `applyEdits`,
+`setText` and `jumpTo`; vi's own queries (`mode`, `selection()`, `register`,
+…) throw on it. Rust's `Input` trait is the same contract.
 
 `editor.handleInput(inputKey("Left", { shift: true }))` feeds a key as the host
 reported it, every modifier kept, to whichever interpreter drives the editor.
