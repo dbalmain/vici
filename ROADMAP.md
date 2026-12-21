@@ -8,15 +8,13 @@ what was decided and why, and what to build next in enough detail to start.
 The sections after this one were written in August and are kept as history;
 this list is the current one.
 
-- **The keymap split** ([plan](docs/plans/keymap-split.md)): an editing
-  surface plus a replaceable input interpreter, vi by default and a non-modal
-  `Plain` with VS Code-style keys. Steps 1 to 4 are being written on branch
-  `keymap-impl`. Plain's undo grouping waits on a survey of what VS Code, Zed
-  and similar editors do.
-- **Selection on undo.** History stores the selection before and after each
-  step, for Plain, which restores it on undo. vi follows Vim's rule: each undo
-  step saves the `'<` and `'>` marks when its first change is made, and undo
-  restores them, so `gv` after an undo reselects them.
+- **Done (2026-12-22): the keymap split** ([plan](docs/plans/keymap-split.md),
+  architecture log entry of 2026-12-21): an editing surface plus a replaceable
+  input interpreter, vi by default and a non-modal `Plain`. Selection on undo
+  came with it: history stores the selection before and after each step,
+  Plain restores it, and vi saves `'<`/`'>` per undo step so `gv` after an
+  undo reselects them. Still open: Plain's undo grouping waits on a survey of
+  what VS Code, Zed and similar editors do.
 - **`replaceText(text)` in the editor package**: replace the whole buffer as
   one undo step, keeping the caret on its character, marks and mode; a named
   wrapper over `applyEdits(editsBetween(text(), next))`.
