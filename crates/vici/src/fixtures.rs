@@ -791,8 +791,7 @@ pub fn render_plain_case(
     events: &[String],
 ) {
     let anchor = editor
-        .input()
-        .anchor(editor.surface())
+        .anchor()
         .map_or_else(|| "-".to_owned(), |offset| offset.to_string());
     let selection = editor.selection().map_or_else(
         || "-".to_owned(),

@@ -65,7 +65,14 @@ gets the same host operations — `apply_edits`, `set_text`, `jump_to` — throu
 hooks that tell it where its own state has to follow. A hook gets a `HostView`,
 which reads the surface and opens or closes undo groups and does nothing else,
 so it cannot change the batch being applied; a batch is an undo step of its
-own only if the interpreter closes any group it holds open around it. Keys reach an `Input` as
+own only if the interpreter closes any group it holds open around it. `Vi` and
+`Plain` are driven only through the `Editor` that installs them: their methods
+that take a surface are crate-private, and `Editor` exposes what a host needs
+(`undo_group_id`, `insert_group_edits`, `perform`, `selection`). Installing an
+interpreter calls `Input::attach`, and the built-ins answer it by dropping
+everything tied to a document (mode, pending count, marks, open undo group)
+while keeping configuration such as the keymap, registers and macros. Cloning
+the whole `Editor` is the way to copy a live session. Keys reach an `Input` as
 an `InputKey`, every modifier kept as the host reported it, through
 `Editor::handle_input`. Generic vi dispatch keeps Alt, shifted named keys and
 function keys. The browser's vi adapter uses its historical spelling for

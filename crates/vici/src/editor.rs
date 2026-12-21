@@ -50,14 +50,16 @@ pub struct Editor<I = Vi> {
 }
 
 impl<I: Input + Clone> Clone for Editor<I> {
-    /// A copy of the document, history included, and of the interpreter,
-    /// attached to the copy: an undo group open in one carries on in the
-    /// other, and from then on the two are independent.
+    /// A copy of the whole session: text, history, caret and the
+    /// interpreter as it stands, mid-insert or mid-command. An undo group
+    /// open in one carries on in the other, and from then on the two are
+    /// independent. This is the one way to duplicate a live interpreter:
+    /// [`Self::with_input`] keeps only its configuration.
     fn clone(&self) -> Self {
-        let mut surface = self.surface.clone();
-        let mut input = self.input.clone();
-        input.attach(&mut HostView::new(&mut surface));
-        Self { surface, input }
+        Self {
+            surface: self.surface.duplicate(),
+            input: self.input.clone(),
+        }
     }
 }
 
@@ -133,6 +135,20 @@ impl Editor {
         self.input.last_change()
     }
 
+    /// The open insert session's undo group. A host edit that splits it
+    /// starts a new one.
+    #[must_use]
+    pub fn undo_group_id(&self) -> Option<u64> {
+        self.input.undo_group_id()
+    }
+
+    /// While an insert group is open, copies of the edits it holds so far,
+    /// in application order. This can include the command that entered
+    /// insert, such as the deletion from `cw`.
+    pub fn insert_group_edits(&self) -> impl Iterator<Item = Edit> + '_ {
+        self.input.insert_group_edits(&self.surface)
+    }
+
     /// Feed one key in vi's spelling.
     pub fn handle_key(&mut self, key: Key) -> Vec<Effect> {
         self.input.handle_key(&mut self.surface, key)
@@ -166,7 +182,13 @@ impl Editor<Plain> {
     /// collapsed.
     #[must_use]
     pub fn selection(&self) -> Option<Range<usize>> {
-        self.input.selection(&self.surface)
+        Plain::selection(&self.surface)
+    }
+
+    /// The fixed end of the selection, or `None` when collapsed.
+    #[must_use]
+    pub fn anchor(&self) -> Option<usize> {
+        Plain::anchor(&self.surface)
     }
 
     /// Run one primitive operation of [`Plain`].
@@ -177,7 +199,7 @@ impl Editor<Plain> {
     /// Whether Plain claims this key.
     #[must_use]
     pub fn claims_key(&self, key: InputKey) -> bool {
-        self.input.claims_key(&self.surface, key)
+        Plain::claims_key(&self.surface, key)
     }
 
     /// The open Plain group for which a host can arm an idle timeout.
@@ -194,6 +216,11 @@ impl Editor<Plain> {
 
 impl<I: Input> Editor<I> {
     /// An editor over `text`, driven by `input`.
+    ///
+    /// Installing is a fresh start: the editor calls [`Input::attach`], and
+    /// the built-in interpreters keep only their configuration there (see
+    /// [`Vi`]'s and [`Plain`]'s). An editor cloned as a whole is the way to
+    /// carry a live session, text and history with it.
     #[must_use]
     pub fn with_input(text: &str, mut input: I) -> Self {
         let mut surface = Surface::from_text(text);
@@ -380,14 +407,15 @@ impl<I: Input> Editor<I> {
         let start = self.surface.cursor();
         let (applied, carried) = if batch.changes_text() {
             let before = motion::grapheme_col_with(self.buffer(), start, eof_cr);
-            self.surface.begin_group_at(start, None);
+            let group = self.surface.begin_group_at(start, None);
             let (applied, carried) = self.surface.apply_batch(&batch, start);
             match batch.placed() {
                 Some(at) => self.surface.place_with(at, bound, eof_cr),
                 None => self.surface.carry_with(carried, before, bound, eof_cr),
             }
             self.surface.clamp_anchor(bound, eof_cr);
-            self.surface.end_group_at(self.surface.cursor(), None);
+            self.surface
+                .end_group_at(group, self.surface.cursor(), None);
             (applied, carried)
         } else {
             if let Some(at) = batch.placed() {
@@ -581,34 +609,25 @@ mod tests {
     #[test]
     fn vi_reports_new_insert_undo_groups_to_the_host() {
         let mut editor = Editor::from_text("");
-        assert_eq!(editor.input().undo_group_id(), None);
+        assert_eq!(editor.undo_group_id(), None);
         editor.type_keys("iab").expect("valid keys");
-        let typing = editor.input().undo_group_id().expect("insert group");
+        let typing = editor.undo_group_id().expect("insert group");
         editor
             .apply_edits(
                 &[TextEdit::new(2..2, "c")],
                 ApplyOptions::default().join_insert(),
             )
             .expect("valid edit");
-        assert_eq!(editor.input().undo_group_id(), Some(typing));
-        assert_eq!(
-            editor.input().insert_group_edits(editor.surface()).count(),
-            3
-        );
+        assert_eq!(editor.undo_group_id(), Some(typing));
+        assert_eq!(editor.insert_group_edits().count(), 3);
         editor
             .apply_edits(&[TextEdit::new(2..3, "d")], ApplyOptions::default())
             .expect("valid edit");
-        let reopened = editor
-            .input()
-            .undo_group_id()
-            .expect("reopened insert group");
+        let reopened = editor.undo_group_id().expect("reopened insert group");
         assert_ne!(reopened, typing);
-        assert_eq!(
-            editor.input().insert_group_edits(editor.surface()).count(),
-            0
-        );
+        assert_eq!(editor.insert_group_edits().count(), 0);
         editor.type_keys("e<Esc>").expect("valid keys");
-        assert_eq!(editor.input().undo_group_id(), None);
+        assert_eq!(editor.undo_group_id(), None);
     }
 
     #[test]
@@ -707,6 +726,61 @@ mod tests {
             assert_eq!(editor.buffer().to_string(), "cart totalé");
             assert_eq!(editor.document().history().undo_depth(), 0);
         }
+    }
+
+    /// A host's own undo group, open around an interpreter's (depth 2),
+    /// then the innermost level closed through the surface (2 → 1). That
+    /// ends the interpreter's begin, not the host's, so the interpreter's
+    /// next break must leave the host's bracket alone: the host's later edit
+    /// and its typing undo together. Only the crate reaches an editor's
+    /// surface mutably; JS hosts reach it through `editor.surface`.
+    #[test]
+    fn closing_the_inner_level_ends_plains_begin_not_the_hosts() {
+        let mut editor = Editor::plain("");
+        editor.surface.begin_group(0);
+        editor.perform(PlainOp::InsertText("a".into()));
+        editor.surface.end_group(1);
+        editor.perform(PlainOp::BreakGroup);
+        editor.surface.replace(1..1, "H");
+        editor.surface.end_group(2);
+        editor.perform(PlainOp::Undo);
+        assert_eq!(editor.buffer().to_string(), "");
+    }
+
+    #[test]
+    fn closing_the_inner_level_ends_vis_insert_begin_not_the_hosts() {
+        let mut editor = Editor::new();
+        editor.surface.begin_group(0);
+        editor.type_keys("ia").expect("valid keys");
+        editor.surface.end_group(1);
+        // vi's session goes on in a group of its own, inside the host's.
+        editor.type_keys("b<Esc>").expect("valid keys");
+        editor.surface.replace(2..2, "H");
+        editor.surface.end_group(1);
+        editor.type_keys("u").expect("valid keys");
+        assert_eq!(editor.buffer().to_string(), "");
+    }
+
+    /// A group closed behind an interpreter, with nothing of the host's
+    /// around it, is no longer the interpreter's: later typing starts a new
+    /// one instead of recording ungrouped single-character steps.
+    #[test]
+    fn a_group_closed_behind_an_interpreter_is_forgotten() {
+        let mut plain = Editor::plain("");
+        plain.perform(PlainOp::InsertText("a".into()));
+        plain.surface.end_group(1);
+        for ch in ["b", "c"] {
+            plain.perform(PlainOp::InsertText(ch.into()));
+        }
+        plain.perform(PlainOp::Undo);
+        assert_eq!(plain.buffer().to_string(), "a");
+
+        let mut vi = Editor::new();
+        vi.type_keys("ia").expect("valid keys");
+        vi.surface.end_group(1);
+        vi.type_keys("bc<Esc>u").expect("valid keys");
+        assert_eq!(vi.buffer().to_string(), "a");
+        assert_eq!(vi.document().history().undo_depth(), 1);
     }
 
     #[test]

@@ -451,12 +451,12 @@ fn a_host_batch_is_its_own_undo_step_only_if_the_hooks_close_the_open_group() {
 
 #[test]
 fn step_keeps_its_two_field_public_shape() {
-    let mut surface = Surface::from_text("abc");
-    surface.begin_group(0);
-    surface.replace(0..1, "X");
-    surface.end_group(1);
+    let mut document = vici::Document::from_text("abc");
+    document.history_mut().begin_group(Some(0));
+    document.replace(0..1, "X");
+    document.history_mut().end_group(Some(1));
 
-    let vici::Step { changes, cursor } = surface.undo();
+    let vici::Step { changes, cursor } = document.undo();
     assert_eq!(changes.len(), 1);
     assert_eq!(cursor, Some(0));
 

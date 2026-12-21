@@ -16,7 +16,7 @@ use crate::buffer::Buffer;
 use crate::diff::common_ends;
 use crate::document::Document;
 use crate::edit::{Change, Edit, EditError, TextEdit};
-use crate::history::{Checkpoint, HistoryStep, Selection, Step};
+use crate::history::{Checkpoint, GroupToken, HistoryStep, Selection, Step};
 use crate::host::{Indent, Viewport};
 use crate::motion::{self, Bound, STICKY_END};
 
@@ -187,7 +187,21 @@ fn end_after_edits(edits: &[TextEdit], order: &[usize], index: usize) -> usize {
 
 /// The document an interpreter edits, the transactions that change it, and
 /// the positions every interpreter shares.
-#[derive(Debug, Clone)]
+///
+/// Only an [`crate::Editor`] makes one, and it lends its own to its
+/// interpreter alone: an interpreter's state describes one document, so
+/// nothing outside the crate can hand it another. A host reads the editor's
+/// through [`crate::Editor::surface`].
+///
+/// ```compile_fail
+/// let surface = vici::Surface::from_text("");
+/// ```
+///
+/// ```compile_fail
+/// let editor = vici::Editor::plain("");
+/// let surface: vici::Surface = editor.surface().clone();
+/// ```
+#[derive(Debug)]
 pub struct Surface {
     doc: Document,
     pub(crate) indent: Indent,
@@ -208,7 +222,7 @@ pub struct Surface {
 
 impl Surface {
     #[must_use]
-    pub fn from_text(text: &str) -> Self {
+    pub(crate) fn from_text(text: &str) -> Self {
         Self {
             doc: Document::from_text(text),
             indent: Indent::default(),
@@ -218,6 +232,22 @@ impl Surface {
             anchor: None,
             jumps: Vec::new(),
             jump_at: 0,
+        }
+    }
+
+    /// A copy of the document, history and positions, for
+    /// [`crate::Editor`]'s `Clone`. Not `Clone` itself, so that a host
+    /// cannot make a surface of its own to drive an interpreter on.
+    pub(crate) fn duplicate(&self) -> Self {
+        Self {
+            doc: self.doc.clone(),
+            indent: self.indent,
+            viewport: self.viewport,
+            cursor: self.cursor,
+            sticky: self.sticky,
+            anchor: self.anchor,
+            jumps: self.jumps.clone(),
+            jump_at: self.jump_at,
         }
     }
 
@@ -547,42 +577,45 @@ impl Surface {
     /// and any active selection anchor back when this is the outermost group.
     pub fn begin_group(&mut self, caret: usize) {
         let selection = self.selection_at(caret);
-        self.doc
-            .history_mut()
-            .begin_group_selection(Some(caret), selection);
+        self.doc.history_mut().begin_owned(Some(caret), selection);
     }
 
-    /// Close the innermost undo group. Redo puts the caret and any active
+    /// Close the innermost undo group: the begin most recently made and not
+    /// yet ended, whoever made it. Redo puts the caret and any active
     /// selection anchor at this boundary when closing the outermost one.
     pub fn end_group(&mut self, caret: usize) {
         let selection = self.selection_at(caret);
-        self.doc
-            .history_mut()
-            .end_group_selection(Some(caret), selection);
+        self.doc.history_mut().end_innermost(Some(caret), selection);
     }
 
-    /// Open a group with an explicit caret and selection anchor.
-    pub(crate) fn begin_group_at(&mut self, caret: usize, anchor: Option<usize>) {
+    /// Open a group with an explicit caret and selection anchor, and return
+    /// this begin's token: the caller ends this begin, and no other, with
+    /// [`Self::end_group_at`].
+    pub(crate) fn begin_group_at(&mut self, caret: usize, anchor: Option<usize>) -> GroupToken {
+        let selection = anchor.map(|anchor| Selection {
+            anchor,
+            cursor: caret,
+        });
+        self.doc.history_mut().begin_owned(Some(caret), selection)
+    }
+
+    /// End `token`'s begin with an explicit caret and selection anchor (used
+    /// by Plain to record the post-edit selection captured when the edit
+    /// finished rather than any later navigation). Nothing if it has already
+    /// ended.
+    pub(crate) fn end_group_at(&mut self, token: GroupToken, caret: usize, anchor: Option<usize>) {
         let selection = anchor.map(|anchor| Selection {
             anchor,
             cursor: caret,
         });
         self.doc
             .history_mut()
-            .begin_group_selection(Some(caret), selection);
+            .end_owned(token, Some(caret), selection);
     }
 
-    /// Close the innermost group with an explicit caret and selection anchor
-    /// (used by Plain to record the post-edit selection captured when the edit
-    /// finished rather than any later navigation).
-    pub(crate) fn end_group_at(&mut self, caret: usize, anchor: Option<usize>) {
-        let selection = anchor.map(|anchor| Selection {
-            anchor,
-            cursor: caret,
-        });
-        self.doc
-            .history_mut()
-            .end_group_selection(Some(caret), selection);
+    /// Whether `token`'s begin is still outstanding.
+    pub(crate) fn holds(&self, token: GroupToken) -> bool {
+        self.doc.history().holds(token)
     }
 
     /// Offer the interpreter's checkpoint for the next change's undo step.

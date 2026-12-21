@@ -36,7 +36,7 @@ fn check_plain_invariants(editor: &Editor<Plain>, context: &str) {
         check_pos(raw_anchor, "surface.anchor");
         assert_ne!(raw_anchor, cursor, "{context}: collapsed anchor retained");
     }
-    if let Some(anchor) = editor.input().anchor(editor.surface()) {
+    if let Some(anchor) = editor.anchor() {
         check_pos(anchor, "anchor");
         assert_eq!(
             editor.selection(),
@@ -64,8 +64,7 @@ fn mix_editor(digest: &mut u32, editor: &Editor<Plain>) {
     mix_u32(
         digest,
         editor
-            .input()
-            .anchor(editor.surface())
+            .anchor()
             .map_or(u32::MAX, |a| u32::try_from(a).expect("small")),
     );
     let history = editor.document().history();

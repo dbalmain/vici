@@ -7,7 +7,6 @@
 use core::any::Any;
 use core::fmt;
 use core::panic::{RefUnwindSafe, UnwindSafe};
-use core::sync::atomic::{AtomicU64, Ordering};
 
 use crate::buffer::Buffer;
 use crate::edit::Change;
@@ -144,22 +143,17 @@ struct Group {
     checkpoint: Option<Checkpoint>,
 }
 
-/// A number no history or open group has had before in this process.
-fn fresh_serial() -> u64 {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    NEXT.fetch_add(1, Ordering::Relaxed)
-}
-
-/// Which history an interpreter belongs to; see [`LinearHistory::id`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct HistoryId(u64);
-
-/// One outermost open group, as issued by [`LinearHistory::open_token`].
+/// One outstanding begin of a group, as issued by
+/// [`LinearHistory::begin_owned`].
 ///
-/// Groups nest and collapse into the outermost, so the outermost is what an
-/// interpreter's group really is: vi's insert group outlives the command
-/// group it opened inside. The token is unique in the process, and a cloned
-/// history holds the same one, so the copy of an editor keeps extending it.
+/// Groups nest and collapse into the outermost, so every begin still
+/// outstanding adds to the same undo step. Each begin has its own token,
+/// though, so whoever opened a level closes that level and no other: a host
+/// that closes the innermost level ends an interpreter's begin, and the
+/// interpreter can tell. Tokens count up per history and are only ever
+/// compared with the history that issued them: an interpreter is driven by
+/// one editor. A cloned history keeps the same outstanding tokens, which is
+/// what lets the copy of an editor keep extending its copied group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct GroupToken(u64);
 
@@ -167,14 +161,13 @@ pub(crate) struct GroupToken(u64);
 ///
 /// `u` walks back through groups, `C-r` walks forward, and a new change
 /// truncates the redo tail.
-///
-/// Each history has an identity, and a clone is a new history: an
-/// interpreter's open group and per-document state belong to one of them.
-#[derive(Debug)]
+#[derive(Debug, Clone, Default)]
 pub struct LinearHistory {
-    id: HistoryId,
-    /// The outermost open group, while `depth > 0`.
-    token: Option<GroupToken>,
+    /// Every begin not yet ended, oldest first. A group is open while any
+    /// is.
+    begins: Vec<GroupToken>,
+    /// The last token issued.
+    serial: u64,
     /// `groups[..cursor]` are applied to the buffer; `groups[cursor..]` are the
     /// redo tail.
     groups: Vec<Group>,
@@ -186,45 +179,7 @@ pub struct LinearHistory {
     open_checkpoint: Option<Checkpoint>,
     /// Offered by the interpreter for the next change, including host edits.
     next_checkpoint: Option<Checkpoint>,
-    depth: usize,
     limit: Option<usize>,
-}
-
-impl Default for LinearHistory {
-    fn default() -> Self {
-        Self {
-            id: HistoryId(fresh_serial()),
-            token: None,
-            groups: Vec::new(),
-            cursor: 0,
-            open: Vec::new(),
-            open_cursor: None,
-            open_selection: None,
-            open_checkpoint: None,
-            next_checkpoint: None,
-            depth: 0,
-            limit: None,
-        }
-    }
-}
-
-impl Clone for LinearHistory {
-    /// A copy with the same steps and open group, under a new identity.
-    fn clone(&self) -> Self {
-        Self {
-            id: HistoryId(fresh_serial()),
-            token: self.token,
-            groups: self.groups.clone(),
-            cursor: self.cursor,
-            open: self.open.clone(),
-            open_cursor: self.open_cursor,
-            open_selection: self.open_selection,
-            open_checkpoint: self.open_checkpoint.clone(),
-            next_checkpoint: self.next_checkpoint.clone(),
-            depth: self.depth,
-            limit: self.limit,
-        }
-    }
 }
 
 impl LinearHistory {
@@ -233,20 +188,14 @@ impl LinearHistory {
         Self::default()
     }
 
-    /// This history's identity, which no other history shares.
-    pub(crate) fn id(&self) -> HistoryId {
-        self.id
-    }
-
-    /// The outermost open group, or `None` at depth zero.
-    pub(crate) fn open_token(&self) -> Option<GroupToken> {
-        self.token
-    }
-
-    /// Whether `token`'s group is still the one open here. False once it has
-    /// closed, by whoever closed it, and in any other history.
+    /// Whether `token`'s begin is still outstanding here. False once it has
+    /// ended, whoever ended it.
     pub(crate) fn holds(&self, token: GroupToken) -> bool {
-        self.token == Some(token)
+        self.begins.contains(&token)
+    }
+
+    fn is_open(&self) -> bool {
+        !self.begins.is_empty()
     }
 
     /// Keep at most `limit` undo steps, discarding the oldest immediately.
@@ -283,7 +232,13 @@ impl LinearHistory {
         if change.is_noop() {
             return;
         }
-        if self.depth == 0 {
+        if self.is_open() {
+            if self.open.is_empty() {
+                self.open_checkpoint = checkpoint;
+            }
+            self.groups.truncate(self.cursor);
+            self.open.push(change.clone());
+        } else {
             // Ungrouped, so there is no caret or selection to bracket it with.
             self.push_group(Group {
                 changes: vec![change.clone()],
@@ -293,12 +248,6 @@ impl LinearHistory {
                 after_selection: None,
                 checkpoint,
             });
-        } else {
-            if self.open.is_empty() {
-                self.open_checkpoint = checkpoint;
-            }
-            self.groups.truncate(self.cursor);
-            self.open.push(change.clone());
         }
     }
 
@@ -309,7 +258,7 @@ impl LinearHistory {
     /// a group that already holds changes it would be discarded, so `offer` is
     /// not called and nothing is allocated.
     pub(crate) fn note_checkpoint(&mut self, offer: impl FnOnce() -> Option<Checkpoint>) {
-        self.next_checkpoint = if self.depth > 0 && !self.open.is_empty() {
+        self.next_checkpoint = if self.is_open() && !self.open.is_empty() {
             None
         } else {
             offer()
@@ -327,49 +276,63 @@ impl LinearHistory {
     /// Only the outermost group's value is kept, since nesting lets an inner
     /// bracket be a no-op.
     pub fn begin_group(&mut self, cursor: Option<usize>) {
-        self.begin_group_selection(cursor, None);
+        self.begin_owned(cursor, None);
     }
 
-    /// Open a group with an optional caret and an optional directed selection.
+    /// Open a group with an optional caret and an optional directed
+    /// selection, and return this begin's token for
+    /// [`Self::end_owned`].
     ///
     /// As with the caret, only the outermost group's selection is used.
-    pub(crate) fn begin_group_selection(
+    pub(crate) fn begin_owned(
         &mut self,
         cursor: Option<usize>,
         selection: Option<Selection>,
-    ) {
-        if self.depth == 0 {
+    ) -> GroupToken {
+        if !self.is_open() {
             self.open_cursor = cursor;
             self.open_selection = selection;
-            self.token = Some(GroupToken(fresh_serial()));
         }
-        self.depth += 1;
+        self.serial += 1;
+        let token = GroupToken(self.serial);
+        self.begins.push(token);
+        token
     }
 
-    /// Close the innermost open group. Calls nest.
+    /// Close the innermost open group: the begin most recently made and not
+    /// yet ended. Calls nest.
     ///
     /// `cursor` is the caret position the group ends at, restored by redo.
     pub fn end_group(&mut self, cursor: Option<usize>) {
-        self.end_group_selection(cursor, None);
+        self.end_innermost(cursor, None);
     }
 
-    /// Close the innermost open group with an optional redo caret and directed
-    /// selection.
-    pub(crate) fn end_group_selection(
+    /// [`Self::end_group`] with an optional directed selection.
+    pub(crate) fn end_innermost(&mut self, cursor: Option<usize>, selection: Option<Selection>) {
+        if let Some(&innermost) = self.begins.last() {
+            self.end_owned(innermost, cursor, selection);
+        }
+    }
+
+    /// End `token`'s begin, wherever it is among those outstanding, with an
+    /// optional redo caret and directed selection; nothing if it has already
+    /// ended. The group closes when no begin is left.
+    pub(crate) fn end_owned(
         &mut self,
+        token: GroupToken,
         cursor: Option<usize>,
         selection: Option<Selection>,
     ) {
-        self.depth = self.depth.saturating_sub(1);
-        if self.depth == 0 {
+        let Some(at) = self.begins.iter().rposition(|&begun| begun == token) else {
+            return;
+        };
+        self.begins.remove(at);
+        if !self.is_open() {
             self.finish_open(cursor, selection);
         }
     }
 
     fn finish_open(&mut self, cursor: Option<usize>, selection: Option<Selection>) {
-        if self.depth == 0 {
-            self.token = None;
-        }
         let before_cursor = self.open_cursor.take();
         let before_selection = self.open_selection.take();
         if !self.open.is_empty() {
@@ -517,7 +480,7 @@ mod tests {
     #[test]
     fn groups_record_directed_selection_before_and_after() {
         let mut document = Document::from_text("hello world");
-        document.history_mut().begin_group_selection(
+        let token = document.history_mut().begin_owned(
             Some(6),
             Some(super::Selection {
                 anchor: 11,
@@ -525,7 +488,7 @@ mod tests {
             }),
         );
         document.replace(6..11, "there");
-        document.history_mut().end_group_selection(Some(11), None);
+        document.history_mut().end_owned(token, Some(11), None);
 
         let undone = document.undo_step(|_| {});
         assert_eq!(

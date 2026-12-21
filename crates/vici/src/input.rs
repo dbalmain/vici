@@ -157,16 +157,16 @@ pub trait Input {
         let _ = view;
     }
 
-    /// The interpreter now drives the view's surface, for good: an
-    /// [`crate::Editor`] calls this when it is built around the interpreter
-    /// and when it is cloned.
+    /// The interpreter is being installed in a new [`crate::Editor`], whose
+    /// surface the view shows: [`crate::Editor::with_input`] and the other
+    /// constructors call this before the editor is returned. A clone of a
+    /// whole editor does not.
     ///
-    /// State an interpreter keeps about a document belongs to that document
-    /// alone. The built-in interpreters take the view's document as theirs,
-    /// forget an undo group that is not open there (a copy of an interpreter
-    /// carries none into a new editor; vi mid-insert opens a new one), and
-    /// refuse any other document's surface from then on. A standalone
-    /// interpreter belongs to the first document it edits.
+    /// State an interpreter keeps about a document (offsets, an open undo
+    /// group, a mode) describes the document it was used on, so the
+    /// built-in interpreters drop it here and keep only their
+    /// configuration. An interpreter is driven only by the editor it is
+    /// installed in.
     fn attach(&mut self, view: &mut HostView<'_>) {
         let _ = view;
     }

@@ -1,12 +1,15 @@
-//! An interpreter's open undo group belongs to one document's history.
+//! An interpreter is driven by the editor it is installed in, and installing
+//! it is a fresh start.
 //!
-//! Each case reaches the interpreter only through the public API. Before the
-//! history issued group tokens, every one of them left some document with an
-//! undo group that nobody would close, or merged and split steps wrongly.
+//! Each case reaches the interpreter only through the public API. A built-in
+//! interpreter cannot be driven on a surface of the caller's own: there is no
+//! public way to make one (see [`vici::Surface`]), and its key handling and
+//! group operations are the editor's. What is left is copying an
+//! interpreter into a new editor, which keeps its configuration and nothing
+//! it knew about the old document, and cloning a whole editor, which keeps
+//! everything.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
-use vici::{Editor, Plain, PlainOp, Surface, Vi, key};
+use vici::{Editor, Mode, Plain, PlainOp};
 
 fn typed(editor: &mut Editor<Plain>, text: &str) {
     for ch in text.chars() {
@@ -19,10 +22,6 @@ fn undone(editor: &mut Editor<Plain>) -> String {
     editor.buffer().to_string()
 }
 
-fn panics<T>(f: impl FnOnce() -> T) -> bool {
-    catch_unwind(AssertUnwindSafe(f)).is_err()
-}
-
 /// An editor built around a copy of an interpreter with a group open
 /// elsewhere starts with no group: its typing undoes as one step, as in a
 /// fresh editor.
@@ -31,6 +30,7 @@ fn a_copied_interpreter_carries_no_group_into_a_new_editor() {
     let mut a = Editor::plain("");
     typed(&mut a, "a");
     let mut b = Editor::with_input("", a.input().clone());
+    assert_eq!(b.undo_group_id(), None);
     typed(&mut b, "bc");
     assert_eq!(undone(&mut b), "");
     assert_eq!(b.document().history().undo_depth(), 0);
@@ -53,112 +53,59 @@ fn a_cloned_editor_keeps_extending_its_copied_group() {
     assert_eq!(c.document().history().redo_depth(), 1);
 }
 
-fn two_plains() -> (Plain, Surface, Plain, Surface) {
-    let (mut pa, mut sa) = (Plain::new(), Surface::from_text(""));
-    let (mut pb, mut sb) = (Plain::new(), Surface::from_text(""));
-    pa.insert_text(&mut sa, "a");
-    pb.insert_text(&mut sb, "b");
-    (pa, sa, pb, sb)
-}
-
-/// Closing a group on another document's surface is refused, and that
-/// document keeps its own group.
+/// Astra's round-4 P1: a copy of vi taken mid-insert, with a count and a
+/// session start at byte 6, installed over an empty text. Escape used to
+/// copy the counted insertion from byte 6 and panic. Installed, vi is in
+/// Normal mode with no session, so Escape does nothing.
 #[test]
-fn a_plain_refuses_another_documents_surface() {
-    let (mut pa, mut sa, mut pb, mut sb) = two_plains();
-    assert!(panics(|| pa.break_group(&mut sb)));
-    assert!(panics(
-        || pa.perform(&mut sb, PlainOp::InsertText("x".into()))
-    ));
-    pb.insert_text(&mut sb, "c");
-    pb.undo(&mut sb);
-    assert_eq!(sb.buffer().to_string(), "");
-    // A is untouched and still extends its own group.
-    pa.insert_text(&mut sa, "z");
-    pa.undo(&mut sa);
-    assert_eq!(sa.buffer().to_string(), "");
-}
-
-/// A standalone interpreter belongs to the first document it edits, even
-/// after its group has closed: its later state (vi's marks, its session)
-/// describes that document alone.
-#[test]
-fn an_idle_plain_stays_with_its_first_document() {
-    let (mut pa, mut sa, mut pb, mut sb) = two_plains();
-    pa.break_group(&mut sa);
-    assert!(panics(|| {
-        pa.insert_text(&mut sb, "x");
-    }));
-    pb.insert_text(&mut sb, "c");
-    pb.undo(&mut sb);
-    assert_eq!(sb.buffer().to_string(), "");
-}
-
-/// A group the surface closed behind the interpreter's back is no longer the
-/// interpreter's: later typing starts a new one instead of recording
-/// ungrouped single-character steps.
-#[test]
-fn a_group_closed_behind_plain_is_forgotten() {
-    let (mut pa, mut sa) = (Plain::new(), Surface::from_text(""));
-    pa.insert_text(&mut sa, "a");
-    sa.end_group(1);
-    pa.insert_text(&mut sa, "b");
-    pa.insert_text(&mut sa, "c");
-    pa.undo(&mut sa);
-    assert_eq!(sa.buffer().to_string(), "a");
-}
-
-/// vi refuses to read or close another document's insert group.
-#[test]
-fn vi_refuses_another_documents_surface() {
-    let i = key("i").unwrap();
-    let (mut va, mut sa) = (Vi::default(), Surface::from_text(""));
-    let (mut vb, mut sb) = (Vi::default(), Surface::from_text(""));
-    va.handle_key(&mut sa, i);
-    va.handle_key(&mut sa, key("a").unwrap());
-    vb.handle_key(&mut sb, i);
-    vb.handle_key(&mut sb, key("b").unwrap());
-    assert!(panics(|| {
-        let _ = va.insert_group_edits(&sb).count();
-    }));
-    assert!(panics(|| {
-        va.handle_key(&mut sb, key("<Esc>").unwrap());
-    }));
-    vb.handle_key(&mut sb, key("c").unwrap());
-    vb.handle_key(&mut sb, key("<Esc>").unwrap());
-    vb.handle_key(&mut sb, key("u").unwrap());
-    assert_eq!(sb.buffer().to_string(), "");
-}
-
-/// A copy of vi mid-insert starts its own insert group in the new editor,
-/// so the rest of the session still undoes as one step.
-#[test]
-fn a_copied_vi_mid_insert_opens_a_group_in_the_new_editor() {
-    let mut a = Editor::new();
-    a.type_keys("ia").unwrap();
+fn a_copied_vi_mid_insert_starts_in_normal_mode() {
+    let mut a = Editor::from_text("012345");
+    a.type_keys("3Ax").unwrap();
     let mut b = Editor::with_input("", a.input().clone());
-    let carried = a.input().undo_group_id().unwrap();
-    let fresh = b.input().undo_group_id().unwrap();
-    assert_ne!(fresh, carried);
-    assert_eq!(b.input().insert_group_edits(b.surface()).count(), 0);
-    b.type_keys("bc<Esc>u").unwrap();
+    assert_eq!(b.mode(), Mode::Normal);
+    assert_eq!(b.undo_group_id(), None);
+    assert_eq!(b.insert_group_edits().count(), 0);
+    b.type_keys("<Esc>").unwrap();
     assert_eq!(b.buffer().to_string(), "");
-    a.type_keys("x<Esc>u").unwrap();
-    assert_eq!(a.buffer().to_string(), "");
+    assert_eq!(b.document().history().undo_depth(), 0);
+    // The original's session is its own and finishes normally.
+    a.type_keys("<Esc>").unwrap();
+    assert_eq!(a.buffer().to_string(), "012345xxx");
 }
 
-/// An insert group the surface closed behind vi is forgotten, and the
-/// session goes on in a new one.
+/// The whole-editor clone of the same session keeps the count, the session
+/// and the group, because it keeps the text they describe.
 #[test]
-fn an_insert_group_closed_behind_vi_is_replaced() {
-    let (mut va, mut sa) = (Vi::default(), Surface::from_text(""));
-    for k in ["i", "a"] {
-        va.handle_key(&mut sa, key(k).unwrap());
-    }
-    sa.end_group(1);
-    for k in ["b", "c", "<Esc>", "u"] {
-        va.handle_key(&mut sa, key(k).unwrap());
-    }
-    assert_eq!(sa.buffer().to_string(), "a");
-    assert_eq!(sa.document().history().undo_depth(), 1);
+fn a_cloned_vi_mid_insert_finishes_its_session() {
+    let mut a = Editor::from_text("012345");
+    a.type_keys("3Ax").unwrap();
+    let mut c = a.clone();
+    c.type_keys("y<Esc>").unwrap();
+    assert_eq!(c.buffer().to_string(), "012345xyxyxy");
+    c.type_keys("u").unwrap();
+    assert_eq!(c.buffer().to_string(), "012345");
+}
+
+/// Installing keeps configuration and text (the keymap, the register, the
+/// macros, the last find) and drops what describes the old document: marks,
+/// the remembered visual selection, the mode and any pending keys.
+#[test]
+fn installing_vi_keeps_configuration_and_drops_positions() {
+    let mut a = Editor::from_text("one two three");
+    a.type_keys("qqxqwmayiwfe0vl<Esc>v2").unwrap();
+    assert!(a.mode().is_visual());
+    assert_eq!(a.mark('a'), Some(3));
+    let mut b = Editor::with_input("abcdefgh one", a.input().clone());
+    assert_eq!(b.mode(), Mode::Normal);
+    assert!(b.pending_keys().is_empty());
+    assert_eq!(b.mark('a'), None);
+    // No remembered selection to reselect.
+    b.type_keys("gv").unwrap();
+    assert_eq!(b.mode(), Mode::Normal);
+    // `;` repeats the find for `e`; the register still holds `two`.
+    b.type_keys(";p").unwrap();
+    assert_eq!(b.buffer().to_string(), "abcdetwofgh one");
+    // The macro `x` survives.
+    b.type_keys("0@q").unwrap();
+    assert_eq!(b.buffer().to_string(), "bcdetwofgh one");
 }
