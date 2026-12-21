@@ -24,7 +24,7 @@ use crate::buffer::Buffer;
 use crate::command::{Command, InsertAt, Mode, Motion, Operator, Scroll, Target, VisualKind};
 use crate::edit::{Edit, Point};
 use crate::editor::Effect;
-use crate::history::{HistoryStep, VisualMarks};
+use crate::history::{Checkpoint, HistoryStep};
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
 use crate::key::{Key, Mods};
@@ -102,6 +102,35 @@ enum VisualEdit {
     Other,
     SplitLine,
     JoinLines,
+}
+
+/// vi's directed visual marks in row/byte-column coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct VisualMarks {
+    anchor: Point,
+    cursor: Point,
+    linewise: bool,
+}
+
+/// The marks to save with the undo step the next change starts.
+fn visual_checkpoint(visual: Option<VisualMarks>) -> Option<Checkpoint> {
+    visual.map(Checkpoint::new)
+}
+
+/// Vim's rule for the area `gv` reselects after an undo or redo: the step
+/// hands back the area saved with it and keeps the live one in its place, so
+/// walking it again exchanges them back. A step that saved no area leaves the
+/// live marks alone. A host reset clears the live marks; with nothing to
+/// exchange, the step keeps its saved area for the next walk.
+fn exchange_visual(
+    slot: &mut Option<Checkpoint>,
+    live: Option<VisualMarks>,
+) -> Option<VisualMarks> {
+    let saved = *slot.as_ref()?.get::<VisualMarks>()?;
+    if let Some(live) = live {
+        *slot = visual_checkpoint(Some(live));
+    }
+    Some(saved)
 }
 
 /// vi's state, and the interpreter that drives a [`Surface`] with it.
@@ -324,7 +353,8 @@ impl Input for Vi {
                 cx.drop_copies();
                 cx.close_insert_group();
             }
-            cx.surface.note_visual(cx.vi.last_visual);
+            cx.surface
+                .note_checkpoint(visual_checkpoint(cx.vi.last_visual));
         }
     }
 
@@ -364,7 +394,7 @@ impl Input for Vi {
         cx.vi.change_keys = None;
         cx.vi.change_shape = None;
         cx.surface
-            .note_visual(cx.active_visual().or(cx.vi.last_visual));
+            .note_checkpoint(visual_checkpoint(cx.active_visual().or(cx.vi.last_visual)));
     }
 
     fn after_reset(&mut self, _view: &mut HostView<'_>) {
@@ -533,7 +563,8 @@ impl<'a> Cx<'a> {
         if range.is_empty() && text.is_empty() {
             return;
         }
-        self.surface.note_visual(self.vi.last_visual);
+        self.surface
+            .note_checkpoint(visual_checkpoint(self.vi.last_visual));
         let edit = self.surface.replace(range, text);
         self.shift_positions_for(&edit, visual_edit);
         effects.push(Effect::Edit(edit));
@@ -784,13 +815,21 @@ impl<'a> Cx<'a> {
             Command::Put { before } => self.put(before, repeat, &mut effects),
 
             Command::Undo => {
-                let step = self.surface.undo_step(self.vi.last_visual);
-                self.revert(&step, &mut effects);
+                let live = self.vi.last_visual;
+                let mut saved = None;
+                let step = self
+                    .surface
+                    .undo_step(|slot| saved = exchange_visual(slot, live));
+                self.revert(&step, saved, &mut effects);
             }
 
             Command::Redo => {
-                let step = self.surface.redo_step(self.vi.last_visual);
-                self.revert(&step, &mut effects);
+                let live = self.vi.last_visual;
+                let mut saved = None;
+                let step = self
+                    .surface
+                    .redo_step(|slot| saved = exchange_visual(slot, live));
+                self.revert(&step, saved, &mut effects);
             }
 
             Command::Repeat => {
@@ -1247,7 +1286,12 @@ impl<'a> Cx<'a> {
     /// The caret goes back to where the history says it was. Failing that — a
     /// change recorded outside a group — fall back to the last edit's site,
     /// which is at least where the text moved.
-    fn revert(&mut self, step: &HistoryStep, effects: &mut Vec<Effect>) {
+    fn revert(
+        &mut self,
+        step: &HistoryStep,
+        saved: Option<VisualMarks>,
+        effects: &mut Vec<Effect>,
+    ) {
         if step.is_empty() {
             effects.push(Effect::Bell);
             return;
@@ -1260,7 +1304,7 @@ impl<'a> Cx<'a> {
             .cursor
             .unwrap_or_else(|| step.changes[step.changes.len() - 1].edit.start_byte);
         self.place_cursor(at);
-        if let Some(visual) = step.visual.or(self.vi.last_visual) {
+        if let Some(visual) = saved.or(self.vi.last_visual) {
             self.vi.last_visual = Some(visual);
             self.set_visual_marks(visual);
         }

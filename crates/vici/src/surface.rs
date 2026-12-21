@@ -16,7 +16,7 @@ use crate::buffer::Buffer;
 use crate::diff::common_ends;
 use crate::document::Document;
 use crate::edit::{Change, Edit, EditError, TextEdit};
-use crate::history::{HistoryStep, Selection, Step, VisualMarks};
+use crate::history::{Checkpoint, HistoryStep, Selection, Step};
 use crate::host::{Indent, Viewport};
 use crate::motion::{self, Bound, STICKY_END};
 
@@ -585,8 +585,9 @@ impl Surface {
             .end_group_selection(Some(caret), selection);
     }
 
-    pub(crate) fn note_visual(&mut self, visual: Option<VisualMarks>) {
-        self.doc.history_mut().note_visual(visual);
+    /// Offer the interpreter's checkpoint for the next change's undo step.
+    pub(crate) fn note_checkpoint(&mut self, checkpoint: Option<Checkpoint>) {
+        self.doc.history_mut().note_checkpoint(checkpoint);
     }
 
     fn selection_at(&self, caret: usize) -> Option<Selection> {
@@ -600,26 +601,26 @@ impl Surface {
     /// The jump list and the anchor are carried through its changes; the caret
     /// is the caller's to place.
     pub fn undo(&mut self) -> Step {
-        self.undo_step(None).into_step()
+        self.undo_step(|_| {}).into_step()
     }
 
     /// Redo the most recently undone step, carrying positions as
     /// [`Self::undo`] does.
     pub fn redo(&mut self) -> Step {
-        self.redo_step(None).into_step()
+        self.redo_step(|_| {}).into_step()
     }
 
     /// Undo and restore the recorded caret and directed selection. A step
     /// without a checkpoint puts the caret at the last applied change.
     /// Close any typing group first to preserve its redo checkpoint.
     pub fn undo_with_selection(&mut self, bound: Bound, include_eof_cr: bool) -> Step {
-        let step = self.undo_step(None);
+        let step = self.undo_step(|_| {});
         self.restore_selection(step, bound, include_eof_cr)
     }
 
     /// Redo and restore the recorded caret and directed selection.
     pub fn redo_with_selection(&mut self, bound: Bound, include_eof_cr: bool) -> Step {
-        let step = self.redo_step(None);
+        let step = self.redo_step(|_| {});
         self.restore_selection(step, bound, include_eof_cr)
     }
 
@@ -636,14 +637,14 @@ impl Surface {
         step.into_step()
     }
 
-    pub(crate) fn undo_step(&mut self, visual: Option<VisualMarks>) -> HistoryStep {
-        let step = self.doc.undo_step(visual);
+    pub(crate) fn undo_step(&mut self, walk: impl FnOnce(&mut Option<Checkpoint>)) -> HistoryStep {
+        let step = self.doc.undo_step(walk);
         self.carry_through(&step.changes);
         step
     }
 
-    pub(crate) fn redo_step(&mut self, visual: Option<VisualMarks>) -> HistoryStep {
-        let step = self.doc.redo_step(visual);
+    pub(crate) fn redo_step(&mut self, walk: impl FnOnce(&mut Option<Checkpoint>)) -> HistoryStep {
+        let step = self.doc.redo_step(walk);
         self.carry_through(&step.changes);
         step
     }

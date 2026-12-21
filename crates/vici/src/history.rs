@@ -4,8 +4,11 @@
 //! any of it. The only currency is [`Change`], which carries the text it
 //! displaced and is therefore self-inverting.
 
+use core::any::Any;
+use core::fmt;
+
 use crate::buffer::Buffer;
-use crate::edit::{Change, Point};
+use crate::edit::Change;
 
 /// Changes that reverse a step, and the caret to put back with them.
 ///
@@ -36,22 +39,61 @@ pub(crate) struct Selection {
     pub cursor: usize,
 }
 
-/// vi's directed visual marks in row/byte-column coordinates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct VisualMarks {
-    pub anchor: Point,
-    pub cursor: Point,
-    pub linewise: bool,
+/// State an interpreter keeps with an undo step, opaque to the history.
+///
+/// The history owns its timing and lifetime: it saves the checkpoint offered
+/// for a step's first change, drops it with the step on truncation or limit
+/// eviction, and hands its slot to the interpreter on every walk. What a walk
+/// does with it is the interpreter's rule.
+pub(crate) struct Checkpoint(Box<dyn Saved>);
+
+impl Checkpoint {
+    pub(crate) fn new<T: Any + fmt::Debug + Clone>(value: T) -> Self {
+        Self(Box::new(value))
+    }
+
+    /// The saved value, when it is a `T`.
+    pub(crate) fn get<T: Any>(&self) -> Option<&T> {
+        // Through the box: `Box<dyn Saved>` must not answer for its contents.
+        (*self.0).as_any().downcast_ref()
+    }
 }
 
-/// Internal undo/redo result carrying the selection checkpoint and visual
-/// marks alongside [`Step`]'s public fields.
+impl Clone for Checkpoint {
+    fn clone(&self) -> Self {
+        Self((*self.0).clone_box())
+    }
+}
+
+impl fmt::Debug for Checkpoint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        (*self.0).fmt(f)
+    }
+}
+
+/// Object-safe `Clone` and downcasting for [`Checkpoint`]'s contents.
+trait Saved: Any + fmt::Debug {
+    fn clone_box(&self) -> Box<dyn Saved>;
+    fn as_any(&self) -> &dyn Any;
+}
+
+impl<T: Any + fmt::Debug + Clone> Saved for T {
+    fn clone_box(&self) -> Box<dyn Saved> {
+        Box::new(self.clone())
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+/// Internal undo/redo result carrying the selection checkpoint alongside
+/// [`Step`]'s public fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct HistoryStep {
     pub changes: Vec<Change>,
     pub cursor: Option<usize>,
     pub selection: Option<Selection>,
-    pub visual: Option<VisualMarks>,
 }
 
 impl HistoryStep {
@@ -70,7 +112,7 @@ impl HistoryStep {
 }
 
 /// One undo step: the changes it applied, bracketed by the caret and optional
-/// directed selection on either side, and vi's visual marks.
+/// directed selection on either side, and the interpreter's checkpoint.
 #[derive(Debug, Clone)]
 struct Group {
     changes: Vec<Change>,
@@ -82,18 +124,8 @@ struct Group {
     before_selection: Option<Selection>,
     /// Directed selection after the changes, restored by `redo`.
     after_selection: Option<Selection>,
-    /// Saved at the first change, then exchanged with the live marks on undo/redo.
-    visual: Option<VisualMarks>,
-}
-
-impl Group {
-    fn swap_visual(&mut self, current: Option<VisualMarks>) -> Option<VisualMarks> {
-        let saved = self.visual?;
-        // A host reset clears vi's live marks. There is then nothing to
-        // exchange for the saved area; keep it for the next history walk.
-        self.visual = current.or(Some(saved));
-        Some(saved)
-    }
+    /// Offered for the step's first change; each walk hands it to the caller.
+    checkpoint: Option<Checkpoint>,
 }
 
 /// A linear undo stack with grouping.
@@ -111,9 +143,9 @@ pub struct LinearHistory {
     /// Caret at the moment the outermost open group began.
     open_cursor: Option<usize>,
     open_selection: Option<Selection>,
-    open_visual: Option<VisualMarks>,
-    /// Marks offered by vi for the next replacement, including host edits.
-    next_visual: Option<VisualMarks>,
+    open_checkpoint: Option<Checkpoint>,
+    /// Offered by the interpreter for the next change, including host edits.
+    next_checkpoint: Option<Checkpoint>,
     depth: usize,
     limit: Option<usize>,
 }
@@ -154,7 +186,7 @@ impl LinearHistory {
     /// ordering and applies changes returned by [`Self::undo`] and [`Self::redo`]
     /// without recording them again.
     pub fn record(&mut self, change: &Change, _buf: &Buffer) {
-        let visual = self.next_visual.take();
+        let checkpoint = self.next_checkpoint.take();
         if change.is_noop() {
             return;
         }
@@ -166,19 +198,21 @@ impl LinearHistory {
                 after_cursor: None,
                 before_selection: None,
                 after_selection: None,
-                visual,
+                checkpoint,
             });
         } else {
             if self.open.is_empty() {
-                self.open_visual = visual;
+                self.open_checkpoint = checkpoint;
             }
             self.groups.truncate(self.cursor);
             self.open.push(change.clone());
         }
     }
 
-    pub(crate) fn note_visual(&mut self, visual: Option<VisualMarks>) {
-        self.next_visual = visual;
+    /// Offer a checkpoint for the next change. It is kept only if that change
+    /// starts a step; any later change, even a no-op, discards the offer.
+    pub(crate) fn note_checkpoint(&mut self, checkpoint: Option<Checkpoint>) {
+        self.next_checkpoint = checkpoint;
     }
 
     /// Open a group. Changes through the matching [`Self::end_group`] undo as
@@ -235,14 +269,14 @@ impl LinearHistory {
         let before_selection = self.open_selection.take();
         if !self.open.is_empty() {
             let changes = core::mem::take(&mut self.open);
-            let visual = self.open_visual.take();
+            let checkpoint = self.open_checkpoint.take();
             self.push_group(Group {
                 changes,
                 before_cursor,
                 after_cursor: cursor,
                 before_selection,
                 after_selection: selection,
-                visual,
+                checkpoint,
             });
         }
     }
@@ -263,17 +297,19 @@ impl LinearHistory {
 
     /// Changes that undo the most recent step, or an empty step when exhausted.
     pub fn undo(&mut self) -> Step {
-        self.undo_step(None).into_step()
+        self.undo_step(|_| {}).into_step()
     }
 
     /// Changes that reapply the most recently undone step, or an empty step
     /// when exhausted.
     pub fn redo(&mut self) -> Step {
-        self.redo_step(None).into_step()
+        self.redo_step(|_| {}).into_step()
     }
 
-    /// Like [`Self::undo`], with selection and visual marks for internal callers.
-    pub(crate) fn undo_step(&mut self, visual: Option<VisualMarks>) -> HistoryStep {
+    /// Like [`Self::undo`], with the selection for internal callers. `walk`
+    /// gets the step's checkpoint slot, before the step's changes are
+    /// applied, and only when there is a step to walk.
+    pub(crate) fn undo_step(&mut self, walk: impl FnOnce(&mut Option<Checkpoint>)) -> HistoryStep {
         self.commit_open();
         if self.cursor == 0 {
             return HistoryStep::default();
@@ -281,18 +317,19 @@ impl LinearHistory {
         self.open_selection = None;
         self.cursor -= 1;
         let group = &mut self.groups[self.cursor];
+        walk(&mut group.checkpoint);
         HistoryStep {
             // Reverse order: a group applied c1, c2, c3 is undone by inv(c3),
             // inv(c2), inv(c1).
             changes: group.changes.iter().rev().map(Change::inverted).collect(),
             cursor: group.before_cursor,
             selection: group.before_selection,
-            visual: group.swap_visual(visual),
         }
     }
 
-    /// Like [`Self::redo`], with selection and visual marks for internal callers.
-    pub(crate) fn redo_step(&mut self, visual: Option<VisualMarks>) -> HistoryStep {
+    /// Like [`Self::redo`], with the selection for internal callers. `walk`
+    /// is as for [`Self::undo_step`].
+    pub(crate) fn redo_step(&mut self, walk: impl FnOnce(&mut Option<Checkpoint>)) -> HistoryStep {
         // No commit_open here: recording a change discards the redo tail, so
         // while an open group holds changes there is nothing to redo, and an
         // exhausted redo must not split the group.
@@ -301,11 +338,11 @@ impl LinearHistory {
         }
         self.open_selection = None;
         let group = &mut self.groups[self.cursor];
+        walk(&mut group.checkpoint);
         let step = HistoryStep {
             changes: group.changes.clone(),
             cursor: group.after_cursor,
             selection: group.after_selection,
-            visual: group.swap_visual(visual),
         };
         self.cursor += 1;
         step
@@ -385,7 +422,7 @@ mod tests {
         document.replace(6..11, "there");
         document.history_mut().end_group_selection(Some(11), None);
 
-        let undone = document.undo_step(None);
+        let undone = document.undo_step(|_| {});
         assert_eq!(
             (
                 undone.cursor,
@@ -393,32 +430,64 @@ mod tests {
             ),
             (Some(6), Some((11, 6)))
         );
-        let redone = document.redo_step(None);
+        let redone = document.redo_step(|_| {});
         assert_eq!((redone.cursor, redone.selection), (Some(11), None));
     }
 
     #[test]
-    fn visual_marks_are_recorded_on_the_first_actual_change() {
-        use super::{Point, VisualMarks};
+    fn checkpoints_are_recorded_on_the_first_actual_change() {
+        use super::Checkpoint;
 
         let mut document = Document::from_text("abcdefgh");
-        let marks = VisualMarks {
-            anchor: Point::new(0, 1),
-            cursor: Point::new(0, 2),
-            linewise: false,
-        };
+        let offer = || Some(Checkpoint::new(7_u32));
         document.history_mut().begin_group(None);
-        document.history_mut().note_visual(Some(marks));
+        document.history_mut().note_checkpoint(offer());
         document.replace(0..1, "a"); // No-op: it does not start the step.
-        document.delete(7..8); // First actual change had no visual marks.
+        document.delete(7..8); // First actual change had no checkpoint.
         document.history_mut().begin_group(Some(0));
-        document.history_mut().note_visual(Some(marks));
+        document.history_mut().note_checkpoint(offer());
         document.delete(0..2);
         document.history_mut().end_group(Some(0));
         document.history_mut().end_group(None);
 
-        let undone = document.undo_step(Some(marks));
+        let mut saved = Some(None);
+        let undone = document.undo_step(|slot| saved = Some(slot.clone()));
         assert_eq!(document.to_string(), "abcdefgh");
-        assert_eq!((undone.cursor, undone.visual), (None, None));
+        assert_eq!(undone.cursor, None);
+        assert!(matches!(saved, Some(None)));
+    }
+
+    #[test]
+    fn walks_hand_over_the_slot_and_keep_what_the_caller_leaves() {
+        use super::Checkpoint;
+
+        let mut document = Document::from_text("");
+        document
+            .history_mut()
+            .note_checkpoint(Some(Checkpoint::new(1_u32)));
+        document.insert(0, "a");
+        let read =
+            |slot: &mut Option<Checkpoint>| slot.as_ref().and_then(|c| c.get::<u32>().copied());
+
+        let mut seen = None;
+        document.undo_step(|slot| {
+            seen = read(slot);
+            *slot = Some(Checkpoint::new(2_u32));
+        });
+        assert_eq!(seen, Some(1));
+        document.redo_step(|slot| seen = read(slot));
+        assert_eq!(seen, Some(2));
+        // The public walk leaves the slot alone.
+        document.undo();
+        document.redo_step(|slot| seen = read(slot));
+        assert_eq!(seen, Some(2));
+        // Another type is not mistaken for the saved one.
+        document.undo_step(|slot| {
+            seen = slot
+                .as_ref()
+                .and_then(|c| c.get::<u8>().copied())
+                .map(u32::from);
+        });
+        assert_eq!(seen, None);
     }
 }
