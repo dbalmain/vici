@@ -110,20 +110,36 @@ export function isInclusive(motion) {
 // grapheme stepping, row-local
 // ---------------------------------------------------------------------------
 
-/** @type {{ buf: TextBuffer | null, row: number, stamp: number, at: number[] }} */
-const memo = { buf: null, row: -1, stamp: -1, at: [] };
+/**
+ * End of `row`'s editable content: excludes `\n` and any `\r` paired with it;
+ * when `includeEofCr` is true (Plain), a trailing lone `\r` at EOF stays in
+ * content instead of being stripped.
+ * @param {TextBuffer} buf
+ * @param {number} row
+ * @param {boolean} [includeEofCr]
+ * @returns {number}
+ */
+export function rowEnd(buf, row, includeEofCr = false) {
+  return includeEofCr && row + 1 === buf.rowCount ? buf.length : buf.rowContentEnd(row);
+}
+
+/** @type {{ buf: TextBuffer | null, row: number, stamp: number, includeEofCr: boolean, at: number[] }} */
+const memo = { buf: null, row: -1, stamp: -1, includeEofCr: false, at: [] };
 
 /**
  * Absolute byte offsets of every grapheme boundary in `row`, including its end.
  * Only reached for rows that are not pure ASCII.
  * @param {TextBuffer} buf
  * @param {number} row
+ * @param {boolean} [includeEofCr]
  * @returns {number[]}
  */
-function boundaries(buf, row) {
-  if (memo.buf === buf && memo.row === row && memo.stamp === buf.stamp) return memo.at;
+export function boundaries(buf, row, includeEofCr = false) {
+  if (memo.buf === buf && memo.row === row && memo.stamp === buf.stamp && memo.includeEofCr === includeEofCr) {
+    return memo.at;
+  }
   const start = buf.rowStart(row);
-  const end = buf.rowContentEnd(row);
+  const end = rowEnd(buf, row, includeEofCr);
   const text = buf.textIn(start, end);
   /** @type {number[]} */
   const bytes = [];
@@ -140,6 +156,7 @@ function boundaries(buf, row) {
   memo.buf = buf;
   memo.row = row;
   memo.stamp = buf.stamp;
+  memo.includeEofCr = includeEofCr;
   memo.at = at;
   return at;
 }
@@ -158,15 +175,16 @@ function maxCol(count, bound) {
  * The grapheme column of `byte` within its row.
  * @param {TextBuffer} buf
  * @param {number} byte
+ * @param {boolean} [includeEofCr]
  * @returns {number}
  */
-export function graphemeCol(buf, byte) {
+export function graphemeCol(buf, byte, includeEofCr = false) {
   const row = buf.rowOf(byte);
   if (buf.asciiRow(row)) {
     const start = buf.rowStart(row);
-    return Math.max(Math.min(byte - start, buf.rowContentEnd(row) - start), 0);
+    return Math.max(Math.min(byte - start, rowEnd(buf, row, includeEofCr) - start), 0);
   }
-  const at = boundaries(buf, row);
+  const at = boundaries(buf, row, includeEofCr);
   let col = 0;
   while (col + 1 < at.length && at[col + 1] <= byte) col += 1;
   return col;
@@ -178,15 +196,17 @@ export function graphemeCol(buf, byte) {
  * @param {number} row
  * @param {number} col
  * @param {number} bound
+ * @param {boolean} [includeEofCr]
  * @returns {number}
  */
-function byteAtCol(buf, row, col, bound) {
+export function byteAtCol(buf, row, col, bound, includeEofCr = false) {
+  const clamped = Math.max(col, 0);
   if (buf.asciiRow(row)) {
     const start = buf.rowStart(row);
-    return start + Math.min(col, maxCol(buf.rowContentEnd(row) - start, bound));
+    return start + Math.min(clamped, maxCol(rowEnd(buf, row, includeEofCr) - start, bound));
   }
-  const at = boundaries(buf, row);
-  return at[Math.min(col, maxCol(at.length - 1, bound))];
+  const at = boundaries(buf, row, includeEofCr);
+  return at[Math.min(clamped, maxCol(at.length - 1, bound))];
 }
 
 /**
@@ -196,16 +216,17 @@ function byteAtCol(buf, row, col, bound) {
  * @param {TextBuffer} buf
  * @param {number} byte
  * @param {number} bound
+ * @param {boolean} [includeEofCr]
  * @returns {number}
  */
-export function clamp(buf, byte, bound) {
+export function clamp(buf, byte, bound, includeEofCr = false) {
   const at = Math.min(byte, buf.length);
   const row = buf.rowOf(at);
   const start = buf.rowStart(row);
   if (buf.asciiRow(row)) {
-    return start + Math.min(at - start, maxCol(buf.rowContentEnd(row) - start, bound));
+    return start + Math.min(at - start, maxCol(rowEnd(buf, row, includeEofCr) - start, bound));
   }
-  const bounds = boundaries(buf, row);
+  const bounds = boundaries(buf, row, includeEofCr);
   const limit = maxCol(bounds.length - 1, bound);
   let col = 0;
   while (col < limit && bounds[col + 1] <= at) col += 1;
@@ -804,7 +825,8 @@ export function resolve(buf, from, motion, count, ctx) {
       target = firstNonBlank(buf, row);
       break;
     case LAST_COLUMN:
-      target = byteAtCol(buf, Math.min(row + repeat - 1, rows - 1), STICKY_END, bound);
+      // A count of zero is the current row, as one is; see the Rust `resolve`.
+      target = byteAtCol(buf, Math.min(row + Math.max(repeat - 1, 0), rows - 1), STICKY_END, bound);
       break;
     case WORD_FORWARD:
       target = steps(from, repeat, (pos) => wordForward(buf, pos, Boolean(motion.big)));

@@ -303,6 +303,7 @@ impl Keymap {
         }
         map.bind_spec(Layer::Normal, "v", Cmd(C::EnterVisual(VisualKind::Char)))
             .bind_spec(Layer::Normal, "V", Cmd(C::EnterVisual(VisualKind::Line)))
+            .bind_spec(Layer::Normal, "gv", Cmd(C::ReselectVisual))
             .bind_spec(Layer::Normal, "R", Cmd(C::EnterReplace))
             .bind_spec(Layer::Normal, "<Esc>", Cmd(C::EnterNormal));
 

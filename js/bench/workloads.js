@@ -1,9 +1,8 @@
 // Benchmark inputs. Deterministic, so two runs on the same machine differ only
 // by noise, and so another engine can be fed exactly the same work.
 //
-// The shapes mirror the beetle experiment's scoreboard (insert, word motion at
-// three buffer sizes, bulk delete, undo, macro, search, whole-buffer operator,
-// mixed session) so the two sets of numbers can be read side by side.
+// The workloads cover insertion, word motions at three buffer sizes, bulk
+// delete, undo, macros, search, whole-buffer operators and mixed sessions.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

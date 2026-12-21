@@ -31,6 +31,48 @@ pub struct Indent {
     pub use_tabs: bool,
 }
 
+/// The widest shift or tab stop an [`Indent`] may ask for, in columns.
+///
+/// Far beyond any display, and small enough that no indentation a buffer can
+/// hold makes a column count overflow. What a shift renders is bounded
+/// separately, by vi's per-key allowance.
+pub const MAX_INDENT_WIDTH: usize = 1 << 20;
+
+/// An [`Indent`] with a width over [`MAX_INDENT_WIDTH`], refused by
+/// [`crate::Editor::set_indent`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IndentError {
+    /// The policy refused.
+    pub indent: Indent,
+}
+
+impl core::fmt::Display for IndentError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "indent widths must be at most {MAX_INDENT_WIDTH} columns, not shift {} and tab {}",
+            self.indent.shift_width, self.indent.tab_width
+        )
+    }
+}
+
+impl std::error::Error for IndentError {}
+
+impl Indent {
+    /// `self`, unless a width is over [`MAX_INDENT_WIDTH`].
+    ///
+    /// # Errors
+    ///
+    /// [`IndentError`] naming `self` when either width is too wide.
+    pub const fn checked(self) -> Result<Self, IndentError> {
+        if self.shift_width > MAX_INDENT_WIDTH || self.tab_width > MAX_INDENT_WIDTH {
+            Err(IndentError { indent: self })
+        } else {
+            Ok(self)
+        }
+    }
+}
+
 impl Default for Indent {
     fn default() -> Self {
         Self {

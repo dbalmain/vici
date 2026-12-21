@@ -80,9 +80,9 @@ function command(method, params = {}, target = session) {
   });
 }
 
-async function page(expression) {
+async function page(expression, userGesture = false) {
   const { result, exceptionDetails } = await command("Runtime.evaluate", {
-    expression, returnByValue: true, awaitPromise: true, includeCommandLineAPI: true,
+    expression, userGesture, returnByValue: true, awaitPromise: true, includeCommandLineAPI: true,
   });
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   return result.value;
@@ -243,6 +243,110 @@ for (const [label, modifiers] of [["Alt", 1 | 8], ["Meta", 4 | 8]]) {
   });
 }
 
+// Modifier bits for Input.dispatchKeyEvent.
+const ALT = 1, CTRL = 2, META = 4, SHIFT = 8;
+
+test("an interpreter receives every modifier, while vi's hooks see the keys spelled as before", async () => {
+  await page(`(() => {
+    const { host, vici } = window.modules;
+    // A second interpreter, fed what the browser reported, next to vi.
+    window.received = [];
+    const recorder = {
+      handleInput(surface, key) {
+        received.push(key);
+        return [];
+      },
+      status: () => ({ name: "recording" }),
+      bound: () => vici.PAST_END,
+    };
+    window.plain = vici.Editor.withInput("", recorder);
+    editor.view.addEventListener("keydown", (event) => {
+      const input = host.inputKeyOf(event);
+      if (input !== null) plain.handleInput(input);
+    }, { capture: true });
+    // vi's side: an extension hook sees each key before the core, and
+    // swallows it so nothing else changes.
+    window.hooked = [];
+    editor.addHook({ onKey(key) { hooked.push(key); return true; } });
+    editor.focus();
+  })()`);
+  await key("ArrowLeft", "ArrowLeft", 37);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await key("Z", "KeyZ", 90, undefined, CTRL | SHIFT);
+  await key("R", "KeyR", 82, undefined, CTRL | SHIFT);
+  await key("i", "KeyI", 73, undefined, CTRL);
+  await key("Tab", "Tab", 9);
+  await key("Tab", "Tab", 9, undefined, SHIFT);
+  await key("<", "Comma", 188, "<", SHIFT);
+  await key("F5", "F5", 116);
+
+  const up = { ctrl: false, alt: false, shift: false, meta: false };
+  assert.deepEqual(await page("received"), [
+    { key: "Left", ...up },
+    { key: "Left", ...up, shift: true },
+    { key: "z", ...up, ctrl: true },
+    { key: "Z", ...up, ctrl: true, shift: true },
+    { key: "R", ...up, ctrl: true, shift: true },
+    { key: "i", ...up, ctrl: true },
+    { key: "Tab", ...up },
+    { key: "Tab", ...up, shift: true },
+    { key: "<", ...up, shift: true },
+    { key: "F5", ...up },
+  ]);
+  assert.deepEqual(await page("hooked"), [
+    "<Left>", "<Left>", "<C-z>", "<C-z>", "<C-r>", "<C-i>", "<Tab>", "<S-Tab>", "<lt>",
+  ]);
+  await assertState("editor", "normal", initial);
+});
+
+test("Ctrl+> reaches a hook as <C->> and still fires a <C-gt> binding", async () => {
+  // The hook keeps the spelling browser hosts have always had; the core reads
+  // the canonical `<C-gt>` its keymap is bound on. Both on the same keydown.
+  await page(`(() => {
+    const { vici } = window.modules;
+    mount({ text: "abc" });
+    const moveRight = editor.editor.keymap.layers[vici.L_NORMAL].get("l");
+    editor.editor.keymap.bind(vici.L_NORMAL, "<C-gt>", moveRight);
+    window.hooked = [];
+    editor.addHook({ onKey(key) { hooked.push(key); } });
+    editor.focus();
+  })()`);
+  await key(">", "Period", 190, undefined, CTRL | SHIFT);
+  assert.deepEqual(await page("hooked"), ["<C->>"]);
+  assert.equal(await page("editor.editor.cursor"), 1);
+});
+
+test("Ctrl+I is not Tab to completion: it neither accepts an item nor opens the popup", async () => {
+  await page(`(() => {
+    const { attachCompletion } = window.modules.completion;
+    mount({ text: "" });
+    const items = [{ label: "status", kind: 5 }, { label: "count", kind: 14 }];
+    window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => items });
+    editor.focus();
+  })()`);
+  await key("i", "KeyI", 73, "i");
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<C-n>")');
+  assert.equal(await page("comp.selectedIndex"), 0);
+  // Tab would accept "status" here. vi reads Ctrl+I as Tab and types one.
+  await key("i", "KeyI", 73, undefined, CTRL);
+  await assertState("editor", "insert", "s\t");
+
+  await key("c", "KeyC", 67, "c");
+  await page('editor.handle("<C-e>")');
+  // The control: Tab after a word opens the popup.
+  await key("Tab", "Tab", 9);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<C-e>")');
+  assert.equal(await page("comp.isOpen"), false);
+  await key("i", "KeyI", 73, undefined, CTRL);
+  await delay(100);
+  assert.equal(await page("comp.isOpen"), false);
+  await assertState("editor", "insert", "s\tc\t");
+});
+
 test("Backspace on the command line deletes a whole character outside the BMP", async () => {
   await page("editor.focus()");
   await key(":", "Semicolon", 186, ":", 8);
@@ -288,6 +392,779 @@ async function preedit(text) {
     text, selectionStart: text.length, selectionEnd: text.length,
   });
 }
+
+test("vi edit hooks can replay the newline and its autoindent", async () => {
+  await page(`mount({ text: "  é" });
+    window.report = null;
+    editor.addHook({ onEdit(text, edits) { window.report = { text, edits }; } });
+    editor.focus();`);
+  await key("A", "KeyA", 65, "A");
+  await key("Enter", "Enter", 13, "\r");
+  const { text, edits } = await page("report");
+  assert.equal(text, "  é\n  ");
+  let end = new TextEncoder().encode("  é").length;
+  for (const edit of edits) {
+    assert.equal(edit.startByte, end);
+    assert.equal(edit.oldEndByte, end);
+    end = edit.newEndByte;
+  }
+  assert.equal(end, new TextEncoder().encode(text).length);
+  assert.deepEqual(edits.map(({ newEndPoint }) => newEndPoint), [
+    { row: 1, col: 0 }, { row: 1, col: 1 }, { row: 1, col: 2 },
+  ]);
+});
+
+async function mountPlain(text = "") {
+  await page(`mount({ text: ${JSON.stringify(text)}, input: new window.modules.vici.Plain() }); editor.focus()`);
+}
+
+test("Plain keeps lossless browser keys and leaves an unselected Tab to the browser", async () => {
+  await mountPlain("ab");
+  await key("End", "End", 35);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [1, 2]);
+  await key("I", "KeyI", 73, "I", SHIFT);
+  await assertState("editor", "plain", "aI");
+  await key("i", "KeyI", 73, undefined, CTRL);
+  await assertState("editor", "plain", "aI");
+  const claimed = await page(`!editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+    key: "Tab", bubbles: true, cancelable: true,
+  }))`);
+  assert.equal(claimed, false);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [1, 2]);
+  await key("Z", "KeyZ", 90, undefined, CTRL | SHIFT);
+  await assertState("editor", "plain", "aI");
+});
+
+test("Plain draws a directed, decorated selection independently of native selection", async () => {
+  const text = "a👩‍💻z";
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.host.style.setProperty('--editor-selection', 'rgb(207, 222, 240)');
+    editor.setSpans([{ start: 0, end: 13, scope: 'keyword' }]);
+    editor.setDiagnostics([{ start: 1, end: 12, severity: 2 }])`);
+  await key("End", "End", 35);
+  await key("ArrowLeft", "ArrowLeft", 37);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  assert.deepEqual(await page(`(() => {
+    const selected = editor.code.querySelector('.vici-selection.hl-keyword.vici-diag-warning');
+    const caret = editor.code.querySelector('.vici-insertion-caret');
+    const before = document.createRange();
+    before.setStart(editor.code, 0);
+    if (caret) before.setEndBefore(caret);
+    return [editor.code.textContent, selected?.textContent,
+      selected && getComputedStyle(selected).backgroundColor,
+      caret && caret.getBoundingClientRect().width,
+      before.toString(),
+      getSelection().toString()];
+  })()`), [text, "👩‍💻", "rgb(207, 222, 240)", 0, "a", ""]);
+  // A host range splitting the emoji can't paint it, but the selection still can.
+  await page(`editor.setSpans([{ start: 2, end: 12, scope: 'keyword' }])`);
+  assert.equal(await page("editor.code.querySelector('.vici-selection')?.textContent"), "👩‍💻");
+  await key("X", "KeyX", 88, "X", SHIFT);
+  await assertState("editor", "plain", "aXz");
+  assert.equal(await page("editor.code.querySelector('.vici-selection')"), null);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.equal(await page("editor.code.querySelector('.vici-selection')?.textContent"), "👩‍💻");
+  await key("Z", "KeyZ", 90, undefined, CTRL | SHIFT);
+  assert.equal(await page("editor.code.querySelector('.vici-selection')"), null);
+});
+
+test("Plain paints selected CRLF and blank lines, with the caret on the trailing row", async () => {
+  const text = "a\r\n\nz\n";
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.code.style.lineHeight = '20px';
+    editor.setDiagnostics([{ start: 3, end: 3, severity: 1 }])`);
+  await key("a", "KeyA", 65, undefined, CTRL);
+  assert.deepEqual(await page(`(() => {
+    const breaks = [...editor.code.querySelectorAll('.vici-selection-break')];
+    const caret = editor.code.querySelector('.vici-insertion-caret');
+    const top = node => node.getBoundingClientRect().top;
+    return [editor.code.textContent, breaks.map(el => el.textContent),
+      breaks.map(el => getComputedStyle(el, '::before').boxShadow.includes('rgb(199, 225, 213)')),
+      caret && breaks[0] && Math.round((top(caret) - top(breaks[0])) / 20),
+      editor.code.querySelectorAll('.vici-diag-mark').length];
+  })()`), [text, ["\r\n", "\n", "\n"], [true, true, true], 3, 1]);
+  await key("ArrowRight", "ArrowRight", 39);
+  assert.deepEqual(await page(`[editor.code.textContent, editor.cursor,
+    editor.code.querySelectorAll('.vici-selection-break').length]`), [text, text.length, 0]);
+  await command("Input.insertText", { text: "Ω" });
+  await assertState("editor", "plain", text + "Ω");
+});
+
+test("Plain claims editing shortcuts with non-Latin browser keys", async () => {
+  await mountPlain("abc");
+  await key("ф", "KeyA", 65, undefined, CTRL);
+  assert.deepEqual(await page(`[
+    editor.editor.plainSelection(), getSelection().toString(),
+  ]`), [[0, 3], ""]);
+  await key("я", "KeyZ", 90, "я");
+  await assertState("editor", "plain", "я");
+  await key("я", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "abc");
+  await key("Я", "KeyZ", 90, undefined, CTRL | SHIFT);
+  await assertState("editor", "plain", "я");
+  await key("я", "KeyZ", 90, undefined, CTRL);
+  await key("н", "KeyY", 89, undefined, CTRL);
+  await assertState("editor", "plain", "я");
+  await key("ф", "KeyA", 65, undefined, META);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 2]);
+  await key("ArrowLeft", "ArrowLeft", 37);
+  await key("a", "KeyQ", 65, undefined, CTRL);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 2]);
+});
+
+test("Plain keyboard paging uses the visible height to extend a selection", async () => {
+  const text = Array.from({ length: 20 }, (_, n) => "r" + n).join("\n");
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.view.style.cssText = "height:100px; padding:0";
+    editor.code.style.lineHeight = "20px"`);
+  await key("PageDown", "PageDown", 34, undefined, SHIFT);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 9]);
+  assert.equal(await page("editor.view.scrollTop"), 60);
+  await key("PageDown", "PageDown", 34, undefined, SHIFT);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 18]);
+  assert.equal(await page("editor.view.scrollTop"), 120);
+  await key("PageUp", "PageUp", 33, undefined, SHIFT);
+  assert.deepEqual(await page("editor.editor.plainSelection()"), [0, 9]);
+  assert.equal(await page("editor.view.scrollTop"), 60);
+  await key("PageUp", "PageUp", 33, undefined, SHIFT);
+  assert.equal(await page("editor.editor.plainSelection()"), null);
+  assert.equal(await page("editor.view.scrollTop"), 0);
+});
+
+test("Plain browser idle closes one typing group without issuing a change", async () => {
+  await mountPlain();
+  await page(`window.changes = []; editor.addHook({ onEdit: (text) => changes.push(text) });`);
+  assert.equal(await page(`(() => {
+    editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "a", bubbles: true, cancelable: true,
+    }));
+    return editor.editor.doc.undoDepth;
+  })()`), 0);
+  await waitFor("editor.editor.doc.undoDepth === 1");
+  assert.deepEqual(await page("changes"), ["a"]);
+  await key("b", "KeyB", 66, "b");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a");
+});
+
+test("Plain rearms the 500 ms timeout and ignores a superseded callback", async () => {
+  await mountPlain();
+  const result = await page(`(() => {
+    const timers = [];
+    const set = window.setTimeout;
+    const clear = window.clearTimeout;
+    const cancelled = [];
+    window.setTimeout = (callback, delay) => {
+      timers.push({ callback, delay });
+      return timers.length;
+    };
+    window.clearTimeout = (timer) => cancelled.push(timer);
+    const type = (key) => editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+      key, bubbles: true, cancelable: true,
+    }));
+    try {
+      type("a");
+      type("b");
+      // The host already rearmed the same core group. Even a queued
+      // callback from its original deadline cannot close it now.
+      timers[0].callback();
+      const afterStale = editor.editor.doc.undoDepth;
+      timers[1].callback();
+      return {
+        delays: timers.map((timer) => timer.delay), cancelled, afterStale,
+        afterIdle: editor.editor.doc.undoDepth,
+      };
+    } finally {
+      window.setTimeout = set;
+      window.clearTimeout = clear;
+    }
+  })()`);
+  assert.deepEqual(result, { delays: [500, 500], cancelled: [1], afterStale: 0, afterIdle: 1 });
+});
+
+test("Plain copy, cut and paste use the core's directed selection", async () => {
+  await mountPlain("abé");
+  await key("End", "End", 35);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  for (const type of ["copy", "cut"]) {
+    const result = await page(`(() => {
+      const clipboard = new DataTransfer();
+      const event = new ClipboardEvent(${JSON.stringify(type)}, {
+        bubbles: true, cancelable: true, clipboardData: clipboard,
+      });
+      editor.view.dispatchEvent(event);
+      return [event.defaultPrevented, clipboard.getData("text/plain"), editor.text()];
+    })()`);
+    assert.deepEqual(result, [true, "é", type === "copy" ? "abé" : "ab"]);
+  }
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page("[editor.editor.surface.anchor, editor.cursor]"), [4, 2]);
+  await paste("X\r\nY");
+  await assertState("editor", "plain", "abX\nY");
+  await key("!", "Digit1", 49, "!", SHIFT);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "abX\nY");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "abé");
+  assert.deepEqual(await page("[editor.editor.surface.anchor, editor.cursor]"), [4, 2]);
+});
+
+test("Plain empty paste is a group break with no undo step of its own", async () => {
+  await mountPlain();
+  await key("a", "KeyA", 65, "a");
+  await paste("");
+  await key("b", "KeyB", 66, "b");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "");
+});
+
+test("Plain native composition is one undo step between typing groups", async () => {
+  await mountPlain();
+  await key("a", "KeyA", 65, "a");
+  await page("getSelection().collapseToStart()");
+  await preedit("日");
+  assert.equal(await page("editor.composing"), true);
+  await assertState("editor", "plain", "a");
+  await command("Input.insertText", { text: "日本" });
+  await assertState("editor", "plain", "a日本");
+  assert.equal(await page("editor.composing"), false);
+  await key("b", "KeyB", 66, "b");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a日本");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "");
+});
+
+test("Plain gives a single-character composition its own undo step", async () => {
+  await mountPlain();
+  await command("Input.insertText", { text: "caf" });
+  await key("Dead", "Quote", 222);
+  await page("getSelection().collapseToStart()");
+  await preedit("é");
+  await command("Input.insertText", { text: "é" });
+  await key("s", "KeyS", 83, "s");
+  await assertState("editor", "plain", "cafés");
+  for (const text of ["café", "caf", ""]) {
+    await key("z", "KeyZ", 90, undefined, CTRL);
+    await assertState("editor", "plain", text);
+  }
+});
+
+test("Plain keeps a native IME insertion point at its caret across redraws and focus", async () => {
+  await mountPlain("abc");
+  await key("End", "End", 35);
+  const nativeCaret = `(() => {
+    const selection = getSelection();
+    if (!selection.isCollapsed || !editor.view.contains(selection.anchorNode)) return null;
+    const before = document.createRange();
+    before.setStart(editor.code, 0);
+    before.setEnd(selection.anchorNode, selection.anchorOffset);
+    return before.toString();
+  })()`;
+  assert.equal(await page(nativeCaret), "abc");
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  assert.equal(await page(nativeCaret), "ab");
+  // A host redraw while focus is elsewhere must leave that selection alone.
+  await page(`document.querySelector('#outside').focus();
+    getSelection().selectAllChildren(document.querySelector('#outside-text'));
+    editor.render()`);
+  assert.equal(await page("getSelection().toString()"), "Outside text");
+  await page("editor.focus()");
+  assert.equal(await page(nativeCaret), "ab");
+  await preedit("日");
+  assert.equal(await page("editor.composing"), true);
+  await command("Input.insertText", { text: "日" });
+  await assertState("editor", "plain", "ab日");
+});
+
+/**
+ * A viewport point on the drawn text: the left or right edge of the UTF-16
+ * unit at `index` in the code's text, at mid-line, nudged by `dx`.
+ */
+async function textPoint(index, side = "left", dx = 0) {
+  return page(`(() => {
+    const walker = document.createTreeWalker(editor.code, NodeFilter.SHOW_TEXT);
+    let left = ${index};
+    let node;
+    while ((node = walker.nextNode()) && left >= node.data.length) left -= node.data.length;
+    const range = document.createRange();
+    range.setStart(node, left);
+    range.setEnd(node, left + 1);
+    const rect = range.getClientRects()[0];
+    return [(${JSON.stringify(side)} === "left" ? rect.left + 1 : rect.right - 1) + ${dx},
+      rect.top + rect.height / 2];
+  })()`);
+}
+
+async function mouse(type, [x, y], { modifiers = 0, buttons = 1, clickCount = 1 } = {}) {
+  const button = type === "mouseMoved" ? "none" : "left";
+  await command("Input.dispatchMouseEvent", { type, x, y, button, buttons, clickCount, modifiers });
+}
+
+async function clickAt(point, modifiers = 0) {
+  await mouse("mousePressed", point, { modifiers });
+  await mouse("mouseReleased", point, { modifiers, buttons: 0 });
+}
+
+async function drag(from, to) {
+  await mouse("mousePressed", from);
+  await mouse("mouseMoved", to);
+  await mouse("mouseReleased", to, { buttons: 0 });
+}
+
+const plainSelection = "editor.editor.plainSelection()";
+
+test("Plain IME after a click commits where the preedit was drawn", async () => {
+  await mountPlain("abcdef");
+  assert.equal(await page("editor.cursor"), 0);
+  await clickAt(await textPoint(5, "right", 20));
+  assert.equal(await page("editor.cursor"), 6);
+  await preedit("日");
+  await command("Input.insertText", { text: "日" });
+  await assertState("editor", "plain", "abcdef日");
+});
+
+test("Plain takes clicks, drags and Shift+clicks into its own caret and selection", async () => {
+  await mountPlain("hello world\nsecond");
+  await page(`document.querySelector('#outside').focus()`);
+  await clickAt(await textPoint(14, "left"));
+  assert.equal(await page("state().focus"), "editor");
+  await key("X", "KeyX", 88, "X", SHIFT);
+  await assertState("editor", "plain", "hello world\nseXcond");
+  // Drag backwards over "world": the anchor stays where the press was.
+  await drag(await textPoint(10, "right"), await textPoint(6, "left"));
+  assert.deepEqual(await page(`[${plainSelection}, editor.editor.surface.anchor,
+    editor.code.querySelector('.vici-selection')?.textContent, getSelection().isCollapsed]`),
+  [[6, 11], 11, "world", true]);
+  const copied = await page(`(() => {
+    const clipboard = new DataTransfer();
+    editor.view.dispatchEvent(new ClipboardEvent("copy", {
+      bubbles: true, cancelable: true, clipboardData: clipboard,
+    }));
+    return clipboard.getData("text/plain");
+  })()`);
+  assert.equal(copied, "world");
+  await key("Backspace", "Backspace", 8);
+  await assertState("editor", "plain", "hello \nseXcond");
+  await clickAt(await textPoint(0, "left"));
+  await clickAt(await textPoint(4, "right"), SHIFT);
+  assert.deepEqual(await page(plainSelection), [0, 5]);
+  // A press below the text puts the caret at its end.
+  const [x, bottom] = await page(`(() => {
+    const rect = editor.view.getBoundingClientRect();
+    return [rect.left + 4, rect.bottom - 2];
+  })()`);
+  await page(`editor.view.style.minHeight = "200px"`);
+  await clickAt([x, bottom + 100]);
+  assert.deepEqual(await page(`[${plainSelection}, editor.cursor]`), [null, "hello \nseXcond".length]);
+});
+
+test("Plain copy with nothing selected leaves the clipboard to the browser", async () => {
+  await mountPlain("ab");
+  assert.equal(await page(`(() => {
+    const event = new ClipboardEvent("copy", {
+      bubbles: true, cancelable: true, clipboardData: new DataTransfer(),
+    });
+    editor.view.dispatchEvent(event);
+    return event.defaultPrevented;
+  })()`), false);
+});
+
+test("Plain enables the browser's Copy and Cut commands only for a selection", async () => {
+  await mountPlain("hello");
+  const enabled = () => page(`[document.queryCommandEnabled('copy'), document.queryCommandEnabled('cut')]`, true);
+  assert.deepEqual(await enabled(), [false, false]);
+  await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+  assert.deepEqual(await enabled(), [true, true]);
+  assert.equal(await page("document.execCommand('copy')", true), true);
+  await assertState("editor", "plain", "hello");
+  assert.equal(await page("document.execCommand('cut')", true), true);
+  await assertState("editor", "plain", "ello");
+  assert.deepEqual(await enabled(), [false, false]);
+});
+
+test("Plain takes the browser's Select All into the buffer before typing or cutting", async () => {
+  const text = "héllo\nworld\n";
+  await mountPlain(text);
+  assert.equal(await page("document.execCommand('selectAll')", true), true);
+  await waitFor(`${plainSelection}?.[1] === ${Buffer.byteLength(text)}`);
+  assert.equal(await page("document.getSelection().isCollapsed"), true);
+  await key("x", "KeyX", 88, "x");
+  await assertState("editor", "plain", "x");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", text);
+
+  // Both commands can run before the queued selectionchange reaches the editor.
+  await mountPlain(text);
+  assert.deepEqual(await page(`[document.execCommand('selectAll'), document.execCommand('cut')]`, true), [true, true]);
+  await assertState("editor", "plain", "");
+  await ctrlV();
+  await assertState("editor", "plain", text);
+});
+
+test("Plain collapsed Cut leaves the clipboard alone and splits typing", async () => {
+  await mountPlain();
+  await page(`editor.view.addEventListener("cut", (event) => { window.cutCancelled = event.defaultPrevented; })`);
+  await key("a", "KeyA", 65, "a");
+  assert.notEqual(await page("editor.editor.undoGroupId"), null);
+  await key("x", "KeyX", 88, undefined, CTRL);
+  assert.equal(await page("window.cutCancelled"), false);
+  await key("b", "KeyB", 66, "b");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "a");
+});
+
+test("Plain dragging into the status line selects to the visible edge", async () => {
+  const rows = Array.from({ length: 30 }, (_, i) => `row${i}`).join("\n");
+  await mountPlain(rows);
+  await loadSheet();
+  await page(`editor.host.style.cssText = "width: 240px; height: 130px"`);
+  const start = await textPoint(1);
+  const bottom = await page("editor.view.getBoundingClientRect().bottom");
+  await drag(start, [start[0], bottom + 5]);
+  const [selection, scroll] = await page(`[${plainSelection}, editor.view.scrollTop]`);
+  assert.ok(selection, "drag should extend the selection");
+  assert.equal(selection[0], 1);
+  assert.ok(selection[1] > rows.indexOf("row2") && selection[1] < rows.indexOf("row7"),
+    `selection ended at byte ${selection[1]}`);
+  assert.equal(scroll, 0);
+});
+
+test("Plain reveals the insertion line after moving and typing at the bottom of the viewport", async () => {
+  const text = Array.from({ length: 30 }, (_, n) => `row ${n}`).join("\n");
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.host.style.cssText = "width:240px;height:130px"`);
+  await key("End", "End", 35, undefined, CTRL);
+  const visible = () => page(`(() => {
+    const view = editor.view;
+    const caret = editor.cursorEl.getBoundingClientRect();
+    const viewport = view.getBoundingClientRect();
+    const mid = (caret.top + caret.bottom) / 2;
+    const halfLine = parseFloat(getComputedStyle(editor.code).lineHeight) / 2;
+    return mid - halfLine >= viewport.top - 1 && mid + halfLine <= viewport.bottom + 1;
+  })()`);
+  assert.equal(await visible(), true, "the full caret stroke is in the scrollport after Ctrl+End");
+  await key("X", "KeyX", 88, "X", SHIFT);
+  assert.equal(await visible(), true, "the full caret stroke stays visible after an edit");
+  await assertState("editor", "plain", text + "X");
+});
+
+test("Plain leaves both scrollbars to the browser without changing its selection", async () => {
+  const text = Array.from({ length: 50 }, (_, n) => `row ${n} ${"x".repeat(120)}`).join("\n");
+  await mountPlain(text);
+  await loadSheet();
+  const [vertical, horizontal] = await page(`(() => {
+    editor.host.style.cssText = "width:240px;height:130px";
+    const style = document.createElement('style');
+    style.textContent = '.vici-view::-webkit-scrollbar { width: 16px; height: 16px; background: #eee }' +
+      '.vici-view::-webkit-scrollbar-thumb { background: #999 }';
+    document.head.append(style);
+    editor.view.addEventListener('mousedown', (event) => { window.barPressCancelled = event.defaultPrevented; });
+    const { left, top, right, bottom } = editor.view.getBoundingClientRect();
+    return [[right - 8, top + 8], [left + 8, bottom - 8]];
+  })()`);
+  await drag(vertical, [vertical[0], vertical[1] + 40]);
+  assert.deepEqual(await page(`[window.barPressCancelled ?? false, editor.cursor, ${plainSelection}]`), [false, 0, null]);
+  await drag(horizontal, [horizontal[0] + 40, horizontal[1]]);
+  assert.deepEqual(await page(`[window.barPressCancelled ?? false, editor.cursor, ${plainSelection}]`), [false, 0, null]);
+  const moved = await page("editor.view.scrollTop");
+  await clickAt([vertical[0], vertical[1] + 44]);
+  await waitFor(`editor.view.scrollTop > ${moved}`);
+  await clickAt([horizontal[0] + 122, horizontal[1]]);
+  await waitFor("editor.view.scrollLeft > 0");
+  assert.deepEqual(await page(`[editor.cursor, ${plainSelection}]`), [0, null]);
+});
+
+test("Plain keyboard movement reveals the caret even while the mouse is held down", async () => {
+  const text = Array.from({ length: 40 }, (_, n) => `row ${n}`).join("\n");
+  await mountPlain(text);
+  await loadSheet();
+  await page(`editor.host.style.cssText = "width:240px;height:130px"`);
+  const press = await textPoint(1);
+  await mouse("mousePressed", press);
+  await key("End", "End", 35, undefined, CTRL);
+  const position = await page("[editor.cursor, editor.view.scrollTop > 0]");
+  await mouse("mouseReleased", press, { buttons: 0 });
+  assert.deepEqual(position, [text.length, true]);
+});
+
+test("Plain ends a drag when release is over another control", async () => {
+  await mountPlain("alpha beta\ngamma");
+  await page(`(() => {
+    const button = document.querySelector('#outside');
+    editor.host.before(button);
+    button.addEventListener('mouseup', (event) => event.stopPropagation());
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+  })()`);
+  const outside = await page(`(() => {
+    const { left, top, height } = document.querySelector('#outside').getBoundingClientRect();
+    return [left + 4, top + height / 2];
+  })()`);
+  await mouse("mousePressed", await textPoint(2));
+  await mouse("mouseMoved", await textPoint(5));
+  assert.deepEqual(await page(plainSelection), [2, 5]);
+  await mouse("mouseReleased", outside, { buttons: 0 });
+  // A press elsewhere can enter this document as a move with the button
+  // down. The old release must already have detached the editor's listener.
+  await mouse("mouseMoved", await textPoint(8));
+  assert.deepEqual(await page(plainSelection), [2, 5]);
+  await mouse("mousePressed", outside);
+  await mouse("mouseMoved", [outside[0] + 4, outside[1]]);
+  await mouse("mouseReleased", outside, { buttons: 0 });
+  assert.deepEqual(await page(plainSelection), [2, 5]);
+});
+
+test("Plain applies a click during preedit once the composition commits", async () => {
+  await mountPlain("abcdef");
+  const end = await textPoint(5, "right", 20);
+  await preedit("日");
+  assert.equal(await page("editor.composing"), true);
+  await clickAt(end);
+  await command("Input.insertText", { text: "日" });
+  await key("X", "KeyX", 88, "X", SHIFT);
+  await assertState("editor", "plain", "日abcdefX");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "日abcdef");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "abcdef");
+
+  await mountPlain("abcdef");
+  const cancelEnd = await textPoint(5, "right", 20);
+  await preedit("日");
+  await clickAt(cancelEnd);
+  await preedit("");
+  await key("X", "KeyX", 88, "X", SHIFT);
+  await assertState("editor", "plain", "abcdefX");
+});
+
+test("Plain's insertion caret does not reflow a wrapped word", async () => {
+  await mountPlain("abcdefghijklmno");
+  await loadSheet();
+  await page(`editor.code.style.cssText = "white-space: pre-wrap; overflow-wrap: anywhere; width: 8ch; font: 20px/20px monospace"`);
+  const height = "editor.code.getBoundingClientRect().height";
+  const eighth = await textPoint(7);
+  await key("End", "End", 35);
+  assert.equal(await page(height), 40);
+  assert.deepEqual(await textPoint(7), eighth);
+  await key("Home", "Home", 36);
+  assert.equal(await page(height), 40);
+  await key("a", "KeyA", 65, undefined, CTRL);
+  assert.equal(await page(height), 40);
+  assert.deepEqual(await textPoint(7), eighth);
+});
+
+test("Plain's selected line ending changes neither layout nor scroll extent", async () => {
+  await mountPlain("1234567890\nX");
+  await loadSheet();
+  const measure = `[editor.code.getBoundingClientRect().height, editor.view.scrollWidth]`;
+  for (const wrap of ["pre-wrap", "pre"]) {
+    await page(`editor.code.style.cssText = "white-space: ${wrap}; width: 10ch; font: 20px/20px monospace";
+      editor.view.style.cssText = "width: 20ch; overflow: auto"`);
+    await key("Home", "Home", 36, undefined, CTRL);
+    await key("End", "End", 35);
+    const before = await page(measure);
+    await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+    assert.equal(await page("editor.code.querySelectorAll('.vici-selection-break').length"), 1);
+    assert.deepEqual(await page(measure), before, wrap);
+    // The cell is still painted.
+    assert.match(await page(`getComputedStyle(editor.code.querySelector('.vici-selection-break'), '::before')
+      .boxShadow`), /rgb\(199, 225, 213\)/);
+  }
+});
+
+test("Plain keeps the trailing empty row wherever the caret is", async () => {
+  await mountPlain("a\n");
+  await loadSheet();
+  await page(`editor.code.style.cssText = "font: 20px/20px monospace"`);
+  const height = "editor.code.getBoundingClientRect().height";
+  await key("End", "End", 35, undefined, CTRL);
+  const atEnd = await page(height);
+  await key("Home", "Home", 36, undefined, CTRL);
+  assert.equal(await page(height), atEnd);
+  assert.equal(atEnd, 40);
+  assert.equal(await page("editor.code.textContent"), "a\n");
+});
+
+test("Plain hides its caret while the editor is not focused", async () => {
+  await mountPlain("ab");
+  await loadSheet();
+  const shown = `getComputedStyle(editor.code.querySelector('.vici-insertion-stroke')).visibility`;
+  assert.equal(await page(shown), "visible");
+  await page(`document.querySelector('#outside').focus()`);
+  assert.equal(await page(shown), "hidden");
+});
+
+test("Plain inside a shadow root keeps the native insertion point and the Escape fallback works", async () => {
+  await page(`(() => {
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    const shadow = outer.attachShadow({ mode: "open" });
+    const host = document.createElement("div");
+    shadow.append(host);
+    window.shadowRootUnderTest = shadow;
+    window.editor = new window.modules.index.VimEditor(host, { text: "abc", input: new window.modules.vici.Plain() });
+    editor.focus();
+  })()`);
+  await key("End", "End", 35);
+  assert.equal(await page(`(() => {
+    const selection = shadowRootUnderTest.getSelection();
+    const before = document.createRange();
+    before.setStart(editor.code, 0);
+    before.setEnd(selection.anchorNode, selection.anchorOffset);
+    return before.toString();
+  })()`), "abc");
+  await clickAt(await textPoint(0, "right"));
+  assert.equal(await page("editor.cursor"), 1);
+  await page(`(() => {
+    const host = document.createElement("div");
+    shadowRootUnderTest.append(host);
+    window.editor = new window.modules.index.VimEditor(host, { text: "abc", extensionEscapeFallback: true });
+    editor.focus();
+    editor.handle("i");
+    editor.view.blur();
+  })()`);
+  await waitFor('editor.mode === "normal"');
+});
+
+test("Plain handles Shift+Enter as an atomic newline on keydown", async () => {
+  await mountPlain("  ab");
+  await key("End", "End", 35);
+  await key("Enter", "Enter", 13, "\r", SHIFT);
+  await assertState("editor", "plain", "  ab\n  ");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "  ab");
+  // A synthetic keydown has no browser default to supply insertLineBreak.
+  assert.equal(await page(`!editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+    key: "Enter", shiftKey: true, bubbles: true, cancelable: true,
+  }))`), true);
+  await assertState("editor", "plain", "  ab\n  ");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "  ab");
+});
+
+test("Plain native text editing and history commands use the same groups as keys", async () => {
+  await mountPlain("  ab");
+  await key("End", "End", 35);
+  await command("Input.insertText", { text: "c" });
+  const beforeInput = async (type) => page(`!editor.view.dispatchEvent(new InputEvent("beforeinput", {
+    inputType: ${JSON.stringify(type)}, bubbles: true, cancelable: true,
+  }))`);
+  assert.equal(await beforeInput("insertLineBreak"), true);
+  await assertState("editor", "plain", "  abc\n  ");
+  assert.equal(await beforeInput("deleteContentBackward"), true);
+  await assertState("editor", "plain", "  abc\n ");
+  await beforeInput("historyUndo");
+  await assertState("editor", "plain", "  abc\n  ");
+  await beforeInput("historyRedo");
+  await assertState("editor", "plain", "  abc\n ");
+  await beforeInput("historyUndo");
+  await beforeInput("historyUndo");
+  await assertState("editor", "plain", "  abc");
+});
+
+test("Plain keyboard and native Enter both report typed atomic edits", async () => {
+  await mountPlain("  ab");
+  await key("End", "End", 35);
+  await page(`window.reports = [];
+    editor.addHook({ onEdit(text, _edits, _editor, { origin, undoGroupId }) {
+      reports.push([text, origin, undoGroupId]);
+    } });`);
+  await key("Enter", "Enter", 13);
+  await page(`editor.view.dispatchEvent(new InputEvent("beforeinput", {
+    inputType: "insertParagraph", bubbles: true, cancelable: true,
+  }))`);
+  assert.deepEqual(await page("reports"), [
+    ["  ab\n  ", "typed", null],
+    ["  ab\n  \n  ", "typed", null],
+  ]);
+});
+
+test("Plain applies native replacement text to the reported DOM range as one undo step", async () => {
+  await mountPlain("é teh cat");
+  await command("Input.insertText", { text: "!" });
+  assert.equal(await page(`(() => {
+    const text = editor.code.lastChild;
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData("text/plain", "the");
+    const event = new InputEvent("beforeinput", {
+      inputType: "insertReplacementText", bubbles: true, cancelable: true, dataTransfer,
+    });
+    event.getTargetRanges = () => [new StaticRange({
+      startContainer: text, startOffset: 2, endContainer: text, endOffset: 5,
+    })];
+    return !editor.view.dispatchEvent(event);
+  })()`), true);
+  await assertState("editor", "plain", "!é the cat");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "!é teh cat");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "é teh cat");
+
+  await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+  await page(`editor.view.dispatchEvent(new InputEvent("beforeinput", {
+    inputType: "insertReplacementText", data: "E", bubbles: true, cancelable: true,
+  }))`);
+  await assertState("editor", "plain", "E teh cat");
+
+  // Some spelling services cannot be cancelled. Keep the core unchanged
+  // until the native input arrives, then redraw from the same byte range.
+  const during = await page(`(() => {
+    const text = editor.code.lastChild;
+    const event = new InputEvent("beforeinput", {
+      inputType: "insertReplacementText", data: "the", bubbles: true,
+    });
+    event.getTargetRanges = () => [new StaticRange({
+      startContainer: text, startOffset: 1, endContainer: text, endOffset: 4,
+    })];
+    editor.view.dispatchEvent(event);
+    const before = [editor.text(), ${plainSelection}];
+    text.replaceData(1, 3, "the");
+    editor.view.dispatchEvent(new InputEvent("input", { inputType: "insertReplacementText", bubbles: true }));
+    return before;
+  })()`);
+  assert.deepEqual(during, ["E teh cat", null]);
+  await assertState("editor", "plain", "E the cat");
+  assert.equal(await page("editor.code.textContent"), "E the cat");
+});
+
+test("Plain host edits for multiple carets and completion stay separate from typing", async () => {
+  await mountPlain("ab");
+  await key("x", "KeyX", 88, "x");
+  await page(`editor.applyEdits([{ from: 1, to: 1, text: "1" }, { from: 3, to: 3, text: "2" }]);`);
+  await assertState("editor", "plain", "x1ab2");
+  await page(`editor.applyEdits([{ from: 0, to: 1, text: "xyz" }], { cursorAfter: 0, joinInsert: true });`);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "x1ab2");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "xab");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "ab");
+});
+
+test("Plain browser host edits restore the mapped post-edit selection on redo", async () => {
+  await mountPlain("lo here");
+  await key("End", "End", 35);
+  await key("Home", "Home", 36, undefined, SHIFT);
+  await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+  const endpoints = "[editor.editor.surface.anchor, editor.cursor]";
+  assert.deepEqual(await page(endpoints), [7, 1]);
+  await page(`editor.applyEdits([{ from: 0, to: 2, text: '"lo"' }])`);
+  assert.deepEqual(await page(endpoints), [9, 0]);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page(endpoints), [7, 1]);
+  await key("y", "KeyY", 89, undefined, CTRL);
+  assert.deepEqual(await page(endpoints), [9, 0]);
+});
 
 test("Markdown's idle reparse preserves native preedit until it commits", async () => {
   const source = "First paragraph with words.\n\nSecond paragraph with words.\n";
@@ -1338,6 +2215,88 @@ test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.
   await page("lsp.destroy(); client.dispose(); worker.terminate()");
 });
 
+test("the editor demo switches from vi to Plain and back with the same text and caret", async () => {
+  const srv = await startWebServer();
+  try {
+    const indexUrl = `${srv.baseUrl}/languages/web/index.html`;
+    await command("Page.navigate", { url: indexUrl });
+    await waitFor(`location.href === ${JSON.stringify(indexUrl)} && document.readyState === 'complete' &&
+      document.querySelector('a[href="editor.html"]') !== null`);
+    await click('a[href="editor.html"]');
+    const editorUrl = `${srv.baseUrl}/languages/web/editor.html`;
+    await waitFor(`location.href === ${JSON.stringify(editorUrl)} && document.querySelector('.vici-cursor') !== null`);
+    const code = "document.querySelector('.vici-code').textContent";
+    const mode = "document.querySelector('.vici-mode').textContent";
+    const ex = "document.querySelector('.vici-ex').textContent";
+    const settings = "document.querySelector('#input-style')";
+    const original = await page(code);
+    assert.ok(original.length > 2);
+    assert.equal(await page(`${settings}.value`), "vi");
+    await page("document.querySelector('.vici-view').focus()");
+    await key(":", "Semicolon", 186, ":", SHIFT);
+    assert.equal(await page(ex), ":");
+    await key("Escape", "Escape", 27);
+    await key("\\", "Backslash", 220, "\\");
+    await key("F", "KeyF", 70, "F", SHIFT);
+    assert.equal(await page("document.querySelector('.vici-message').textContent"), "no formatter attached");
+    await key("l", "KeyL", 76, "l");
+    await key("i", "KeyI", 73, "i");
+    assert.equal(await page(mode), "-- INSERT --");
+    await key("Q", "KeyQ", 81, "Q", SHIFT);
+    await key("Escape", "Escape", 27);
+    const viText = original.slice(0, 1) + "Q" + original.slice(1);
+    assert.equal(await page(code), viText);
+
+    await page(`${settings}.focus()`);
+    await key("ArrowDown", "ArrowDown", 40);
+    assert.equal(await page(`${settings}.value`), "plain");
+    assert.equal(await page("document.querySelector('#vi-keys').hidden"), true);
+    assert.equal(await page("document.activeElement.id"), "input-style");
+    await key("Tab", "Tab", 9);
+    assert.equal(await page("document.activeElement.className"), "vici-view");
+    await key("z", "KeyZ", 90, undefined, CTRL);
+    assert.equal(await page(code), viText);
+    await key(":", "Semicolon", 186, ":", SHIFT);
+    const plainText = viText.slice(0, 1) + ":" + viText.slice(1);
+    assert.deepEqual(await page(`[${code}, ${mode}, ${ex}]`), [plainText, "", ""]);
+    await key("ArrowRight", "ArrowRight", 39, undefined, SHIFT);
+    assert.equal(await page("document.querySelector('.vici-selection').textContent"), "Q");
+    await page("document.documentElement.dataset.theme = 'dark'");
+    assert.equal(await page("getComputedStyle(document.querySelector('.vici-selection')).backgroundColor"), "rgb(29, 50, 38)");
+
+    await page(`${settings}.focus()`);
+    await key("ArrowUp", "ArrowUp", 38);
+    assert.equal(await page(`${settings}.value`), "vi");
+    assert.equal(await page("document.querySelector('#vi-keys').hidden"), false);
+    assert.equal(await page("document.querySelector('.vici-selection')"), null);
+    await key("Tab", "Tab", 9);
+    await key("u", "KeyU", 85, "u");
+    assert.equal(await page(code), plainText);
+    const caret = "document.querySelector('.vici-cursor').textContent";
+    assert.equal(await page(caret), original[1]);
+    await key("o", "KeyO", 79, undefined, CTRL);
+    assert.equal(await page(caret), original[1], "remount placement must leave the jump list empty");
+    await key("x", "KeyX", 88, "x");
+    assert.equal(await page(code), original.slice(0, 1) + ":Q" + original.slice(2));
+    assert.equal(await page(`performance.getEntriesByType('resource').some(({ name }) =>
+      name.includes('/data/') || name.includes('/lang-js/') || name.includes('/markdown-js/'))`), false);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("Markdown opts out of Plain before rebuilding the host", async () => {
+  assert.deepEqual(await page(`(() => {
+    const view = editor.view;
+    try {
+      mount({ markdown: true, input: new window.modules.vici.Plain() });
+      return null;
+    } catch (error) {
+      return [error.name, error.message, editor.view === view && view.isConnected];
+    }
+  })()`), ["TypeError", "MarkdownEditor requires vi input", true]);
+});
+
 test("the shipped lsp.html demo runs over HTTP in a real module Web Worker without loading lang.js or blobs (Findings 4.1.1, 4.1.2)", async () => {
   // Serving the repo root over loopback HTTP exercises lsp-demo.js's real
   // `new Worker(new URL("./lsp-demo-worker.js", ...), { type: "module" })`
@@ -1788,6 +2747,30 @@ test("dot-repeat and counts still replay a fast-path completion exactly", async 
   assert.equal(await page("editor.text()"), "a status\nb status\nc");
   await page('editor.handle("j"); editor.handle("2"); editor.handle(".")');
   assert.equal(await page("editor.text()"), "a status\nb status\nc status status");
+});
+
+// Kimi review 1, P2: undo inside an insert session commits its typing as a
+// step, and redo reapplied that step without reporting it as the session's.
+// "Status" keeps none of "st", so the completion must replay <BS> over the
+// redone "s"; with "s" missing from the session it replaced the word without
+// keys, and `.` on the next row typed only "t".
+test("dot-repeat replays a completion accepted after undo and redo in insert mode", async () => {
+  await page(`(async () => {
+    const { completion: { attachCompletion }, vici } = window.modules;
+    mount({ text: "a\\nb" });
+    const keymap = editor.editor.keymap;
+    const undo = keymap.walk(vici.L_NORMAL, ["u"], 0);
+    const redo = keymap.walk(vici.L_NORMAL, ["<C-r>"], 0);
+    keymap.bind(vici.L_INSERT, "<C-z>", undo).bind(vici.L_INSERT, "<C-y>", redo);
+    window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "Status" }] });
+    editor.focus();
+  })()`);
+  await page('for (const k of ["A", " ", "s", "<C-z>", "<C-y>", "<Right>", "t"]) editor.handle(k)');
+  await waitFor("comp.isOpen && comp.selectedIndex === -1");
+  await page('editor.handle("<C-n>"); editor.handle("<CR>"); editor.handle("<Esc>")');
+  assert.equal(await page("editor.text()"), "a Status\nb");
+  await page('editor.handle("j"); editor.handle(".")');
+  assert.equal(await page("editor.text()"), "a Status\nb Status");
 });
 
 test("Tab inserts a literal tab and renders it when completion finds nothing or throws (Findings 3.4, 2.1)", async () => {
@@ -3351,4 +4334,514 @@ test("accepting a completion ending in a trigger character re-triggers completio
   assert.equal(await page("lsp2.completion.isOpen"), false, "undeclared space must close the popup");
   assert.equal(await page("window.noSpaceCalls.length"), await page("window.callsBeforeSpace"), "undeclared space must not request completion");
   await page("lsp2.destroy(); client2.dispose()");
+});
+
+test("completion contract: a Plain range replacement is its own undo and redo step", async () => {
+  await mountPlain("é old\nlast");
+  await page(`window.changes = [];
+    window.replacement = "new\\nrow";
+    editor.addHook({ onEdit(text, edits, _editor, info) {
+      changes.push([text, edits.length, info.origin, info.undoGroupId]);
+    } });
+    editor.jumpTo(11);
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{
+        label: "lastword",
+        textEdit: { range: { start: { line: 0, character: 2 }, end: { line: 1, character: 1 } },
+          newText: window.replacement },
+      }],
+    });`);
+  await key("t", "KeyT", 84, "t");
+  await waitFor("comp.isOpen");
+  assert.equal(await page("comp.selectedIndex"), -1);
+  await key("Tab", "Tab", 9);
+  assert.deepEqual(await page("[editor.text(), editor.cursor]"), ["é new\nrowastt", 10]);
+  const [typed, accepted] = await page("changes");
+  assert.deepEqual(typed.slice(0, 3), ["é old\nlastt", 1, "typed"]);
+  assert.equal(typeof typed[3], "number");
+  assert.deepEqual(accepted, ["é new\nrowastt", 1, "completion", null]);
+  assert.equal(await page("changes.length"), 2);
+
+  await key("!", "Digit1", 49, "!", SHIFT);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page("[editor.text(), editor.cursor]"), ["é new\nrowastt", 10]);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  assert.deepEqual(await page("[editor.text(), editor.cursor]"), ["é old\nlastt", 12]);
+  // An open, selected item must not steal Ctrl+Y from Plain's redo.
+  await page("window.replacement = 'a different completion'; comp.open()");
+  await waitFor("comp.isOpen && comp.selectedIndex === 0");
+  await key("y", "KeyY", 89, undefined, CTRL);
+  assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen]"), ["é new\nrowastt", 10, false]);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "é old\nlast");
+});
+
+test("completion contract: Plain Enter needs a selection and Shift+Enter remains a newline", async () => {
+  await mountPlain("");
+  await page(`window.comp = window.modules.completion.attachCompletion(editor, {
+    debounceMs: 0, complete: () => [{ label: "status" }],
+  });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await key("Enter", "Enter", 13);
+  assert.deepEqual(await page("[editor.text(), comp.isOpen]"), ["s\n", false]);
+
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await key("ArrowDown", "ArrowDown", 40);
+  assert.equal(await page("comp.selectedIndex"), 0);
+  await key("Enter", "Enter", 13);
+  assert.deepEqual(await page("[editor.text(), comp.isOpen]"), ["s\nstatus", false]);
+
+  await page("comp.open()");
+  await waitFor("comp.isOpen && comp.selectedIndex === 0");
+  await key("Enter", "Enter", 13, undefined, SHIFT);
+  assert.deepEqual(await page("[editor.text(), comp.isOpen]"), ["s\nstatus\n", false]);
+});
+
+test("completion contract: Plain Tab with an answer pending leaves focus navigation alone", async () => {
+  await mountPlain("");
+  await page(`window.resolve = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: () => new Promise((done) => { window.resolve = done; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("window.resolve !== null");
+  await key("Tab", "Tab", 9);
+  assert.equal(await page("document.activeElement === editor.view"), false);
+  await page("window.resolve([{ label: 'status' }]);");
+  assert.deepEqual(await page("[editor.text(), comp.isOpen]"), ["s", false]);
+});
+
+test("completion contract: Plain Escape dismisses a live popup", async () => {
+  await mountPlain("");
+  await page(`window.comp = window.modules.completion.attachCompletion(editor, {
+    debounceMs: 0, complete: () => [{ label: "status" }],
+  });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  assert.deepEqual(await page(`[
+    !editor.view.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape", bubbles: true, cancelable: true,
+    })), comp.isOpen, editor.text(), document.activeElement === editor.view,
+  ]`), [true, false, "s", true]);
+});
+
+test("completion contract: Plain Escape cancels an unseen answer and reaches the host", async () => {
+  await mountPlain("");
+  await page(`window.escapeHandled = false;
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !event.defaultPrevented) window.escapeHandled = true;
+    });
+    window.resolve = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: () => new Promise((done) => { window.resolve = done; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("window.resolve !== null");
+  assert.equal(await page("comp.popupEl.hidden"), true);
+  await key("Escape", "Escape", 27);
+  await page("window.resolve([{ label: 'status' }])");
+  assert.deepEqual(await page("[escapeHandled, comp.isOpen, editor.text()]"), [true, false, "s"]);
+});
+
+test("completion contract: Plain Tab on a visible stale list holds focus without accepting", async () => {
+  await mountPlain("");
+  await page(`window.resolve = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      filter: false, debounceMs: 0,
+      complete: ({ text }) => text === "s" ? [{ label: "start" }]
+        : new Promise((done) => { window.resolve = done; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await key("t", "KeyT", 84, "t");
+  await waitFor("window.resolve !== null && comp.popupEl.dataset.stale === 'true'");
+  await key("Tab", "Tab", 9);
+  assert.deepEqual(await page("[document.activeElement === editor.view, comp.isOpen, editor.text()]"),
+    [true, true, "st"]);
+  await page("window.resolve([{ label: 'status' }])");
+  assert.equal(await page("editor.text()"), "st", "Tab must not accept the unseen answer");
+  await waitFor("comp.isOpen && !comp.popupEl.dataset.stale");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "plain", "status");
+});
+
+test("completion contract: Plain selection blocks open, keep, accept and an answer in flight", async () => {
+  await mountPlain("start");
+  await page(`window.asks = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      complete: () => new Promise((resolve) => asks.push(resolve)),
+    });
+    editor.jumpTo(5);`);
+  await key("ArrowLeft", "ArrowLeft", 37, undefined, SHIFT);
+  // Restore eligibility in the same task. A rejected open must not have
+  // queued a request that becomes valid by the time its microtask runs.
+  await page("comp.open(); editor.editor.performPlain({ op: 'select', anchor: 4, cursor: 4 })");
+  assert.equal(await page("asks.length"), 0, "a selected buffer range is ineligible");
+  await key("ArrowRight", "ArrowRight", 39);
+  await page("comp.open()");
+  await waitFor("asks.length === 1");
+  await page("asks[0]([{ label: 'starter' }])");
+  await waitFor("comp.isOpen");
+
+  // Keep the same caret and text while extending the range from the other
+  // end, so a context check using only text and caret cannot detect it.
+  const selectWithoutRender = "editor.editor.performPlain({ op: 'select', anchor: 0, cursor: 5 })";
+  await page(`${selectWithoutRender}; editor.render()`);
+  assert.equal(await page("comp.isOpen"), false, "selection alone closes the popup on draw");
+
+  await key("ArrowRight", "ArrowRight", 39);
+  await page("comp.open()");
+  await waitFor("asks.length === 2");
+  await page("asks[1]([{ label: 'starter' }])");
+  await waitFor("comp.isOpen");
+  assert.deepEqual(await page(`${selectWithoutRender}; [comp.accept(), editor.text()]`),
+    [false, "start"], "accept checks eligibility without waiting for a render");
+
+  await key("ArrowRight", "ArrowRight", 39);
+  await page("comp.open()");
+  await waitFor("asks.length === 3");
+  await page(`${selectWithoutRender}; asks[2]([{ label: 'starter' }])`);
+  assert.equal(await page("comp.isOpen"), false, "the async answer checks eligibility again");
+});
+
+test("completion contract: Plain preedit dismisses the list and committed IME text requests again", async () => {
+  await mountPlain("");
+  await page(`window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, wordPattern: /[\\p{L}]+$/u,
+      complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: text + "語" }];
+      },
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await preedit("日");
+  assert.deepEqual(await page("[editor.composing, comp.isOpen, editor.text()]"), [true, false, "s"]);
+  await page("comp.open()");
+  assert.deepEqual(await page("calls"), ["s"]);
+  await command("Input.insertText", { text: "日" });
+  await waitFor("comp.isOpen && calls.at(-1) === 's日'");
+  assert.deepEqual(await page("calls"), ["s", "s日"]);
+});
+
+test("completion contract: Plain never accepts over a pending native selection", async () => {
+  await mountPlain("start");
+  await page(`editor.jumpTo(5);
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      complete: () => [{ label: "starter" }],
+    });
+    comp.open();`);
+  await waitFor("comp.isOpen");
+  assert.deepEqual(await page(`[
+    document.execCommand("selectAll"), getSelection().toString(), comp.accept(), editor.text(),
+  ]`, true), [true, "start", false, "start"]);
+});
+
+test("completion contract: Plain idle closes undo grouping without invalidating the request", async () => {
+  await mountPlain("");
+  await page(`window.resolve = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: () => new Promise((done) => { window.resolve = done; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("window.resolve !== null && editor.editor.undoGroupId !== null");
+  await waitFor("editor.editor.undoGroupId === null");
+  await page("window.resolve([{ label: 'status' }]);");
+  await waitFor("comp.isOpen");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "plain", "status");
+  await key("z", "KeyZ", 90, undefined, CTRL);
+  await assertState("editor", "plain", "s");
+});
+
+test("completion contract: vi notifications distinguish typing, a host edit and group identity", async () => {
+  await page(`mount({ text: "" });
+    window.reports = [];
+    window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: text + "zz" }];
+      },
+    });
+    editor.addHook({ onEdit(text, _edits, _editor, { origin, undoGroupId }) {
+      reports.push([text, origin, undoGroupId]);
+    } });
+    editor.focus();`);
+  await key("i", "KeyI", 73, "i");
+  await key("a", "KeyA", 65, "a");
+  await waitFor("comp.isOpen");
+  await key("b", "KeyB", 66, "b");
+  await waitFor("comp.isOpen && calls.at(-1) === 'ab'");
+  await page("editor.applyEdits([{ from: 2, to: 2, text: 'c' }]); editor.render()");
+  await waitFor("comp.isOpen && calls.at(-1) === 'abc'");
+  await key("d", "KeyD", 68, "d");
+  await waitFor("comp.isOpen");
+  const [a, b, host, d] = await page("reports");
+  assert.deepEqual([a.slice(0, 2), b.slice(0, 2), host.slice(0, 2), d.slice(0, 2)],
+    [["a", "typed"], ["ab", "typed"], ["abc", "host"], ["abcd", "typed"]]);
+  assert.equal(typeof a[2], "number");
+  assert.equal(a[2], b[2]);
+  assert.notEqual(host[2], b[2]);
+  assert.equal(host[2], d[2]);
+});
+
+test("completion contract: Plain host edits close a list and only typing requests again", async () => {
+  await mountPlain("");
+  await page(`window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0,
+      complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: text + "zz" }];
+      },
+    });`);
+  await key("a", "KeyA", 65, "a");
+  await waitFor("comp.isOpen");
+  await page("editor.applyEdits([{ from: 1, to: 1, text: 'b' }]); editor.render()");
+  assert.deepEqual(await page("[comp.isOpen, calls]"), [false, ["a"]]);
+  await key("c", "KeyC", 67, "c");
+  await waitFor("comp.isOpen");
+  assert.deepEqual(await page("calls"), ["a", "abc"]);
+  await key("Tab", "Tab", 9);
+  assert.deepEqual(await page("[editor.text(), comp.isOpen, calls]"), ["abczz", false, ["a", "abc"]]);
+});
+
+test("completion contract: Plain does not refresh a superseded typing notification", async () => {
+  await page(`mount({ input: new window.modules.vici.Plain(), text: "", onChange(text) {
+      if (text === "s") editor.applyEdits([{ from: 1, to: 1, text: "t" }]);
+    } });
+    window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: "status" }];
+      },
+    });
+    editor.focus();`);
+  await key("s", "KeyS", 83, "s");
+  assert.deepEqual(await page("[editor.text(), comp.isOpen, calls]"), ["st", false, []]);
+});
+
+for (const [name, initial, caret, host, expected] of [
+  ["host edits restore identical text and caret", "", 0, `
+    editor.applyEdits([{ from: 1, to: 1, text: "t" }]);
+    editor.applyEdits([{ from: 1, to: 2, text: "" }]);`, ["s", 1]],
+  ["a net-zero host batch emits no nested notification", "", 0, `
+    editor.batch(() => {
+      editor.applyEdits([{ from: 1, to: 1, text: "t" }]);
+      editor.applyEdits([{ from: 1, to: 2, text: "" }]);
+    });`, ["s", 1]],
+  ["a host jump moves the caret", "ab ", 3, "editor.jumpTo(2);", ["ab s", 2]],
+  ["host jumps return to the same caret", "ab ", 3, "editor.jumpTo(2); editor.jumpTo(4);", ["ab s", 4]],
+]) {
+  test(`completion contract: Plain ignores superseded typing when ${name}`, async () => {
+    await page(`let changed = false;
+      mount({ input: new window.modules.vici.Plain(), text: ${JSON.stringify(initial)}, onChange() {
+        if (changed) return;
+        changed = true;
+        ${host}
+      } });
+      window.calls = [];
+      window.comp = window.modules.completion.attachCompletion(editor, {
+        debounceMs: 0, complete: ({ text, cursor, prefix }) => {
+          calls.push([text, cursor]);
+          return [{ label: prefix + "tatus" }];
+        },
+      });
+      editor.focus(); editor.jumpTo(${caret});`);
+    await key("s", "KeyS", 83, "s");
+    assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, calls]"), [...expected, false, []]);
+  });
+}
+
+const netZeroCompletionBatch = (at) => `editor.batch(() => {
+  editor.applyEdits([{ from: ${at}, to: ${at}, text: "x" }]);
+  editor.applyEdits([{ from: ${at}, to: ${at + 1}, text: "" }]);
+});`;
+
+for (const [path, usePopup] of [
+  ["redraw", "editor.render(); true"],
+  ["accept before redraw", "!comp.accept()"],
+]) {
+  test(`completion contract: Plain net-zero host batch invalidates a visible list on ${path}`, async () => {
+    await mountPlain("");
+    await page(`window.reports = [];
+      editor.addHook({ onEdit: (text) => reports.push(text) });
+      window.comp = window.modules.completion.attachCompletion(editor, {
+        debounceMs: 0, complete: () => [{ label: "start" }],
+      });`);
+    await key("s", "KeyS", 83, "s");
+    await waitFor("comp.isOpen");
+    await page(`editor.applyEdits([{ from: 0, to: 1, text: "s" }])`);
+    assert.equal(await page("comp.isOpen"), true, "a no-op replacement leaves the list valid");
+    assert.equal(await page(`${netZeroCompletionBatch(1)} ${usePopup}`), true);
+    assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, comp.popupEl.hidden, reports]"),
+      ["s", 1, false, true, ["s"]]);
+    await key("Tab", "Tab", 9);
+    assert.deepEqual(await page("[document.activeElement === editor.view, editor.text()]"), [false, "s"]);
+  });
+}
+
+test("completion contract: Plain discards an in-flight reply after a direct net-zero host batch without redraw", async () => {
+  await mountPlain("");
+  await page(`window.reply = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: () => new Promise((resolve) => { window.reply = resolve; }),
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("window.reply !== null");
+  await page(`${netZeroCompletionBatch(1)} window.reply([{ label: 'start' }])`);
+  assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, comp.popupEl.hidden]"),
+    ["s", 1, false, true]);
+});
+
+test("completion contract: Plain keeps an explicit request made after the host mutation", async () => {
+  await page(`mount({ input: new window.modules.vici.Plain(), text: "", onChange(text) {
+      if (text === "st") comp.open();
+    } });
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: ({ text }) => [{ label: text + "art" }],
+    });
+    editor.focus();`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  await page(`editor.applyEdits([{ from: 1, to: 1, text: "t" }]); editor.render()`);
+  await waitFor("comp.isOpen && comp.items[0].label === 'start'");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "plain", "start");
+});
+
+test("completion contract: a Plain host move supersedes typing still inside a batch", async () => {
+  await mountPlain("");
+  await page(`window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, complete: ({ text }) => {
+        calls.push(text);
+        return [{ label: text + "art" }];
+      },
+    });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  assert.equal(await page(`editor.batch(() => {
+    editor.commitText("t");
+    editor.jumpTo(1);
+    return comp.isOpen;
+  })`), false, "the jump closes the old list before the typing notification");
+  assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, calls]"), ["st", 1, false, ["s"]]);
+});
+
+for (const [name, callback, caret, keepRequest] of [
+  ["an older visible list after a net-zero batch", netZeroCompletionBatch(2), 2, false],
+  ["an older visible list after a host jump", "editor.jumpTo(0);", 0, false],
+  ["a request made before a same-context batch", `comp.open(); ${netZeroCompletionBatch(2)}`, 2, false],
+  ["only the old list when a newer request survives", `${netZeroCompletionBatch(2)} comp.open();`, 2, true],
+]) {
+  test(`completion contract: superseded Plain notification retires ${name}`, async () => {
+    await page(`mount({ input: new window.modules.vici.Plain(), text: "", onChange(text) {
+      if (text === "st") { ${callback} }
+    } });
+    window.calls = [];
+    window.resolveFresh = null;
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0,
+      complete: ({ text }) => {
+        calls.push(text);
+        if (text === "s") return [{ label: "start" }];
+        return new Promise((resolve) => { window.resolveFresh = resolve; });
+      },
+    });
+    editor.focus();`);
+    await key("s", "KeyS", 83, "s");
+    await waitFor("comp.isOpen");
+    await key("t", "KeyT", 84, "t");
+    assert.deepEqual(await page("[editor.text(), editor.cursor, comp.isOpen, comp.popupEl.hidden, calls]"),
+      ["st", caret, false, true, keepRequest ? ["s", "st"] : ["s"]]);
+    if (keepRequest) {
+      await page("window.resolveFresh([{ label: 'status' }])");
+      await waitFor("comp.isOpen && comp.items[0].label === 'status'");
+      await key("Tab", "Tab", 9);
+      await assertState("editor", "plain", "status");
+    } else {
+      await key("Tab", "Tab", 9);
+      assert.deepEqual(await page("[document.activeElement === editor.view, editor.text()]"), [false, "st"]);
+    }
+  });
+}
+
+test("completion contract: a joined host edit never becomes vi replayable text", async () => {
+  await page(`mount({ text: "left\\nright" });
+    editor.focus();
+    editor.handle("i"); editor.handle("s");
+    editor.applyEdits([{ from: 0, to: 1, text: "xx" }], { joinInsert: true, cursorAfter: 0 });
+    editor.render();
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      complete: () => [{
+        label: "done",
+        textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 2 } },
+          newText: "done" },
+      }],
+    });
+    comp.open();`);
+  await waitFor("comp.isOpen");
+  await key("y", "KeyY", 89, undefined, CTRL);
+  await assertState("editor", "insert", "doneleft\nright");
+  await page('editor.handle("<Esc>"); editor.handle("j"); editor.handle("0"); editor.handle(".")');
+  await assertState("editor", "normal", "doneleft\nsright");
+});
+
+test("completion contract: accepting a Plain suggestion with a trigger requests exactly once", async () => {
+  await mountPlain("");
+  await page(`window.calls = [];
+    window.comp = window.modules.completion.attachCompletion(editor, {
+      debounceMs: 0, triggerCharacters: [":"],
+      complete: ({ text, triggerCharacter }) => {
+        calls.push([text, triggerCharacter]);
+        return [{ label: text.endsWith(":") ? "value" : "key:" }];
+      },
+    });`);
+  await key("k", "KeyK", 75, "k");
+  await waitFor("comp.isOpen");
+  await page("editor.batch(() => comp.accept())");
+  await waitFor("comp.isOpen && comp.items[0].label === 'value'");
+  assert.deepEqual(await page("calls"), [["k", null], ["key:", ":"]]);
+});
+
+test("completion contract: accepting an item invalidates another list for the old buffer", async () => {
+  await mountPlain("");
+  await page(`const { attachCompletion } = window.modules.completion;
+    window.first = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "start" }] });
+    window.second = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "status" }] });`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("first.isOpen && second.isOpen");
+  await key("Tab", "Tab", 9);
+  assert.deepEqual(await page("[editor.text(), first.isOpen, second.isOpen]"), ["start", false, false]);
+});
+
+test("completion contract: Plain LSP completes without firing format-on-insert-leave", async () => {
+  await mountPlain("");
+  await page(`(async () => { window.events = [];
+    const client = {
+      initialized: true,
+      capabilities: { documentFormattingProvider: true },
+      didOpen(_uri, _language, text) { events.push(["open", text]); },
+      didChange(_uri, text) { events.push(["change", text]); },
+      didClose() {},
+      onDiagnostics: () => () => {},
+      completion() { return [{ label: "status" }]; },
+      formatting() { events.push(["format"]); return []; },
+    };
+    window.lsp = await window.modules.completion.attachLsp(editor, client, {
+      formatOnInsertLeave: true, debounceMs: 0,
+    }); })()`);
+  await key("s", "KeyS", 83, "s");
+  await waitFor("lsp.completion.isOpen");
+  await key("Tab", "Tab", 9);
+  await key("Escape", "Escape", 27);
+  assert.deepEqual(await page("events"), [["open", ""], ["change", "s"], ["change", "status"]]);
 });

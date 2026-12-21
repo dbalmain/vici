@@ -1,9 +1,8 @@
-# Every language but Aven: what the parse layer still costs
+# Every tree-sitter language: what the parse layer still costs
 
 **Goal, set 2026-09-06:** the route-C3 parse layer parsing all sixteen
-tree-sitter languages in the corpus. Aven is out of scope by instruction, and
-would be out of scope anyway -- it has no tree-sitter grammar and its plan of
-record (`docs/roadmap.md`) is its own parser.
+tree-sitter languages in the corpus. The native parser example follows its
+own plan in `docs/roadmap.md`.
 
 **Done, 2026-09-07.** All sixteen parse byte-identically, on the clean corpus
 and on the deliberately-broken one, in both runtimes:

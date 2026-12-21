@@ -281,6 +281,8 @@ pub enum Command {
 
     EnterInsert(InsertAt),
     EnterVisual(VisualKind),
+    /// `gv` — reselect the previous visual area.
+    ReselectVisual,
     EnterReplace,
     /// `<Esc>` from any mode.
     EnterNormal,

@@ -82,11 +82,11 @@ same way, so the stash is now of historical interest only.
 
 ## Position store and jump list
 
-Remembered positions that survive edits are editor navigation state, so the
-store lives in `Editor`, not `Document`. `Editor::edit` and `Editor::revert`
-shift entries through each applied `Edit`; `set_text` clears them because it
-replaces the whole buffer. Normal-mode `<C-o>`/`<C-i>` navigate the jump list,
-and `Editor::jump_to(offset)` is the public host landing move.
+The jump list, caret and active selection anchor live on `Surface`. Its
+replace and history operations carry the jump list and anchor through each
+`Edit`. `Editor::set_text` clears them when it replaces the buffer. Normal-mode
+`<C-o>`/`<C-i>` navigate the jump list, and `Editor::jump_to(offset)` is the
+public host landing move.
 
 Edits a host makes on the user's behalf — a formatter run on `<Esc>`, an
 accepted completion — go through `Editor::apply_edits`, which shifts the same
@@ -117,12 +117,11 @@ real Prettier bunched-wrapping case: 13,237/14,400 same spelling, 430/14,400
 exact occurrence). `editor.vici` drives them with `apply` and `diff` lines, so
 both engines are held to the same semantics.
 
-Marks landed in the next slice: `Editor` holds a named-position table alongside
-the jump list, shifts both through the same edit helper, and clears both in
-`set_text`. `m{a-z}`, `` `a `` and `'a` are the grammar; mark motions become a
-concrete `Motion::ToOffset` before the pure motion resolver runs. Automatic `'<`
-and `'>` preserve the latest visual selection; a future `gv` should reselect
-from them.
+Vi holds its named-position table and carries its marks through edits.
+`set_text` clears them through vi's reset hooks. `m{a-z}`, `` `a `` and `'a`
+are the grammar; mark motions become a concrete `Motion::ToOffset` before
+the motion resolver runs. `gv` reselects the saved visual area. Undo and
+redo restore that area according to vi's history rule.
 
 ## Bigger, later
 
@@ -146,6 +145,35 @@ from them.
   `vici-leap` crate against the public API.** If that turns out to be
   impossible, the missing seam is a more interesting finding than another
   built-in, and a better README argument than the one currently made in prose.
+- **Private JS state.** The keymap split's review swept every public JS method
+  for host input that is read twice or is not data, but public writable fields
+  still bypass those checks: `Surface`'s caret, anchor, jumps, viewport and
+  indent, `Vi`'s register, marks, last change and keymap, `Keymap`'s layers and
+  objects, and `TextBuffer`'s storage. A host can write `NaN` into
+  `editor.surface.cursor`. Make them private (`#`), with read-only getters where
+  hosts need them, and keep one checked route in for each. See the architecture
+  log, 2026-12-21.
+- **A browser adapter for a third interpreter.** The DOM component accepts a
+  Plain instance or defaults to vi. A third interpreter needs a host adapter
+  paired with its headless editor. The adapter would decide key claims and
+  dispatch, caret and selection presentation, DOM gestures and edits, and
+  completion policy. Focus, layout, clipboard, IME and the idle clock stay in
+  the DOM component. Design it with the first third interpreter, mounted
+  through the production component with keys and selection driven there. The
+  current key recorder uses a separate headless editor.
+
+## Later vi fidelity pass
+
+- Keep a newer visual area on the original row when redoing a column-zero Enter that saved no visual area.
+- Match Vim's column-zero clamp when J trims a second-row indent wider than the join column.
+- Keep visual marks on their row when P inserts multiline characterwise text at column zero.
+- Include the line break at a characterwise Visual endpoint beyond the row end, including gv after shortening a row and Visual $.
+- Ignore dot in Visual mode, as Vim does.
+- Give '< and '> the same stored area as gv and revisit legacy mark snapshots against Vim.
+
+## Browser follow-up
+
+- On a real Mac with scrollbars set to “When scrolling”, verify that dragging a visible overlay thumb scrolls Plain without moving its caret or selection.
 
 ## How to check vi fidelity
 
@@ -189,6 +217,3 @@ a throwaway `crates/vici/tests/probe.rs`, then delete it.
 - The harness is the acceptance test: drive it over a pty, then `:w` and read
   the file from disk. Screen-scraping is unreliable because ratatui only
   repaints changed cells.
-- Session memory is keyed to the project's directory path, so nothing remembered
-  under `~/w/headless-vi` follows the rename to `~/w/vici`. That is why this is
-  a file in the repo.

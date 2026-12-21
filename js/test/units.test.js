@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 
-import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL } from '../src/index.js';
+import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL_LINE } from '../src/index.js';
+import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
 import * as M from '../src/motion.js';
@@ -118,6 +119,14 @@ test('crlf is preserved as a single terminator', () => {
   assert.equal(buffer.toString(), 'a\r\nb');
 });
 
+test('lone CR at EOF is excluded from row content', () => {
+  const buffer = new TextBuffer('a\r');
+  assert.equal(buffer.rowStart(0), 0);
+  assert.equal(buffer.rowEnd(0), 2);
+  assert.equal(buffer.rowContentEnd(0), 1);
+  assert.equal(buffer.textIn(buffer.rowStart(0), buffer.rowContentEnd(0)), 'a');
+});
+
 test('an empty buffer has one empty row', () => {
   const buffer = new TextBuffer();
   assert.equal(buffer.length, 0);
@@ -172,6 +181,148 @@ test('a limit discards the oldest steps', () => {
   document.undo();
   assert.equal(document.buffer.toString(), 'a');
   assert.equal(document.undo().changes.length, 0);
+});
+
+// Kimi review 2: each undone step redoes onto the one before it, so a limit
+// that cuts into the redo tail keeps its near end. Applied steps go first, as
+// the oldest. Appending makes a wrong kept step land out of range; prepending
+// makes it apply cleanly to the wrong text. Mirrors Rust's
+// `a_limit_cuts_the_redo_tail_from_its_far_end`.
+
+test('a limit cuts the redo tail from its far end', () => {
+  for (const append of [true, false]) {
+    /** The text after the first `n` inserts. @param {number} n */
+    const text = (n) => {
+      const made = 'abcd'.slice(0, n);
+      return append ? made : [...made].reverse().join('');
+    };
+    for (const [undone, limit, kept, redone] of [
+      [4, 1, 0, 1],
+      [4, 2, 0, 2],
+      [3, 1, 1, 2],
+      [2, 1, 2, 3],
+      [1, 2, 3, 4],
+    ]) {
+      const document = new Document('');
+      ['a', 'b', 'c', 'd'].forEach((letter, at) => {
+        const start = append ? at : 0;
+        document.replace(start, start, letter);
+      });
+      for (let i = 0; i < undone; i++) document.undo();
+      document.setLimit(limit);
+      const label = `append ${append}, undone ${undone}, limit ${limit}`;
+      assert.equal(document.buffer.toString(), text(kept), label);
+      assert.equal(document.undoDepth + document.redoDepth, limit, label);
+      while (document.redo().changes.length > 0);
+      assert.equal(document.buffer.toString(), text(redone), label);
+    }
+  }
+});
+
+test('groups record directed selection before and after', () => {
+  const document = new Document('hello world');
+  document.beginGroup(6, { anchor: 11, cursor: 6 });
+  document.replace(6, 11, 'there');
+  document.endGroup(11, null);
+
+  const undone = document.undo();
+  assert.deepEqual(
+    [undone.cursor, undone.selection],
+    [6, { anchor: 11, cursor: 6 }],
+  );
+  const redone = document.redo();
+  assert.deepEqual([redone.cursor, redone.selection], [11, null]);
+});
+
+test('checkpoints are recorded on the first actual change', () => {
+  const document = new Document('abcdefgh');
+  document.beginGroup(null);
+  noteCheckpoint(document, 7);
+  document.replace(0, 1, 'a'); // No-op: it does not start the step.
+  document.replace(7, 8, ''); // First actual change had no checkpoint.
+  document.beginGroup(0);
+  noteCheckpoint(document, 7);
+  document.replace(0, 2, '');
+  document.endGroup(0);
+  document.endGroup(null);
+  /** @type {unknown} */
+  let saved = 'unwalked';
+  const undone = walkDocumentHistory(document, 'undo', (checkpoint) => (saved = checkpoint));
+  assert.equal(document.buffer.toString(), 'abcdefgh');
+  assert.deepEqual([undone.cursor, saved], [null, undefined]);
+});
+
+test('walks hand over the checkpoint and keep what the walk returns', () => {
+  const document = new Document('');
+  noteCheckpoint(document, 1);
+  document.replace(0, 0, 'a');
+  /** @type {unknown[]} */
+  const seen = [];
+  walkDocumentHistory(document, 'undo', (checkpoint) => (seen.push(checkpoint), 2));
+  walkDocumentHistory(document, 'redo', (checkpoint) => (seen.push(checkpoint), checkpoint));
+  // The public walk leaves the checkpoint alone.
+  document.undo();
+  walkDocumentHistory(document, 'redo', (checkpoint) => (seen.push(checkpoint), null));
+  // Returning nothing drops it.
+  walkDocumentHistory(document, 'undo', (checkpoint) => (seen.push(checkpoint), checkpoint));
+  assert.deepEqual(seen, [1, 2, 2, undefined]);
+});
+
+// A walk runs interpreter code and may throw. It runs before the history
+// moves, so a caught throw leaves the history matching the buffer.
+
+test('a walk that throws leaves the history where it was', () => {
+  const document = new Document('');
+  document.replace(0, 0, 'a');
+  document.replace(1, 1, 'b');
+  const boom = () => {
+    throw new Error('walk');
+  };
+  assert.throws(() => walkDocumentHistory(document, 'undo', boom), /walk/);
+  assert.deepEqual([document.buffer.toString(), document.undoDepth], ['ab', 2]);
+  document.undo();
+  assert.equal(document.buffer.toString(), 'a');
+  assert.throws(() => walkDocumentHistory(document, 'redo', boom), /walk/);
+  assert.deepEqual([document.buffer.toString(), document.redoDepth], ['a', 1]);
+  document.redo();
+  assert.equal(document.buffer.toString(), 'ab');
+});
+
+test('public Document history keeps interpreter checkpoints private', () => {
+  const editor = new Editor('abcdefgh');
+  editor.typeKeys('lvld');
+  const document = editor.doc;
+  assert.equal('nextCheckpoint' in document, false);
+  assert.equal('openCheckpoint' in document, false);
+  assert.equal('visual' in document.groups[0], false);
+  assert.equal('checkpoint' in document.groups[0], false);
+  // Even a caller passing an extra argument to public undo cannot exchange
+  // the saved marks with its own. Only vi's history entry point can do so.
+  const other = { anchor: { row: 0, col: 4 }, cursor: { row: 0, col: 5 }, linewise: false };
+  assert.equal('visual' in Reflect.apply(document.undo, document, [other]), false);
+  /** @type {unknown} */
+  let saved = null;
+  walkDocumentHistory(document, 'redo', (checkpoint) => (saved = checkpoint));
+  assert.deepEqual(saved, {
+    anchor: { row: 0, col: 1 },
+    cursor: { row: 0, col: 2 },
+    linewise: false,
+  });
+});
+
+test('Document.depth tracks open undo group nesting', () => {
+  const document = new Document('abc');
+  assert.equal(document.depth, 0);
+  document.beginGroup(0);
+  assert.equal(document.depth, 1);
+  document.beginGroup(0);
+  assert.equal(document.depth, 2);
+  document.endGroup(0);
+  assert.equal(document.depth, 1);
+  document.endGroup(0);
+  assert.equal(document.depth, 0);
+  document.endGroup(0);
+  assert.equal(document.depth, 0);
 });
 
 /**
@@ -852,4 +1003,465 @@ test('a macro that plays itself twice stops', () => {
   // Seven keys a play, in an allowance of 131,072.
   assert.equal(editor.buffer.rowCount, 18_728);
   assert.equal(editor.mode, C.NORMAL);
+});
+
+// Astra round 5, #1: every change of one live begin's share went to `push` as
+// an argument, past the engine's limit. The document stays one byte long, so
+// only the number of changes can trip it; an odd count makes the text after
+// redo differ from the text after undo.
+test('undo and redo of one huge open group while its begin is live', () => {
+  const document = new Document('x');
+  document.beginGroup(0);
+  for (let i = 0; i < 139999; i += 1) document.replace(0, 1, i % 2 ? 'x' : 'y');
+  assert.equal(document.buffer.toString(), 'y');
+  document.undo();
+  assert.deepEqual([document.buffer.toString(), document.depth], ['x', 1]);
+  document.redo();
+  assert.deepEqual([document.buffer.toString(), document.depth, document.undoDepth], ['y', 1, 1]);
+});
+
+// Astra round 5, #4: an unchecked limit was stored, then trimmed with.
+test('setLimit refuses a limit that is not a nonnegative integer, and changes nothing', () => {
+  for (const limit of [1.5, -1, NaN, Infinity, 2 ** 53]) {
+    const editor = new Editor('');
+    editor.typeKeys('ia<Esc>ab<Esc>');
+    const { doc } = editor;
+    assert.throws(() => doc.setLimit(limit), RangeError, String(limit));
+    assert.deepEqual([doc.limit, doc.groups.length, doc.at], [null, 2, 2], String(limit));
+    editor.typeKeys('u');
+    assert.equal(editor.text(), 'a', String(limit));
+  }
+  const empty = new Document('');
+  assert.throws(() => empty.setLimit(-1), RangeError);
+  assert.equal(empty.limit, null);
+  empty.setLimit(0);
+  assert.equal(empty.limit, 0);
+});
+
+// Astra round 5, #5: redo handed back the history's own changes array, and
+// undo's inverses shared its bytes, so changing a result changed what the
+// next walk applied.
+test('undo and redo results share nothing writable with the history', () => {
+  const document = new Document('a');
+  document.replace(0, 1, 'b');
+  document.undo();
+  document.redo().changes.length = 0;
+  document.undo();
+  assert.deepEqual([document.buffer.toString(), document.undoDepth], ['a', 0]);
+  document.redo();
+  const undone = document.undo();
+  undone.changes[0].insertedBytes.fill(0x7a);
+  undone.changes[0].removedBytes.fill(0x7a);
+  const redone = document.redo();
+  redone.changes[0].insertedBytes.fill(0x7a);
+  assert.throws(() => { redone.changes[0].edit.startByte = 1; }, TypeError);
+  document.undo();
+  assert.equal(document.buffer.toString(), 'a');
+  document.redo();
+  assert.equal(document.buffer.toString(), 'b');
+  // An exhausted walk's empty step is the caller's own as well.
+  document.redo().changes.push(undone.changes[0]);
+  assert.deepEqual(document.redo().changes, []);
+  // Undo's inverse edits are as read-only as the recorded ones.
+  assert.throws(() => { document.undo().changes[0].edit.startByte = 1; }, TypeError);
+});
+
+// Astra round 6, #1: the history kept the selections a caller offered, and
+// undo and redo returned its own, so writing to either rewrote the next walk.
+test('undo and redo selections are copies on the way in and out', () => {
+  const document = new Document('ab');
+  const before = { anchor: 0, cursor: 1 };
+  const after = { anchor: 1, cursor: 0 };
+  document.beginGroup(0, before);
+  document.replace(0, 1, 'X');
+  before.anchor = 40;
+  document.endGroup(1, after);
+  after.anchor = 41;
+  /** @type {any} */ (document.undo().selection).anchor = 42;
+  /** @type {any} */ (document.redo().selection).anchor = 43;
+  assert.deepEqual(document.undo().selection, { anchor: 0, cursor: 1 });
+  assert.deepEqual(document.redo().selection, { anchor: 1, cursor: 0 });
+  // Inspection hands out the history's own, which is frozen.
+  assert.throws(() => { /** @type {any} */ (document.groups[0].beforeSelection).anchor = 44; }, TypeError);
+  assert.deepEqual(document.undo().selection, { anchor: 0, cursor: 1 });
+});
+
+// The same records reach hosts as edit effects, which editor-js matches by
+// identity, so they are frozen rather than copied.
+test('an edit effect is the frozen history record', () => {
+  const editor = new Editor('abc');
+  const [effect] = editor.typeKeys('x');
+  assert.ok(effect.type === 'edit');
+  assert.throws(() => { effect.edit.startByte = 2; }, TypeError);
+  assert.throws(() => { effect.edit.startPoint.col = 2; }, TypeError);
+  editor.typeKeys('u');
+  assert.equal(editor.text(), 'abc');
+});
+
+// Astra round 7, #1: a selection whose getter throws was read after the group
+// had already ended, so the history lost its begin but kept the changes open.
+test('a group call whose selection throws changes nothing', () => {
+  const throwing = { get anchor() { throw new Error('host'); }, cursor: 0 };
+  const document = new Document('ab');
+  assert.throws(() => document.beginGroup(0, /** @type {any} */ (throwing)), /host/);
+  assert.equal(document.depth, 0);
+  document.beginGroup(1);
+  document.replace(0, 1, 'X');
+  assert.throws(() => document.endGroup(0, /** @type {any} */ (throwing)), /host/);
+  assert.equal(document.depth, 1);
+  assert.equal(document.open.length, 1);
+  document.endGroup(0);
+  assert.equal(document.undoDepth, 1);
+  assert.equal(document.undo().changes.length, 1);
+});
+
+// Astra round 7, #2: a replayed key that threw left vi one level deep in
+// replay, so `q` no longer stopped a recording and nothing was recorded.
+test('a replay that throws comes back out of replay', () => {
+  const editor = new Editor('abc\nabc\nabc');
+  editor.typeKeys('ylqapq');
+  editor.vi.register = { linewise: false, get text() { throw new Error('host'); } };
+  assert.throws(() => editor.typeKeys('@a'), /host/);
+  assert.equal(editor.vi.replayDepth, 0);
+  assert.deepEqual(editor.typeKeys('qbq'), [
+    { type: 'recordingStarted', register: 'b' },
+    { type: 'recordingStopped', register: 'b' },
+  ]);
+  // A visual `.` replays through its own path.
+  editor.typeKeys('vl<Esc>gv>');
+  let reads = 0;
+  editor.surface.indent = {
+    useTabs: false,
+    tabWidth: 8,
+    get shiftWidth() {
+      reads += 1;
+      if (reads > 1) throw new Error('host');
+      return 2;
+    },
+  };
+  assert.throws(() => editor.typeKeys('2.'), /host/);
+  assert.equal(editor.vi.replayDepth, 0);
+});
+
+// Astra final review, least verified: a counted `.` of a reselected visual
+// change that throws after its first application must leave `.` the same
+// edit and shape, so the next `.` shifts two rows again. One application
+// reads `shiftWidth` six times, so a throw on read 7 or 12 is inside the
+// second, before and after its first row. Infinity is the control.
+test('a shaped repeat that throws keeps its edit and shape', () => {
+  for (const reads of [Infinity, 6, 11]) {
+    const editor = new Editor('a\nb\nc\nd\ne\nf\ng\nh');
+    editor.setIndent({ shiftWidth: 2, tabWidth: 8, useTabs: false });
+    editor.typeKeys('Vj<Esc>gv>2j');
+    const change = [...editor.vi.lastChange];
+    let read = 0;
+    editor.surface.indent = {
+      useTabs: false,
+      tabWidth: 8,
+      get shiftWidth() {
+        read += 1;
+        if (read > reads) throw new Error('host');
+        return 2;
+      },
+    };
+    if (reads === Infinity) editor.typeKeys('2.');
+    else assert.throws(() => editor.typeKeys('2.'), /host/);
+    editor.setIndent({ shiftWidth: 2, tabWidth: 8, useTabs: false });
+    const rows = editor.text().split('\n');
+    assert.ok(rows[2].startsWith('  ') && rows[3].startsWith('  '), `${reads}: the first application landed`);
+    assert.deepEqual(editor.vi.lastChange, change, String(reads));
+    assert.notEqual(editor.vi.lastChangeShape, null, String(reads));
+    // A throw leaves vi where it stopped, inside the reselection.
+    assert.equal(editor.mode, reads === Infinity ? NORMAL : VISUAL_LINE, String(reads));
+    editor.typeKeys('<Esc>7G.');
+    assert.ok(editor.text().endsWith('\ne\nf\n  g\n  h'), `${reads}: ${JSON.stringify(editor.text())}`);
+  }
+});
+
+// Astra round 7, #3: Plain rendered a dedent at the widest tab stop unweighed,
+// and 513 tabs of a mebibyte each is more than a string can hold.
+test('a Plain shift is limited by what its rows render to', () => {
+  for (const [tabs, shifted] of [[15, true], [17, false], [513, false]]) {
+    const text = `${'\t'.repeat(/** @type {number} */ (tabs))}x`;
+    const editor = Editor.withInput(text, new Plain());
+    editor.setIndent({ tabWidth: MAX_INDENT_WIDTH, shiftWidth: 1, useTabs: false });
+    const effects = editor.performPlain({ op: 'dedent' });
+    assert.equal(editor.text() !== text, shifted, String(tabs));
+    assert.equal(effects.length === 0, !shifted, String(tabs));
+    assert.equal(editor.undoGroupId, null, String(tabs));
+    assert.equal(editor.surface.doc.undoDepth, shifted ? 1 : 0, String(tabs));
+  }
+  const editor = Editor.withInput('x\n'.repeat(17), new Plain());
+  editor.setIndent({ tabWidth: 8, shiftWidth: MAX_INDENT_WIDTH, useTabs: false });
+  editor.performPlain({ op: 'selectAll' });
+  assert.deepEqual(editor.performPlain({ op: 'indent' }), []);
+  assert.equal(editor.surface.doc.undoDepth, 0);
+});
+
+// Astra final review, #2, mirrored: Rust's column overflowed a 32-bit usize
+// here. A double holds 2^32 exactly, but a long enough row would pass 2^53,
+// so JS carries the column modulo a period as Rust does. 2^32 is one past a
+// multiple of three: two spaces reach the next stop.
+test('a Plain Tab aligns from a column past 2^32', () => {
+  const editor = Editor.withInput('\t'.repeat(4096), new Plain());
+  editor.setIndent({ tabWidth: MAX_INDENT_WIDTH, shiftWidth: 3, useTabs: false });
+  editor.jumpTo(4096);
+  editor.performPlain({ op: 'indent' });
+  assert.equal(editor.text(), `${'\t'.repeat(4096)}  `);
+  for (const [text, tabWidth, shiftWidth, spaces] of [['a\tb\t', 2, 3, 2], ['a\tb\t', 3, 2, 2], ['\t\tab', 4, 3, 2], ['é\t', 5, 7, 2]]) {
+    const plain = Editor.withInput(/** @type {string} */ (text), new Plain());
+    plain.setIndent({ tabWidth: /** @type {number} */ (tabWidth), shiftWidth: /** @type {number} */ (shiftWidth), useTabs: false });
+    plain.jumpTo(plain.surface.buffer.length);
+    plain.performPlain({ op: 'indent' });
+    assert.equal(plain.text(), `${text}${' '.repeat(/** @type {number} */ (spaces))}`, `${text} ${tabWidth} ${shiftWidth}`);
+  }
+});
+
+// Astra round 7, #4, mirrored: a viewport row that is NaN or a fraction put
+// the caret at no byte, and a range that is not one corrupted the buffer.
+test('host numbers are whole, or refused before they change anything', () => {
+  const editor = new Editor('a\n\tb\nc\nd\ne');
+  for (const viewport of [{ topRow: NaN, height: 5 }, { topRow: 0, height: 2.5 }, { topRow: -1, height: 2 }, { topRow: 0, height: Infinity }]) {
+    assert.throws(() => editor.setViewport(viewport), RangeError, JSON.stringify(viewport));
+  }
+  assert.deepEqual(editor.viewport, { topRow: 0, height: 0 });
+  const max = Number.MAX_SAFE_INTEGER;
+  for (const [topRow, height] of [[0, max], [max, max], [max, 1], [1, max - 1]]) {
+    editor.setViewport({ topRow, height });
+    for (const spec of ['4G<C-f>', 'gg<C-f>', 'G<C-b>', '<C-d>', '<C-u>', 'H', 'M', 'L', '3H', '3L', '999999999j', 'V<C-f>>', '<lt><lt>']) {
+      editor.typeKeys(spec);
+      editor.typeKeys('<Esc>');
+      assert.ok(Number.isSafeInteger(editor.surface.cursor), `${topRow} ${height} ${spec}`);
+    }
+    const plain = Editor.withInput('a\nb\nc', new Plain());
+    plain.setViewport({ topRow, height });
+    plain.performPlain({ op: 'pageDown', extend: false });
+    plain.performPlain({ op: 'pageUp', extend: true });
+    assert.ok(Number.isSafeInteger(plain.surface.cursor));
+  }
+  const document = new Document('aé');
+  for (const [start, end] of [[NaN, NaN], [1.5, 1.5], [2, 1], [0, 9], [-1, 0], [2, 2]]) {
+    assert.throws(() => document.replace(start, end, 'x'), RangeError, `${start}..${end}`);
+  }
+  assert.equal(document.buffer.length, 3);
+  assert.equal(document.undoDepth, 0);
+});
+
+// Round 7 sweep: a key or text that was not a string got as far as the
+// recorder, an insert group or Plain's reset bracket before it threw.
+test('a key or text that is not a string is refused before anything moves', () => {
+  const vi = new Editor('abc');
+  vi.typeKeys('qaix');
+  for (const bad of [5, null, undefined]) {
+    assert.throws(() => vi.handleKey(/** @type {any} */ (bad)), TypeError);
+    assert.throws(() => vi.setText(/** @type {any} */ (bad)), TypeError);
+  }
+  assert.deepEqual(vi.vi.recording?.script, ['i', 'x']);
+  assert.ok(vi.vi.pending.idle);
+  assert.notEqual(vi.undoGroupId, null);
+  vi.typeKeys('y<Esc>q');
+  assert.equal(vi.text(), 'xyabc');
+  const plain = Editor.withInput('abc', new Plain());
+  plain.performPlain({ op: 'insertText', text: 'z' });
+  for (const op of ['insertText', 'commitText']) {
+    assert.throws(() => plain.performPlain(/** @type {any} */ ({ op, text: 5 })), TypeError);
+  }
+  assert.throws(() => plain.setText(/** @type {any} */ (5)), TypeError);
+  assert.equal(plain.surface.doc.depth, 1);
+  assert.equal(plain.surface.doc.undoDepth, 0);
+  plain.performPlain({ op: 'breakGroup' });
+  assert.equal(plain.surface.doc.depth, 0);
+  assert.equal(plain.surface.doc.undoDepth, 1);
+});
+
+// Astra final review, #1: vi reopened the insert group a host had closed
+// before it checked the key's type, so a refused key left a group open that
+// the host's next edit joined, and vi's next undo took the edit with it.
+test('a refused key does not reopen an insert group a host closed', () => {
+  for (const refused of [false, true]) {
+    const editor = new Editor('Z');
+    editor.typeKeys('ia');
+    editor.surface.endGroup(editor.cursor);
+    if (refused) assert.throws(() => editor.handleKey(/** @type {any} */ (5)), TypeError);
+    assert.equal(editor.surface.doc.depth, 0, String(refused));
+    editor.surface.replace(1, 1, 'H');
+    editor.typeKeys('b<Esc>u');
+    assert.equal(editor.text(), 'aHZ', String(refused));
+  }
+});
+
+// Round 4 of the merge review: these coerced a non-string through
+// TextEncoder (`replace(0, 0, 5)` gave "5ab"), or parsed it as no keys.
+test('replace, reset, bind and typeKeys refuse text or keys that are not strings', () => {
+  for (const bad of [5, {}, null, undefined]) {
+    const document = new Document('ab');
+    assert.throws(() => document.replace(0, 0, /** @type {any} */ (bad)), TypeError);
+    assert.equal(document.buffer.toString(), 'ab');
+    assert.equal(document.undoDepth, 0);
+    const surface = new Surface('ab');
+    surface.place(1, PAST_END);
+    assert.throws(() => surface.replace(0, 0, /** @type {any} */ (bad)), TypeError);
+    assert.throws(() => surface.reset(/** @type {any} */ (bad)), TypeError);
+    assert.equal(surface.buffer.toString(), 'ab');
+    assert.equal(surface.cursor, 1);
+    assert.equal(surface.doc.undoDepth, 0);
+    const keymap = vim();
+    assert.throws(() => keymap.bind(L_NORMAL, /** @type {any} */ (bad), { b: 2 }), TypeError);
+    assert.ok(!keymap.layers[L_NORMAL].has(undefined));
+    assert.throws(() => new Editor('ab').typeKeys(/** @type {any} */ (bad)), TypeError);
+    assert.throws(() => keys(/** @type {any} */ (bad)), TypeError);
+  }
+  const keymap = vim();
+  assert.throws(() => keymap.bind(L_NORMAL, '', { b: 2 }), KeyError);
+  assert.ok(!keymap.layers[L_NORMAL].has(undefined));
+  // Typing nothing is still typing nothing.
+  assert.deepEqual(new Editor('ab').typeKeys(''), []);
+});
+
+test('Plain reads an unknown op once, to refuse it', () => {
+  let reads = 0;
+  const action = { get op() { reads += 1; return 'nope'; } };
+  assert.throws(() => Editor.plain('ab').performPlain(/** @type {any} */ (action)), /unknown plain op: nope/);
+  assert.equal(reads, 1);
+});
+
+test('an options getter that edits the document leaves no group open', () => {
+  const p = Editor.plain('abc');
+  p.applyEdits([{ from: 0, to: 0, text: 'x' }], {
+    get joinInsert() {
+      p.setText('ABC');
+      return false;
+    },
+  });
+  // The getter ran before the batch was read, so the batch lands on its text.
+  assert.equal(p.text(), 'xABC');
+  assert.equal(p.doc.depth, 0);
+  p.applyEdits([{ from: 0, to: 0, text: 'y' }]);
+  assert.equal(p.doc.depth, 0);
+  assert.equal(p.doc.undoDepth, 3);
+});
+
+test('applyEdits reads each host field once and applies what it checked', () => {
+  /** @type {Record<string, number>} */
+  const reads = {};
+  /** @param {string} name @param {number[]} answers */
+  const field = (name, answers) => () => answers[Math.min((reads[name] = (reads[name] ?? 0) + 1) - 1, answers.length - 1)];
+  const to = field('to', [0, 9]);
+  const after = field('cursorAfter', [0, 7]);
+  const join = field('joinInsert', [0, 1]);
+  const p = Editor.plain('abc');
+  const edits = [
+    { from: 0, get to() { return to(); }, text: 'z' },
+    { from: 2, to: 2, text: 'Y' },
+  ];
+  const options = { get cursorAfter() { return after(); }, get joinInsert() { return join() === 1; } };
+  p.applyEdits(edits, options);
+  assert.equal(p.text(), 'zabYc');
+  assert.equal(p.cursor, 1);
+  assert.deepEqual(reads, { to: 1, cursorAfter: 1, joinInsert: 1 });
+  assert.equal(p.doc.depth, 0);
+  // An array whose length or elements answer differently per read.
+  let lengthReads = 0;
+  const shifty = new Proxy([{ from: 0, to: 0, text: 'q' }], {
+    get(target, key, receiver) {
+      if (key === 'length') return ++lengthReads === 1 ? 1 : 2;
+      if (key === '1') return { from: 0, to: 99, text: '' };
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  p.applyEdits(shifty);
+  assert.equal(p.text(), 'qzabYc');
+  assert.equal(lengthReads, 1);
+  assert.throws(() => p.applyEdits([], { joinInsert: 1 }), TypeError);
+  assert.throws(() => p.applyEdits([], 5), TypeError);
+});
+
+test('jumpTo remembers nothing when the interpreter cannot say where the caret may go', () => {
+  const e = Editor.withInput('abc', {
+    bound() { throw new Error('no bound'); },
+    handleInput() { return []; },
+    status() { return { name: 'x' }; },
+  });
+  assert.throws(() => e.jumpTo(1), /no bound/);
+  assert.deepEqual(e.jumps, []);
+  assert.equal(e.cursor, 0);
+});
+
+test('every public offset is a whole number, and inside the buffer where it names a byte', () => {
+  const NOT = [NaN, -1, 0.5, Infinity, 2 ** 53];
+  for (const bad of NOT) {
+    const s = new Surface('abc');
+    assert.throws(() => s.beginGroup(bad), TypeError);
+    assert.throws(() => s.endGroup(bad), TypeError);
+    assert.throws(() => s.place(bad, PAST_END), TypeError);
+    assert.throws(() => s.carry(bad, 0, PAST_END), TypeError);
+    assert.throws(() => s.carry(0, bad, PAST_END), TypeError);
+    assert.equal(s.cursor, 0);
+    assert.equal(s.doc.depth, 0);
+    const d = new Document('abc');
+    assert.throws(() => d.beginGroup(bad), RangeError);
+    assert.throws(() => d.beginGroup(0, { anchor: bad, cursor: 0 }), RangeError);
+    assert.equal(d.depth, 0);
+    const b = new TextBuffer('abc');
+    for (const read of [
+      () => b.byteAt(bad), () => b.rowOf(bad), () => b.pointAt(bad), () => b.charAt(bad),
+      () => b.nextChar(bad), () => b.prevChar(bad), () => b.textIn(0, bad), () => b.textIn(bad, 3),
+      () => b.slice(bad, 3), () => b.slice(0, bad), () => b.rowStart(bad), () => b.rowEnd(bad),
+      () => b.rowContentEnd(bad), () => b.asciiRow(bad), () => new TextBuffer('é').asciiRow(bad), () => b.byteOfPoint({ row: bad, col: 0 }), () => b.byteOfPoint({ row: 0, col: bad }),
+    ]) {
+      assert.throws(read, RangeError, `${read} with ${bad}`);
+    }
+  }
+  // A group opened at NaN used to hand NaN back to undo.
+  const s = new Surface('abc');
+  s.place(1, PAST_END);
+  assert.throws(() => s.place(0, 7), TypeError);
+  assert.throws(() => s.undoWithSelection(7), TypeError);
+  const b = new TextBuffer('abc');
+  assert.throws(() => b.slice(0, 1024), RangeError);
+  assert.throws(() => b.slice(2, 1), RangeError);
+  assert.throws(() => b.pointAt(4), RangeError);
+  assert.throws(() => new TextBuffer(/** @type {any} */ (5)), TypeError);
+  // Past the end where the method says what that means.
+  assert.equal(b.byteAt(3), -1);
+  assert.equal(b.byteAt(99), -1);
+  assert.equal(b.rowStart(99), 0);
+  assert.equal(b.textIn(2, 1), '');
+  // A place past the buffer clamps, as Rust's does.
+  s.place(99, PAST_END);
+  assert.equal(s.cursor, 3);
+  const e = Editor.withInput('abc', {
+    bound() { return /** @type {any} */ (7); },
+    handleInput() { return []; },
+    status() { return { name: 'x' }; },
+  });
+  assert.throws(() => e.jumpTo(1), TypeError);
+  assert.throws(() => e.applyEdits([{ from: 0, to: 0, text: 'x' }]), TypeError);
+  assert.deepEqual(e.jumps, []);
+  assert.equal(e.text(), 'abc');
+});
+
+test('a host object handed to the keymap, key spelling or shift is read once', () => {
+  let reads = 0;
+  const keymap = vim();
+  const motion = { get k() { reads += 1; return reads === 1 ? M.LAST_COLUMN : M.FIRST_COLUMN; } };
+  keymap.bind(L_NORMAL, 'Q', { b: 2, motion });
+  const e = new Editor('abc', keymap);
+  e.typeKeys('Q');
+  e.typeKeys('0Q');
+  assert.equal(e.cursor, 2);
+  assert.equal(reads, 1);
+  assert.throws(() => keymap.bind(9, 'Q', { b: 2, motion: { k: M.UP } }), RangeError);
+  assert.throws(() => keymap.bind(L_NORMAL, 'Q', { b: 2, motion: { k: () => 0 } }), TypeError);
+  assert.throws(() => new Editor('abc', /** @type {any} */ ({})), TypeError);
+  let keyReads = 0;
+  const shifty = { get key() { keyReads += 1; return keyReads === 1 ? 'Tab' : 'x'; }, shift: true, ctrl: false, alt: false, meta: false };
+  assert.equal(viKey(shifty), '<S-Tab>');
+  assert.equal(keyReads, 1);
+  assert.throws(() => Editor.plain('abc').handleInput(/** @type {any} */ ({ key: 5 })), TypeError);
+  assert.throws(() => inputKey(/** @type {any} */ (5)), TypeError);
+  let edgeReads = 0;
+  const edit = { get startByte() { edgeReads += 1; return edgeReads === 1 ? 2 : 0; }, oldEndByte: 4, newEndByte: 6 };
+  assert.equal(shift(/** @type {any} */ (edit), 3), 2);
+  assert.throws(() => editsBetween(/** @type {any} */ (5), 'x'), TypeError);
 });

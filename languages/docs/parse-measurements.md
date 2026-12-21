@@ -67,7 +67,7 @@ loader and will not start on NixOS:
 
 ```
 Error: wasi-sdk clang command failed: Could not start dynamically linked
-executable: /home/dave/.cache/tree-sitter/wasi-sdk/bin/clang
+executable: <cache>/tree-sitter/wasi-sdk/bin/clang
 ```
 
 The fix is a container, and it is there **for the glibc, not for emscripten**.

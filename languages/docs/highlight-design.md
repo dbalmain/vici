@@ -183,24 +183,18 @@ grammars are regex soup, line-oriented, produce no tree, and `syntect`'s
 still "aims to be compatible with Oniguruma syntax when the relevant flag is
 set" — that is not identity. I am not reopening TextMate.
 
-### Aven is not a token-level regex highlighter
+### Semantic tokens from a custom parser
 
-`docs/onboarding/LANGUAGES.md` guessed `~/w/clex/aven-lang/editors/` was "very
-likely a token-level regex/TextMate-style definition". It is not. There is no
-TextMate grammar. `editors/nvim/aven.lua` starts `aven lsp`; highlighting is LSP
-semantic tokens from `crates/aven-lsp/src/semantic_tokens.rs`. Classification
-is:
+The custom language emits LSP semantic tokens. Its classifier uses:
 
 1. a lexical default (`Identifier` → `variable`, `ComptimeIdentifier` → `type`,
    keywords, strings, numbers);
 2. AST overrides from binder sites and declarations (callable → `function`,
    parameter/iteration → `parameter`, record field labels → `property`).
 
-That is the same two-layer shape this paper proposes, written against Aven's own
-AST rather than against a CST table. Aven will want a highlight package written
-against Aven's node types, the way `tree-interface-probe.md` already says to
-write `packages/aven.json`. It does not want us to impersonate
-tree-sitter-python.
+The classifier uses the same two layers as this proposal, expressed over
+the parser's AST. A highlight package would use that parser's node types,
+as described in the tree interface probe.
 
 ## The four questions
 
@@ -315,8 +309,8 @@ sits under `generic_type` under `type`; `int` `[304, 307]` sits under an inner
 (`subscript` is a value, e.g. `registry["handlers"]`). Helix writes four nested
 `_` levels for `[]` / `.` / `|` nesting; `ancestor: "type"` covers `list`,
 `int`, `dict`, `str`, and `bool` on this file if the path **includes** the
-immediate parent. That is cheaper than a query language and matches how Aven
-already overrides lexical defaults from an AST walk.
+immediate parent. The custom parser similarly overrides lexical defaults
+from an AST walk.
 
 **Recommendation: not a capture-query table, and not type-only. A leaf table
 plus an ordered context list. First listed match wins, so both runtimes agree
@@ -1242,8 +1236,8 @@ here so a builder does not implement the question; reasoning is in
    assumed. A default theme, if one is ever wanted, is a different file and not
    a key in `et-highlight/1`.
 
-   **But the vocabulary question has a better target.** Aven's LSP legend is
-   eleven standard **LSP semantic token types**, and ten of them are already in
+   The custom language uses eleven standard **LSP semantic token types**.
+   Ten are already in
    this paper's Python `scopes` list — independently. Make that deliberate:
    align on LSP semantic token names wherever one exists; keep `punctuation`,
    `error` and `constant` as **documented extensions** (LSP leaves punctuation
@@ -1363,7 +1357,7 @@ recommendations above.
    follow-up. The walker target remains; this follow-up did not remeasure it.
 9. **Scope names are LSP semantic token types wherever one exists**, with
    `punctuation`, `error` and `constant` as documented extensions, and a dotted
-   scope legal only as a prefix-refinement of a scope in the same list. Aven's
+   scope legal only as a prefix-refinement of a scope in the same list. the custom language's
    LSP legend and this paper's list already agreed on ten names independently;
    the rule makes that deliberate, and gives a host truncation-at-the-dot as a
    total degradation path instead of an unknown-tag cliff. Added 2026-08-16,
@@ -1529,8 +1523,6 @@ package key.
 - [Lezer `@lezer/python` `src/highlight.js`](https://github.com/lezer-parser/python/blob/main/src/highlight.js)
   — `styleTags` paths.
 - [Lezer highlight reference](https://lezer.codemirror.net/docs/ref/#highlight.styleTags).
-- `~/w/clex/aven-lang/crates/aven-lsp/src/semantic_tokens.rs` — AST overrides on
-  a lexical default, not TextMate.
 
 ## Original done-note (2026-08-15)
 
@@ -1548,9 +1540,8 @@ What surprised me: tree-sitter-python does not ship `locals.scm` or
 `injections.scm` at all, and nvim-treesitter — the query pack people actually
 run — says it does not use locals for highlighting either. The "do we need a
 query engine" question is mostly a "do we need parent and field" question, and
-our CST already has both. Also: Aven's highlighter is not the token-level regex
-`LANGUAGES.md` guessed. It is semantic tokens from the real parser, with the
-same two-layer shape (lexical default, AST override) this paper ends on.
+our CST already has both. The custom language also emits semantic tokens
+with the same two layers, a lexical default and AST overrides.
 
 What I could not determine: the JS walker's gzip size (the code does not exist);
 whether `parent_field` is enough for every method-call shape a later language

@@ -1,6 +1,6 @@
 # @dbalmain/vici-editor
 
-A vi-mode editor for the browser, built on the headless editing core
+A browser editor with vi and non-modal input, built on the headless editing core
 [vici](https://github.com/dbalmain/vici), with an opt-in LSP client, a
 completion popup and diagnostics. No build step: the package is plain ES
 modules, one stylesheet, and hand-written type declarations.
@@ -71,6 +71,31 @@ and keeps one copy:
 The demo pages in `../languages/web/` use the same import map with relative
 paths into the repository's `editor-js/src/` and `js/src/`.
 
+### Non-modal input
+
+The editor defaults to vi. For Plain keyboard bindings, give each editor a
+fresh interpreter from the same vici package.
+
+```js
+import { Plain } from "@dbalmain/vici";
+import { VimEditor } from "@dbalmain/vici-editor";
+
+const editor = new VimEditor(host, { input: new Plain(), text: "Hello" });
+```
+
+The browser closes a typing group after 500 ms of inactivity. Paste, cut
+and each IME commit undo in one step. As in a text field, a click places
+Plain's caret, a drag selects and Shift+click extends the selection; the
+browser's own mouse selection is cancelled, so the highlighted selection is
+the one that copy, cut and typing act on. Browser Select All updates that
+selection, and browser Copy and Cut act on it. Copy and cut with nothing
+selected leave the clipboard alone. Native text corrections are one undo
+step. Double- and triple-click selection, drag autoscroll and drag-and-drop
+are not supported.
+
+When running the editor's type checks in a checkout, first run
+`pnpm --dir js run types` to generate vici's declarations.
+
 ## The public API
 
 [`types/index.d.ts`](types/index.d.ts) is the contract (D53). It is written by
@@ -85,7 +110,7 @@ counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
 | Export                                                                      | What it is                                                                   |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `VimEditor`                                                                 | The editor: `new VimEditor(host, options)` builds it inside `host`           |
-| `attachCompletion(editor, { complete })`                                    | An insert-mode completion popup fed by your function                         |
+| `attachCompletion(editor, { complete })`                                    | A completion popup fed by your function                                     |
 | `attachDiagnostics(editor)`                                                 | Diagnostic underlines and the bar that shows the one under the cursor        |
 | `attachLsp(editor, client, options)`                                        | Both of the above plus semantic tokens, wired to an `LspClient`              |
 | `LspClient`                                                                 | A JSON-RPC 2.0 LSP client over `postMessage` (a Web Worker or `MessagePort`) |
@@ -98,7 +123,7 @@ counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
 `composing`, `jumpTo(offset)`, `applyEdits(edits, options)`, `handle(key)`,
 `focus()`, `blur()`, `render()`, `addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
 and the read-only `host`, `view` and `language`. Its options are in the
-declarations: `text`, `language`, `indent`, `lineComment`, `format` (what `:w`
+declarations: `text`, `input`, `language`, `indent`, `lineComment`, `format` (what `:w`
 and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
 `leader` and `extensionEscapeFallback`.
 
@@ -115,10 +140,12 @@ needs no guard of its own.
 `addHook` takes an object with any of four callbacks and returns a function that
 removes it:
 
-- `onKey(key, editor)` sees each key, in vici's spelling, before vici does;
-  return `true` to consume it.
-- `onEdit(text, edits, editor)` runs after each logical edit. `edits` is `null`
-  when `setText` replaced the whole buffer.
+- `onKey(key, editor)` sees each vi key, in vici's spelling, before core
+  dispatch. Return `true` to consume it.
+- `onEdit(text, edits, editor, context)` runs after each logical edit. `edits`
+  is `null` when `setText` replaced the whole buffer. `context.origin` is
+  `"typed"`, `"completion"` or `"host"`. `context.undoGroupId` identifies
+  the group still open after the edit, or is `null` when there is no open group.
 - `onRender(editor)` runs after each redraw.
 - `onModeChange(mode, previous, editor)` runs once per actual change of mode,
   whatever caused it.
@@ -139,11 +166,9 @@ const stop = editor.addHook({
 
 ### `mode` and `onModeChange`
 
-`editor.mode` is `"normal"`, `"insert"`, `"replace"`, `"visual"` or
-`"visual-line"`: a name, so a host never imports vici to read it. `onModeChange`
-fires for keys, for a completion popup's `<Esc>`, and for `setText`, which
-always returns to normal mode. It never fires for a key that leaves the mode
-alone.
+`editor.mode` is `"plain"` for Plain input. With vi it is `"normal"`,
+`"insert"`, `"replace"`, `"visual"` or `"visual-line"`. `onModeChange` fires
+when the vi mode changes, including when `setText` returns vi to normal mode.
 
 ```js
 editor.addHook({
@@ -206,7 +231,7 @@ if (editor.text() === text) {
 
 The clipboard's `text/plain` goes through vici; the browser never edits the
 view. CRLF and lone CR become LF, and pasted lines get no autoindent and no
-continued comment marker. Cut and drop are refused.
+continued comment marker. Drop is refused, and so is cut in vi.
 
 - **Insert and Replace mode**: typed at the cursor as part of the session, so
   one `u` takes back the session and `.` types the pasted text again. Replace
@@ -226,8 +251,16 @@ Ctrl+V is ignored and that command stays.
 
 ### The completion popup
 
-While an answer for the current text is awaited, in the debounce or at the
-server:
+In Plain, typing at a collapsed caret outside IME preedit can open the popup.
+With unmodified keys, Up and Down navigate, Enter accepts a selected item,
+and Tab accepts a current visible item. Tab holds focus while a visible list
+refreshes and keeps its normal action when the popup is hidden. Escape
+dismisses a visible popup. If only a request is pending, Escape cancels it
+and passes through to the host. Ctrl+Y redoes. Accepting a suggestion is one
+undo step of its own. For explicit suggestions, hosts can bind Ctrl+Space on
+`editor.view` and call the completion handle's `open()`.
+
+In vi Insert mode, while an answer for the current text is awaited:
 
 - typing never waits for it;
 - `<Tab>` or `<C-y>` asks at once and accepts the first item when it lands. Any
@@ -358,7 +391,8 @@ blocks, and maps it onto the editor in one block:
 | `--editor-accent`, `--editor-accent-wash`                                                                                           | `#2c5b48`, `#e8f0ea`            | the mode label, info diagnostics, the selected completion                                |
 | `--editor-error`, `--editor-error-wash`                                                                                             | `#9c4230`, `#fbecea`            | error diagnostics and `.hl-error`                                                        |
 | `--editor-warning`, `--editor-warning-wash`                                                                                         | `#8a5a15`, `#fbf2e2`            | warning diagnostics and status messages                                                  |
-| `--editor-cursor`, `--editor-cursor-ink`                                                                                            | `--editor-accent`, `#ffffff`    | the block cursor and the character under it                                              |
+| `--editor-cursor`, `--editor-cursor-ink`                                                                                            | `--editor-accent`, `#ffffff`    | the caret and the character under vi's block cursor                                      |
+| `--editor-selection`                                                                                                              | `#c7e1d5`                       | Plain's selected text and line endings                                                   |
 | `--editor-hl-keyword`, `--editor-hl-string`, `--editor-hl-number`, `--editor-hl-type`, `--editor-hl-function`, `--editor-hl-escape` | a light palette                 | the highlight scopes                                                                     |
 | `--editor-hl-property`, `--editor-hl-parameter`, `--editor-hl-variable`                                                             | the text colour                 | the `property`, `parameter` and `variable` scopes, which are uncoloured until you opt in |
 

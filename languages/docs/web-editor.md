@@ -52,7 +52,7 @@ This is the whole reason the parse layer blocks this work.
   useTabs })` — but it only drives `>>` and `<<`. **Autoindent and autocomment
   on `o`/`O`/`<CR>` do not exist in vici** and are ours to write in the host,
   from the language package.
-- The JS core is `@dbalmain/vici` at `~/w/vici/js`, ESM, `Editor` +
+- The JS core is `@dbalmain/vici` from the root JS package, ESM, `Editor` +
   `handleKey(key) -> Effect[]`.
 
 **The discrepancy data already exists.** `harness/formatter_divergence.py`
@@ -382,4 +382,4 @@ mode when a keyboard extension handles Escape by blurring the view.
 
 - `docs/parse-layer.md` — why the parser is the dependency, and route C3.
 - `harness/review_page.py` — the existing frozen review surface.
-- `~/w/vici/js` — the editing core, and `FEATURES.txt` for what is bound.
+- The root JS package provides the editing core. See `FEATURES.txt` for bindings.

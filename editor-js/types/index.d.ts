@@ -12,8 +12,8 @@
 
 // -- the editor --------------------------------------------------------
 
-/** The vi mode, as `VimEditor#mode` and `onModeChange` name it. */
-export type Mode = "normal" | "insert" | "replace" | "visual" | "visual-line";
+/** The interpreter status, as `VimEditor#mode` names it. */
+export type Mode = "normal" | "insert" | "replace" | "visual" | "visual-line" | "plain";
 
 /** A highlight span: `scope` paints as `.hl-<scope>` (dots become dashes, cumulatively). */
 export interface Span {
@@ -30,14 +30,18 @@ export interface Diagnostic {
   message?: string;
 }
 
-/** One buffer edit, as vici reports it. Rows and columns are 0-based; columns are bytes. */
+/**
+ * One buffer edit, as vici reports it. Rows and columns are 0-based; columns
+ * are bytes. Read-only all the way down: it is vici's own frozen record, the
+ * same object every hook and result sees, so copy it to adjust coordinates.
+ */
 export interface Edit {
-  startByte: number;
-  oldEndByte: number;
-  newEndByte: number;
-  startPoint: { row: number; col: number };
-  oldEndPoint: { row: number; col: number };
-  newEndPoint: { row: number; col: number };
+  readonly startByte: number;
+  readonly oldEndByte: number;
+  readonly newEndByte: number;
+  readonly startPoint: { readonly row: number; readonly col: number };
+  readonly oldEndPoint: { readonly row: number; readonly col: number };
+  readonly newEndPoint: { readonly row: number; readonly col: number };
 }
 
 /**
@@ -56,9 +60,18 @@ export interface ByteEdit {
  */
 export type FormatResult = string | { text: string; message?: string };
 
+export interface EditContext {
+  /** Where the logical edit came from. A mixed batch reports `host`. */
+  readonly origin: "typed" | "completion" | "host";
+  /** The currently open undo group, if any. The identity is local to this editor. */
+  readonly undoGroupId: number | null;
+}
+
 export interface VimEditorOptions {
   /** Initial buffer text. */
   text?: string;
+  /** Supply a fresh Plain interpreter for non-modal editing. Defaults to vi. */
+  input?: import("@dbalmain/vici").Plain;
   /** Shown in the status line, and the default LSP `languageId`. */
   language?: string | null;
   /** Indent width for `>>`, `<<` and autoindent. Default 4. */
@@ -91,13 +104,13 @@ export interface VimEditorOptions {
  * An extension hook. Register with `VimEditor#addHook`; every member is optional.
  */
 export interface VimEditorHook {
-  /** Sees each key, in vici's spelling, before vici does. Return `true` to consume it. */
+  /** Sees each vi key, in vici's spelling, before dispatch. Return `true` to consume it. */
   onKey?(key: string, editor: VimEditor): boolean | void;
   /**
    * After each logical edit. `edits` is `null` when `setText` replaced the
    * whole buffer, so hosts know to resync rather than patch.
    */
-  onEdit?(text: string, edits: readonly Edit[] | null, editor: VimEditor): void;
+  onEdit?(text: string, edits: readonly Edit[] | null, editor: VimEditor, context: EditContext): void;
   /** After each redraw. */
   onRender?(editor: VimEditor): void;
   /** Once per actual change of `mode`, whatever caused it (a key, a popup's `<Esc>`, `setText`). */
@@ -115,7 +128,7 @@ export class VimEditor {
   readonly language: string | null;
   /** The cursor's byte offset. */
   readonly cursor: number;
-  /** The vi mode. */
+  /** The vi mode or `"plain"`. */
   readonly mode: Mode;
   /**
    * The status line's message. Set it to show one; the next key clears it,
@@ -130,7 +143,7 @@ export class VimEditor {
   readonly composing: boolean;
   /** The buffer's text. */
   text(): string;
-  /** Replace the whole buffer, return to normal mode and redraw. */
+  /** Replace the whole buffer and redraw. With vi input, return to normal mode. */
   setText(text: string): void;
   /**
    * Move the cursor to a byte offset and redraw. Clamped to the buffer and to
@@ -141,11 +154,11 @@ export class VimEditor {
   /**
    * Apply edits whose offsets are all in the current buffer's coordinates,
    * through vici's `applyEdits`. Each edit is trimmed to the bytes it
-   * changes; a batch that changes nothing leaves no undo step. The caret
-   * stays on its character, even under an edit that covers it (the edit is
-   * split into the changes it makes; past 1,000 changed characters the caret
-   * keeps its row and column), or goes after `edits[cursorAfter]`. The batch is
-   * one undo step of its own unless `joinInsert` folds it into the open
+   * changes; a batch that changes nothing leaves no undo step. Vi tries to
+   * keep the caret on its character by splitting the edit that covers it.
+   * Plain maps both endpoints through the supplied edits. With either input,
+   * `cursorAfter` places the caret after `edits[cursorAfter]`. The batch is one
+   * undo step of its own unless vi's `joinInsert` folds it into the open
    * insert session. Hooks see it as one edit; the caller redraws.
    *
    * Edits must not overlap, and may share a start only if all but the last
@@ -155,7 +168,7 @@ export class VimEditor {
    * Returns the edits that changed something, last first.
    */
   applyEdits(edits: readonly ByteEdit[], options?: { cursorAfter?: number; joinInsert?: boolean }): Edit[];
-  /** Feed one key in vici's spelling (`"i"`, `"<Esc>"`, `"<C-n>"`), as if typed. */
+  /** In vi mode, feed one key in vici's spelling (`"i"`, `"<Esc>"`, `"<C-n>"`), as if typed. */
   handle(key: string): void;
   focus(): void;
   /** Release focus deliberately, without triggering the Escape fallback. */

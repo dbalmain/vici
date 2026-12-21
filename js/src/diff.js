@@ -131,6 +131,9 @@ export function decodeMiddle(bytes, prefix, suffix) {
  * @returns {TextEdit[]}
  */
 export function editsBetween(oldText, newText) {
+  if (typeof oldText !== 'string' || typeof newText !== 'string') {
+    throw new TypeError('editsBetween compares two strings');
+  }
   const oldLines = lines(oldText);
   const newLines = lines(newText);
   const exact = interner();

@@ -107,7 +107,7 @@ pub(crate) const STICKY_END: usize = usize::MAX;
 // character stepping
 // ---------------------------------------------------------------------------
 
-fn char_at(buf: &Buffer, byte: usize) -> Option<char> {
+pub(crate) fn char_at(buf: &Buffer, byte: usize) -> Option<char> {
     if byte >= buf.len_bytes() {
         None
     } else {
@@ -130,21 +130,33 @@ fn retreat_char(buf: &Buffer, byte: usize) -> usize {
 // grapheme stepping, row-local
 // ---------------------------------------------------------------------------
 
+/// End of `row`'s editable content: excludes `\n` and any `\r` paired with it;
+/// when `include_eof_cr` is true (Plain), a trailing lone `\r` at EOF stays in
+/// content instead of being stripped.
+pub(crate) fn row_end(buf: &Buffer, row: usize, include_eof_cr: bool) -> usize {
+    if include_eof_cr && row + 1 == buf.len_rows() {
+        buf.len_bytes()
+    } else {
+        buf.row_content_range(row).end
+    }
+}
+
 /// Byte offsets of every grapheme boundary in `row`, absolute, including the
 /// row's end.
-fn boundaries(buf: &Buffer, row: usize) -> Vec<usize> {
-    let range = buf.row_content_range(row);
-    let text = buf.text_in(range.clone());
+pub(crate) fn boundaries_with(buf: &Buffer, row: usize, include_eof_cr: bool) -> Vec<usize> {
+    let start = buf.row_range(row).start;
+    let end = row_end(buf, row, include_eof_cr);
+    let text = buf.text_in(start..end);
     // No two ASCII characters share a grapheme, short of a CRLF, which a row's
-    // content never holds. Segmenting a long row is slow enough to notice.
+    // content never holds (rows split on LF, and CRLF is stripped before LF).
     if text.is_ascii() {
-        return (range.start..=range.end).collect();
+        return (start..=end).collect();
     }
     let mut out: Vec<usize> = text
         .grapheme_indices(true)
-        .map(|(offset, _)| range.start + offset)
+        .map(|(offset, _)| start + offset)
         .collect();
-    out.push(range.end);
+    out.push(end);
     out
 }
 
@@ -162,8 +174,12 @@ fn max_col(boundaries: &[usize], bound: Bound) -> usize {
 /// The grapheme column of `byte` within its row.
 #[must_use]
 pub fn grapheme_col(buf: &Buffer, byte: usize) -> usize {
+    grapheme_col_with(buf, byte, false)
+}
+
+pub(crate) fn grapheme_col_with(buf: &Buffer, byte: usize, include_eof_cr: bool) -> usize {
     let row = buf.byte_to_point(byte).row;
-    let boundaries = boundaries(buf, row);
+    let boundaries = boundaries_with(buf, row, include_eof_cr);
     boundaries
         .iter()
         .rposition(|&offset| offset <= byte)
@@ -171,8 +187,18 @@ pub fn grapheme_col(buf: &Buffer, byte: usize) -> usize {
 }
 
 /// The byte offset of grapheme column `col` on `row`, clamped.
-fn byte_at_col(buf: &Buffer, row: usize, col: usize, bound: Bound) -> usize {
-    let boundaries = boundaries(buf, row);
+pub(crate) fn byte_at_col(buf: &Buffer, row: usize, col: usize, bound: Bound) -> usize {
+    byte_at_col_with(buf, row, col, bound, false)
+}
+
+pub(crate) fn byte_at_col_with(
+    buf: &Buffer,
+    row: usize,
+    col: usize,
+    bound: Bound,
+    include_eof_cr: bool,
+) -> usize {
+    let boundaries = boundaries_with(buf, row, include_eof_cr);
     boundaries[col.min(max_col(&boundaries, bound))]
 }
 
@@ -182,9 +208,13 @@ fn byte_at_col(buf: &Buffer, row: usize, col: usize, bound: Bound) -> usize {
 /// `jump_to(offset)` will rely on it.
 #[must_use]
 pub fn clamp(buf: &Buffer, byte: usize, bound: Bound) -> usize {
+    clamp_with(buf, byte, bound, false)
+}
+
+pub(crate) fn clamp_with(buf: &Buffer, byte: usize, bound: Bound, include_eof_cr: bool) -> usize {
     let byte = byte.min(buf.len_bytes());
     let row = buf.byte_to_point(byte).row;
-    let boundaries = boundaries(buf, row);
+    let boundaries = boundaries_with(buf, row, include_eof_cr);
     let boundaries = &boundaries[..=max_col(&boundaries, bound)];
     boundaries[boundaries
         .partition_point(|&offset| offset <= byte)
@@ -230,7 +260,7 @@ fn blank_row(buf: &Buffer, row: usize) -> bool {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Class {
+pub(crate) enum Class {
     Blank,
     Word,
     Punct,
@@ -238,7 +268,7 @@ enum Class {
 
 /// vi's three character classes. A `big` word (`W`, `B`, `E`) collapses word and
 /// punctuation into one, so `foo.bar` is one WORD but three words.
-fn class(ch: char, big: bool) -> Class {
+pub(crate) fn class(ch: char, big: bool) -> Class {
     if ch.is_whitespace() {
         Class::Blank
     } else if big || ch.is_alphanumeric() || ch == '_' {
@@ -647,6 +677,12 @@ fn steps(from: usize, count: usize, step: impl Fn(usize) -> usize) -> usize {
 /// `last_search` supplies the pattern and direction for [`Motion::RepeatSearch`].
 /// `viewport` is the host's current screen fact for `H`/`M`/`L`.
 ///
+/// A `count` of `Some(0)` repeats nothing: a stepping motion makes zero row
+/// or paragraph transitions but still applies its destination-column rule,
+/// `$` stays on the current row, a find finds nothing, and the rest treat it
+/// as one. The key parser never produces it; a host resolving its own
+/// motions may.
+///
 /// Returns `None` when the motion cannot be performed at all.
 #[must_use]
 // Resolution is public and each input describes an independent part of vi state.
@@ -672,7 +708,7 @@ pub fn resolve(
         Motion::Left => graphemes_left(buf, from, repeat, bound),
         Motion::Right => graphemes_right(buf, from, repeat, bound),
         Motion::Down => {
-            let target_row = (row + repeat).min(rows - 1);
+            let target_row = row.saturating_add(repeat).min(rows - 1);
             byte_at_col(buf, target_row, sticky, bound)
         }
         Motion::Up => {
@@ -682,7 +718,7 @@ pub fn resolve(
         Motion::FirstColumn => buf.row_content_range(row).start,
         Motion::FirstNonBlank => first_non_blank(buf, row),
         Motion::LastColumn => {
-            let target_row = (row + repeat - 1).min(rows - 1);
+            let target_row = row.saturating_add(repeat.saturating_sub(1)).min(rows - 1);
             byte_at_col(buf, target_row, STICKY_END, bound)
         }
         Motion::WordForward { big } => steps(from, repeat, |pos| word_forward(buf, pos, big)),
@@ -1104,6 +1140,62 @@ mod tests {
             Viewport::default(),
             Bound::OnChar,
         )
+    }
+
+    /// Astra final review, #3: `$` subtracted one from a zero count before
+    /// adding it to the row. Every motion gets a zero count here; the key
+    /// parser never produces one, so only a host calling `resolve` can.
+    #[test]
+    fn a_zero_count_repeats_nothing() {
+        let text = "ab c\n(x) b\nc a\n\nd";
+        let at = 6; // The `x` on row 1.
+        let find = Find {
+            target: 'b',
+            backward: false,
+            till: false,
+        };
+        for (motion, expected) in [
+            (Motion::Left, Some(at)),
+            (Motion::Right, Some(at)),
+            (Motion::WordForward { big: false }, Some(at)),
+            (Motion::WordBackward { big: false }, Some(at)),
+            (Motion::WordEnd { big: false }, Some(at)),
+            // Row 1's start, as the sticky column is zero.
+            (Motion::Down, Some(5)),
+            (Motion::Up, Some(5)),
+            (Motion::Paragraph { backward: false }, Some(5)),
+            (Motion::Paragraph { backward: true }, Some(5)),
+            // Row 1's last character, as a count of one gives.
+            (Motion::LastColumn, Some(9)),
+            (Motion::Find(find), None),
+            (Motion::RepeatFind { reverse: false }, None),
+            (
+                Motion::Search {
+                    pattern: "a".into(),
+                    backward: false,
+                },
+                Some(13),
+            ),
+            (Motion::GotoRow, Some(0)),
+            (Motion::ScreenBottom, Some(11)),
+        ] {
+            let buffer = Buffer::from_text(text);
+            let landed = super::resolve(
+                &buffer,
+                at,
+                motion.clone(),
+                Some(0),
+                0,
+                Some(find),
+                None,
+                Viewport {
+                    top_row: 0,
+                    height: 3,
+                },
+                Bound::OnChar,
+            );
+            assert_eq!(landed, expected, "{motion:?}");
+        }
     }
 
     #[test]

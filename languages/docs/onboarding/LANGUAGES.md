@@ -47,8 +47,8 @@ this document is history.
    Scheme, Haskell). Five packages outstanding.
 
 **Two decisions are open and belong to Dave**, both on the decisions artifact
-with options and tradeoffs: what happens to TypeScript's 11/30, and whether Aven
-starts and by which route.
+with options and tradeoffs: what happens to TypeScript's 11/30, and how to
+start integrating the custom parser.
 
 **One thing that will not be obvious:** the orchestrator session was
 worktree-isolated, so its git operations against the shared checkout were
@@ -404,7 +404,7 @@ data-destroying path in any shipped package.
 | Ruby       | T4   | 5     | grok+Claude   | merged | tree_sitter_ruby       | syntax_tree 6.3.0                 |
 | Scheme     | T4   | 5     | grok+Claude   | merged | tree_sitter_scheme     | emacs `scheme-mode`               |
 | Haskell    | T4   | 5     | grok+codex    | merged | tree_sitter_haskell    | ormolu 0.8.0.2                    |
-| Aven       | T4   | 6     | tbd           | -      | **none — see below**   | `aven fmt`                        |
+| Custom     | T4   | 6     | tbd           | -      | **none — see below**   | native formatter                  |
 
 Grammar package names are the orchestrator's guess from PyPI naming convention.
 Stage A confirms or corrects each one and records the pin in the manifest; a
@@ -828,38 +828,20 @@ time rather than all at once.
   test of that. Expect a runtime-change request; judge it carefully.
 - **Haskell (R5)** — layout rule, operator sections, `where` clauses. Ormolu's
   style is fixed, so agreement is all-or-nothing per construct.
-- **Aven (R6)** — no tree-sitter grammar, layout-sensitive, and user-declared
-  custom operators. Three separate problems at once; it gets its own section
-  below.
+- **Custom parser (R6)** — layout sensitivity, user-declared operators and
+  no tree-sitter grammar. See below.
 
-## Aven — a different shape of slice
+## A custom parser as the tree source
 
-**Aven has no tree-sitter grammar.** Confirmed by Dave, so stage A does not need
-to go looking. It does have syntax highlighting in
-`~/w/clex/aven-lang/editors/`, and **this document used to guess that was a
-token-level regex/TextMate definition. That guess was wrong** — checked, and
-recorded in [../highlight-design.md](../highlight-design.md). There is no
-TextMate grammar. `editors/` holds only `nvim/aven.lua`, which starts
-`aven lsp`; the colours are LSP semantic tokens from
-`crates/aven-lsp/src/semantic_tokens.rs`, classified by a lexical default and
-then overridden from the AST at binder sites and declarations.
+The layout-sensitive example has no tree-sitter grammar. Its language
+server emits semantic tokens, with lexical defaults and AST overrides at
+binder sites and declarations. That makes its native parser a candidate
+source of trees for the runtime.
 
-That is better news than the guess. It means Aven's own parser already produces
-something with tree structure and already survives being asked what contains
-what — which is exactly what route 1 below needs, and it is independent evidence
-that the route is open.
-
-So Aven's stage A is not "build a corpus against a grammar" but "establish
-whether there is a usable CST at all". Two routes, in order of preference:
-
-1. **Emit a CST from the aven project itself.** `aven-lang` has a real parser —
-   `aven check`, `aven fmt`, `aven lsp` and `aven layout` all imply a tree and a
-   layout pass. If that parser can be made to emit a tree in the shape the
-   runtime consumes, Aven onboards without tree-sitter at all. Dave's stated
-   fallback: _"we'll develop the package from the aven project."_
-2. **Write a tree-sitter grammar.** A separate project, not a
-   language-onboarding slice. If route 1 fails, stop and report rather than
-   starting this.
+1. **Emit a CST from the native parser.** Check whether it can emit a tree in
+   the runtime's tree format.
+2. **Write a tree-sitter grammar.** This would be a separate project.
+   If the first route fails, report what the native parser could emit.
 
 Route 1 is the more interesting result either way. It answers a question none of
 the other fourteen languages touch: **is the runtime's tree interface actually
@@ -867,8 +849,6 @@ independent of tree-sitter, or has tree-sitter's node model leaked into the
 design?** If a hand-rolled parser can feed the runtime, that is a real finding
 about the architecture. If it cannot, that is a bigger one.
 
-Note also that Aven is layout-sensitive and supports user-declared custom
-operators (`aven fmt --operator TOKEN:ANCHOR:ASSOCIATIVITY`), so its correct
-output depends on a declaration elsewhere in the file. Nothing in the design
-addresses that. Aven is last on the roster for the accumulation of all three
-reasons.
+The example supports user-declared custom operators, so its correct
+output depends on a declaration elsewhere in the file. That is a separate
+requirement for the formatter. The example goes last on the roster.

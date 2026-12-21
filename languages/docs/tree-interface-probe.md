@@ -6,9 +6,8 @@ it emits are byte-identical to the committed tree-sitter trees. The formatted
 output is byte-identical to the tree-sitter path, both runtimes, every JSON
 corpus file, both scored widths.
 
-That is the headline. The rest of this document is what a parser author has to
-promise, which of those promises are tree-sitter leaking, and whether Aven's
-route 1 holds.
+The probe identifies what a native parser needs to emit and which tree-sitter
+conventions affect the runtime.
 
 Re-run the evidence:
 
@@ -58,8 +57,8 @@ against tree-sitter-json's names, so the probe had to emit `document`, `object`,
 `[`, `]`, `,`, `:`, `"`). A node type with no rule is a refusal.
 
 That coupling is between **this package** and **this parser**. It is not a
-runtime requirement that every parser speak tree-sitter-json. Aven writes
-`packages/aven.json` against Aven's names. The JSON probe had to impersonate
+runtime requirement that every parser speak tree-sitter-json. The custom
+language's package uses its native node names. The JSON probe had to impersonate
 tree-sitter-json only because the slice forbade changing the package.
 
 ### `text` short-circuits the rule table
@@ -201,7 +200,7 @@ The leaks that exist are conventions, and one hardcoded opcode:
 | Comments are in-order children of listed types             | **leak** — tree-sitter named extras. Roslyn-style trivia is silently lost     |
 | `flatten` looks up `left` / `right` / `operator`           | **was a leak, fixed** — now `flatten_fields` in the package header            |
 | Other `f:…` selectors                                      | package vocabulary, not a runtime leak                                        |
-| `document` / `pair` / `string_content` / `escape_sequence` | package vocabulary. The probe wore it; Aven will not                          |
+| `document` / `pair` / `string_content` / `escape_sequence` | package vocabulary used in the JSON probe |
 
 "None of it leaks" is the wrong verdict. Three things leak, and one of them
 (`flatten`'s field names) cannot be papered over in a package. The other two are
@@ -228,8 +227,8 @@ That is a CST dialect, not a tree-sitter binary interface.
 
 **A parser that produces no `field` names.** JSON's current package refuses on
 `pair`. A package written with `named` / `t:…` / `*` does not. `flatten` still
-refuses, and no package change fixes that. Python onboards onto `flatten`; a
-Python-shaped Aven operator chain would have to emit `left` / `right` /
+refuses, and no package change fixes that. Python onboards onto `flatten`. A
+Python-shaped operator chain would have to emit `left` / `right` /
 `operator` or give up the opcode and accept staircases.
 
 **A parser whose children do not tile the parent.** Nothing breaks. Gaps are how
@@ -238,8 +237,8 @@ inverted ranges, descendants outside the parent, and stale leaf text.
 
 **A parser that reifies whitespace or indent as children.** Refusal *by the
 package*, not by the format -- corrected 2026-08-30, since the corpus already
-contains 131 whitespace-only leaves. The rule does not mention those nodes. Layout-sensitive Aven cannot ship its indent
-tokens as children unless the package consumes them, and the IR has no opcode
+contains 131 whitespace-only leaves. A layout-sensitive language can emit
+indent tokens as children if the package consumes them. The IR has no opcode
 for "skip this". They have to become gaps, the way tree-sitter extras do.
 
 **A parser that attaches comments as trivia.** The comments vanish. The source
@@ -257,8 +256,8 @@ the quotes under `string` is fine, because `verbatim` does not need them.
 `flatten` either does not walk the spine (and then refuses looking for `f:left`)
 or walks a different shape than the language's associativity and splits in the
 wrong places. The second failure is already documented for tree-sitter-python's
-bitwise operators versus CPython. Aven's user-declared operators are a further
-problem: the precedence table is package data, loaded once, not per file. That
+bitwise operators versus CPython. User-declared operators are a further
+problem because the package loads a single precedence table. That
 is outside the tree interface, but it is the next thing route 1 hits.
 
 **`flatten` needs** a left-nested same-`type` spine, each node carrying `left` /
@@ -268,7 +267,7 @@ opcode will `skip`. A non-tree-sitter parser that builds a flat `operands[]` +
 `operators[]` (comparison operators in Python already look closer to that)
 cannot use `flatten` without first reshaping the tree.
 
-## Verdict on Aven's route 1
+## Verdict on the custom language's route 1
 
 A bespoke parser can feed this runtime. It has to promise a JSON CST of
 `{type, start, end, field?, text xor children}`, UTF-8 byte offsets into a
@@ -276,33 +275,32 @@ carried `source`, children in source order with punctuation present and
 whitespace absent, comments reified as children of the types the package lists,
 and — only if the package uses `flatten` — a left-nested spine labelled `left` /
 `operator` / `right`. It does not have to impersonate tree-sitter, tile children
-onto parent ranges, or set any named/anonymous flag. Write `packages/aven.json`
-against Aven's own node types; do not invent a tree-sitter-json dialect for a
+onto parent ranges, or set any named/anonymous flag. Write the package
+against native node types; do not invent a tree-sitter-json dialect for a
 language that will never have that grammar. The tree interface is general. The
 one runtime change I would not apply, but would flag before fifteen languages
 land on it, is that `flatten`'s three field names belong in the package header
-next to `precedence`, not in both evaluators. Aven's custom operators are a
-different question and this probe does not answer it.
+next to `precedence`. User-declared operators remain a separate question.
 
 ## Pushback on the probe itself
 
 Matching the committed trees byte-for-byte is a stronger bar than "the runtime
 accepts this CST", and it is slightly the wrong bar. It proves we can wear
-tree-sitter-json's costume, which Aven will never need to do. The honest test of
-route 1 is: emit any well-formed tree plus a package written for it. The JSON
+tree-sitter-json's costume. The test for a native parser is whether it can
+emit any well-formed tree plus a package written for it. The JSON
 slice forbade changing the package, so the parser had to speak that dialect.
 That is why the second half of the probe is hand-built trees against tiny
-packages — that is the shape Aven actually is.
+packages — that is the shape of the custom language.
 
 A second full-language parser (a hand-rolled fragment of Python, say) would
 mostly show we can impersonate a second grammar. It would not change the
 flatten/comment/trivia findings, which are already measured. I would not run it.
 
-What I did not determine: whether Aven's live parser can be made to emit this
-shape without a lossy adapter; whether its comments are already children or
+The native parser still needs a check for whether it can emit this shape
+without a lossy adapter, whether its comments are already children or
 trivia; whether its operators are a left-nested binary tree or a flat list;
 whether a layout-sensitive parse produces indent nodes that would have to be
-stripped. Those are questions for `aven-lang`, not for this runtime.
+stripped. Those are questions for the native parser.
 
 ## Done-note
 
@@ -316,5 +314,4 @@ spans are costume. `verbatim` does not require tiling. Fields are optional if
 the package says so. The thing that is _not_ optional, and that I did not expect
 to be hardcoded in the opcode, is `flatten`'s three field names.
 
-Could not determine: anything about Aven's own parser. The route is open.
-Whether Aven can walk it is a question for that codebase.
+The native parser still needs its own end-to-end check.

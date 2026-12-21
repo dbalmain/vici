@@ -29,7 +29,7 @@ use ratatui::{DefaultTerminal, Frame};
 use unicode_width::UnicodeWidthChar;
 
 use vici::{
-    Editor, Effect, Indent, Key, KeyCode, Mode, Mods, Scroll, Viewport, VisualKind, render,
+    Editor, Effect, Indent, InputKey, KeyCode, Mode, Mods, Scroll, Viewport, VisualKind, render,
 };
 
 /// Tab width. Purely a view decision — the buffer stores a single `\t` byte.
@@ -96,6 +96,7 @@ impl App {
                     tab_width: TABSTOP,
                     use_tabs: INDENT_WITH_TABS,
                 })
+                .expect("the harness's indent is within MAX_INDENT_WIDTH")
                 .with_viewport(Viewport {
                     top_row: 0,
                     height: 1,
@@ -158,7 +159,7 @@ impl App {
             return;
         }
 
-        let effects = self.editor.handle_key(key);
+        let effects = self.editor.handle_input(key);
         let mut scrolled = false;
 
         for effect in effects {
@@ -506,12 +507,16 @@ impl App {
     }
 }
 
-/// Translate a crossterm event into a [`Key`].
+/// Translate a crossterm event into an [`InputKey`], every reported modifier
+/// kept, for the editor's generic dispatch.
 ///
-/// [`Key::new`] does the important part: crossterm reports `SHIFT` alongside an
-/// already-uppercased char, and the core normalises that away so a keymap entry
-/// for `$` matches here and in a browser alike.
-fn translate(ev: KeyEvent) -> Option<Key> {
+/// The interpreter does the important part: crossterm reports `SHIFT`
+/// alongside an already-uppercased char, and the core normalises that away so
+/// a keymap entry for `$` matches here and in a browser alike. Super, Hyper
+/// and Meta (reported only under the kitty keyboard protocol) become
+/// [`Mods::META`], which vi ignores, rather than being dropped and letting
+/// Super+x reach the bare `x` binding.
+fn translate(ev: KeyEvent) -> Option<InputKey> {
     let mut mods = Mods::NONE;
     if ev.modifiers.contains(KeyModifiers::CONTROL) {
         mods = mods | Mods::CTRL;
@@ -521,6 +526,12 @@ fn translate(ev: KeyEvent) -> Option<Key> {
     }
     if ev.modifiers.contains(KeyModifiers::SHIFT) {
         mods = mods | Mods::SHIFT;
+    }
+    if ev
+        .modifiers
+        .intersects(KeyModifiers::SUPER | KeyModifiers::HYPER | KeyModifiers::META)
+    {
+        mods = mods | Mods::META;
     }
 
     let code = match ev.code {
@@ -546,7 +557,7 @@ fn translate(ev: KeyEvent) -> Option<Key> {
         Ct::F(n) => KeyCode::F(n),
         _ => return None,
     };
-    Some(Key::new(code, mods))
+    Some(InputKey::new(code, mods))
 }
 
 /// Expand tabs, continuing from display column `col`; returns the text and the
@@ -576,4 +587,34 @@ fn ellipsis(text: &str, max: usize) -> String {
         return flat;
     }
     flat.chars().take(max).chain(['…']).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Feed `ev` the way [`App::on_key`] does once the harness's own controls
+    /// have passed on it, and return the text.
+    fn press(text: &str, ev: KeyEvent) -> String {
+        let mut editor = Editor::from_text(text);
+        if let Some(key) = translate(ev) {
+            editor.handle_input(key);
+        }
+        editor.buffer().to_string()
+    }
+
+    #[test]
+    fn a_reported_super_reaches_vi_as_meta_and_binds_nothing() {
+        for modifier in [KeyModifiers::SUPER, KeyModifiers::HYPER, KeyModifiers::META] {
+            let ev = KeyEvent::new(Ct::Char('x'), modifier);
+            assert_eq!(
+                translate(ev),
+                Some(InputKey::new(KeyCode::Char('x'), Mods::META))
+            );
+            assert_eq!(press("abc", ev), "abc", "{modifier:?}+x");
+        }
+        // The positive control: the bare key still deletes.
+        let bare = KeyEvent::new(Ct::Char('x'), KeyModifiers::NONE);
+        assert_eq!(press("abc", bare), "bc");
+    }
 }

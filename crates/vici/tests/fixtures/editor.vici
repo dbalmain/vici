@@ -1836,6 +1836,12 @@ text one two
 keys w
 apply
 ---
+case apply-nothing-leaves-the-insert-session-alone
+text abc
+keys lí<Left>
+apply
+keys <Right>y<C-u><Esc>
+---
 case apply-splits-an-open-insert
 text
 keys ione
@@ -2661,3 +2667,335 @@ keys qaxuxqu@au
 case macro-exhausted-redo-keeps-the-macro-one-step
 text abc
 keys qaix<Esc><C-r>iy<Esc>quu@au
+---
+# `gv` reselects the previous visual area. Undo stays in Normal mode and
+# restores the visual area saved at the step's first change.
+case gv-reselects-cancelled-visual-char
+text abcdef\nghijkl\nmnopqr
+keys lvll<Esc>gggv
+---
+case gv-reselects-cancelled-visual-line
+text abcdef\nghijkl\nmnopqr
+keys Vj<Esc>Ggv
+---
+case gv-with-no-prior-selection-bells
+text abcdef
+keys gv
+---
+case gv-swaps-selections-in-visual-mode
+text abcdef\nghijkl\nmnopqr
+keys lvll<Esc>jvlgv
+---
+case undo-of-visual-delete-stays-normal-and-restores-marks
+text abcdef\nghijkl\nmnopqr
+keys lvjdu
+---
+case gv-after-undo-of-visual-char-delete
+text abcdef\nghijkl\nmnopqr
+keys lvjdugv
+---
+case gv-after-undo-of-visual-char-delete-backward
+text abcdef\nghijkl\nmnopqr
+keys lllvhhdugv
+---
+case gv-after-undo-of-visual-line-delete
+text abcdef\nghijkl\nmnopqr
+keys Vjdugv
+---
+case gv-after-undo-of-visual-change
+text abcdef\nghijkl\nmnopqr
+keys lvjcXY<Esc>ugv
+---
+case gv-after-undo-of-visual-shift
+text abcdef\nghijkl\nmnopqr
+keys Vj>ugv
+---
+case gv-after-two-undos-restores-earlier-visual-kind
+text abcdef\nghijkl\nmnopqr
+keys lvjdVduugv
+---
+case visual-line-host-edit-undo-preserves-linewise-gv
+text abcdef\nghijkl\nmnopqr
+keys Vj
+apply 0..0=X
+keys <Esc>ugv
+---
+case visual-line-host-edit-undo-restores-end-mark
+text abcdef\nghijkl\nmnopqr
+keys Vj
+apply 0..0=X
+keys <Esc>u
+---
+case macro-visual-undo-gv-reselects-deleted-range
+text abcdef
+keys qavldqu0@augv
+---
+case macro-visual-offset-undo-keeps-outer-caret-and-marks
+text abcdef
+keys qalvldqu0@au
+---
+case macro-visual-offset-undo-gv-reselects-range
+text abcdef
+keys qalvldqu0@augvd
+---
+case macro-visual-line-undo-gv
+text abcdef\nghijkl\nmnopqr
+keys qaVjdqugg@augv
+---
+case gv-delete-dot-repeats-selection-shape
+text abcdef
+keys vll<Esc>gvd.
+---
+case gv-backward-delete-dot-repeats-forward
+text abcdef
+keys llvhh<Esc>gvd.
+---
+case gv-extended-delete-dot-repeats-final-shape
+text abcdefghij
+keys vll<Esc>gvld.
+---
+case gv-linewise-delete-dot-repeats-row-count
+text aa\nbb\ncc\ndd\nee
+keys Vj<Esc>gvd.
+---
+case gv-change-dot-repeats-selection-shape
+text abcdefgh
+keys vll<Esc>gvcX<Esc>l.
+---
+case gv-multiline-charwise-dot-repeats-shape
+text abcd\nefgh\nijkl\nmnop
+keys lvj<Esc>gvd.
+---
+case gv-delete-repeated-twice-keeps-shape
+text abcde\n123456
+keys vll<Esc>gvd.j.
+---
+case macro-earlier-edit-before-visual-undo-gv
+text abcdefgh
+keys qaxvldquu0@augv
+---
+case macro-internal-undo-before-visual-undo-gv
+text abcdefghi
+keys qavldu0vldqu0@augv
+---
+case macro-internal-undo-then-edit-then-visual-undo-gv
+text abcdefghi
+keys qavldu0xvldquu0@augv
+---
+case macro-earlier-insert-row-before-visual-line-undo-gv
+text aa\nbb\ncc\ndd
+keys qaOnew<Esc>jVjdquu0gg@augv
+---
+case counted-macro-visual-undo-gv
+text abcdefgh
+keys qavldqu02@augv
+---
+case counted-macro-earlier-edit-visual-undo-gv
+text abcdefgh
+keys qaxvldquu02@augv
+---
+case counted-dot-visual-undo-gv
+text abcdefgh
+keys vld2.ugv
+---
+case visual-line-change-on-empty-row-undo-gv
+text \nabc
+keys VcX<Esc>jvduugv
+---
+case macro-earlier-edit-then-empty-row-visual-change-undo-gv
+text a\nbc
+keys qaxVcX<Esc>quu0@augv
+---
+case visual-change-split-by-host-edit-undo-gv
+text abcdef\nghijkl\nmnopqr
+keys vjcX
+apply 0..0=H
+keys Y<Esc>uuugv
+---
+case visual-change-empty-row-join-host-edit-undo-gv
+text \nabc
+keys Vc
+apply join 0..0=X
+keys <Esc>jvduugv
+---
+case visual-line-multi-edit-host-batch-undo-gv
+text abcdef\nghijkl\nmnopqr
+keys Vj
+apply 0..0=X;7..7=Y
+keys <Esc>ugv
+---
+case visual-line-host-edit-undo-redo-gv
+text abcdef\nghijkl\nmnopqr
+keys Vj
+apply 0..0=X
+keys <Esc>u<C-r>gv
+---
+case visual-delete-undo-redo-undo-gv
+text abcdef\nghijkl\nmnopqr
+keys Vjdu<C-r>ugv
+---
+case macro-internal-undo-redo-visual-undo-gv
+text abcdef
+keys qaxu<C-r>vldquu0@augv
+---
+case set-text-visual-line-undo-gv
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys ugv
+---
+case set-text-visual-line-clears-live-marks-before-undo
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys gv
+---
+case set-text-visual-line-undo-keeps-reset-caret-and-marks
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys u
+---
+case set-text-visual-char-backward-undo-gv
+text abcdef
+keys lllvhh
+set-text fresh
+keys ugv
+---
+case set-text-during-visual-change-undo-twice-gv
+text one\ntwo\nthree
+keys VjcX
+set-text fresh
+keys uugv
+---
+case set-text-truncation-drops-redo-gv-area
+text abcdefgh
+keys lvldlvlduu
+set-text fresh
+keys xugv
+---
+case set-text-same-text-in-visual-no-undo-step
+text one\ntwo\nthree
+keys Vj
+set-text one\ntwo\nthree
+keys ugv
+---
+case gv-switch-to-visual-line-dot-repeats-shape
+text aaaa\nbbbb\ncccc\ndddd
+keys v<Esc>gvVjd.
+---
+case gv-switch-to-visual-char-dot-repeats-shape
+text aaaa\nbbbb\ncccc\ndddd
+keys V<Esc>gvvld.
+---
+case gv-switch-to-visual-line-change-dot-repeats-shape
+text aaaa\nbbbb\ncccc\ndddd
+keys v<Esc>gvVjcX<Esc>j.
+---
+case gv-switch-to-visual-line-dot-then-undo-gv
+text aaaa\nbbbb\ncccc\ndddd
+keys v<Esc>gvVjd.ugv
+---
+case gv-toggle-off-then-visual-line-dot-uses-keys
+text aaaa\nbbbb\ncccc\ndddd
+keys v<Esc>gvvVd.
+---
+case shift-right-lone-cr-at-eof
+text \r
+keys >>
+---
+case dollar-x-on-lone-cr-at-eof
+text a\r
+keys $x
+---
+case macro-undo-gv-restores-visual-area-at-first-change
+text abcdefghij
+keys qa<Esc>$x0vldquu0lvll@augv
+---
+case visual-host-redo-without-saved-area-keeps-newer-gv
+text abc\ndef\nghi
+keys Vj
+apply 0..0=X
+keys <Esc>uG$v<Esc><C-r>gv
+---
+case visual-redo-exchanges-saved-area
+text abcdefghij
+keys lvldu0llllllv<Esc><C-r>gv
+---
+case visual-undo-after-redo-restores-area-from-redo
+text abcdefghij
+keys lvldu0llllllv<Esc><C-r>ugv
+---
+case nonvisual-undo-restores-saved-visual-area
+text abcdefghij
+keys 3lvll<Esc>0x0v<Esc>ugv
+---
+case visual-host-undo-restores-previously-saved-area
+text abcdef\nghijkl\nmnopqr
+keys lvll<Esc>0Vj
+apply 0..0=X
+keys <Esc>ugv
+---
+case visual-dot-delete-keeps-gv-area
+text abcdefghij
+keys lvldl.gv
+---
+case visual-dot-delete-undo-keeps-gv-area
+text abcdefghij
+keys lvldl.ugv
+---
+case counted-visual-dot-delete-undo-keeps-gv-area
+text abcdefghijklmn
+keys lvldl2.ugv
+---
+case visual-dot-line-delete-undo-keeps-gv-area
+text aa\nbb\ncc\ndd\nee\nff
+keys Vjdj.ugv
+---
+case visual-dot-shift-undo-keeps-gv-area
+text aa\nbb\ncc\ndd
+keys Vj>jj.ugv
+---
+case visual-dot-change-undo-keeps-gv-area
+text abcdefghij
+keys lvllcX<Esc>l.ugv
+---
+case set-text-visual-undo-after-redo-restores-gv-area
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys u<C-r>ugv
+---
+case set-text-visual-undo-after-redo-replaces-newer-gv-area
+text one\ntwo\nthree
+keys Vj
+set-text fresh
+keys u<C-r>llv<Esc>ugv
+---
+case join-moves-gv-columns-from-tail-row
+text abc\ndef
+keys jlvl<Esc>ggJgv
+---
+case join-clamps-gv-columns-in-trimmed-indent
+text abc\n  def\nghi
+keys jvl<Esc>ggJgv
+---
+case joins-move-gv-columns-from-later-tail-row
+text abc\ndef\nghi
+keys 2jlvl<Esc>ggJJgv
+---
+case join-redo-restores-gv-columns-on-joined-row
+text abc\ndef\nghi
+keys jlvl<Esc>ggJu<C-r>gv
+---
+case insert-enter-at-row-start-keeps-gv-on-source-row
+text abc\ndef\nghi
+keys jlvl<Esc>0i<CR><Esc>gv
+---
+case insert-enter-before-gv-row-moves-that-row
+text abc\ndef\nghi
+keys jlvl<Esc>ggi<CR><Esc>gv
+---
+case open-above-at-row-start-moves-gv-row
+text abcdef
+keys 3lvll<Esc>0Ox<Esc>gv

@@ -87,16 +87,19 @@ function bracketed(name) {
   if (ctrl && !alt && !shift && (base === 'i' || base === 'I')) return '<Tab>';
   if (ctrl && !alt && !shift && base === '[') return '<Esc>';
   if (!ctrl && !alt && !shift) return special ? code : (BARE[base] ?? base);
-  const named = special ? base : (base === ' ' ? 'Space' : base === '<' ? 'lt' : base);
+  // `<` and `>` would end or confuse the brackets, so a modified one is named.
+  const named = special ? base : (base === ' ' ? 'Space' : base === '<' ? 'lt' : base === '>' ? 'gt' : base);
   return `<${ctrl ? 'C-' : ''}${alt ? 'M-' : ''}${shift ? 'S-' : ''}${named}>`;
 }
 
 /**
- * Parse a key sequence in vi notation.
+ * Parse a key sequence in vi notation. A `TypeError` refuses anything but a
+ * string; the empty string is the empty sequence.
  * @param {string} spec
  * @returns {Key[]}
  */
 export function keys(spec) {
+  if (typeof spec !== 'string') throw new TypeError(`a key sequence must be a string, not ${typeof spec}`);
   const out = [];
   let at = 0;
   while (at < spec.length) {

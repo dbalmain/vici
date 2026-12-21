@@ -1,7 +1,6 @@
 // Speed benchmarks.
 //
-// Protocol, kept deliberately close to the beetle experiment's so the two
-// scoreboards can be read together:
+// Measurement protocol for comparing engines on the same workloads:
 //
 // - The engine is rebuilt from the workload's text before every sample, and
 //   that rebuild is *not* timed. Only the key script is.

@@ -5,6 +5,7 @@
 // Every return value lands in a local with an explicit type, so a declared
 // return type that changes shape fails here rather than being discarded.
 
+import { Plain } from "@dbalmain/vici";
 import {
   VimEditor,
   attachCompletion,
@@ -25,6 +26,7 @@ import {
   type Diagnostic,
   type DiagnosticsHandle,
   type Edit,
+  type EditContext,
   type FormatResult,
   type LspBinding,
   type LspDiagnostic,
@@ -53,8 +55,13 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     onModeChange(mode: Mode, previous: Mode) {
       if (previous === "insert" && mode === "normal") editor.setSpans([]);
     },
-    onEdit(_text, edits) {
+    onEdit(_text, edits, _editor, context) {
       if (edits !== null) void edits[0]?.startByte;
+      // @ts-expect-error -- vici's edits are frozen records (Astra round 6, #6)
+      if (edits !== null) edits[0].startPoint.row = 0;
+      const info: EditContext = context;
+      const group: number | null = info.undoGroupId;
+      void [info.origin, group];
     },
   };
   const unhook: () => void = editor.addHook(hook);
@@ -103,4 +110,8 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     lsp.destroy();
     client.dispose();
   };
+}
+
+export function mountPlain(host: HTMLElement): Mode {
+  return new VimEditor(host, { input: new Plain() }).mode;
 }

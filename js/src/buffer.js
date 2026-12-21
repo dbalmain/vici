@@ -20,10 +20,14 @@ const CR = 0x0d;
 
 /** @typedef {{ row: number, col: number }} Point */
 /**
- * @typedef {{
+ * Where a change applied, before and after. Read-only all the way down: the
+ * history freezes every edit it records or inverts, and hands those same
+ * records to hosts, which match them by identity. A host that wants
+ * coordinates to adjust copies them.
+ * @typedef {Readonly<{
  *   startByte: number, oldEndByte: number, newEndByte: number,
- *   startPoint: Point, oldEndPoint: Point, newEndPoint: Point,
- * }} Edit
+ *   startPoint: Readonly<Point>, oldEndPoint: Readonly<Point>, newEndPoint: Readonly<Point>,
+ * }>} Edit
  */
 /**
  * A change, complete enough to apply *or* reverse without consulting a buffer.
@@ -47,9 +51,11 @@ const CR = 0x0d;
  * @returns {number}
  */
 export function shift(edit, offset) {
-  if (offset <= edit.startByte) return offset;
-  if (offset >= edit.oldEndByte) return offset - edit.oldEndByte + edit.newEndByte;
-  return edit.startByte;
+  // Each field read once, so a host's edit answers one way per call.
+  const { startByte, oldEndByte, newEndByte } = edit;
+  if (offset <= startByte) return offset;
+  if (offset >= oldEndByte) return offset - oldEndByte + newEndByte;
+  return startByte;
 }
 
 /**
@@ -170,11 +176,54 @@ export class Register {
   }
 }
 
-/** A UTF-8 text buffer addressed entirely in byte offsets. */
+/**
+ * Throw a `RangeError` unless `value` is a nonnegative safe integer no
+ * greater than `max`. Rust's `usize` arguments rule out the rest, and its
+ * accessors panic past the buffer.
+ * @param {number} value
+ * @param {number} max
+ * @param {string} what
+ */
+function checkIndex(value, max, what) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > max) {
+    throw new RangeError(`${what} must be an integer from 0 to ${max}, not ${String(value)}`);
+  }
+}
+
+/**
+ * `text`, if it is a string. Checked before anything moves: a commit breaks
+ * the open group first, and a reset has already opened Plain's bracket.
+ * @param {unknown} text
+ * @returns {string}
+ */
+export function checkedText(text) {
+  if (typeof text !== 'string') throw new TypeError(`text must be a string, not ${typeof text}`);
+  return text;
+}
+
+/**
+ * Throw a `RangeError` unless `row` is a nonnegative safe integer. Rows past
+ * the last are allowed where documented: they read as the last row.
+ * @param {number} row
+ */
+function checkRow(row) {
+  if (!Number.isSafeInteger(row) || row < 0) {
+    throw new RangeError(`a row must be a nonnegative integer, not ${String(row)}`);
+  }
+}
+
+/**
+ * A UTF-8 text buffer addressed entirely in byte offsets.
+ *
+ * Every offset and row a method takes must be a nonnegative integer; a
+ * `RangeError` refuses anything else (NaN, a fraction, a negative), and an
+ * offset past the buffer where the method names one, before anything is read
+ * or changed.
+ */
 export class TextBuffer {
   /** @param {string} [text] */
   constructor(text = '') {
-    const bytes = ENCODER.encode(text);
+    const bytes = ENCODER.encode(checkedText(text));
     /** Gap buffer: bytes live in `[0, gap)` and `[gapEnd, data.length)`. */
     this.data = new Uint8Array(Math.max(bytes.length + 64, 256));
     this.data.set(bytes);
@@ -223,14 +272,23 @@ export class TextBuffer {
     return this.rows.length;
   }
 
+  /** Whether `at` falls inside a character's UTF-8 encoding. @param {number} at */
+  #inChar(at) {
+    return at < this.size && (this.byteAt(at) & 0xc0) === 0x80;
+  }
+
   /**
-   * The byte at `at`, or `-1` past the end.
+   * The byte at `at`, or `-1` at or past the end.
    * @param {number} at
    * @returns {number}
    */
   byteAt(at) {
-    if (at >= this.size || at < 0) return -1;
-    return this.data[at < this.gap ? at : at + (this.gapEnd - this.gap)];
+    // The hot path, so the common case is checked first, NaN included.
+    if (at >= 0 && at < this.size && Number.isInteger(at)) {
+      return this.data[at < this.gap ? at : at + (this.gapEnd - this.gap)];
+    }
+    if (Number.isSafeInteger(at) && at >= this.size) return -1;
+    throw new RangeError(`a byte offset must be a nonnegative integer, not ${String(at)}`);
   }
 
   /**
@@ -239,6 +297,7 @@ export class TextBuffer {
    * @returns {number}
    */
   rowOf(at) {
+    checkIndex(at, this.size, 'a byte offset');
     const rows = this.rows;
     const pivot = this.pivot;
     const drift = this.drift;
@@ -253,21 +312,24 @@ export class TextBuffer {
   }
 
   /**
-   * Start of `row`.
+   * Start of `row`; a row past the last is the last.
    * @param {number} row
    * @returns {number}
    */
   rowStart(row) {
+    checkRow(row);
     const at = Math.min(row, this.rows.length - 1);
     return this.rows[at] + (at >= this.pivot ? this.drift : 0);
   }
 
   /**
-   * End of `row`, including its line terminator.
+   * End of `row`, including its line terminator; past the last row, the
+   * buffer's end.
    * @param {number} row
    * @returns {number}
    */
   rowEnd(row) {
+    checkRow(row);
     return row + 1 < this.rows.length ? this.rowStart(row + 1) : this.size;
   }
 
@@ -290,6 +352,7 @@ export class TextBuffer {
    * @returns {Point}
    */
   pointAt(at) {
+    checkIndex(at, this.size, 'a byte offset');
     const row = this.rowOf(at);
     return { row, col: at - this.rowStart(row) };
   }
@@ -300,8 +363,12 @@ export class TextBuffer {
    * @returns {number}
    */
   byteOfPoint(point) {
-    const row = Math.min(point.row, this.rows.length - 1);
-    return Math.min(this.rowStart(row) + point.col, this.rowContentEnd(row));
+    // Each field read once: a getter may answer differently per read.
+    const { row: wanted, col } = point;
+    checkRow(wanted);
+    checkIndex(col, Number.MAX_SAFE_INTEGER, 'a column');
+    const row = Math.min(wanted, this.rows.length - 1);
+    return Math.min(this.rowStart(row) + col, this.rowContentEnd(row));
   }
 
   /**
@@ -310,6 +377,7 @@ export class TextBuffer {
    * @returns {boolean}
    */
   asciiRow(row) {
+    checkRow(row);
     if (this.wide === 0) return true;
     const end = this.rowContentEnd(row);
     for (let at = this.rowStart(row); at < end; at += 1) {
@@ -324,6 +392,7 @@ export class TextBuffer {
    * @returns {number}
    */
   charAt(at) {
+    checkIndex(at, this.size, 'a byte offset');
     const lead = this.byteAt(at);
     if (lead < 0x80) return lead;
     if (lead < 0xe0) return ((lead & 0x1f) << 6) | (this.byteAt(at + 1) & 0x3f);
@@ -344,6 +413,7 @@ export class TextBuffer {
    * @returns {number}
    */
   nextChar(at) {
+    checkIndex(at, this.size, 'a byte offset');
     const lead = this.byteAt(at);
     if (lead < 0) return at;
     return at + (lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4);
@@ -355,17 +425,21 @@ export class TextBuffer {
    * @returns {number}
    */
   prevChar(at) {
+    checkIndex(at, this.size, 'a byte offset');
     let pos = at - 1;
     while (pos > 0 && (this.byteAt(pos) & 0xc0) === 0x80) pos -= 1;
     return Math.max(pos, 0);
   }
 
   /**
+   * The text in `[start, end)`; empty when `end` is not after `start`.
    * @param {number} start
    * @param {number} end
    * @returns {string}
    */
   textIn(start, end) {
+    checkIndex(start, this.size, 'a byte offset');
+    checkIndex(end, this.size, 'a byte offset');
     if (end <= start) return '';
     if (this.wide === 0 && end - start <= 256) {
       // Short ASCII runs — every row of source code — beat `TextDecoder`'s
@@ -379,11 +453,14 @@ export class TextBuffer {
 
   /**
    * The bytes in `[start, end)`, copied only when the range spans the gap.
+   * Throws a `RangeError` unless `start <= end <= length`.
    * @param {number} start
    * @param {number} end
    * @returns {Uint8Array}
    */
   slice(start, end) {
+    checkIndex(end, this.size, 'a byte offset');
+    checkIndex(start, end, 'a range start');
     const skip = this.gapEnd - this.gap;
     if (end <= this.gap) return this.data.subarray(start, end);
     if (start >= this.gap) return this.data.subarray(start + skip, end + skip);
@@ -411,13 +488,22 @@ export class TextBuffer {
   /**
    * Compute the change that replacing `[start, end)` with `text` would produce,
    * without mutating anything — so a history can observe the pre-image.
+   * Throws a `RangeError` unless `start..end` is an ordered range inside the
+   * buffer whose ends are on character boundaries, where Rust's
+   * `stage_replace` panics: anything else would corrupt the buffer. A
+   * `TypeError` refuses a `text` that is not a string, which `encode` would
+   * otherwise coerce.
    * @param {number} start
    * @param {number} end
    * @param {string} text
    * @returns {Change}
    */
   stage(start, end, text) {
-    const inserted = encode(text);
+    if (!(Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start <= end && end <= this.size) ||
+        this.#inChar(start) || this.#inChar(end)) {
+      throw new RangeError(`not a range of whole characters in the buffer: ${String(start)}..${String(end)}`);
+    }
+    const inserted = encode(checkedText(text));
     const startPoint = this.pointAt(start);
     // Keeping `wide` current must not cost a pass over the text. A UTF-8
     // encoding as long as its UTF-16 source is pure ASCII, and an all-ASCII

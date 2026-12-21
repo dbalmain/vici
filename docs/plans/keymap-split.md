@@ -1,7 +1,9 @@
 # Plan: split the input interpreter out of the editor
 
-Status: reviewed (Sol, five rounds, closed 2026-12-20); waiting on the open
-questions below. Branch `keymap-split`, from `merge-edit-tools`.
+Status: done. Steps 1–8 are implemented on `keymap-impl`, passed their
+individual reviews and the whole-branch review, and the branch is ready to
+merge. The design decisions from that review are recorded below, and the
+architecture log's 2026-12-21 entry records what the work showed.
 
 ## Why
 
@@ -36,7 +38,7 @@ Editor<I = Vi>   the façade hosts hold; Editor (no parameter) is today's API
   Surface        document, history, caret, directed selection, preferred
                  column, jump list, viewport, indent; offset remapping;
                  edit transactions and undo groups
-  I: Input       handle_key(&mut Surface, InputKey) -> effects
+  I: Input       handle_input(&mut Surface, InputKey) -> effects
                  phased host-operation hooks (below); status() for hosts
 Vi               today's interpreter, unchanged in behaviour (the default)
 Plain            a non-modal interpreter with VS Code-style keys
@@ -60,8 +62,16 @@ the points where vi acts today:
   the caret lands at byte 0 either way.)
 - `set_text`: `before_reset` at the old caret (vi closes its insert group
   there) and `after_reset` once the buffer is replaced (vi clears its state).
-- `jump_to`: `on_jump` with the clamped carets before and after (a count
-  survives a jump that does not move the caret).
+- `jump_to`: place the caret and clear a collapsed past-end selection, then
+  call `on_jump` with the clamped carets before and after (a count survives
+  a jump that does not move the caret).
+
+Every hook gets a `HostView`, not the surface: it reads the surface and may
+open or close undo groups, and changes nothing else, so a hook cannot
+invalidate the prepared batch or make an edit the returned effects omit (JS
+also freezes the batch it sees). A batch is an undo step of its own only if the
+interpreter closes any group it holds open around it; one left open takes the
+batch in. (Added after Sol's review of steps 1 to 4.)
 
 One callback owning the whole transaction was considered and rejected: it would
 put the shared mutation sequence back into every interpreter.
@@ -70,13 +80,14 @@ put the shared mutation sequence back into every interpreter.
 
 - Surface: legal grapheme positions, the selection as two directed endpoints
   (the range is the ordered pair, half-open), the preferred column for vertical
-  movement, the host navigation (jump) list that `jump_to` feeds, edit
-  transactions with ordered edit and caret results, undo groups, offset
+  movement, including its row-end goal (a sentinel column that host edits
+  carry like any other), the host navigation (jump) list that `jump_to` feeds,
+  edit transactions with ordered edit and caret results, undo groups, offset
   remapping for positions an interpreter keeps.
-- Vi: the mode and caret bound (on the character in normal mode), `$`'s
-  end-of-row goal, a counted insert's column, which motions push jumps, vi's
-  named and automatic marks (`<`, `>`, `^`, `.`), the linewise register, raw-key
-  macros, last find and search, the replay allowance, insert sessions.
+- Vi: the mode and caret bound (on the character in normal mode), when to set
+  the row-end goal (`$`), a counted insert's column, which motions push jumps,
+  vi's named and automatic marks (`<`, `>`, `^`, `.`), the linewise register,
+  raw-key macros, last find and search, the replay allowance, insert sessions.
 - `Document` stays the owner of buffer and history; Surface wraps it.
 
 **Undo never walks past pending edits.** History's undo commits what an open
@@ -125,50 +136,136 @@ with every vi fixture, cargo test, JS test, the browser suite and the fuzzer
    state moves into `Vi`. A test-only interpreter proves the seam: with a
    committed group already in history, type `x` at the end of `ab`, undo, redo;
    text, caret and effects round-trip, and the earlier group is untouched.
-4. **Lossless keys.** `InputKey`, its projection to today's browser spelling,
-   and the fold at core entry. Browser tests both ways: the step 3 test
-   interpreter receives Shift+Left and Ctrl+Shift+Z distinctly, and vi's hooks
-   see exactly the strings they see today, Ctrl+I apart from Tab included (so
-   Ctrl+I neither triggers nor accepts completion).
+4. **Lossless keys.** Generic dispatch keeps the reported keys. Vi normalizes
+   them using its terminal-compatible key notation, including Alt, shifted
+   named keys and function keys. The browser adapter keeps vi's historical
+   spelling for host hooks and filters. Ctrl+I stays distinct from Tab there
+   (so it neither triggers nor accepts completion), then folds to Tab at
+   core entry.
 5. **Plain's primitives, specified by fixtures before bindings.** Selection
-   preserve-or-collapse on each edit kind; whether undo restores the selection
-   (history stores only a caret today; see open question 5); arrows across row
+   preserve-or-collapse on each edit kind; directed selection checkpoints
+   on undo and redo (see question 5); arrows across row
    ends, CRLF included; deletion by grapheme and by word; the word policy (VS
    Code's: runs of word characters, runs of punctuation, whitespace skipped);
    Enter copies the row's leading whitespace, with continuation left to the
    host. Fixture runners in both runtimes.
-6. **Plain's bindings.** Typing; arrows, Home/End, Ctrl+arrows, PageUp/Down
-   (needs the viewport height); Shift variants extend the selection;
-   Backspace/Delete and their Ctrl forms; Enter; Tab and Shift+Tab on a
-   selection; Ctrl+A; Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y. Cut, copy and paste are host
-   effects. Undo groups break deterministically: on a caret move, a change of
-   edit kind, undo or redo, and a host edit; paste and completion are a group of
-   their own. These land first. A host-requested break (open question 3) names
-   the typing group it was armed for, so a stale timer cannot close a newer one.
-7. **The DOM editor takes an interpreter.** An `input` option, vi by default
-   with its leader, `:` and mode label. The interpreter says which keys it
-   claims. Plain needs a selection drawn (today only a block caret is), the
-   viewport height reported, clipboard routing (today copy uses the native
-   selection and cut is cancelled), and committed text (paste, IME) told apart
-   from Enter. Markdown's dispatch route stays. The demo gets a vi/plain switch.
-8. **Completion's contract.** Hosts pass edit origin (typed, completion, host)
-   and typing-group identity instead of completion reading `changeKeys`,
-   `doc.open` and the mode name. The interpreter answers whether completion is
-   eligible, replacing the `mode === "insert"` gate everywhere it is checked:
-   opening, keeping the popup, accepting, and when an asynchronous result
-   returns. It also says which keys accept, and the acceptance policy is its
-   too: vi keeps its replayable backspaces plus a quiet edit joined to the
-   insert group; Plain replaces the range atomically, in a group of its own.
-   Ctrl+Y's precedence between redo and accept is decided per interpreter;
-   `formatOnInsertLeave` stays with vi. Until this step, completion's current
-   vi accessors keep working through the façade.
+6. **Plain's bindings.** Insert printable characters using the case the host
+   reports. Arrows, Home/End and PageUp/PageDown move the caret. Paging also
+   scrolls the view with a two-row overlap. Control with Left/Right moves by
+   word and Control with Home/End moves to the document boundary. Shift
+   extends each motion. Backspace/Delete erase by grapheme,
+   or by word with Control. Enter and Shift+Enter copy leading whitespace.
+   Tab and Shift+Tab indent or dedent a selection. Control or Command with A
+   selects all, Z undoes, and Shift+Z redoes. Control+Y also redoes. In the browser,
+   these shortcuts use the physical A, Z or Y key when the layout reports a
+   non-ASCII character.
+   The browser owns copy, cut and paste. Leave collapsed Tab to browser focus
+   navigation. Leave Alt navigation, platform-specific word and line
+   shortcuts, line editing commands, remapping, and interactive multiple
+   cursors out of this step.
+
+   Typing and each deletion kind coalesce independently. A caret or selection
+   change, a different edit kind, undo, redo and a validated host edit close
+   an open group. Enter, indent/dedent, paste, cut, a completion edit, an IME
+   commit and a host batch of edits for multiple cursors are each atomic.
+   The browser signals an idle break after 500 ms, naming the group it was
+   armed for. Step 6 wires the Plain browser input needed for the timer,
+   clipboard and IME. Step 7 adds selection rendering and the demo switch.
+7. **Finish the DOM interpreter integration.** Step 6 introduces the Plain
+   opt-in, key claims, keyboard paging, clipboard and committed text. Draw
+   Plain's selection on top of highlights and diagnostics, including
+   line endings, with an insertion caret that adds no text. Keep a collapsed
+   native insertion point for browser input and IME while Plain owns the
+   selected range. Plain takes the pointer as a text field does: a click
+   places its caret, a drag selects, Shift+click extends, and the browser's
+   own mouse selection is cancelled, so copy, cut and typing act on what is
+   drawn. During IME preedit a click is applied to the rendered buffer when
+   composition settles. A drag outside the viewport selects to the
+   visible edge. A cut with no selection still closes the typing group.
+   Native scrollbar gestures keep their default action. Only a redraw
+   from the drag itself skips revealing the full insertion caret.
+   Browser Select All becomes a Plain selection, and browser Copy and Cut
+   use that selection. Native text corrections replace the browser's
+   reported range as one undo step, using the Plain selection or caret
+   when the browser supplies no range.
+   The core gains a `select` primitive (anchor and caret at host byte
+   offsets, snapped to graphemes) in Rust and JS for this. Double- and
+   triple-click selection, drag autoscroll and drag-and-drop are left out.
+   A standalone editor demo switches input by building a new
+   editor with the current text and caret, clamped for the new interpreter.
+   Selection, undo history and the jump list start fresh. Vi remains the
+   default with its leader, `:` and mode label. Markdown accepts vi input
+   only so edits still pass through its dispatch override. The formatter
+   and LSP demos keep their vi commands.
+8. **Completion's contract.** The DOM editor sends edit origin (typed,
+   completion or host) and the identity of the open undo group with each
+   logical edit. A vi newline's report includes the subsequent autoindent
+   geometry. Plain reports keyboard and native newlines as typed and
+   atomic. The browser interpreter adapter supplies eligibility, the
+   keys the popup can consume, and the acceptance operation. The popup
+   checks eligibility on open, redraw, accept and asynchronous return.
+   A result belongs to the text and caret it was requested for. An idle
+   undo boundary alone does not invalidate the result.
+
+   Vi retains its Insert-mode convention and refreshes after edits in
+   Insert mode. Its accepted completion uses replayable backspaces and a
+   quiet edit joined to the insert group. The core exposes the open vi
+   group identity and its pending edits in both runtimes. The browser
+   adapter recognizes quiet edits by identity, including edits from another
+   host hook that joined the group. The popup does not read the mode,
+   replay keys or undo records. `formatOnInsertLeave` stays on vi's mode
+   transition hook.
+
+   Plain offers completion at a collapsed caret outside IME preedit. Typed
+   changes refresh the list, including committed IME text. A host edit or
+   caret move closes the visible list and invalidates older requests when
+   the change happens, even if a batch restores the original text and caret
+   and emits no edit notification. If a host change supersedes a typing
+   notification, that notification starts no refresh. An explicit request
+   made after the last change stays active.
+   Unmodified Up/Down navigate and Enter accepts a selected item. Escape
+   dismisses a visible popup. An unseen request is cancelled without consuming
+   Escape. Tab accepts a current visible item, holds focus while a visible
+   list refreshes, and keeps its browser or indentation action when the popup
+   is hidden. Ctrl+Y always goes to Plain for redo. Plain accepts a replacement
+   as one undo step, separated from typing before and after. Both interpreters
+   request again after accepting a completion ending in a declared trigger
+   character.
 
 Out of this plan, each its own later piece: markdown's extension contract, the
 instance-scoped language service, and an emacs interpreter.
 
+## Whole-branch review
+
+The attached interpreter and surface keep their pairing for the editor's
+lifetime. Configure a custom interpreter before attaching it. Use
+`Editor::keymap_mut` to reconfigure vi in place. An interpreter can use
+`Surface::place_selection` and the selection-restoring history operations
+without changing the shape of Rust's `Step`. The editor keeps batch
+preparation and application together; hooks inspect the validated batch.
+
+Two seams were left open. The first is built and the second is on the
+roadmap (D77, answer C):
+
+1. **Interpreter checkpoints in history (built).** Each undo step carries an
+   optional checkpoint that history treats as opaque. History saves the one
+   offered for a step's first change, including a host edit's or reset's,
+   and drops it with the step on truncation or limit eviction. On each walk
+   it hands the step's checkpoint slot to the interpreter before the
+   changes apply. Vi stores its visual area there and owns Vim's rule:
+   exchange the saved and live areas, or keep the saved one when a reset
+   cleared the live one. Rust carries the checkpoint as a crate-private
+   boxed `Any`. `Document` and `Surface` stay non-generic and free of vi
+   types, and the public `Step` and undo/redo are unchanged. JS keeps the
+   checkpoint in a `WeakMap` keyed by step and walks with a function that
+   returns the checkpoint to keep.
+2. **An adapter for a third browser interpreter.** Moved to `ROADMAP.md`
+   ("Bigger, later"), to be designed with the first third interpreter.
+
 ## Open questions for Dave
 
-Sol's answers (round 1) are folded into the recommendations.
+Sol's answers (round 1) are folded into the recommendations. Dave answered on
+2026-12-20; each answer follows its question.
 
 1. **Both runtimes in lockstep, or JS first?** Lockstep keeps the oracle's
    guarantee and the Rust crate as the reference, at about twice the work per
@@ -176,21 +273,38 @@ Sol's answers (round 1) are folded into the recommendations.
    and the fixtures checked in one runtime. Recommendation: lockstep, with Plain
    fixtures running in both from its first case. It changes if the agent harness
    will drive the JS package and not the crate.
+
+   **Answered: lockstep.** The core (`crates/vici` and `js/`) moves together:
+   every step lands in Rust and JS at once, and the fixtures check that they
+   agree. The web editor component (`editor-js`) is JS-only until there is a
+   Rust UI component.
 2. **Who writes?** A: I write steps 1 to 5 and the first end-to-end host case,
    which set the boundary and the contracts; a cheaper writer (Neon in agy)
    writes the bindings and the remaining host work against those fixtures. B: I
    write everything. C: Neon writes everything. Recommendation: A. A wrong cut
    in steps 1 to 5 is expensive; step 6 is mostly table-driven.
-3. **How Plain groups typing for undo.** VS Code also breaks a group after a
-   pause, which needs a clock the core does not have. A: deterministic breaks
-   only. B: those, plus a host-requested break the DOM editor makes after an
-   idle interval. Recommendation: B, with the timer in the host so the core
-   stays clock-free.
+
+   **Answered: B, with review.** Claude writes; Sol reviews each step.
+3. **How Plain groups typing for undo.** Answered 2026-12-20, option B.
+   Apply the fixed boundaries in step 6 and let the browser explicitly close
+   a group after a pause. Use CodeMirror's 500 ms rather than Zed's 300 ms to
+   let a brief hesitation stay within the same typing run. Monaco's inspected
+   history path uses fixed boundaries. The core has no clock.
 4. **Name.** `Plain`, `Standard` or `VsCode`. Recommendation: `Plain`; it is a
    text field's default behaviour, and VS Code is one flavour of it.
-5. **Does undo restore a selection?** VS Code restores it; vi restores only a
-   caret, and history stores only a caret. A: store directed selection
-   checkpoints before and after each Plain group (vi's snapshots are
-   unchanged, since the renderer prints only the current selection and history
-   depths, and Rust's public `Step` keeps its shape). B: Plain collapses the
-   selection on undo. Recommendation: A, as Plain users expect it.
+
+   **Answered: `Plain`.**
+5. **Does undo restore a selection?** Answered 2026-12-20.
+
+   - Plain stores the directed selection before and after each step. Undo
+     restores the pre-edit caret or selection, and redo restores the post-edit
+     caret or selection. Rust's public `Step` keeps its shape.
+   - vi restores the caret without entering Visual mode. It saves the previous
+     visual area (the `'<` and `'>` marks and the visual kind) at the first
+     text change in a step. As in Vim, undo and redo exchange a saved area
+     with the live one. A step that saved no area leaves the live one in place.
+     Later edits in the step do not remap the checkpoint. When a host reset
+     clears the live area, undo restores the saved one without replacing it.
+   - For example, on `abcdefghij`, select `bcd` with `lvll` and run a macro
+     containing `<Esc>$x0vld`. The first change saves `bcd`, so `ugv`
+     reselects `bcd` even though the macro visually deleted `ab`.

@@ -21,11 +21,13 @@
 // hosts -- the discrepancy app and the markdown surface -- and anything either
 // of them needs from it should be visible in one place.
 
-import { EditError, Editor, editsBetween, keys, keyText } from "@dbalmain/vici";
+import { EditError, Editor, PAGE_DOWN, PAGE_UP, Plain, editsBetween, keys, keyText } from "@dbalmain/vici";
 import { splitAroundCaret } from "./caret-edits.js";
+import { applyViCompletion } from "./vi-completion.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT } from "@dbalmain/vici";
 import {
   keyOf,
+  plainInputKeyOf,
   isEscape,
   continuation,
   sliceToByte,
@@ -75,6 +77,28 @@ function normalizeRanges(list) {
 }
 
 const lastPointerDown = new WeakMap();
+const PLAIN_IDLE_MS = 500;
+const PLAIN_NATIVE_EDIT = Object.freeze({
+  __proto__: null,
+  deleteContentBackward: "deleteBack",
+  deleteContentForward: "deleteForward",
+  deleteWordBackward: "deleteWordBack",
+  deleteWordForward: "deleteWordForward",
+  insertLineBreak: "insertNewline",
+  insertParagraph: "insertNewline",
+  historyUndo: "undo",
+  historyRedo: "redo",
+});
+
+const PLAIN_COMPLETION_KEYS = new Map([
+  ["Tab", "<Tab>"], ["Enter", "<CR>"], ["Esc", "<Esc>"],
+  ["Up", "<Up>"], ["Down", "<Down>"],
+  ["Left", "<Left>"], ["Right", "<Right>"], ["Home", "<Home>"], ["End", "<End>"],
+]);
+
+// Private to this package. The popup gets the browser interpreter's policy,
+// rather than branching on vi modes or reaching into its history.
+export let completionInput;
 
 /** vici's mode constants as the public names `VimEditor#mode` reports. */
 export const MODE_KEY = new Map([
@@ -94,24 +118,95 @@ const MODE_NAME = new Map([
 ]);
 
 export class VimEditor {
+  #plain;
+  #plainIdleTimer = null;
+  /** @type {(() => void)|null} */
+  #endPlainDrag = null;
+  /** @type {{ x: number, y: number, extend: boolean }|null} */
+  #plainPreeditPress = null;
   #extensionEscapeTimer = null;
   #suppressExtensionEscape = false;
   #spans = [];
   #diagnostics = [];
   #hooks = new Set();
+  #plainCompletionKeys = new Set();
+  #plainCompletionInvalidators = new Set();
   #highlightGen = 0;
   #batchDepth = 0;
   #batchEdits = null;
   #batchBeforeText = null;
+  #batchOrigin = null;
+  #editOrigin = null;
+  #quietEdits = new WeakSet();
+  // Identity changes on edits and moves, even if the text and caret return
+  // to where they started. Completion uses it to order reentrant work.
+  #plainCompletionState = null;
+  #plainEditReport = null;
   /** The mode last reported to `onModeChange` hooks (a vici constant). */
   #reportedMode = NORMAL;
   /** Mode reports not yet delivered to every hook; [0] is being delivered. */
   #modeReports = [];
 
+  static {
+    completionInput = (editor) => editor.#completionInput();
+  }
+
+  #completionInput() {
+    const plain = this.#plain;
+    const eligible = () => plain === null
+      ? this.ex === null && this.editor.mode === INSERT
+      : !this.composing && this.editor.plainSelection() === null && this.#plainNativeRange() === null;
+    const state = () => plain === null ? null : this.#completionState();
+    return {
+      eligible,
+      state,
+      tabRequests: plain === null,
+      escapeConsumes: plain !== null,
+      refreshes: (origin) => origin === "typed" || (plain === null && origin === "host"),
+      isCurrentEdit: (context) => {
+        const report = this.#plainEditReport;
+        return plain === null || (report !== null && report.context === context && report.state === state());
+      },
+      hookKey: (onKey) => {
+        if (plain === null) return this.addHook({ onKey });
+        const handle = ({ key, ctrl, shift, alt, meta }) =>
+          onKey(ctrl || shift || alt || meta ? null : PLAIN_COMPLETION_KEYS.get(key) ?? null);
+        this.#plainCompletionKeys.add(handle);
+        return () => this.#plainCompletionKeys.delete(handle);
+      },
+      hookHostMutation: (invalidate) => {
+        if (plain === null) return () => {};
+        this.#plainCompletionInvalidators.add(invalidate);
+        return () => this.#plainCompletionInvalidators.delete(invalidate);
+      },
+      apply: (from, to, text) => this.#applyCompletion(from, to, text),
+    };
+  }
+
+  #applyCompletion(from, to, text) {
+    this.batch(() => {
+      const previousOrigin = this.#editOrigin;
+      this.#editOrigin = "completion";
+      try {
+        if (this.#plain !== null) this.replaceRange(from, to, text);
+        else {
+          // These records include key replay and autoindent. Host replacements
+          // are tracked by edit identity, so a split cannot mistake an old
+          // index for an edit in the current undo group.
+          const edits = this.editor.insertGroupEdits();
+          applyViCompletion(this, from, to, text, edits, this.#quietEdits);
+        }
+      } finally {
+        this.#editOrigin = previousOrigin;
+      }
+    });
+  }
+
   /**
    * @param {HTMLElement} host container to build the view in
    * @param {object} options
    * @param {string} [options.text]
+   * @param {Plain} [options.input] optional Plain interpreter
    * @param {string} [options.language]
    * @param {number} [options.indent]
    * @param {string|null} [options.lineComment]
@@ -126,7 +221,10 @@ export class VimEditor {
    */
   constructor(host, options = {}) {
     this.options = { indent: 4, lineComment: null, leader: "\\", ...options };
-    this.editor = new Editor(options.text ?? "");
+    this.#plain = options.input ?? null;
+    this.editor = this.#plain === null
+      ? new Editor(options.text ?? "")
+      : Editor.withInput(options.text ?? "", this.#plain);
     this.language = options.language ?? null;
     this.#spans = normalizeRanges(options.spans);
     this.#diagnostics = normalizeRanges(options.diagnostics);
@@ -190,7 +288,26 @@ export class VimEditor {
     this.exEl = host.querySelector(".vici-ex");
     this.pendingEl = host.querySelector(".vici-pending");
     this.view.addEventListener("keydown", (event) => this.onKeyDown(event));
-    this.view.addEventListener("mousedown", () => this.view.focus());
+    if (this.#plain === null) {
+      this.view.addEventListener("mousedown", () => this.view.focus());
+    } else {
+      const view = this.view;
+      const doc = view.ownerDocument;
+      const selectionChanged = () => {
+        if (!view.isConnected) doc.removeEventListener("selectionchange", selectionChanged);
+        else if (this.#takePlainNativeSelection()) this.render();
+      };
+      view.addEventListener("mousedown", (event) => this.#plainPointerDown(event));
+      view.addEventListener("focus", () => {
+        this.#placePlainNativeCaret();
+        doc.addEventListener("selectionchange", selectionChanged);
+      });
+      view.addEventListener("blur", () => {
+        doc.removeEventListener("selectionchange", selectionChanged);
+        this.#endPlainDrag?.();
+        this.#plainPreeditPress = null;
+      });
+    }
     this.guardEditable();
   }
 
@@ -202,17 +319,40 @@ export class VimEditor {
    * in insert and replace modes, and plain-text pastes are routed through
    * vici in insert, replace and normal modes while still preventing native
    * DOM mutation. The browser draws live IME preedit and the editor redraws
-   * from the buffer when it ends or after a noncancelable edit. Copy uses
-   * the native selection.
+   * from the buffer when it ends or after a noncancelable edit. Vi copies
+   * the native selection. Plain copies the buffer selection and handles cut,
+   * and leaves a copy or cut with nothing selected to the browser.
    */
   guardEditable() {
     const view = this.view;
     for (const [name, value] of Object.entries(EDITABLE)) view.setAttribute(name, value);
     const refuse = (event) => event.preventDefault();
+    const plain = this.#plain;
+    let pendingReplacement = null;
     view.addEventListener("beforeinput", (event) => {
+      pendingReplacement = null;
       if (event.defaultPrevented) return;
       event.preventDefault();
-      if (!event.cancelable || event.inputType !== "insertText" || event.isComposing) return;
+      if (plain !== null && event.inputType === "insertReplacementText" && !event.isComposing && !this.composing) {
+        const replace = this.#plainReplacement(event);
+        if (!event.cancelable) pendingReplacement = replace;
+        else if (replace !== null) {
+          replace();
+          this.render();
+        }
+        return;
+      }
+      if (!event.cancelable || event.isComposing) return;
+      if (plain !== null && event.inputType !== "insertText" && !this.composing) {
+        const op = PLAIN_NATIVE_EDIT[event.inputType];
+        if (op !== undefined) {
+          this.#takePlainNativeSelection();
+          this.#runPlainNativeEdit(op);
+          this.render();
+        }
+        return;
+      }
+      if (event.inputType !== "insertText") return;
       // Chromium can end a composition with a plain insertText and no
       // compositionend, when the native selection sits on the view itself
       // rather than in its text. Then this is the commit: take it, and let a
@@ -224,27 +364,75 @@ export class VimEditor {
         this.composing = false;
         this.committed = true;
         this.forgetView();
+        this.#commitAtomicText(event.data);
+        this.#renderAfterPreedit();
+      } else {
+        const selected = plain !== null && this.#takePlainNativeSelection();
+        if (this.commitText(event.data) || selected) this.render();
       }
-      if (this.commitText(event.data) || endedPreedit) this.render();
     });
     view.addEventListener("paste", (event) => this.#onPaste(event));
-    view.addEventListener("cut", refuse);
+    if (plain === null) {
+      view.addEventListener("cut", refuse);
+    } else {
+      // Chromium asks whether a page handles these commands when it builds
+      // its editing menu. The collapsed native caret alone disables both.
+      const enableClipboard = (event) => {
+        if (!this.composing && this.editor.plainSelection() !== null) refuse(event);
+      };
+      view.addEventListener("beforecopy", enableClipboard);
+      view.addEventListener("beforecut", enableClipboard);
+      // With nothing selected, a text field leaves the clipboard alone. A
+      // cancelled copy with no data would empty it instead.
+      const copy = (event) => {
+        const selection = this.editor.plainSelection();
+        if (selection === null) return false;
+        event.preventDefault();
+        if (event.clipboardData === null) return false;
+        event.clipboardData.setData("text/plain", this.editor.buffer.textIn(...selection));
+        return true;
+      };
+      view.addEventListener("copy", (event) => {
+        const selected = this.#takePlainNativeSelection();
+        copy(event);
+        if (selected) this.render();
+      });
+      view.addEventListener("cut", (event) => {
+        if (this.composing) return refuse(event);
+        const selected = this.#takePlainNativeSelection();
+        if (this.editor.plainSelection() === null) {
+          this.editor.performPlain({ op: "breakGroup" });
+          if (selected) this.render();
+          return;
+        }
+        if (!copy(event)) {
+          if (selected) this.render();
+          return;
+        }
+        this.#runPlain(() => this.editor.performPlain({ op: "cut" }));
+        this.render();
+      });
+    }
     view.addEventListener("drop", refuse);
     view.addEventListener("input", (event) => {
+      const replace = pendingReplacement;
+      pendingReplacement = null;
       if (event.isComposing) return;
+      if (event.inputType === "insertReplacementText") replace?.();
       this.forgetView();
       this.render();
     });
     view.addEventListener("compositionstart", () => {
+      this.#endPlainDrag?.();
       this.composing = true;
       this.committed = false;
     });
     view.addEventListener("compositionend", (event) => {
       this.composing = false;
-      if (!this.committed) this.commitText(event.data);
+      if (!this.committed) this.#commitAtomicText(event.data);
       this.committed = false;
       this.forgetView();
-      this.render();
+      this.#renderAfterPreedit();
     });
 
     if (this.options.extensionEscapeFallback) this.guardExtensionEscape();
@@ -277,7 +465,7 @@ export class VimEditor {
         if (active !== null && active !== doc.body) return;
         // The DOM selection and vici cursor can be at different positions.
         view.focus({ preventScroll: true });
-        if (view.isConnected && doc.hasFocus() && doc.activeElement === view) {
+        if (view.isConnected && doc.hasFocus() && view.getRootNode().activeElement === view) {
           this.handle("<Esc>");
         }
       }, 0);
@@ -303,21 +491,30 @@ export class VimEditor {
    */
   #onPaste(event) {
     event.preventDefault();
-    if (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0) return;
+    const plain = this.#plain;
+    if (plain === null && (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0)) return;
     const raw = event.clipboardData?.getData("text/plain");
-    if (!raw) return;
-    const mode = this.editor.mode;
-    if (mode !== INSERT && mode !== REPLACE && mode !== NORMAL) return;
+    if (!raw) {
+      // An empty clipboard has no edit, but a Plain paste still ends typing.
+      if (plain !== null) this.editor.performPlain({ op: "breakGroup" });
+      return;
+    }
+    const mode = plain === null ? this.editor.mode : null;
+    if (plain === null && mode !== INSERT && mode !== REPLACE && mode !== NORMAL) return;
     if (this.composing) {
       // The paste replaces the preedit, which the redraw below takes off the
       // screen. Marked committed, so that a compositionend still to come
       // cannot add it after the pasted text.
       this.composing = false;
       this.committed = true;
+      this.#plainPreeditPress = null;
       this.forgetView();
     }
     this.message = "";
-    if (mode === NORMAL) {
+    if (plain !== null) {
+      this.#takePlainNativeSelection();
+      this.#commitAtomicText(raw, "host");
+    } else if (mode === NORMAL) {
       const at = normalPasteAt(this.editor.buffer, this.editor.cursor);
       const text = raw.replace(/\r\n?/g, "\n");
       this.applyEdits([{ from: at, to: at, text }], { cursorAfter: 0 });
@@ -335,10 +532,16 @@ export class VimEditor {
   }
 
   /**
-   * Type committed browser text at the vici cursor in insert or replace
-   * mode, keeping the supplied indentation. Return whether the text was accepted.
+   * Type browser text in Plain or in vi's insert and replace modes, keeping
+   * the supplied indentation. Return whether the text was accepted.
    */
   commitText(text) {
+    const plain = this.#plain;
+    if (plain !== null) {
+      if (!text) return false;
+      this.#runPlain(() => this.editor.performPlain({ op: "insertText", text: text.replace(/\r\n?/g, "\n") }), "typed");
+      return true;
+    }
     const mode = this.editor.mode;
     if (!text || this.ex !== null || (mode !== INSERT && mode !== REPLACE)) return false;
     const normalized = text.replace(/\r\n?/g, "\n");
@@ -353,6 +556,15 @@ export class VimEditor {
     return true;
   }
 
+  #commitAtomicText(text, origin = "typed") {
+    const plain = this.#plain;
+    if (plain === null) {
+      this.commitText(text);
+    } else if (text) {
+      this.#runPlain(() => this.editor.performPlain({ op: "commitText", text: text.replace(/\r\n?/g, "\n") }), origin);
+    }
+  }
+
   /**
    * Run `run` as one logical edit: the per-keystroke notifications
    * (`options.onChange`, `options.highlight`, extension `onEdit` hooks) are
@@ -365,15 +577,18 @@ export class VimEditor {
     this.#batchDepth = 1;
     this.#batchBeforeText = this.editor.text();
     this.#batchEdits = [];
+    this.#batchOrigin = null;
     try {
       return run();
     } finally {
       const edits = this.#batchEdits;
       const before = this.#batchBeforeText;
+      const origin = this.#batchOrigin;
       this.#batchDepth = 0;
       this.#batchEdits = null;
       this.#batchBeforeText = null;
-      if (edits.length > 0 && this.editor.text() !== before) this.onEdited(edits);
+      this.#batchOrigin = null;
+      if (edits.length > 0 && this.editor.text() !== before) this.onEdited(edits, origin);
     }
   }
 
@@ -400,15 +615,18 @@ export class VimEditor {
   applyEdits(edits, options = undefined) {
     const ed = this.editor;
     const beforeText = ed.text();
+    const beforePosition = this.#plain === null ? null : this.#plainPosition();
     const { cursorAfter = null } = options ?? {};
+    // Plain uses the core's range mapping for both selection endpoints.
     const split =
-      cursorAfter === null
+      this.#plain === null && cursorAfter === null
         ? splitAroundCaret(edits, ed.cursor, (from, to) => ed.buffer.textIn(from, to), ed.buffer.length)
         : { edits, exact: true };
     const point = split.exact ? null : ed.cursorPoint();
     const applied = [];
     for (const effect of ed.applyEdits(split.edits, options)) {
       if (effect.type !== "edit") continue;
+      if (this.#plain === null) this.#quietEdits.add(effect.edit);
       this.#shiftDecorations(effect.edit);
       applied.push(effect.edit);
     }
@@ -417,13 +635,13 @@ export class VimEditor {
       const row = Math.min(point.row, buffer.rowCount - 1);
       ed.jumpTo(Math.min(buffer.rowStart(row) + point.col, buffer.rowContentEnd(row)));
     }
-    this.#afterEdit(applied, beforeText);
+    this.#afterEdit(applied, beforeText, "host", beforePosition);
     return applied;
   }
 
   /**
-   * Replace `[startByte, endByte)` with `newText` inside the open insert
-   * session and leave the caret after it. This is the seam completion
+   * Replace `[startByte, endByte)` with `newText` and leave the caret after it.
+   * Vi joins the open insert session. This is the seam completion
    * acceptance uses for server `textEdit`s whose range does not end at the
    * cursor: replaying relative `<Right>`/`<BS>` keys cannot cross lines,
    * deletes text outside the range when the range ends before the cursor,
@@ -448,7 +666,7 @@ export class VimEditor {
     if (empty) to = from;
     while (inside(to)) to += 1;
     try {
-      return this.applyEdits([{ from, to, text: newText }], { joinInsert: true, cursorAfter: 0 })[0] ?? null;
+      return this.applyEdits([{ from, to, text: newText }], { joinInsert: this.#plain === null, cursorAfter: 0 })[0] ?? null;
     } catch (error) {
       if (!(error instanceof EditError)) throw error;
       this.message = `edit dropped: ${error.message}`;
@@ -461,10 +679,19 @@ export class VimEditor {
    * Inside a batch that comparison is left to the batch's end: making the
    * whole text for every key of a large paste is quadratic in its length.
    */
-  #afterEdit(edits, beforeText) {
-    if (edits.length === 0) return;
-    if (this.#batchDepth > 0) this.#batchEdits.push(...edits);
-    else if (this.editor.text() !== beforeText) this.onEdited(edits);
+  #afterEdit(edits, beforeText, origin, beforePosition = null) {
+    if (edits.length === 0) {
+      this.#afterPlainMove(beforePosition);
+      return;
+    }
+    origin = this.#editOrigin ?? origin;
+    if (origin === "typed") this.#plainCompletionState = null;
+    else this.#invalidatePlainCompletion();
+    if (this.#batchDepth > 0) {
+      // One by one: a host batch can hold more edits than `push` takes arguments.
+      for (const edit of edits) this.#batchEdits.push(edit);
+      this.#batchOrigin = this.#batchOrigin === null || this.#batchOrigin === origin ? origin : "host";
+    } else if (this.editor.text() !== beforeText) this.onEdited(edits, origin);
   }
 
   focus() {
@@ -482,30 +709,59 @@ export class VimEditor {
     }
   }
 
-  /** The block cursor, covering one character. */
+  /** Vi's block cursor covers a character; Plain's caret sits between them. */
   caret(under) {
     const node = document.createElement("span");
-    node.className = "vici-cursor";
-    node.textContent = under;
+    if (this.#plain === null) {
+      node.className = "vici-cursor";
+      node.textContent = under;
+    } else {
+      node.className = "vici-insertion-caret";
+      const stroke = node.appendChild(document.createElement("span"));
+      stroke.className = "vici-insertion-stroke";
+    }
     this.cursorEl = node;
     return node;
   }
 
+  #appendText(into, text, selected) {
+    if (!selected) {
+      into.append(document.createTextNode(text));
+      return;
+    }
+    for (const part of text.split(/(\r?\n)/)) {
+      if (part.endsWith("\n")) {
+        const lineBreak = document.createElement("span");
+        lineBreak.className = "vici-selection-break";
+        lineBreak.textContent = part;
+        into.append(lineBreak);
+      } else if (part) {
+        into.append(document.createTextNode(part));
+      }
+    }
+  }
+
   /**
-   * Append `text` to `into`, drawing the block cursor at `cursorByte` if the
+   * Append `text` to `into`, drawing the caret at `cursorByte` if the
    * cursor falls inside this run.
    *
    * Split into its own method because the markdown surface draws the same run
    * of text inside a per-block wrapper, and a second copy of the byte-offset
    * arithmetic is exactly the kind of thing that drifts.
    */
-  drawText(into, text, cursorByte = null) {
+  drawText(into, text, cursorByte = null, selected = false) {
     if (cursorByte === null) {
-      into.append(document.createTextNode(text));
+      this.#appendText(into, text, selected);
       return;
     }
     const before = sliceToByte(text, cursorByte);
     const rest = text.slice(before.length);
+    if (this.#plain !== null) {
+      if (before) this.#appendText(into, before, selected);
+      into.append(this.caret(""));
+      if (rest) this.#appendText(into, rest, selected);
+      return;
+    }
     // The character *under* the cursor, which is what a block cursor covers.
     // At end of text, and on an empty line, there is none -- draw a space, so
     // the block still has something to be.
@@ -517,19 +773,20 @@ export class VimEditor {
     if (after) into.append(document.createTextNode(after));
   }
 
-  drawStatus() {
+  drawStatus(revealCaret = true) {
     // The language chip is how a fenced block announces itself: step into a
     // ```ruby block and the status line says ruby, because that is now what
     // <CR> continues, what >> shifts by, and what a parse of the region used.
     this.langEl.textContent = this.syntax().language ?? "";
-    this.modeEl.textContent = MODE_NAME.get(this.editor.mode) ?? "";
+    const vi = this.#plain === null;
+    this.modeEl.textContent = vi ? (MODE_NAME.get(this.editor.mode) ?? "") : "";
     this.messageEl.textContent = this.message;
     this.exEl.textContent = this.ex === null ? "" : `:${this.ex}`;
-    this.pendingEl.textContent = this.editor
-      .pendingKeys()
-      .map((k) => (k === " " ? "<Space>" : k))
-      .join("");
-    this.cursorEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    this.pendingEl.textContent = vi
+      ? this.editor.pendingKeys().map((k) => (k === " " ? "<Space>" : k)).join("")
+      : "";
+    const scrollTarget = vi ? this.cursorEl : this.cursorEl?.firstElementChild;
+    if (revealCaret) scrollTarget?.scrollIntoView({ block: "nearest", inline: "nearest" });
     for (const hook of this.#hooks) hook.onRender?.(this);
   }
 
@@ -592,23 +849,27 @@ export class VimEditor {
   }
 
   /**
-   * Draw `text` with host-supplied highlight spans and diagnostics merged in
-   * one pass. Falls back to plain `drawText` if stale spans split a UTF-8
-   * character boundary.
+   * Draw `text` with highlight spans, diagnostics and the Plain selection
+   * merged in one pass. Ignore stale decorations that split a UTF-8 character.
    */
-  drawDecorated(into, text, cursor) {
+  drawDecorated(into, text, cursor, selection = null) {
     const bytes = encoder.encode(text);
     const { ranges, marks } = displayDiagnostics(bytes, this.#diagnostics);
     let pieces = decorationPieces(bytes.length, this.#spans, ranges);
+    if (selection !== null && pieces?.some(({ end }) =>
+      !Number.isInteger(end) || (bytes[end] & 0xc0) === 0x80)) {
+      // A stale decoration cannot stop a valid selection from drawing.
+      pieces = null;
+    }
     if (pieces === null) {
-      if (marks.length === 0) {
+      if (marks.length === 0 && selection === null) {
         this.drawText(into, text, cursor);
         return;
       }
       pieces = bytes.length > 0 ? [{ start: 0, end: bytes.length, scope: null, severity: null }] : [];
     }
-    // A marker on an empty line sits between two pieces: cut there.
-    for (const { at } of marks) {
+    // Empty-line markers and selection endpoints both sit between pieces.
+    for (const at of [...marks.map(({ at }) => at), ...(selection ?? [])]) {
       const i = pieces.findIndex((piece) => piece.start < at && at < piece.end);
       if (i >= 0) pieces.splice(i, 1, { ...pieces[i], end: at }, { ...pieces[i], start: at });
     }
@@ -619,13 +880,16 @@ export class VimEditor {
     }
     const frag = document.createDocumentFragment();
     const markAt = new Map(marks.map(({ at, severity }) => [at, severity]));
-    // The marker holds the caret when it is on that line, so the line never
-    // shows two cells; empty, the stylesheet gives it a width.
+    // Vi's block cursor takes the marker's cell. Plain's zero-width caret
+    // sits in front, leaving the marker visible.
     const drawMark = (at) => {
       if (!markAt.has(at)) return false;
       const mark = document.createElement("span");
       mark.className = `vici-diag-mark ${diagClass(markAt.get(at))}`;
-      if (cursor === at) mark.append(this.caret(" "));
+      if (cursor === at) {
+        if (this.#plain === null) mark.append(this.caret(" "));
+        else frag.append(this.caret(""));
+      }
       frag.append(mark);
       return cursor === at;
     };
@@ -636,21 +900,16 @@ export class VimEditor {
       // is drawn after the loop, outside the final decorated span (review
       // Finding 2.1.4); every other cursor belongs to exactly one piece.
       const here = cursor !== null && cursor >= start && cursor < end && !caretDrawn;
-      const cls =
-        scope && severity !== null
-          ? `${scopeClass(scope)} ${diagClass(severity)}`
-          : scope
-            ? scopeClass(scope)
-            : severity !== null
-              ? diagClass(severity)
-              : "";
+      const selected = selection !== null && start >= selection[0] && end <= selection[1];
+      const cls = [scopeClass(scope), severity === null ? "" : diagClass(severity),
+        selected ? "vici-selection" : ""].filter(Boolean).join(" ");
       let target = frag;
       if (cls) {
         target = document.createElement("span");
         target.className = cls;
         frag.append(target);
       }
-      this.drawText(target, texts[i], here ? cursor - start : null);
+      this.drawText(target, texts[i], here ? cursor - start : null, selected);
     }
     if (!drawMark(bytes.length) && cursor !== null && cursor === bytes.length) frag.append(this.caret(" "));
     into.append(frag);
@@ -669,16 +928,211 @@ export class VimEditor {
     if (!this.composing) this.draw();
   }
 
-  draw() {
+  #placePlainNativeCaret() {
+    const doc = this.view.ownerDocument;
+    // The root's, not the document's: inside a shadow root the document
+    // reports the host as active.
+    if (this.view.getRootNode().activeElement !== this.view || !this.cursorEl) return;
+    // IMEs need a DOM insertion point. The buffer still owns the selection,
+    // so give the browser only a collapsed range at the drawn caret.
+    const range = doc.createRange();
+    range.setStartBefore(this.cursorEl);
+    range.collapse(true);
+    const selection = this.#nativeSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  #nativeSelection() {
+    return this.view.getRootNode().getSelection?.() ?? this.view.ownerDocument.getSelection();
+  }
+
+  #plainNativeRange() {
+    if (this.composing || this.view.getRootNode().activeElement !== this.view) return null;
+    const selection = this.#nativeSelection();
+    if (selection === null || selection.isCollapsed ||
+        !this.view.contains(selection.anchorNode) || !this.view.contains(selection.focusNode)) return null;
+    return [this.#byteAtDomPoint(selection.anchorNode, selection.anchorOffset),
+      this.#byteAtDomPoint(selection.focusNode, selection.focusOffset)];
+  }
+
+  // A browser command such as Select All can create a native range between
+  // redraws. Take its direction from the DOM and give ownership back to Plain.
+  #takePlainNativeSelection() {
+    const range = this.#plainNativeRange();
+    if (range === null) return false;
+    this.#selectPlain(...range);
+    return true;
+  }
+
+  #plainReplacement(event) {
+    const transfer = event.dataTransfer;
+    const text = transfer?.types.includes("text/plain") ? transfer.getData("text/plain") : event.data;
+    if (text === null) return null;
+    const ranges = event.getTargetRanges?.() ?? [];
+    let target;
+    if (ranges.length === 0) target = this.#plainNativeRange();
+    else {
+      const [{ startContainer, startOffset, endContainer, endOffset }] = ranges;
+      if (ranges.length !== 1 || !this.view.contains(startContainer) || !this.view.contains(endContainer)) return null;
+      target = [this.#byteAtDomPoint(startContainer, startOffset), this.#byteAtDomPoint(endContainer, endOffset)];
+    }
+    // Some engines report a noncancelable beforeinput for a correction. Save
+    // its target from the intact DOM and commit when the native input arrives.
+    return () => {
+      if (target !== null) this.#selectPlain(...target);
+      if (text === "") this.#runPlain(() => this.editor.performPlain({ op: "cut" }));
+      else this.#commitAtomicText(text, "host");
+    };
+  }
+
+  #renderAfterPreedit() {
+    const press = this.#plainPreeditPress;
+    this.#plainPreeditPress = null;
+    this.render();
+    // Hit-test the redrawn buffer once the browser's preedit is gone.
+    if (press !== null && this.view.getRootNode().activeElement === this.view) {
+      this.#selectPlainPoint(press.x, press.y, press.extend);
+    }
+  }
+
+  /**
+   * Plain takes the pointer the way a text field does: a press places the
+   * caret, Shift extends from the selection's fixed end, and a drag selects.
+   * The browser's own selection is cancelled, so the only selection on
+   * screen is the one copy, cut and typing act on, and the native insertion
+   * point an IME uses stays at Plain's caret.
+   */
+  #plainPointerDown(event) {
+    const { clientX: x, clientY: y, shiftKey: extend } = event;
+    const viewport = this.#plainClientRect();
+    if (x < viewport.left || x >= viewport.right || y < viewport.top || y >= viewport.bottom) return;
+    event.preventDefault();
+    this.view.focus({ preventScroll: true });
+    if (event.button !== 0) return;
+    if (this.composing) {
+      this.#plainPreeditPress = { x, y, extend };
+      return;
+    }
+    const anchor = this.#selectPlainPoint(x, y, extend);
+    if (anchor === null || this.view.getRootNode().activeElement !== this.view) return;
+
+    const doc = this.view.ownerDocument;
+    const listeners = new AbortController();
+    const capture = { signal: listeners.signal, capture: true };
+    const stop = () => {
+      listeners.abort();
+      this.#endPlainDrag = null;
+    };
+    this.#endPlainDrag = stop;
+    doc.addEventListener("mousemove", (move) => {
+      if ((move.buttons & 1) === 0 || !this.view.isConnected) return stop();
+      this.#dragPlainTo(anchor, move.clientX, move.clientY);
+    }, capture);
+    doc.addEventListener("mouseup", (up) => {
+      if (up.button === 0) stop();
+    }, capture);
+    // A new primary press also ends a gesture whose release was outside
+    // this document, before the new press reaches the view or another host.
+    doc.addEventListener("mousedown", (down) => {
+      if (down.button === 0) stop();
+    }, capture);
+    doc.defaultView.addEventListener("blur", stop, { signal: listeners.signal });
+  }
+
+  #selectPlainPoint(x, y, extend) {
+    const at = this.#byteAtPoint(x, y);
+    if (at === null) return null;
+    const anchor = extend ? (this.editor.plainAnchor() ?? this.cursor) : at;
+    this.#selectPlain(anchor, at);
+    this.render();
+    return anchor;
+  }
+
+  #selectPlain(anchor, cursor) {
+    this.#runPlain(() => this.editor.performPlain({ op: "select", anchor, cursor }));
+  }
+
+  #plainClientRect() {
+    const { left, top, right, bottom } = this.view.getBoundingClientRect();
+    const x = left + this.view.clientLeft;
+    const y = top + this.view.clientTop;
+    // clientWidth and clientHeight round to integer pixels. Cap them at the
+    // actual edge. The resulting rectangle excludes native scrollbar gutters.
+    return { left: x, top: y, right: Math.min(right, x + this.view.clientWidth),
+      bottom: Math.min(bottom, y + this.view.clientHeight) };
+  }
+
+  #dragPlainTo(anchor, pointerX, pointerY) {
+    // Outside the view, hit-test its visible edge. Status text and siblings
+    // in DOM order say nothing about which buffer row the pointer is beside.
+    const { left, top, right, bottom } = this.#plainClientRect();
+    const at = this.#byteAtPoint(
+      Math.max(left, Math.min(pointerX, right - 1)),
+      Math.max(top, Math.min(pointerY, bottom - 1)),
+    );
+    if (at === null) return;
+    this.#selectPlain(anchor, at);
+    this.draw(false);
+  }
+
+  /**
+   * The buffer byte nearest a viewport point, or null when the browser
+   * cannot say. In Plain the drawn text is exactly the buffer: the caret and
+   * diagnostic markers hold no text, and breaks are elements. A point before
+   * or after the text maps to its start or end.
+   */
+  #byteAtPoint(x, y) {
+    const doc = this.view.ownerDocument;
+    const root = this.view.getRootNode();
+    let node;
+    let offset;
+    if (typeof doc.caretPositionFromPoint === "function") {
+      const shadowRoots = root !== doc && root.host !== undefined ? [root] : [];
+      const position = doc.caretPositionFromPoint(x, y, { shadowRoots });
+      if (position === null) return null;
+      ({ offsetNode: node, offset } = position);
+    } else if (typeof doc.caretRangeFromPoint === "function") {
+      const range = doc.caretRangeFromPoint(x, y);
+      if (range === null) return null;
+      ({ startContainer: node, startOffset: offset } = range);
+    } else {
+      return null;
+    }
+    if (!this.code.contains(node) && node.getRootNode() !== this.code.getRootNode()) return null;
+    return this.#byteAtDomPoint(node, offset);
+  }
+
+  #byteAtDomPoint(node, offset) {
+    const before = this.view.ownerDocument.createRange();
+    before.selectNodeContents(this.code);
+    if (!this.code.contains(node)) {
+      return before.comparePoint(node, offset) < 0 ? 0 : this.editor.buffer.length;
+    }
+    before.setEnd(node, offset);
+    return encoder.encode(before.toString()).length;
+  }
+
+  draw(revealCaret = true) {
     this.code.textContent = "";
     const text = this.editor.text();
     const cursor = this.editor.cursor;
-    if (this.#spans.length === 0 && this.#diagnostics.length === 0) {
+    const selection = this.#plain === null ? null : this.editor.plainSelection();
+    if (selection === null && this.#spans.length === 0 && this.#diagnostics.length === 0) {
       this.drawText(this.code, text, cursor);
     } else {
-      this.drawDecorated(this.code, text, cursor);
+      this.drawDecorated(this.code, text, cursor, selection);
     }
-    this.drawStatus();
+    if (this.#plain !== null) {
+      // A contenteditable with only an empty caret span has no native text
+      // insertion point. A break gives the empty buffer one without text.
+      // A final line break makes no line box of its own inside `pre`, so the
+      // trailing row would show only while the caret is on it; a break keeps
+      // it.
+      if (text === "" || text.endsWith("\n")) this.code.append(document.createElement("br"));
+      this.#placePlainNativeCaret();
+    }
+    this.drawStatus(revealCaret);
   }
 
   // -- input -----------------------------------------------------------
@@ -695,7 +1149,33 @@ export class VimEditor {
       // Now, not after the key: a modifier or a browser shortcut returns
       // below without drawing, and the preedit would stay on screen and in a
       // native copy.
+      this.#renderAfterPreedit();
+    }
+    if (this.#plain !== null) {
+      const input = plainInputKeyOf(event);
+      if (input === null) return;
+      const selected = this.#takePlainNativeSelection();
+      for (const handle of this.#plainCompletionKeys) {
+        if (handle(input)) {
+          event.preventDefault();
+          return;
+        }
+      }
+      if (!this.editor.claimsPlainKey(input)) {
+        if (selected) this.render();
+        return;
+      }
+      event.preventDefault();
+      if (input.key === "PageUp" || input.key === "PageDown") this.#plainViewport();
+      if (input.key === "Enter") {
+        this.#runPlainNativeEdit("insertNewline", () => this.editor.handleInput(input));
+      } else {
+        const typing = input.key === "Backspace" || input.key === "Delete"
+          || (!input.ctrl && !input.meta && [...input.key].length === 1);
+        this.#runPlain(() => this.editor.handleInput(input), typing ? "typed" : "host");
+      }
       this.render();
+      return;
     }
     const key = keyOf(event);
     if (key === null) return;
@@ -716,8 +1196,63 @@ export class VimEditor {
     this.handle(key);
   }
 
+  #plainLineHeight() {
+    const style = getComputedStyle(this.code);
+    return Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+  }
+
+  #plainViewport() {
+    const lineHeight = this.#plainLineHeight();
+    const viewStyle = getComputedStyle(this.view);
+    const padding = Number.parseFloat(viewStyle.paddingTop) + Number.parseFloat(viewStyle.paddingBottom);
+    const height = this.view.clientHeight - padding;
+    this.editor.setViewport({
+      topRow: Math.floor(this.view.scrollTop / lineHeight),
+      height: Math.max(1, Math.floor(height / lineHeight)),
+    });
+  }
+
+  #runPlainNativeEdit(op, run = () => this.editor.performPlain({ op })) {
+    const origin = op === "undo" || op === "redo" ? "host" : "typed";
+    this.#runPlain(run, origin);
+  }
+
+  #runPlain(run, origin = "host") {
+    this.message = "";
+    this.applySyntax();
+    const beforeText = this.#batchDepth > 0 ? null : this.editor.text();
+    const beforePosition = this.#plainPosition();
+    const edits = [];
+    for (const effect of run()) {
+      if (effect.type === "edit") {
+        this.#shiftDecorations(effect.edit);
+        edits.push(effect.edit);
+      } else if (effect.type === "scroll" && (effect.scroll === PAGE_UP || effect.scroll === PAGE_DOWN)) {
+        // Match the core's two-row overlap before render reveals the caret.
+        const rows = Math.max(this.editor.surface.viewport.height - 2, 1);
+        const direction = effect.scroll === PAGE_UP ? -1 : 1;
+        this.view.scrollTop += direction * rows * this.#plainLineHeight();
+      }
+    }
+    const group = this.editor.undoGroupId;
+    if (group === null || edits.length > 0) {
+      if (this.#plainIdleTimer !== null) clearTimeout(this.#plainIdleTimer);
+      this.#plainIdleTimer = null;
+    }
+    if (group !== null && edits.length > 0) {
+      const timer = setTimeout(() => {
+        if (this.#plainIdleTimer !== timer) return;
+        this.#plainIdleTimer = null;
+        this.editor.breakPlainIdleGroup(group);
+      }, PLAIN_IDLE_MS);
+      this.#plainIdleTimer = timer;
+    }
+    this.#afterEdit(edits, beforeText, origin, beforePosition);
+  }
+
   /** Feed one key, in vici's spelling. Also the entry point for tests. */
   handle(key) {
+    if (this.#plain !== null) return;
     this.message = "";
     if (this.ex !== null) return this.exKey(key);
     if (this.leaderPending) return this.leaderKey(key);
@@ -747,16 +1282,20 @@ export class VimEditor {
       } else if (effect.type === "edit") {
         this.#shiftDecorations(effect.edit);
         edits.push(effect.edit);
-        if (autoIndent && (wasInsert || this.editor.mode === INSERT)) {
-          this.autoIndent(effect.edit);
-        }
+      }
+    }
+    if (autoIndent && (wasInsert || this.editor.mode === INSERT)) {
+      // The core applied all the key's edits before returning. The host's
+      // continuation follows those edits in both the buffer and the report.
+      for (const edit of edits.slice()) {
+        this.autoIndent(edit, edits);
       }
     }
     // vici reports an `edit` effect even for a command that lands where it
     // started (`ra` on an `a`, `guw` on lowercase text). Only a buffer that
     // actually changed counts as an edit for hosts and reparses (review
     // Finding 1.1); decorations above already shifted by a zero delta.
-    this.#afterEdit(edits, beforeText);
+    this.#afterEdit(edits, beforeText, "typed");
     this.#reportMode();
   }
 
@@ -772,6 +1311,7 @@ export class VimEditor {
    * finding 8).
    */
   #reportMode() {
+    if (this.#plain !== null) return;
     const now = this.editor.mode;
     if (now === this.#reportedMode) return;
     this.#modeReports.push([MODE_KEY.get(now), MODE_KEY.get(this.#reportedMode)]);
@@ -791,11 +1331,50 @@ export class VimEditor {
   }
 
   /** Called after one or more buffer edits inside `dispatch`. */
-  onEdited(edits) {
-    const text = this.editor.text();
-    this.#refreshHighlight();
-    this.options.onChange?.(text);
-    for (const hook of this.#hooks) hook.onEdit?.(text, edits, this);
+  onEdited(edits, origin = "host") {
+    this.#reportEdit(this.editor.text(), edits, origin);
+  }
+
+  #plainPosition() {
+    return { cursor: this.cursor, anchor: this.editor.surface.anchor };
+  }
+
+  #plainPositionChanged({ cursor, anchor }) {
+    return cursor !== this.cursor || anchor !== this.editor.surface.anchor;
+  }
+
+  #afterPlainMove(before) {
+    if (before === null || !this.#plainPositionChanged(before)) return;
+    this.#invalidatePlainCompletion();
+    if (this.#batchOrigin !== null) this.#batchOrigin = "host";
+  }
+
+  #invalidatePlainCompletion() {
+    this.#plainCompletionState = null;
+    // Cancel at the mutation. A batch can restore the original buffer and
+    // skip onEdit, and a caller can try to accept before the next redraw.
+    for (const invalidate of this.#plainCompletionInvalidators) invalidate();
+  }
+
+  #completionState() {
+    const state = this.#plainCompletionState;
+    if (state === null || this.#plainPositionChanged(state)) this.#plainCompletionState = this.#plainPosition();
+    return this.#plainCompletionState;
+  }
+
+  #reportEdit(text, edits, origin) {
+    const undoGroupId = edits === null ? null : this.editor.undoGroupId;
+    const context = Object.freeze({ origin, undoGroupId });
+    if (this.#plain !== null) {
+      this.#plainEditReport = { context, state: this.#completionState() };
+    }
+    try {
+      this.#refreshHighlight();
+      if (edits !== null) this.options.onChange?.(text);
+      for (const hook of this.#hooks) hook.onEdit?.(text, edits, this, context);
+    } finally {
+      this.#plainEditReport = null;
+    }
   }
 
   /**
@@ -806,7 +1385,7 @@ export class VimEditor {
    * or `O`. Feeding the indentation as keys keeps it in the insert session's
    * undo group and in what `.` replays.
    */
-  autoIndent(edit) {
+  autoIndent(edit, edits) {
     if (this.replaying) return;
     if (edit.newEndPoint.row <= edit.startPoint.row) return;
     const text = this.editor.text();
@@ -822,7 +1401,10 @@ export class VimEditor {
     try {
       for (const ch of prefix) {
         for (const e of this.editor.handleKey(ch === "\t" ? "<Tab>" : ch)) {
-          if (e.type === "edit") this.#shiftDecorations(e.edit);
+          if (e.type === "edit") {
+            this.#shiftDecorations(e.edit);
+            edits?.push(e.edit);
+          }
         }
       }
     } finally {
@@ -960,15 +1542,16 @@ export class VimEditor {
     this.#spans = [];
     this.#diagnostics = [];
     this.editor.setText(text);
+    this.#invalidatePlainCompletion();
     // Discard any pre-replacement edits collected by an enclosing batch()
     // so its finally block does not emit a stale onEdited after wholesale
     // replacement (Finding 2.7).
     if (this.#batchDepth > 0) {
       this.#batchEdits = [];
       this.#batchBeforeText = this.editor.text();
+      this.#batchOrigin = null;
     }
-    this.#refreshHighlight();
-    for (const hook of this.#hooks) hook.onEdit?.(text, null, this);
+    this.#reportEdit(text, null, "host");
     this.#reportMode();
   }
 
@@ -985,12 +1568,11 @@ export class VimEditor {
   }
 
   /**
-   * The vi mode: `"normal"`, `"insert"`, `"replace"`, `"visual"` or
-   * `"visual-line"`. A name rather than vici's numeric constant, so a host
+   * The vi mode or `"plain"`. A name rather than vici's numeric constant, so a host
    * never needs to import vici to read it.
    */
   get mode() {
-    return MODE_KEY.get(this.editor.mode);
+    return this.#plain === null ? MODE_KEY.get(this.editor.mode) : "plain";
   }
 
   /**
@@ -1001,7 +1583,9 @@ export class VimEditor {
    * call: this does not take it.
    */
   jumpTo(offset) {
+    const beforePosition = this.#plain === null ? null : this.#plainPosition();
     this.editor.jumpTo(offset);
+    this.#afterPlainMove(beforePosition);
     this.render();
   }
 }

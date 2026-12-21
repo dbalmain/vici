@@ -18,7 +18,7 @@ editor.text(); // 'SELECT id, name\nfrom users'
 
 This is a second implementation of the [Rust core](../README.md) in the same
 repository, not a binding to it. The Rust crate is the behavioural oracle: this
-engine passes all **481** of its fixture cases, rendering the same state block
+engine passes all **707 vi** fixture cases, rendering the same state block
 character for character, and a differential fuzzer keeps it that way.
 
 ## Why not WASM
@@ -26,9 +26,8 @@ character for character, and a differential fuzzer keeps it that way.
 A WASM build of the Rust core is a fine thing to ship, and this package is not
 an argument against it. It is an argument that a host which already runs
 JavaScript should not pay to cross a boundary for an editing core this small.
-The comparison below is against the sibling `beetle` experiment's TypeScript
-engine, which implements the same contract; its WASM column is in that project's
-own report.
+The comparison below used a separate TypeScript engine implementing the same
+contract.
 
 ## Design
 
@@ -64,7 +63,7 @@ Node v24.18.1, AMD Ryzen 9 9955HX, linux/x64. Both engines in one process, same
 workloads, same harness; p50 of bulk `typeKeys`. Full tables, including per-key
 dispatch and p95, are in [reports/bench.md](reports/bench.md).
 
-| Workload                              |    vici.js |    beetle vici-js |      |
+| Workload                              |    vici.js | Comparison engine |      |
 | ------------------------------------- | ---------: | ----------------: | ---- |
 | cold start (fresh process)            |  **10 ms** | 92 ms<sup>†</sup> | 9×   |
 | `insert-1k` — type 1 000 characters   | **737 µs** |           8.41 ms | 11×  |
@@ -78,7 +77,7 @@ dispatch and p95, are in [reports/bench.md](reports/bench.md).
 | `operator-all` — `ggdG`, 100 KiB      |      28 µs |        **7.7 µs** | 0.3× |
 | `edit-session` — mixed script, 19 KiB | **112 µs** |           1.85 ms | 17×  |
 
-<sup>†</sup> the sibling project's published cold-start figure, measured the
+<sup>†</sup> the comparison engine's cold-start figure, measured the
 same way on the same machine; the others are measured here, side by side.
 
 `operator-all` is the honest loss, and it is the trade-off working as designed:
@@ -98,13 +97,13 @@ downloads. Same pipeline for both. See [reports/size.md](reports/size.md).
 | Artifact       |          raw |         gzip |       brotli |
 | -------------- | -----------: | -----------: | -----------: |
 | vici.js        | **40.9 KiB** | **13.2 KiB** | **12.0 KiB** |
-| beetle vici-js |     47.9 KiB |     14.3 KiB |     12.9 KiB |
+| Comparison JS  |     47.9 KiB |     14.3 KiB |     12.9 KiB |
 
 ## Staying in step with the Rust core
 
 Two mechanisms, both cheap to run.
 
-**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 481 cases
+**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 707 vi cases
 and `tests/snapshots/` holds the state each one produces. `pnpm test` runs every
 case through this engine and compares the rendered block — text, cursor, mode,
 selection, register, history depth, jumps, marks, pending keys, last change,
@@ -114,27 +113,29 @@ allowlist, so a divergence in any observable fails the suite.
 `editsBetween` has its own: `crates/vici/tests/diff_cases.rs` diffs 600 seeded
 random text pairs (line rewrites, CRLF, multi-byte characters), checks that each
 answer rebuilds the new text through `apply_edits`, and snapshots the edits;
-`test/diff.test.js` regenerates the same pairs and must match that snapshot
-line for line.
+`test/diff.test.js` regenerates the same pairs and must match that snapshot line
+for line.
 
 **The differential fuzzer.** `pnpm run fuzz` generates buffers and keystroke
-scripts, runs them through a WASM build of the Rust core (the sibling `beetle`
-artefact) and this engine in the same process, and diffs the same blocks.
+scripts, runs them through the in-tree Rust oracle and this engine, and diffs
+the resulting state blocks.
 Grapheme-cluster traps and regex-shaped search patterns are out of scope; the
 generator hunts for differences in how editing commands are interpreted.
 
 ```sh
 pnpm run fuzz --cases 8000 --seed 7
-pnpm run fuzz --campaign soup --until
-pnpm run fuzz --oracle rust --cases 200   # native `vici-oracle`, needs cargo
+pnpm run fuzz --campaign soup --cases 5000
+pnpm run fuzz --oracle rust --cases 200   # explicit native oracle; needs cargo
 ```
 
 Campaigns (`--campaign`, or all of them by default): a hand-picked corpus, a
 cartesian grid of edge buffers × scripts, random key-soup, structured
 operator/visual/surround/mark/indent/search families, and fixture mutations.
-Failing cases are shrunk to the shortest disagreeing key prefix and written in
-`editor.vici` format, so they paste straight into the fixture file. The
-generator is seeded, so a reported seed reproduces a run exactly.
+The generator writes cases in `editor.vici` format and takes a seed for
+reproducibility. To use a separate WASM oracle and shrink failing cases, pass
+`--oracle wasm --wasm <file>` with a CommonJS module exporting
+`run_case(name, text, keys, viewport, indent)`. Add `--until` to that command
+to run until the first disagreement.
 
 Both mechanisms read the same block from the same code: `vici::fixtures` holds
 one parser and one renderer, used by the crate's snapshot test and by
@@ -144,12 +145,13 @@ one parser and one renderer, used by the crate's snapshot test and by
 
 ```sh
 pnpm install       # once, at the repo root: the JS packages are one pnpm workspace
-pnpm test          # 481 oracle cases, 600 diff pairs + layer tests, no dependencies at runtime
+pnpm test          # vi and Plain oracle cases, diff pairs, layer tests and a TypeScript caller
+                   # type-checked against the emitted declarations; no dependencies at runtime
 pnpm run check     # typecheck the JSDoc types
 pnpm run types     # emit types/*.d.ts
 pnpm run bench     # speed, to stdout
 pnpm run size      # bundle size, to stdout
-pnpm run fuzz      # WASM vs JS differential fuzz (needs beetle's wasm build)
+pnpm run fuzz      # Rust vs JS differential fuzz (needs cargo)
 ```
 
 `pnpm run bench` and `pnpm run size` accept `--vs <entry>` to measure another
@@ -172,7 +174,7 @@ editor.selection(); // [start, end] | null
 editor.register.text; // decoded on demand
 editor.mark("a"); // byte offset | null
 editor.setViewport({ topRow, height }); // whenever the host renders or resizes
-editor.setIndent({ shiftWidth, tabWidth, useTabs });
+editor.setIndent({ shiftWidth, tabWidth, useTabs }); // widths 0..MAX_INDENT_WIDTH (2^20), else RangeError
 editor.pendingKeys(); // keys of a half-typed command, for a showcmd indicator
 editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row), pointAt(offset), textIn(start, end), byteAt(offset)
 editor.setText(text); // resets caret, marks, jumps and mode; one undo step, history kept
@@ -183,7 +185,41 @@ editsBetween(oldText, newText); // → [{ from, to, text }], minimal edits for a
 
 Fields such as `cursor`, `mode` and `buffer` are for reading. Assigning one, or
 editing `buffer` or the document directly, skips the bookkeeping that keeps
-marks, the jump list and undo in step; `jumpTo` and `applyEdits` are the ways in.
+marks, the jump list and undo in step; `jumpTo` and `applyEdits` are the ways
+in.
+
+`new Editor(text)` is vi. `Editor.plain(text)` uses non-modal bindings and
+offers `plainSelection()` and `performPlain(action)`. `Vi` and `Plain` are
+driven only through an `Editor`: apart from configuration (`Vi`'s keymap and
+registers, `Plain`'s `status()`), their methods are private, and the editor
+exposes what a host needs (`undoGroupId`, `insertGroupEdits()`, `selection()`,
+`handleKey`). `Editor.withInput(text, input)` installs an interpreter, built-in
+or your own: an object with `handleInput(surface, key)`, `status()` and
+`bound()`, and optional hooks the host operations call (`src/input.js` lists
+them, and the undo-step rule). Hooks get a `HostView`: they read the surface
+(the text through `text()`, `textIn`, `pointAt` and the other buffer queries
+above, never the buffer itself) and may open or close undo groups, nothing
+more; the batch and the applied edits they see are frozen. Groups nest into
+one undo step, but `beginGroup` returns a token for that begin alone: an
+interpreter ends it with `endOwnedGroup(token, caret)`, and `holdsGroup(token)`
+says whether a host closing the innermost level ended it first.
+
+Installing is one-way. The editor calls the optional `attach(view)` hook, and
+the built-ins answer it by starting their document state over (mode, pending
+count, marks, the open undo group) while keeping their configuration (keymap,
+registers, macros, last find and search). `withInput` throws for an
+interpreter another editor has installed; if `attach` throws, the interpreter
+is free to install again. A custom interpreter gets the same `applyEdits`,
+`setText` and `jumpTo`; vi's own queries (`mode`, `selection()`, `register`,
+…) throw on it. Rust's `Input` trait is the same contract.
+
+`editor.handleInput(inputKey("Left", { shift: true }))` feeds a key as the host
+reported it, every modifier kept, to whichever interpreter drives the editor.
+Generic vi dispatch preserves bindings such as `<S-Left>`, `<M-x>` and
+`<F5>` and folds Ctrl+I to Tab. For browser hosts, `viKey` gives the historical
+spelling used by filters and hooks, where Ctrl+I is `<C-i>` and Ctrl+> is
+`<C->>`. `coreKey` gives the canonical form of that browser projection.
+`handleKey` accepts the browser spellings, so `<C->>` fires a `<C-gt>` binding.
 
 ### Edits from outside
 
@@ -213,14 +249,14 @@ editor.typeKeys("u"); // then the typing: ''
   Identical or over-wide edits leave the caret, marks and jumps alone; a batch
   that changes nothing returns no effects and leaves no undo step.
 - **The caret stays on its character**, and so does a visual anchor. An
-  insertion exactly at it pushes it along; a replacement covering it pulls it
-  to the replacement's start.
+  insertion exactly at it pushes it along; a replacement covering it pulls it to
+  the replacement's start.
 - **The remembered column** for `j`/`k` is refreshed only when the caret's
-  column changed, and `$` survives while the caret is still at its row's end,
-  so an edit elsewhere, even one that adds or removes rows above the caret,
-  doesn't change where the next `j` lands.
-- **Marks and the jump list** are carried through as for any edit (`shift`).
-  `[` and `]` mark the extent of the edits.
+  column changed, and `$` survives while the caret is still at its row's end, so
+  an edit elsewhere, even one that adds or removes rows above the caret, doesn't
+  change where the next `j` lands.
+- **Marks and the jump list** are carried through as for any edit (`shift`). `[`
+  and `]` mark the extent of the edits.
 - **`.` and macros never see the edits.** `.` repeats the user's last change.
 - **Refusal is whole.** Anything wrong throws an `EditError` before anything
   changes. Its `name` is `'EditError'` and its `kind` names the rule, matching
@@ -235,11 +271,12 @@ editor.typeKeys("u"); // then the typing: ''
   | `Overlap`    | two edits cover the same text                                                    | `first`, `second`                |
   | `NoSuchEdit` | `cursorAfter` is not an index into `edits`                                       | `index`, `count`                 |
 
-  Edits may touch, and several may start at one offset if all but the last
-  are insertions (LSP's rule); those land in list order. A host applying a
-  range computed before the latest keystroke should catch `EditError`.
-- **Options.** `joinInsert: true` records the edits in the open insert
-  session's undo step instead — an accepted completion is part of the typing.
+  Edits may touch, and several may start at one offset if all but the last are
+  insertions (LSP's rule); those land in list order. A host applying a range
+  computed before the latest keystroke should catch `EditError`.
+
+- **Options.** `joinInsert: true` records the edits in the open insert session's
+  undo step instead — an accepted completion is part of the typing.
   `cursorAfter: i` puts the caret at the end of `edits[i]`'s text, wherever the
   other edits moved it — for a completion, the index of the completion's own
   edit, even with an auto-import inserted above it.
@@ -249,8 +286,8 @@ each is in the coordinates of the buffer it was applied to — feed them to
 tree-sitter in order.
 
 A formatter that answers with the whole new text needs edits first.
-`editsBetween(oldText, newText)` diffs lines (Myers), then trims each changed run
-to the bytes that differ, so a caret between two distant changes stays put:
+`editsBetween(oldText, newText)` diffs lines (Myers), then trims each changed
+run to the bytes that differ, so a caret between two distant changes stays put:
 
 ```js
 const editor = new Editor("x=1\nkeep\ny=2");
@@ -271,32 +308,31 @@ wrong one. Over 56,644 word-start caret positions in 39 files reformatted by
 Prettier and rustfmt, every caret stayed on its word.
 
 It costs `O((N + M) · D)` for `D` lines inserted plus deleted, once on the lines
-and once more on the tokens of the changed runs, with `D` at most 1000. (A
-pure insertion or deletion skips the search at any size; in a pass whose
-trimmed sides exceed 1,000 ids and share no id, that pass also yields one hunk
-without running Myers, though a line-pass hunk is still refined by tokens or
-paired by line afterward.) Past it, the lines found once on
-each side anchor the diff (as in patience diff), and the stretches between
-anchors are anchored again on what is unique within them. The charged spans
-across those anchoring passes are capped at four times the trimmed input (what
-lies between the common ends), plus an `O(K log K)` term for the
-longest-increasing-subsequence search over `K` unique-match candidates in a
-pass. An interval whose remaining budget cannot cover it skips the direct diff
-and anchor search for that interval (even if unique matches exist) and, like an
-interval with nothing unique, tries aligning lines on whitespace-blind keys
-within the 1000-step limit of the Myers search before falling back to
-proportional strips of under 1000 ids, each diffed on its own. A run whose
-tokens differ past the limit, or keep none across more than one line, is diffed
-line by line first, its tokens anchored the same way. A line changed by at most
-one token is emitted without a token diff, so one change in a megabyte of
-minified code costs what comparing the two lines does.
+and once more on the tokens of the changed runs, with `D` at most 1000. (A pure
+insertion or deletion skips the search at any size; in a pass whose trimmed
+sides exceed 1,000 ids and share no id, that pass also yields one hunk without
+running Myers, though a line-pass hunk is still refined by tokens or paired by
+line afterward.) Past it, the lines found once on each side anchor the diff (as
+in patience diff), and the stretches between anchors are anchored again on what
+is unique within them. The charged spans across those anchoring passes are
+capped at four times the trimmed input (what lies between the common ends), plus
+an `O(K log K)` term for the longest-increasing-subsequence search over `K`
+unique-match candidates in a pass. An interval whose remaining budget cannot
+cover it skips the direct diff and anchor search for that interval (even if
+unique matches exist) and, like an interval with nothing unique, tries aligning
+lines on whitespace-blind keys within the 1000-step limit of the Myers search
+before falling back to proportional strips of under 1000 ids, each diffed on its
+own. A run whose tokens differ past the limit, or keep none across more than one
+line, is diffed line by line first, its tokens anchored the same way. A line
+changed by at most one token is emitted without a token diff, so one change in a
+megabyte of minified code costs what comparing the two lines does.
 
 A caret goes to the start of an edit on a token that has no counterpart in the
 new text (including a moved line, which is a deletion plus insertion). Caret
 preservation is best effort in three cases. When byte trimming on the
 single-line fast path crosses a token boundary (`"foo foobar"` to `"foobar"`,
-say, which trims to deleting `" foo"` at `3..7` and moves a caret at byte 4 to
-3 rather than 0), 0.4.1 does the same. Where several distinct lines share a
+say, which trims to deleting `" foo"` at `3..7` and moves a caret at byte 4 to 3
+rather than 0), 0.4.1 does the same. Where several distinct lines share a
 whitespace-blind key (`log("ab")` and `log("a b")`, say), the alignment can pair
 the wrong occurrence; 0.4.1 does the same. And once proportional strips are used
 — whatever the trigger, absent anchors or too little budget — strips align
@@ -378,8 +414,7 @@ are where to look first if one turns up.
 
 ## Next
 
-- A first-party WASM entry point in this same package; the fuzzer currently
-  loads the sibling `beetle` WASM artefact.
+- A first-party WASM entry point in this package.
 
 ## Releases
 

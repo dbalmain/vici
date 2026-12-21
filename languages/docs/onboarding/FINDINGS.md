@@ -611,7 +611,7 @@ something we forbid will quietly do the same.
 
 ### How much it removes, measured
 
-YAML's stage B sampled real YAML from `/home/dave/w` — 745 files discovered, 303
+YAML's stage B sampled real YAML from local checkouts — 745 files discovered, 303
 unique by content, 227 parse-clean:
 
 | Construct            | Files          |

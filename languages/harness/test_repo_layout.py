@@ -134,10 +134,6 @@ UNRESOLVED_BY_DESIGN = {
     ("languages/web/README.md", "web/data/"),
     ("languages/docs/a2-inline-price.md", "web/data/blobs/markdown.blob.json"),
     ("languages/docs/a2-inline-price.md", "web/data/blobs/markdown_inline.blob.json"),
-    # Prospective: both documents discuss what writing an Aven package *would*
-    # involve. No such package is planned to exist here.
-    ("languages/docs/highlight-design.md", "packages/aven.json"),
-    ("languages/docs/tree-interface-probe.md", "packages/aven.json"),
     # Retained on `archive/spike/a2-price` on purpose -- `E2-COVERAGE.json`
     # is 1.2 MB of generated measurement and these regenerate it against the
     # predicate it measured. Appendix B of that file says so at each entry.

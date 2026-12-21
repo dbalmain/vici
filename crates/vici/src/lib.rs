@@ -46,10 +46,15 @@ mod editor;
 pub mod fixtures;
 mod history;
 mod host;
+mod input;
+mod input_key;
 mod key;
 mod keymap;
 mod motion;
 mod pending;
+mod plain;
+mod surface;
+mod vi;
 
 pub use buffer::Buffer;
 pub use command::{
@@ -57,11 +62,13 @@ pub use command::{
     VisualKind,
 };
 pub use diff::edits_between;
-pub use document::Document;
+pub use document::{Document, GroupEdits};
 pub use edit::{Change, Edit, EditError, Point, TextEdit};
-pub use editor::{ApplyOptions, Editor, Effect, Register};
-pub use history::{LinearHistory, Step};
-pub use host::{Indent, Viewport};
+pub use editor::{Editor, Effect};
+pub use history::{GroupToken, LinearHistory, Step};
+pub use host::{Indent, IndentError, MAX_INDENT_WIDTH, Viewport};
+pub use input::{HostEdit, HostView, Input, Status};
+pub use input_key::{InputKey, vi_key};
 pub use key::{Key, KeyCode, Mods, ParseError, key, keys, render};
 pub use keymap::{Binding, Keymap, Layer, Walk, is_count_digit};
 pub use motion::{
@@ -69,5 +76,8 @@ pub use motion::{
     row_span,
 };
 pub use pending::{Pending, Resolution};
+pub use plain::{Plain, PlainOp};
+pub use surface::{ApplyOptions, EditBatch, Surface};
+pub use vi::{Register, Vi};
 
 pub use ropey;

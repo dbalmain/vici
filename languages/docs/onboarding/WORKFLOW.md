@@ -261,7 +261,7 @@ shows up as a diff.
 | ----------------------- | ------------------- | ------------------------------------------- |
 | Rust                    | rustfmt             | on PATH                                     |
 | Go                      | gofmt               | on PATH                                     |
-| Aven                    | `aven fmt`          | on PATH (`~/.local/bin/aven`)               |
+| Custom language         | native formatter    | supplied with the parser                   |
 | Python                  | black               | `uvx black==<ver>` (already in the harness) |
 | JS/TS/CSS/HTML/XML/YAML | prettier            | `npx --yes prettier@<ver>`                  |
 | TOML                    | taplo               | `nix run nixpkgs#taplo`                     |
@@ -301,12 +301,11 @@ each difficulty tier.
 | T1   | data / regular        | TOML, YAML, CSS (JSON already in)        |
 | T2   | C-family, curly-brace | Go, Rust, Kotlin, JavaScript, TypeScript |
 | T3   | markup                | XML, HTML                                |
-| T4   | unusual shape         | Ruby, Scheme, Haskell, Aven              |
+| T4   | unusual shape         | Ruby, Scheme, Haskell, custom language              |
 
-Aven goes last on purpose: it is the only language with no guaranteed
-tree-sitter grammar (stage A must locate or build one from
-`~/w/clex/aven-lang/editors/`), it is layout-sensitive, and it supports
-user-declared custom operators. It deserves the most mature template.
+The custom language goes last. Stage A checks whether its layout-sensitive
+native parser can emit the runtime's tree format. The language also supports
+user-declared operators.
 
 ## Runtime changes
 
@@ -463,7 +462,7 @@ nothing downstream will complain about it.
 Three more substitution traps, all found the hard way:
 
 - **Anchor the branch rewrite.** The worktree path contains the branch name as a
-  substring (`editor-tools-wt/lang-toml`), so a bare `s|wt/lang-toml|…|g`
+  substring in this setup, so a bare `s|wt/lang-toml|…|g`
   rewrites the path too and points the agent at a directory that does not exist.
   Substitute the backticked form.
 - **Substitute `{{WORKTREE}}` after any branch rewrite**, not before.
@@ -471,8 +470,8 @@ Three more substitution traps, all found the hard way:
   `grep -o '{{[A-Z_]*}}' <template> | sort -u` is the list; hard-coding two of
   three is how the above happened.
 
-Worktrees: `/home/dave/w/editor-tools-wt/lang-<name>/` on `wt/lang-<name>`,
-based on `main`. One language per worktree, one agent per worktree, always.
+Use a separate checkout per language on `wt/lang-<name>` based on `main`.
+One language per worktree, one agent per worktree, always.
 
 **One agent per worktree does not mean one agent per file.** Round 3's Rust and
 Kotlin stage-B reviews ran concurrently in separate worktrees — no shared tree,

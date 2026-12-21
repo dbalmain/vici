@@ -519,6 +519,7 @@ function reconcile(parent, nodes) {
  */
 export class MarkdownEditor extends VimEditor {
   constructor(host, options) {
+    if (options?.input != null) throw new TypeError("MarkdownEditor requires vi input");
     super(host, options);
     /** Block ranges from the last real parse, patched by every edit since. */
     this.blocks = null;
@@ -812,10 +813,10 @@ export class MarkdownEditor extends VimEditor {
     }
   }
 
-  onEdited(edits) {
+  onEdited(edits, origin) {
     this.catchUp();
     this.scheduleReparse();
-    super.onEdited(edits);
+    super.onEdited(edits, origin);
   }
 
   /**
@@ -831,9 +832,9 @@ export class MarkdownEditor extends VimEditor {
     this.patched = now;
   }
 
-  autoIndent(edit) {
+  autoIndent(edit, edits) {
     this.catchUp();
-    super.autoIndent(edit);
+    super.autoIndent(edit, edits);
   }
 
   forgetView() {

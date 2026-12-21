@@ -9,6 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   continuation,
+  inputKeyOf,
   keyOf,
   extensionEscape,
   POINTER_WINDOW_MS,
@@ -79,6 +80,33 @@ test("keyOf spells shift-tab, and leaves every other shifted key alone", () => {
   assert.equal(keyOf({ key: "ArrowLeft", shiftKey: true, ctrlKey: false }), "<Left>");
   assert.equal(keyOf({ key: "Enter", shiftKey: true, ctrlKey: false }), "<CR>");
   assert.equal(keyOf({ key: "A", shiftKey: true, ctrlKey: false }), "A");
+});
+
+test("inputKeyOf keeps every modifier and the case the browser reported", () => {
+  const mods = { ctrl: false, alt: false, shift: false, meta: false };
+  assert.deepEqual(inputKeyOf({ key: "ArrowLeft" }), { key: "Left", ...mods });
+  assert.deepEqual(inputKeyOf({ key: "ArrowLeft", shiftKey: true }), { key: "Left", ...mods, shift: true });
+  assert.deepEqual(inputKeyOf({ key: "Z", ctrlKey: true, shiftKey: true }), {
+    key: "Z", ...mods, ctrl: true, shift: true,
+  });
+  assert.deepEqual(inputKeyOf({ key: "i", ctrlKey: true }), { key: "i", ...mods, ctrl: true });
+  assert.deepEqual(inputKeyOf({ key: "x", metaKey: true }), { key: "x", ...mods, meta: true });
+  assert.deepEqual(inputKeyOf({ key: "F13" }), { key: "F13", ...mods });
+  assert.equal(inputKeyOf({ key: "Shift", shiftKey: true }), null);
+  assert.equal(inputKeyOf({ key: "AudioVolumeUp" }), null);
+  assert.equal(inputKeyOf({ key: "a", isComposing: true }), null);
+});
+
+test("keyOf hands filters and hooks the spellings browser hosts always have", () => {
+  // Written out, not derived: these are the strings extension hooks and
+  // completion were keyed on before the core read keys losslessly.
+  assert.equal(keyOf({ key: " " }), " ");
+  assert.equal(keyOf({ key: "<", ctrlKey: true }), "<C-<>");
+  assert.equal(keyOf({ key: ">", ctrlKey: true, shiftKey: true }), "<C->>");
+  assert.equal(keyOf({ key: "R", ctrlKey: true, shiftKey: true }), "<C-r>");
+  assert.equal(keyOf({ key: "İ", ctrlKey: true }), "<C-i̇>", "Ctrl+İ, lowercased to two code points");
+  assert.equal(keyOf({ key: "i", ctrlKey: true }), "<C-i>");
+  assert.equal(keyOf({ key: "Tab" }), "<Tab>");
 });
 
 test("a key the IME is composing with is not a vi key", () => {

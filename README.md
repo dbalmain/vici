@@ -46,14 +46,49 @@ into effects. Effects are only the things the core genuinely cannot do itself.
 
 Each is ignorant of the ones above it, and each is usable on its own.
 
-| Layer           | Knows about              | Does not know about         |
-| --------------- | ------------------------ | --------------------------- |
-| `Buffer`        | bytes, rows, ropes       | modes, keys, undo           |
-| `LinearHistory` | changes                  | ropes, keys, rendering      |
-| `Document`      | both of the above        | modes, keys, rendering      |
-| `Keymap`        | key sequences → bindings | buffers, cursors            |
-| `Pending`       | vi's command grammar     | buffers, cursors            |
-| `Editor`        | all of the above         | rendering, terminals, files |
+| Layer           | Knows about                                 | Does not know about         |
+| --------------- | ------------------------------------------- | --------------------------- |
+| `Buffer`        | bytes, rows, ropes                          | modes, keys, undo           |
+| `LinearHistory` | changes                                     | ropes, keys, rendering      |
+| `Document`      | both of the above                           | modes, keys, rendering      |
+| `Surface`       | a document, its caret, jumps and host edits | modes, keys, rendering      |
+| `Keymap`        | key sequences → bindings                    | buffers, cursors            |
+| `Pending`       | vi's command grammar                        | buffers, cursors            |
+| `Vi`            | all of the above: what keys mean to vi      | rendering, terminals, files |
+| `Plain`         | text-field keys, selection and typing groups | rendering, terminals, files |
+| `Editor`        | a `Surface` and the `Input` that drives it  | rendering, terminals, files |
+
+`Editor` is generic over its `Input` interpreter and defaults to `Vi`, so
+`Editor::from_text` is a vi editor. Use `Editor::plain` for a non-modal text
+field with VS Code-style bindings. Another interpreter implements `Input` and
+gets the same host operations — `apply_edits`, `set_text`, `jump_to` — through
+hooks that tell it where its own state has to follow. A hook gets a `HostView`,
+which reads the surface and opens or closes undo groups and does nothing else,
+so it cannot change the batch being applied; a batch is an undo step of its
+own only if the interpreter closes any group it holds open around it. Groups
+nest into one step, but each begin returns its own `GroupToken`: an
+interpreter ends its begin with `end_owned_group`, and `holds_group` tells it
+whether a host has already ended it by closing the innermost level. `Vi` and
+`Plain` are driven only through the `Editor` that installs them: their methods
+that take a surface are crate-private, and `Editor` exposes what a host needs
+(`undo_group_id`, `insert_group_edits`, `perform`, `selection`). Installing an
+interpreter calls `Input::attach`, and the built-ins answer it by dropping
+everything tied to a document (mode, pending count, marks, open undo group)
+while keeping configuration such as the keymap, registers and macros. Cloning
+the whole `Editor` is the way to copy a live session. Keys reach an `Input` as
+an `InputKey`, every modifier kept as the host reported it, through
+`Editor::handle_input`. Generic vi dispatch keeps Alt, shifted named keys and
+function keys. The browser's vi adapter uses its historical spelling for
+filters and hooks.
+
+```rust
+use vici::{Editor, PlainOp};
+
+let mut editor = Editor::plain("old");
+editor.perform(PlainOp::SelectAll);
+editor.perform(PlainOp::InsertText("new".into()));
+assert_eq!(editor.buffer().to_string(), "new");
+```
 
 A change carries the text it displaced, so it is self-inverting: undoing one is
 applying its inverse. Undo therefore stores no document snapshots and needs to

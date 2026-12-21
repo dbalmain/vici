@@ -330,7 +330,7 @@ Multiplied by seventeen languages and two runtimes it is 34 imperative parsers,
 it converts "add a language = write one JSON file" into "add a language = write
 two parsers", and it maximises divergence risk.
 
-Verdict: not a route for the roster. It **is** the route for Aven, which has no
+Verdict: not a route for the roster. It **is** the route for the custom language, which has no
 grammar and whose own parser already produces a tree (`LANGUAGES.md` route 1) —
 and the probe already showed that path is open.
 
@@ -391,7 +391,7 @@ and no-server cases are out.
 > trigger fired, and the answer was C3.
 
 **Ship A. Keep C2 as a named, triggered bet. Use F where the product allows it.
-E is Aven's route and only Aven's.**
+E is for a language that supplies its own parser.**
 
 The argument is `DESIGN.md`'s own sentence, applied one layer down: "size is not
 the binding constraint for any design in this space… the axis that matters is

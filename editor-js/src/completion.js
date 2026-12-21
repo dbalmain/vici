@@ -1,11 +1,11 @@
 // Opt-in completion popup, diagnostics rendering, and LSP wiring for `VimEditor`.
 //
 // Editors that do not import this module never load it and pay nothing.
-// Everything attaches through `VimEditor`'s public extension hooks (`addHook`,
-// `setSpans`, `setDiagnostics`) and places its DOM chrome outside `.vici-view`
-// so `contenteditable`, native copy, and IME preedit stay untouched.
+// The UI lives outside `.vici-view` so `contenteditable`, native copy, and
+// IME preedit stay untouched.
 
 import { isEscape, sliceToByte } from "./host.js";
+import { completionInput } from "./editor.js";
 import {
   byteOffsetToPosition,
   rangeToByteSpan,
@@ -65,121 +65,16 @@ function linePrefixAtCursor(editor) {
 }
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
-let segmenter = null;
-
 const utf8Length = (text) => encoder.encode(text).length;
 
-/** Shift inserted-byte ranges across one edit, dropping what it removed. */
-function shiftInserted(ranges, startByte, oldEndByte, newEndByte) {
-  const delta = newEndByte - oldEndByte;
-  const next = [];
-  for (const [start, end] of ranges) {
-    if (end <= startByte) next.push([start, end]);
-    else if (start >= oldEndByte) next.push([start + delta, end + delta]);
-    else {
-      if (start < startByte) next.push([start, startByte]);
-      if (end > oldEndByte) next.push([newEndByte, end + delta]);
-    }
-  }
-  return next;
-}
-
-/** Add `[start, end)` to sorted, non-overlapping ranges, merging neighbours. */
-function addInserted(ranges, start, end) {
-  const next = [];
-  let lo = start;
-  let hi = end;
-  let placed = false;
-  for (const [s, e] of ranges) {
-    if (e < lo) next.push([s, e]);
-    else if (s > hi) {
-      if (!placed) {
-        next.push([lo, hi]);
-        placed = true;
-      }
-      next.push([s, e]);
-    } else {
-      lo = Math.min(lo, s);
-      hi = Math.max(hi, e);
-    }
-  }
-  if (!placed) next.push([lo, hi]);
-  return next;
-}
-
-function coversRanges(ranges, start, end) {
-  if (end <= start) return false;
-  let at = start;
-  for (const [s, e] of ranges) {
-    if (e <= at) continue;
-    if (s > at) return false;
-    at = e;
-    if (at >= end) return true;
-  }
-  return false;
-}
-
-function overlapsRanges(ranges, start, end) {
-  if (end <= start) return false;
-  for (const [s, e] of ranges) {
-    if (e <= start) continue;
-    return s < end;
-  }
-  return false;
-}
-
-/** The grapheme that ends at byte `at`, or null at a row boundary. */
-function graphemeEndingAt(buf, at) {
-  if (at <= 0) return null;
-  const rowStart = buf.rowStart(buf.rowOf(at - 1));
-  if (at <= rowStart) return null;
-  // A grapheme ending on an ASCII byte is that byte: a combining mark is
-  // non-ASCII and would be the last byte if it belonged to this grapheme.
-  if ((buf.byteAt(at - 1) & 0x80) === 0) return { start: at - 1, end: at };
-  const line = buf.textIn(rowStart, at);
-  const index = decoder.decode(encoder.encode(line)).length;
-  if (index <= 0) return null;
-  segmenter ??= new Intl.Segmenter();
-  const grapheme = segmenter.segment(line).containing(index - 1);
-  if (!grapheme) return null;
-  const start = rowStart + encoder.encode(line.slice(0, grapheme.index)).length;
-  const end = start + encoder.encode(grapheme.segment).length;
-  if (end !== at) return null;
-  return { start, end };
-}
-
 /**
- * How far `<BS>` may walk back from `cursor` and still delete only graphemes
- * `typed` covers entirely. Stops at `keptEnd`, except one grapheme that
- * starts inside the kept prefix when that whole grapheme was typed: `<BS>`
- * takes it and the caller types the overshoot back.
- */
-function backspaceLimit(buf, cursor, keptEnd, typed) {
-  let at = cursor;
-  while (at > keptEnd) {
-    const grapheme = graphemeEndingAt(buf, at);
-    if (!grapheme || !coversRanges(typed, grapheme.start, grapheme.end)) break;
-    at = grapheme.start;
-    if (at < keptEnd) break;
-  }
-  return at;
-}
-
-/** The code points `a` and `b` both start with. */
-function commonPrefix(a, b) {
-  let end = 0;
-  for (const ch of a) {
-    if (!b.startsWith(ch, end)) break;
-    end += ch.length;
-  }
-  return a.slice(0, end);
-}
-
-/**
- * Attach an insert-mode completion popup to a `VimEditor`.
+ * Attach a completion popup to a `VimEditor`.
  *
- * Keyboard convention (insert mode):
+ * Plain offers completion at a collapsed caret outside IME preedit. Up/Down
+ * navigate. Unmodified Tab accepts a current visible item, Enter accepts a
+ * selected item, and Escape dismisses. Ctrl+Y always goes to Plain for redo.
+ *
+ * Keyboard convention (vi insert mode):
  *   * Typing a word prefix or trigger character requests completions (debounced).
  *     An auto-opened popup selects nothing (`selectedIndex === -1`, Vim's
  *     `completeopt=noselect`): until the user navigates, `<CR>` inserts a
@@ -219,6 +114,7 @@ export function attachCompletion(editor, options) {
   if (typeof options?.complete !== "function") {
     throw new TypeError("attachCompletion requires an options.complete function");
   }
+  const input = completionInput(editor);
   const triggerCharacters = new Set(options.triggerCharacters ?? DEFAULT_TRIGGER_CHARS);
   const debounceMs = options.debounceMs ?? 80;
   const minPrefix = options.minPrefix ?? 1;
@@ -238,59 +134,10 @@ export function attachCompletion(editor, options) {
   let requestId = 0;
   let timer = null;
   let pendingRequest = null;
-  let accepting = false;
-  /** The buffer and caret the list was last requested for; it holds for no others. */
-  let asked = { text: "", cursor: 0 };
-  /**
-   * Indexes into the open insert group's changes that this popup applied
-   * without keys. Their bytes must not later count as typed: `.` will not
-   * recreate them, so a backspace for them would delete something else.
-   */
-  let quietSession = null;
-  let quietIndexes = new Set();
-
-  function syncQuietSession() {
-    const keys = editor.editor.changeKeys;
-    if (keys === quietSession) return;
-    quietSession = keys;
-    quietIndexes = new Set();
-  }
-
-  /**
-   * Byte ranges this insert session inserted and still has. The open undo
-   * group is that session; a change applied without keys is left out.
-   */
-  function sessionTypedRanges() {
-    syncQuietSession();
-    const open = editor.editor.doc?.open;
-    if (!open || open.length === 0) return [];
-    let ranges = [];
-    for (let i = 0; i < open.length; i += 1) {
-      const { startByte, oldEndByte, newEndByte } = open[i].edit;
-      ranges = shiftInserted(ranges, startByte, oldEndByte, newEndByte);
-      if (!quietIndexes.has(i) && newEndByte > startByte) ranges = addInserted(ranges, startByte, newEndByte);
-    }
-    return ranges;
-  }
-
-  /** Replace without recording keys, and remember the inserted bytes as not typed. */
-  function quietReplace(from, to, text, placeAfter) {
-    const open = editor.editor.doc?.open;
-    const before = open?.length ?? 0;
-    try {
-      if (placeAfter) editor.replaceRange(from, to, text);
-      else editor.applyEdits([{ from, to, text }], { joinInsert: true });
-    } catch (error) {
-      if (error?.name !== "EditError") throw error;
-      return false;
-    }
-    if (open) {
-      syncQuietSession();
-      for (let i = before; i < open.length; i += 1) quietIndexes.add(i);
-    }
-    return true;
-  }
-
+  // The newest request can belong to a different editor state from the list
+  // still on screen while the answer is pending.
+  let asked = { text: "", cursor: 0, state: null };
+  let listState = null;
   function prefixInfo() {
     const before = linePrefixAtCursor(editor);
     const match = wordPattern.exec(before);
@@ -306,6 +153,11 @@ export function attachCompletion(editor, options) {
     timer = null;
     requestId += 1;
     pendingRequest = null;
+    hideList();
+  }
+
+  function hideList() {
+    listState = null;
     stale = false;
     delete popupEl.dataset.stale;
     if (!open && items.length === 0) return;
@@ -328,12 +180,12 @@ export function attachCompletion(editor, options) {
     }
   }
 
+  function isCurrent({ text, cursor }) {
+    return input.eligible() && editor.cursor === cursor && editor.text() === text;
+  }
+
   function hasCurrentPending() {
-    return (
-      pendingRequest !== null &&
-      pendingRequest.text === editor.text() &&
-      pendingRequest.cursor === editor.cursor
-    );
+    return pendingRequest !== null && isCurrent(pendingRequest);
   }
 
   /** Anything but the awaited answer takes back a Tab or <C-y> still waiting for it. */
@@ -373,6 +225,7 @@ export function attachCompletion(editor, options) {
       return;
     }
     items = kept;
+    listState = input.state();
     // Reset to noselect immediately on narrowing so typing behaves the same
     // before and after the debounced request resolves (Finding 2.4).
     selectedIndex = -1;
@@ -465,6 +318,10 @@ export function attachCompletion(editor, options) {
 
   function accept() {
     if (!open || stale || items.length === 0) return false;
+    if (!isCurrent(asked)) {
+      close();
+      return false;
+    }
     // No explicit selection means item 0 for Tab/C-y/click/programmatic
     // accepts; <CR> never reaches here in that state (see onKey).
     const item = items[selectedIndex >= 0 ? selectedIndex : 0];
@@ -487,63 +344,13 @@ export function attachCompletion(editor, options) {
     }
 
     close();
-    if (editor.mode !== "insert") return false;
-
-    accepting = true;
-    try {
-      // One batch: a single onChange / didChange / highlight refresh for
-      // the whole acceptance, however it is applied (review Finding 3.5).
-      editor.batch(() => {
-        const buf = editor.editor.buffer;
-        const rowStart = buf.rowStart(buf.rowOf(cursor));
-        const existing = buf.textIn(startByte, endByte);
-        // What is already there and stays: usually the whole prefix.
-        const kept = commonPrefix(existing, newText);
-        const keptEnd = startByte + utf8Length(kept);
-        if (endByte === cursor && keptEnd >= rowStart) {
-          // <BS> only for graphemes this insert session typed and still has,
-          // so `.` on another line cannot delete more than those keys would.
-          // A suffix already in the buffer, and a grapheme the session did
-          // not type, is replaced without keys (Finding 2.6, B8).
-          const typed = sessionTypedRanges();
-          const limit = backspaceLimit(buf, cursor, keptEnd, typed);
-          const sessionHas = limit < cursor || overlapsRanges(typed, startByte, endByte);
-          if (!sessionHas && keptEnd < cursor) {
-            quietReplace(startByte, endByte, newText, true);
-          } else if (limit > keptEnd && !quietReplace(keptEnd, limit, "", false)) {
-            quietReplace(startByte, endByte, newText, true);
-          } else {
-            let at = editor.cursor;
-            while (at > keptEnd) {
-              editor.dispatch("<BS>", { autoIndent: false });
-              if (editor.cursor >= at) break;
-              at = editor.cursor;
-            }
-            // <BS> takes a whole grapheme, which can begin before the range or
-            // inside the kept text (`e` before a combining accent): put back
-            // what it took too much of. Only reached when that grapheme was
-            // typed, so the repair is itself a typed key.
-            const overshot = at < keptEnd ? sliceToByte(text, keptEnd).slice(sliceToByte(text, at).length) : "";
-            const tail = overshot + newText.slice(kept.length);
-            if (tail) editor.commitText(tail);
-          }
-        } else {
-          // Arbitrary ranges (multi-line, reaching past the cursor or ending
-          // before it) replace atomically; relative <Right>/<BS> replay
-          // cannot reach them across lines and corrupts the buffer and
-          // dot-repeat (review Findings 2.2.4, 3.1).
-          quietReplace(startByte, endByte, newText, true);
-        }
-      });
-    } finally {
-      accepting = false;
-    }
+    input.apply(startByte, endByte, newText);
     editor.render();
     // If the accepted completion ends in a trigger character (e.g. `stream:`),
     // request completions again as if that character had just been typed.
     const acceptedLast = newText.length > 0 ? ([...newText].at(-1) ?? "") : "";
     if (
-      editor.mode === "insert" &&
+      input.eligible() &&
       acceptedLast &&
       triggerCharacters.has(acceptedLast) &&
       prefixInfo().lastChar === acceptedLast
@@ -561,10 +368,11 @@ export function attachCompletion(editor, options) {
     immediate = false,
     tabFallback = false,
   } = {}) {
+    if (!input.eligible()) return close();
     clearTimeout(timer);
     timer = null;
     const id = ++requestId;
-    asked = { text: editor.text(), cursor: editor.cursor };
+    asked = { text: editor.text(), cursor: editor.cursor, state: input.state() };
     const req = {
       id,
       ...asked,
@@ -586,7 +394,7 @@ export function attachCompletion(editor, options) {
     pendingRequest = req;
     const run = async () => {
       const { text, cursor } = req;
-      const current = () => editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
+      const current = () => isCurrent(req);
       if (id !== requestId) return;
       // Closed, not merely dropped: with no answer to come, a stale list
       // would stay on screen for good.
@@ -630,6 +438,7 @@ export function attachCompletion(editor, options) {
         }
         return;
       }
+      listState = req.state;
       if (req.acceptOnArrive) {
         items = list;
         open = true;
@@ -701,115 +510,132 @@ export function attachCompletion(editor, options) {
     }
   }
 
-  const removeHook = editor.addHook({
-    onKey(key) {
-      if (editor.mode !== "insert") {
-        if (open || pendingRequest) close();
-        return false;
+  function onKey(key) {
+    if (!input.eligible()) {
+      if (open || pendingRequest) close();
+      return false;
+    }
+    if (key !== "<Tab>" && key !== "<C-y>") cancelDeferred();
+    if ((isEscape(key) || key === "<C-c>") && (open || pendingRequest !== null)) {
+      const consume = input.escapeConsumes && key === "<Esc>" && open;
+      close();
+      return consume;
+    }
+    if (key === "<C-e>" && (open || pendingRequest !== null)) {
+      close();
+      return true;
+    }
+    if (open && !stale && isCurrent(asked)) {
+      if (key === "<C-n>" || key === "<Down>") {
+        select(1);
+        return true;
       }
-      if (key !== "<Tab>" && key !== "<C-y>") cancelDeferred();
-      if ((isEscape(key) || key === "<C-c>") && (open || pendingRequest !== null)) {
+      if (key === "<C-p>" || key === "<Up>") {
+        select(-1);
+        return true;
+      }
+      if (key === "<CR>") {
+        // With nothing selected (auto-opened popup), Enter is a newline
+        // as the user typed it, not an acceptance of item 0 (Finding 3.3).
+        if (selectedIndex < 0) {
+          close();
+          return false;
+        }
+        accept();
+        return true;
+      }
+      if (key === "<Tab>" || key === "<C-y>") {
+        accept();
+        return true;
+      }
+      if (key === "<Left>" || key === "<Right>" || key === "<Home>" || key === "<End>") {
         close();
-        return false;
-      }
-      if (key === "<C-e>" && (open || pendingRequest !== null)) {
-        close();
-        return true;
-      }
-      if (open && !stale) {
-        if (key === "<C-n>" || key === "<Down>") {
-          select(1);
-          return true;
-        }
-        if (key === "<C-p>" || key === "<Up>") {
-          select(-1);
-          return true;
-        }
-        if (key === "<CR>") {
-          // With nothing selected (auto-opened popup), Enter is a newline
-          // as the user typed it, not an acceptance of item 0 (Finding 3.3).
-          if (selectedIndex < 0) {
-            close();
-            return false;
-          }
-          accept();
-          return true;
-        }
-        if (key === "<Tab>" || key === "<C-y>") {
-          accept();
-          return true;
-        }
-        if (key === "<Left>" || key === "<Right>" || key === "<Home>" || key === "<End>") {
-          close();
-          return false;
-        }
-        return false;
-      }
-
-      if ((key === "<Tab>" || key === "<C-y>") && hasCurrentPending()) {
-        if (pendingRequest.acceptOnArrive) {
-          // A second Tab stops waiting and is a literal tab. A second <C-y>
-          // stops waiting and types nothing, so the unseen item never lands.
-          close();
-          return key === "<C-y>";
-        }
-        pendingRequest.acceptOnArrive = true;
-        if (!open && key === "<Tab>") pendingRequest.tabFallback = true;
-        pendingRequest.sendNow();
-        return true;
-      }
-      if (open && stale) {
-        if (key === "<CR>") {
-          close();
-          return false;
-        }
-        if (key === "<Left>" || key === "<Right>" || key === "<Home>" || key === "<End>") {
-          close();
-          return false;
-        }
-        // Arrows on a list that is being refreshed count, even after the
-        // request was sent, and select that far into the fresh list.
-        // Ctrl-N and Ctrl-P still mean its first and last item.
-        if ((key === "<Down>" || key === "<Up>") && hasCurrentPending()) {
-          pendingRequest.selectFirst = false;
-          pendingRequest.selectLast = false;
-          pendingRequest.nav.push(key === "<Down>" ? 1 : -1);
-          pendingRequest.sendNow();
-          return true;
-        }
-        if ((key === "<C-n>" || key === "<C-p>") && hasCurrentPending()) {
-          pendingRequest.nav = [];
-          pendingRequest.selectFirst = key === "<C-n>";
-          pendingRequest.selectLast = key === "<C-p>";
-          pendingRequest.sendNow();
-          return true;
-        }
-      }
-
-      // Popup closed in insert mode: vi completion triggers.
-      if (key === "<C-n>") {
-        request({ triggerKind: 1, selectFirst: true, immediate: true });
-        return true;
-      }
-      if (key === "<C-p>") {
-        request({ triggerKind: 1, selectLast: true, immediate: true });
-        return true;
-      }
-      if (key === "<Tab>") {
-        const { before } = prefixInfo();
-        if (before.length > 0 && !/\s$/.test(before)) {
-          request({ triggerKind: 1, selectFirst: true, immediate: true, tabFallback: true });
-          return true;
-        }
         return false;
       }
       return false;
-    },
+    }
 
-    onEdit(_text, edits) {
-      if (accepting) return;
-      // Whole-buffer replacement or non-insert edit closes any open popup.
-      if (edits === null || editor.mode !== "insert") {
+    // Plain keeps focus while a visible list refreshes. A fresh item needs
+    // another Tab, so an answer the user has not seen cannot be committed.
+    if (key === "<Tab>" && open && !input.tabRequests) return true;
+
+    if ((key === "<C-y>" || (input.tabRequests && key === "<Tab>")) && hasCurrentPending()) {
+      if (pendingRequest.acceptOnArrive) {
+        // A second Tab stops waiting and is a literal tab. A second <C-y>
+        // stops waiting and types nothing, so the unseen item never lands.
+        close();
+        return key === "<C-y>";
+      }
+      pendingRequest.acceptOnArrive = true;
+      if (!open && key === "<Tab>") pendingRequest.tabFallback = true;
+      pendingRequest.sendNow();
+      return true;
+    }
+    if (open && stale) {
+      if (key === "<CR>") {
+        close();
+        return false;
+      }
+      if (key === "<Left>" || key === "<Right>" || key === "<Home>" || key === "<End>") {
+        close();
+        return false;
+      }
+      // Arrows on a list that is being refreshed count, even after the
+      // request was sent, and select that far into the fresh list.
+      // Ctrl-N and Ctrl-P still mean its first and last item.
+      if ((key === "<Down>" || key === "<Up>") && hasCurrentPending()) {
+        pendingRequest.selectFirst = false;
+        pendingRequest.selectLast = false;
+        pendingRequest.nav.push(key === "<Down>" ? 1 : -1);
+        pendingRequest.sendNow();
+        return true;
+      }
+      if ((key === "<C-n>" || key === "<C-p>") && hasCurrentPending()) {
+        pendingRequest.nav = [];
+        pendingRequest.selectFirst = key === "<C-n>";
+        pendingRequest.selectLast = key === "<C-p>";
+        pendingRequest.sendNow();
+        return true;
+      }
+    }
+
+    // Popup closed in insert mode: vi completion triggers.
+    if (key === "<C-n>") {
+      request({ triggerKind: 1, selectFirst: true, immediate: true });
+      return true;
+    }
+    if (key === "<C-p>") {
+      request({ triggerKind: 1, selectLast: true, immediate: true });
+      return true;
+    }
+    if (input.tabRequests && key === "<Tab>") {
+      const { before } = prefixInfo();
+      if (before.length > 0 && !/\s$/.test(before)) {
+        request({ triggerKind: 1, selectFirst: true, immediate: true, tabFallback: true });
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  const removeKeyHook = input.hookKey(onKey);
+  const removeMutationHook = input.hookHostMutation(close);
+  const removeHook = editor.addHook({
+    onEdit(text, edits, _editor, context) {
+      const { origin } = context;
+      const refreshes = input.refreshes(origin);
+      if (!input.isCurrentEdit(context) || (!refreshes && input.state() !== null)) {
+        // Plain host changes have already invalidated the old popup. A
+        // request started after the last mutation can survive this report.
+        const state = input.state();
+        if (asked.state !== state || !isCurrent(asked)) close();
+        else if (open && listState !== state) hideList();
+        return;
+      }
+      if (text !== editor.text()) return;
+      if (origin === "completion" && isCurrent(asked)) return;
+      if (edits === null || !refreshes || !input.eligible()) {
         close();
         return;
       }
@@ -838,7 +664,7 @@ export function attachCompletion(editor, options) {
     },
 
     onRender() {
-      if (editor.mode !== "insert") {
+      if (!input.eligible()) {
         if (open || pendingRequest) close();
         return;
       }
@@ -855,6 +681,10 @@ export function attachCompletion(editor, options) {
   const onBlur = () => {
     if (open || pendingRequest) close();
   };
+  const onCompositionStart = () => {
+    if (input.eligible()) cancelDeferred();
+    else close();
+  };
   editor.view.addEventListener("scroll", onScroll);
   // `position: fixed` is relative to the viewport. A page scroll moves the caret
   // and would leave the popup behind; the view's own scroll already follows.
@@ -865,8 +695,9 @@ export function attachCompletion(editor, options) {
   editor.view.addEventListener("blur", onBlur);
   // Input that never reaches `onKey` and need not edit: a click, the start of
   // an IME composition, a paste of nothing.
-  const DEFERRED_CANCELS = ["mousedown", "compositionstart", "paste"];
+  const DEFERRED_CANCELS = ["mousedown", "paste"];
   for (const type of DEFERRED_CANCELS) editor.view.addEventListener(type, cancelDeferred);
+  editor.view.addEventListener("compositionstart", onCompositionStart);
   popupEl.addEventListener("mousedown", cancelDeferred);
 
   return {
@@ -892,12 +723,15 @@ export function attachCompletion(editor, options) {
     },
     destroy() {
       close();
+      removeKeyHook();
+      removeMutationHook();
       removeHook();
       editor.view.removeEventListener("scroll", onScroll);
       document.removeEventListener("scroll", onScroll);
       window.removeEventListener("scroll", onScroll);
       editor.view.removeEventListener("blur", onBlur);
       for (const type of DEFERRED_CANCELS) editor.view.removeEventListener(type, cancelDeferred);
+      editor.view.removeEventListener("compositionstart", onCompositionStart);
       popupEl.remove();
     },
   };

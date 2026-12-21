@@ -267,8 +267,8 @@ non-ASCII policy remains its own rung.
 
 ## 7. Is the tree interface actually independent of tree-sitter? — **closed, yes**
 
-The plan of record for Aven (no tree-sitter grammar, round 6) is to have its own
-parser emit a tree the runtime consumes. That rests on an untested assumption,
+The plan for the custom language is for its native parser to emit a tree
+the runtime consumes. That rests on an untested assumption,
 and it was scheduled _last_ — after fifteen languages of decisions have piled on
 top of whatever the answer is. A late "no" is the most expensive possible
 timing.
@@ -294,9 +294,8 @@ need **not** tile their parent (gaps are exactly how whitespace is represented),
 and field names elsewhere are package vocabulary rather than a runtime
 requirement.
 
-The silent one is worth remembering when Aven arrives: **a parser that carries
-comments as trivia rather than as children loses them, and the runtime does not
-complain.** Gate 3 catches it; nothing earlier does.
+When onboarding a custom parser, make comments children in the tree. If the
+parser leaves them as trivia, Gate 3 catches the lost comments.
 
 ### What the probe found on its way past: `flatten` hardcodes three field names — **closed**
 
@@ -542,18 +541,16 @@ table lists rendering as a non-concern. So there is nothing to rhyme with, and
 that is the correct answer rather than a gap — spans are for the host, and vici
 is not the host.
 
-But the question has a better target, because **a vocabulary already exists one
-repo over**. Aven's LSP legend (`crates/aven-lsp/src/semantic_tokens.rs`) is
-eleven standard **LSP semantic token types**: `comment`, `string`, `number`,
+The custom language already uses eleven standard **LSP semantic token types**:
+`comment`, `string`, `number`,
 `regexp`, `operator`, `variable`, `type`, `function`, `parameter`, `property`,
 `keyword`.
 
 Ten of those eleven are already in the paper's proposed Python scope list,
 independently. That convergence is worth making deliberate:
 
-- **Align on LSP semantic token type names wherever one exists.** Every modern
-  editor already maps them, Aven already emits them, and it costs us nothing —
-  we had picked the same words by accident.
+- **Align on LSP semantic token type names wherever one exists.** Editors map
+  them and the custom language already emits them.
 - **`punctuation` and `error` are documented extensions.** LSP deliberately
   leaves punctuation to the grammar layer and has no analogue for `error`. Both
   are load-bearing here, so they stay, named as extensions rather than smuggled
