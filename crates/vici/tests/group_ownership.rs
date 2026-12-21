@@ -100,7 +100,7 @@ fn installing_vi_keeps_configuration_and_drops_positions() {
     assert_eq!(a.mark('a'), Some(3));
     let mut b = Editor::with_input("abcdefgh one", a.input().clone());
     assert_eq!(b.mode(), Mode::Normal);
-    assert!(b.pending_keys().is_empty());
+    assert_eq!(b.pending_keys(), []);
     assert_eq!(b.mark('a'), None);
     // No remembered selection to reselect.
     b.type_keys("gv").unwrap();

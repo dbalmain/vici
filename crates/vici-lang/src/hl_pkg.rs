@@ -413,7 +413,7 @@ mod tests {
             ]
         }))
         .expect("package loads");
-        assert_eq!(package.context[0].first.as_deref(), Some(&[b'\''][..]));
+        assert_eq!(package.context[0].first.as_deref(), Some(&b"'"[..]));
         assert_eq!(
             package.context[1].first.as_deref(),
             Some(&b"0123456789."[..])

@@ -646,7 +646,7 @@ mod tests {
             })
             .expect("the widest shift allowed");
         editor.perform(PlainOp::SelectAll);
-        assert!(editor.perform(PlainOp::Indent).is_empty());
+        assert_eq!(editor.perform(PlainOp::Indent), []);
         assert_eq!(editor.undo_group_id(), None);
         assert_eq!(editor.surface().document().history().undo_depth(), 0);
     }
