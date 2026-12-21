@@ -320,24 +320,32 @@ export class Document {
   }
 
   /**
+   * The shares go on the step before `#push` can trim it, so a step the
+   * limit evicts at once takes them with it. Mirrors Rust's
+   * `finish_open_sharing`.
    * @param {number | null} cursor
    * @param {Selection | null} selection
+   * @param {[number, number][]} [shares]
    */
-  #finishOpen(cursor, selection) {
+  #finishOpen(cursor, selection, shares = []) {
     const beforeCursor = this.#openCursor;
     const beforeSelection = this.#openSelection;
+    const checkpoint = this.#openCheckpoint;
     this.#openCursor = null;
     this.#openSelection = null;
+    this.#openCheckpoint = null;
     if (this.#open.length > 0) {
-      this.#push({
+      /** @type {Group} */
+      const group = {
         changes: this.#open,
         beforeCursor,
         afterCursor: cursor,
         beforeSelection,
         afterSelection: selection,
-      }, this.#openCheckpoint);
+      };
       this.#open = [];
-      this.#openCheckpoint = null;
+      if (shares.length > 0) this.#shares.set(group, shares);
+      this.#push(group, checkpoint);
     }
   }
 
@@ -361,10 +369,9 @@ export class Document {
         shares.push([token, from]);
       }
     });
-    this.#finishOpen(null, null);
-    if (shares.length > 0) this.#shares.set(/** @type {Group} */ (this.#groups.at(-1)), shares);
     // Every outstanding begin now starts at the new step's start.
     this.#from.fill(0);
+    this.#finishOpen(null, null, shares);
   }
 
   /**

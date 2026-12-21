@@ -692,6 +692,58 @@ test("undo restarts a later begin's share of the open group", () => {
   assert.deepEqual(spans(editor), [[1, 1, 2]]);
 });
 
+// Kimi review 2: undo inside an open group commits its changes as a step,
+// and a zero limit evicts that step at once. Its changes are still applied,
+// so they stay every begin's, and every begin's share of the open group
+// restarts, including a begin made after earlier changes. Mirrors Rust's
+// `a_zero_limit_keeps_the_open_groups_shares_across_undo`.
+
+test('a zero limit keeps the open group\'s shares across undo', () => {
+  let editor = new Editor('');
+  editor.doc.setLimit(0);
+  editor.typeKeys('ia');
+  assert.equal(editor.surface.undo().changes.length, 0);
+  assert.equal(editor.text(), 'a');
+  assert.deepEqual(spans(editor), [[0, 0, 1]]);
+
+  editor = new Editor('x');
+  editor.doc.setLimit(0);
+  editor.surface.beginGroup(0);
+  editor.typeKeys('ia<Esc>ib');
+  assert.equal(editor.surface.undo().changes.length, 0);
+  assert.equal(editor.text(), 'bax');
+  assert.deepEqual(spans(editor), [[0, 0, 1]]);
+  editor.typeKeys('c');
+  assert.equal(editor.text(), 'bcax');
+  assert.deepEqual(spans(editor), [[0, 0, 1], [1, 1, 2]]);
+});
+
+// A limit of one evicts a shared step that is still applied when the next
+// one commits. The evicted step can no longer be undone, so its changes stay
+// the session's; only the surviving step walks.
+
+test('a limit evicting an applied shared step keeps its changes', () => {
+  const editor = new Editor('x');
+  editor.doc.setLimit(1);
+  editor.surface.beginGroup(0);
+  editor.typeKeys('ia<Esc>ib');
+  editor.surface.undo();
+  assert.equal(editor.text(), 'x');
+  editor.surface.redo();
+  assert.equal(editor.text(), 'bax');
+  assert.deepEqual(spans(editor), [[0, 0, 1]]);
+  editor.typeKeys('c');
+  const typed = spans(editor);
+  assert.equal(typed.length, 2, JSON.stringify(typed));
+  editor.surface.undo();
+  assert.equal(editor.text(), 'bax');
+  assert.deepEqual(spans(editor), [[0, 0, 1]]);
+  assert.equal(editor.surface.undo().changes.length, 0);
+  assert.deepEqual(spans(editor), [[0, 0, 1]]);
+  editor.surface.redo();
+  assert.deepEqual(spans(editor), typed);
+});
+
 // Astra round 4, #4: reading the selection is a read. It used to reopen an
 // insert group the host had closed, so a repaint decided what undo removed.
 

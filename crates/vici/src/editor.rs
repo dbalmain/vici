@@ -833,6 +833,57 @@ mod tests {
         assert_eq!(spans(&editor), [(1, 1, 2)]);
     }
 
+    /// Kimi review 2: undo inside an open group commits its changes as a
+    /// step, and a zero limit evicts that step at once. Its changes are still
+    /// applied, so they stay every begin's, and every begin's share of the
+    /// open group restarts, including a begin made after earlier changes.
+    #[test]
+    fn a_zero_limit_keeps_the_open_groups_shares_across_undo() {
+        let mut editor = Editor::from_text("");
+        editor.surface.history_mut().set_limit(Some(0));
+        editor.type_keys("ia").expect("valid keys");
+        assert!(editor.surface.undo().is_empty());
+        assert_eq!(editor.buffer().to_string(), "a");
+        assert_eq!(spans(&editor), [(0, 0, 1)]);
+
+        let mut editor = Editor::from_text("x");
+        editor.surface.history_mut().set_limit(Some(0));
+        editor.surface.begin_group(0);
+        editor.type_keys("ia<Esc>ib").expect("valid keys");
+        assert!(editor.surface.undo().is_empty());
+        assert_eq!(editor.buffer().to_string(), "bax");
+        assert_eq!(spans(&editor), [(0, 0, 1)]);
+        editor.type_keys("c").expect("valid keys");
+        assert_eq!(editor.buffer().to_string(), "bcax");
+        assert_eq!(spans(&editor), [(0, 0, 1), (1, 1, 2)]);
+    }
+
+    /// A limit of one evicts a shared step that is still applied when the
+    /// next one commits. The evicted step can no longer be undone, so its
+    /// changes stay the session's; only the surviving step walks.
+    #[test]
+    fn a_limit_evicting_an_applied_shared_step_keeps_its_changes() {
+        let mut editor = Editor::from_text("x");
+        editor.surface.history_mut().set_limit(Some(1));
+        editor.surface.begin_group(0);
+        editor.type_keys("ia<Esc>ib").expect("valid keys");
+        editor.surface.undo();
+        assert_eq!(editor.buffer().to_string(), "x");
+        editor.surface.redo();
+        assert_eq!(editor.buffer().to_string(), "bax");
+        assert_eq!(spans(&editor), [(0, 0, 1)]);
+        editor.type_keys("c").expect("valid keys");
+        let typed = spans(&editor);
+        assert_eq!(typed.len(), 2, "{typed:?}");
+        editor.surface.undo();
+        assert_eq!(editor.buffer().to_string(), "bax");
+        assert_eq!(spans(&editor), [(0, 0, 1)]);
+        assert!(editor.surface.undo().is_empty());
+        assert_eq!(spans(&editor), [(0, 0, 1)]);
+        editor.surface.redo();
+        assert_eq!(spans(&editor), typed);
+    }
+
     /// A group closed behind an interpreter, with nothing of the host's
     /// around it, is no longer the interpreter's: later typing starts a new
     /// one instead of recording ungrouped single-character steps.

@@ -436,6 +436,12 @@ impl Surface {
         &self.doc
     }
 
+    /// For tests that need the history configured, such as its limit.
+    #[cfg(test)]
+    pub(crate) fn history_mut(&mut self) -> &mut crate::history::LinearHistory {
+        self.doc.history_mut()
+    }
+
     // -- edits -----------------------------------------------------------
 
     /// Replace `range` with `text`, recorded in the open undo group if there
