@@ -677,9 +677,10 @@ fn steps(from: usize, count: usize, step: impl Fn(usize) -> usize) -> usize {
 /// `last_search` supplies the pattern and direction for [`Motion::RepeatSearch`].
 /// `viewport` is the host's current screen fact for `H`/`M`/`L`.
 ///
-/// A `count` of `Some(0)` repeats nothing: a stepping motion stays where it
-/// is, `$` stays on the current row, a find finds nothing, and the rest treat
-/// it as one. The key parser never produces it; a host resolving its own
+/// A `count` of `Some(0)` repeats nothing: a stepping motion makes zero row
+/// or paragraph transitions but still applies its destination-column rule,
+/// `$` stays on the current row, a find finds nothing, and the rest treat it
+/// as one. The key parser never produces it; a host resolving its own
 /// motions may.
 ///
 /// Returns `None` when the motion cannot be performed at all.

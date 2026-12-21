@@ -99,21 +99,23 @@ entry what they show.
     Rust `Editor` copies a live session; the built-in interpreters are driven
     only through the `Editor` that installed them.
   - _Exception safety._ Two kinds of failure, with different promises.
-    Refusals come first: argument checks, a host object's getters, the
-    interpreter's `bound` and `eofIncludesCr`, and a key that is not a string
-    all throw before the surface, history or interpreter changes, so the
-    editor is as it was. A failure after that point does not roll back. An
-    `afterHostEdit` or `afterReset` that throws sees, and leaves, a committed
-    edit and its undo step. A vi command that unwinds part way, such as a
-    shift whose indent a host assigned straight to the surface field and
-    whose getter throws between rows, keeps the rows it had shifted and the
-    mode it was in. What is
-    restored is the bookkeeping that would otherwise strand later work:
-    `Document::grouped` ends its begin when the closure panics, a throwing vi
-    command or replay ends its group, leaves replay and keeps the change `.`
-    repeats (keys, edit and visual shape), and a history walk hands the
-    checkpoint over before the history moves, so a walk that throws leaves
-    the history where it was.
+    The editor validates arguments and obtains the host values and
+    interpreter bounds it needs before changing its own state for the
+    operation. If one of those reads or checks throws, changes made by host
+    code during the call still stand. Once the edit or reset has taken
+    effect, a throwing `afterHostEdit` or `afterReset` leaves its result in
+    place under the usual history and grouping rules. A vi command that
+    unwinds part way, such as a shift whose indent a host assigned straight
+    to the surface field and whose getter throws between rows, keeps the
+    rows it had shifted and the mode it was in. What is restored is the
+    bookkeeping that would otherwise strand later work: `Document::grouped`
+    closes the group it opened when its closure panics. Vi closes the
+    command's group on unwind and restores the previous replay depth on
+    leaving replay. A shaped dot repeat also restores its saved change keys,
+    edit and visual shape if an iteration fails. A completed command within
+    a macro can become the last change even if a later macro key throws. A
+    history walk hands over its checkpoint before moving history, so a walk
+    that throws leaves the history where it was.
   - _Host input (JS)._ Each host object's fields are read once, and later
     work uses the values captured then: edits and options in `applyEdits`,
     viewport, indent, group selections, keymap bindings, reported keys, edits

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 
-import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift } from '../src/index.js';
+import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL_LINE } from '../src/index.js';
 import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
@@ -1172,6 +1172,7 @@ test('a shaped repeat that throws keeps its edit and shape', () => {
     assert.deepEqual(editor.vi.lastChange, change, String(reads));
     assert.notEqual(editor.vi.lastChangeShape, null, String(reads));
     // A throw leaves vi where it stopped, inside the reselection.
+    assert.equal(editor.mode, reads === Infinity ? NORMAL : VISUAL_LINE, String(reads));
     editor.typeKeys('<Esc>7G.');
     assert.ok(editor.text().endsWith('\ne\nf\n  g\n  h'), `${reads}: ${JSON.stringify(editor.text())}`);
   }

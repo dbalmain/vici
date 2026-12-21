@@ -453,7 +453,7 @@ impl<I: Input> Editor<I> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::command::{Command, Motion};
+    use crate::command::{Command, Motion, VisualKind};
     use crate::key::{KeyCode, Mods};
     use crate::keymap::{Binding, Layer};
 
@@ -776,6 +776,12 @@ mod tests {
             );
             assert_eq!(editor.last_change(), change, "{panic_on}");
             // An unwind leaves vi where it stopped, inside the reselection.
+            let expected = if panic_on > 0 {
+                Mode::Visual(VisualKind::Line)
+            } else {
+                Mode::Normal
+            };
+            assert_eq!(editor.mode(), expected, "{panic_on}");
             editor.type_keys("<Esc>7G.").expect("valid");
             assert!(
                 editor.buffer().to_string().ends_with("\ne\nf\n  g\n  h"),
