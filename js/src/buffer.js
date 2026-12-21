@@ -20,10 +20,14 @@ const CR = 0x0d;
 
 /** @typedef {{ row: number, col: number }} Point */
 /**
- * @typedef {{
+ * Where a change applied, before and after. Read-only all the way down: the
+ * history freezes every edit it records or inverts, and hands those same
+ * records to hosts, which match them by identity. A host that wants
+ * coordinates to adjust copies them.
+ * @typedef {Readonly<{
  *   startByte: number, oldEndByte: number, newEndByte: number,
- *   startPoint: Point, oldEndPoint: Point, newEndPoint: Point,
- * }} Edit
+ *   startPoint: Readonly<Point>, oldEndPoint: Readonly<Point>, newEndPoint: Readonly<Point>,
+ * }>} Edit
  */
 /**
  * A change, complete enough to apply *or* reverse without consulting a buffer.

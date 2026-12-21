@@ -30,14 +30,18 @@ export interface Diagnostic {
   message?: string;
 }
 
-/** One buffer edit, as vici reports it. Rows and columns are 0-based; columns are bytes. */
+/**
+ * One buffer edit, as vici reports it. Rows and columns are 0-based; columns
+ * are bytes. Read-only all the way down: it is vici's own frozen record, the
+ * same object every hook and result sees, so copy it to adjust coordinates.
+ */
 export interface Edit {
-  startByte: number;
-  oldEndByte: number;
-  newEndByte: number;
-  startPoint: { row: number; col: number };
-  oldEndPoint: { row: number; col: number };
-  newEndPoint: { row: number; col: number };
+  readonly startByte: number;
+  readonly oldEndByte: number;
+  readonly newEndByte: number;
+  readonly startPoint: { readonly row: number; readonly col: number };
+  readonly oldEndPoint: { readonly row: number; readonly col: number };
+  readonly newEndPoint: { readonly row: number; readonly col: number };
 }
 
 /**

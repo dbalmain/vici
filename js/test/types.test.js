@@ -64,6 +64,19 @@ editor.vi.keymap = editor.vi.keymap;
 editor.doc.open.push(change);
 // @ts-expect-error
 editor.insertGroupEdits()[0].newEndByte = 0;
+// Astra round 6, #6: the edits a host is handed are the frozen records, so
+// their declarations refuse writes in either direction of the history.
+const [effect] = editor.typeKeys('x');
+if (effect.type === 'edit') {
+  // @ts-expect-error
+  effect.edit.startByte = 2;
+  // @ts-expect-error
+  effect.edit.startPoint.col = 2;
+}
+// @ts-expect-error
+editor.setText('y').newEndByte = 0;
+// @ts-expect-error
+editor.doc.undo().changes[0].edit.oldEndPoint.row = 0;
 export const read: number = change.removedBytes[0] + change.removedBytes.length + change.edit.startPoint.row + [...change.insertedBytes].length;
 // @ts-expect-error
 new Plain().perform;

@@ -29,11 +29,9 @@ import { TextBuffer, invertChange, isNoop } from './buffer.js';
  * @typedef {ArrayLike<number> & Iterable<number>} ReadonlyBytes
  */
 /**
- * An edit as history inspection returns it, read-only all the way down.
- * @typedef {Readonly<{
- *   startByte: number, oldEndByte: number, newEndByte: number,
- *   startPoint: Readonly<Point>, oldEndPoint: Readonly<Point>, newEndPoint: Readonly<Point>,
- * }>} ReadonlyEdit
+ * An edit as history inspection returns it. Every `Edit` is read-only all the
+ * way down; the name stays for the inspection types that use it.
+ * @typedef {Edit} ReadonlyEdit
  */
 /**
  * A change as history inspection returns it, read-only all the way down.

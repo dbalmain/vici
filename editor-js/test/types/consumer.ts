@@ -57,6 +57,8 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     },
     onEdit(_text, edits, _editor, context) {
       if (edits !== null) void edits[0]?.startByte;
+      // @ts-expect-error -- vici's edits are frozen records (Astra round 6, #6)
+      if (edits !== null) edits[0].startPoint.row = 0;
       const info: EditContext = context;
       const group: number | null = info.undoGroupId;
       void [info.origin, group];
