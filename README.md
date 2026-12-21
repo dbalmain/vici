@@ -65,7 +65,10 @@ gets the same host operations — `apply_edits`, `set_text`, `jump_to` — throu
 hooks that tell it where its own state has to follow. A hook gets a `HostView`,
 which reads the surface and opens or closes undo groups and does nothing else,
 so it cannot change the batch being applied; a batch is an undo step of its
-own only if the interpreter closes any group it holds open around it. `Vi` and
+own only if the interpreter closes any group it holds open around it. Groups
+nest into one step, but each begin returns its own `GroupToken`: an
+interpreter ends its begin with `end_owned_group`, and `holds_group` tells it
+whether a host has already ended it by closing the innermost level. `Vi` and
 `Plain` are driven only through the `Editor` that installs them: their methods
 that take a surface are crate-private, and `Editor` exposes what a host needs
 (`undo_group_id`, `insert_group_edits`, `perform`, `selection`). Installing an

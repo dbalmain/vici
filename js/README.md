@@ -199,7 +199,10 @@ or your own: an object with `handleInput(surface, key)`, `status()` and
 them, and the undo-step rule). Hooks get a `HostView`: they read the surface
 (the text through `text()`, `textIn`, `pointAt` and the other buffer queries
 above, never the buffer itself) and may open or close undo groups, nothing
-more; the batch and the applied edits they see are frozen.
+more; the batch and the applied edits they see are frozen. Groups nest into
+one undo step, but `beginGroup` returns a token for that begin alone: an
+interpreter ends it with `endOwnedGroup(token, caret)`, and `holdsGroup(token)`
+says whether a host closing the innermost level ended it first.
 
 Installing is one-way. The editor calls the optional `attach(view)` hook, and
 the built-ins answer it by starting their document state over (mode, pending

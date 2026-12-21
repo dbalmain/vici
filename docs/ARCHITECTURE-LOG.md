@@ -62,3 +62,113 @@ entry what they show.
   completion reads the undo journal's representation and the mode name; the
   markdown editor depends on Vim's dispatch order through untyped
   internals.
+
+## 2026-12-21: the input interpreter splits out of the editor
+
+- **Range:** bab1181..abb5a40 on `keymap-impl` (the plan's drafts, steps 1 to
+  8, the checkpoint seam and the whole-branch fix rounds), plus this entry.
+  Closed by a Sol review of every step, an Astra whole-branch series, and four
+  Kimi rounds on undo-group ownership, exception safety and host input. Kimi's
+  fourth round (37396d0) said ready to merge; abb5a40 fixes the four optional
+  validation gaps it listed.
+- **What changed:** `Editor` became a façade over a `Surface` (document,
+  history, caret, directed selection, jumps, viewport, indent, host edit
+  transactions) and an `Input` interpreter. `Vi` is the old behaviour,
+  unchanged against all 707 vi fixtures and the fuzzer; `Plain` is a non-modal
+  text-field interpreter with its own fixture file, run by both runtimes, and
+  the DOM editor drives either. Host operations call phased hooks
+  (`before_host_edit`/`after_host_edit`, `before_reset`/`after_reset`,
+  `on_jump`, `attach`) that get a `HostView`, which reads the surface and may
+  only open or close undo groups. History steps carry an opaque interpreter
+  checkpoint, which vi uses for Vim's visual-area undo rule.
+- **Rules the review rounds established**, now in the code and its docs:
+  - _Per-begin group tokens._ Undo groups still nest into one step, but each
+    begin gets a `GroupToken`, and its owner ends that begin and no other
+    (`end_owned_group`, `holds_group`). A host closing the innermost level
+    ends an interpreter's begin, and the interpreter can tell. A step
+    committed by undo inside an open group records each outstanding begin's
+    share, so `insert_group_edits` reports only the current begin's
+    still-applied edits across undo and redo, and limit eviction and redo-tail
+    truncation keep the shares consistent. Tokens mean something only to the
+    history that issued them.
+  - _Install semantics._ Installing an interpreter is one-way and calls
+    `attach`. The built-ins drop document state there (mode, pending count,
+    marks, open group and its tokens) and keep configuration (keymap,
+    registers, macros, last find and search). JS refuses an interpreter
+    another editor holds, and frees it if `attach` throws. Cloning a whole
+    Rust `Editor` copies a live session; the built-in interpreters are driven
+    only through the `Editor` that installed them.
+  - _Exception safety._ A failure leaves no partial state. Every check and
+    every host callback that can throw runs before anything moves, or after
+    the group is closed. `Document::grouped` ends its begin when the closure
+    panics, a throwing vi command or replay ends its group and leaves replay,
+    and a history walk hands the checkpoint over before the history moves, so
+    a walk that throws leaves the history where it was.
+  - _Host input (JS)._ Each host object is read once, into a frozen copy,
+    before it is checked: edits and options in `applyEdits`, viewport, indent,
+    group selections, keymap bindings, reported keys, edits handed to `shift`
+    and `invertEdit`. Anything that is not data is refused: text and key
+    sequences that are not strings (`TypeError`), offsets and rows that are
+    not nonnegative safe integers (`TypeError` at the surface, `RangeError` at
+    buffer and document, as before), and empty bindings (`KeyError`). History
+    results are copies, and edit effects are frozen.
+- **What a dependent must change.** Rust:
+  - `Editor` is `Editor<I = Vi>`. Code naming `Editor` gets vi as before;
+    code generic over an editor names the parameter. Vi-only queries live on
+    `Editor<Vi>`.
+  - `set_indent` and `with_indent` return `Result<_, IndentError>`, with
+    widths capped at `MAX_INDENT_WIDTH` (2^20).
+  - `Document::grouped`'s closure gets `&mut GroupEdits<'_>`, not
+    `&mut Document`.
+  - New public items: `Surface`, `Input`, `HostView`, `HostEdit`,
+    `EditBatch`, `Status`, `InputKey`, `vi_key`, `Plain`, `PlainOp`, `Vi`,
+    `GroupToken`. `ApplyOptions` and `Register` moved module but are still
+    exported from the crate root.
+
+  JS:
+  - `Editor`'s state is read through getters, not fields, so assigning
+    `editor.cursor`, `mode`, `viewport` and the rest no longer has any
+    effect. Vi's own state (`marks`, `pending`, `lastFind` and the rest) is
+    on `editor.vi`.
+  - Vi's queries (`mode`, `selection()`, `register`, …) throw on a custom
+    interpreter. `Editor.plain`, `Editor.withInput`, `handleInput`,
+    `inputKey`, `viKey`, `coreKey`, `status()`, `undoGroupId` and
+    `insertGroupEdits()` are new.
+  - The host-input refusals above throw where the old code coerced: a
+    number passed as text, a NaN offset, an `options` that is not an object
+    or a `joinInsert` that is not a boolean, a viewport row that is not a
+    nonnegative safe integer, an indent width past `MAX_INDENT_WIDTH`, a
+    binding holding a function.
+  - The DOM editor takes `input: new Plain()` for non-modal input; its vi
+    hooks and filters see the historical key spelling.
+
+- **Friction:** little in the split itself. The phased hooks and `HostView`
+  held from step 3 on (one narrowing, in Sol's step review), and the
+  checkpoint seam took three commits. Most of the review effort went to two
+  places. Undo-group ownership took about eleven commits: the history counted
+  begins anonymously, which was safe while vi was the only party opening
+  groups and stopped being safe once a host and an interpreter both could.
+  JS host input took about nine: public fields and arbitrary host objects
+  had to be swept entry by entry for double reads and coercion, which Rust's
+  types make free.
+- **Would another design have made it easier?** Yes, in both places. An
+  owned begin (a token from the start, as now) would have removed the
+  ownership rounds: the shares, the kept edits and their eviction and
+  truncation fixes all came from retrofitting ownership onto a counter. In
+  JS, private state plus one boundary in the `Editor` façade that snapshots
+  and checks host input would have shrunk the sweep to that boundary. The
+  sweep is done for the methods, but public writable fields (`Surface`,
+  `Vi`, `Keymap` and `TextBuffer` state) still bypass every check. Splitting
+  the interpreter out earlier would not have helped: the move needed none of
+  it.
+- **Earlier entries on the same part:** [the move](#2026-12-20-editor-tools-moves-into-vici).
+  Its finding that the replaceable unit is the whole interpreter held:
+  `Input` owns modes, pending grammar, key aliases and dot-repeat, and a
+  keymap stayed vi's data. Completion no longer reads the undo journal or
+  the mode (step 8: `undo_group_id`, `insert_group_edits` and per-interpreter
+  policies). The markdown editor still depends on vi's dispatch order; it
+  accepts vi input only, and its extension contract is still later work.
+- **Verdict:** no action on undo groups (owned begins are built). Propose a
+  change for JS: make the remaining public writable state private. Recorded
+  in `ROADMAP.md` ("Bigger, later"). The language-service proposal from the
+  move stands.

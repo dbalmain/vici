@@ -1,8 +1,9 @@
 # Plan: split the input interpreter out of the editor
 
-Status: steps 1–8 are implemented on `keymap-impl` and passed their individual
-reviews. Whole-branch sign-off is open. The implementation fixes and the
-remaining design decisions from that review are recorded below.
+Status: done. Steps 1–8 are implemented on `keymap-impl`, passed their
+individual reviews and the whole-branch review, and the branch is ready to
+merge. The design decisions from that review are recorded below, and the
+architecture log's 2026-12-21 entry records what the work showed.
 
 ## Why
 

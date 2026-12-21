@@ -124,6 +124,14 @@ redo restore that area according to vi's history rule.
   `vici-leap` crate against the public API.** If that turns out to be
   impossible, the missing seam is a more interesting finding than another
   built-in, and a better README argument than the one currently made in prose.
+- **Private JS state.** The keymap split's review swept every public JS method
+  for host input that is read twice or is not data, but public writable fields
+  still bypass those checks: `Surface`'s caret, anchor, jumps, viewport and
+  indent, `Vi`'s register, marks, last change and keymap, `Keymap`'s layers and
+  objects, and `TextBuffer`'s storage. A host can write `NaN` into
+  `editor.surface.cursor`. Make them private (`#`), with read-only getters where
+  hosts need them, and keep one checked route in for each. See the architecture
+  log, 2026-12-21.
 - **A browser adapter for a third interpreter.** The DOM component accepts a
   Plain instance or defaults to vi. A third interpreter needs a host adapter
   paired with its headless editor. The adapter would decide key claims and
