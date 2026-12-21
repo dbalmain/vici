@@ -24,7 +24,8 @@ use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
 use crate::key::{KeyCode, Mods};
 use crate::motion::{self, Bound, Class, STICKY_END};
-use crate::surface::{EditBatch, Surface, row_shift};
+use crate::surface::{EditBatch, RowIndent, Surface};
+use crate::vi::MAX_REPEATED;
 
 /// One primitive operation of [`Plain`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -548,9 +549,23 @@ impl Plain {
         right: bool,
     ) -> Vec<Effect> {
         let indent = surface.indent;
-        let edits: Vec<_> = (first..=last)
+        let buf = surface.buffer();
+        let shifted: Vec<_> = (first..=last)
             .rev()
-            .filter_map(|row| row_shift(surface.buffer(), row, indent, right, 1))
+            .filter_map(|row| RowIndent::shifted(buf, row, indent, right, 1))
+            .collect();
+        // Weighed before anything is rendered: a wide tab stop makes even a
+        // left shift render each tab as that many spaces. Past vi's limit on
+        // what one keystroke may add, the shift does nothing.
+        let growth = shifted
+            .iter()
+            .fold(0_usize, |sum, row| sum.saturating_add(row.growth(indent)));
+        if growth > MAX_REPEATED {
+            return Vec::new();
+        }
+        let edits: Vec<_> = shifted
+            .into_iter()
+            .filter_map(|row| row.edit(buf, indent))
             .collect();
         if edits.is_empty() {
             return Vec::new();

@@ -147,7 +147,28 @@ export function renderedLength(width, indent) {
  */
 export function rowShift(buf, row, indent, right, amount) {
   const shifted = rowIndent(buf, row, indent, right, amount);
-  if (shifted === null) return null;
+  return shifted === null ? null : renderIndent(buf, shifted, indent);
+}
+
+/**
+ * The bytes rendering `shifted` adds beyond the indentation the row holds.
+ * Mirrors Rust's `RowIndent::growth`.
+ * @param {{ start: number, end: number, width: number }} shifted
+ * @param {Indent} indent
+ */
+export function indentGrowth(shifted, indent) {
+  return Math.max(renderedLength(shifted.width, indent) - (shifted.end - shifted.start), 0);
+}
+
+/**
+ * The replacement `shifted` renders to, or `null` when it changes nothing.
+ * Mirrors Rust's `RowIndent::edit`.
+ * @param {import('./buffer.js').TextBuffer} buf
+ * @param {{ start: number, end: number, width: number }} shifted
+ * @param {Indent} indent
+ * @returns {{ start: number, end: number, text: string } | null}
+ */
+export function renderIndent(buf, shifted, indent) {
   const { start, end, width } = shifted;
   const tabWidth = Math.max(indent.tabWidth, 1);
   const rendered = indent.useTabs

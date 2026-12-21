@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 
-import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL } from '../src/index.js';
+import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH } from '../src/index.js';
 import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
@@ -1141,4 +1141,24 @@ test('a replay that throws comes back out of replay', () => {
   };
   assert.throws(() => editor.typeKeys('2.'), /host/);
   assert.equal(editor.vi.replayDepth, 0);
+});
+
+// Astra round 7, #3: Plain rendered a dedent at the widest tab stop unweighed,
+// and 513 tabs of a mebibyte each is more than a string can hold.
+test('a Plain shift is limited by what its rows render to', () => {
+  for (const [tabs, shifted] of [[15, true], [17, false], [513, false]]) {
+    const text = `${'\t'.repeat(/** @type {number} */ (tabs))}x`;
+    const editor = Editor.withInput(text, new Plain());
+    editor.setIndent({ tabWidth: MAX_INDENT_WIDTH, shiftWidth: 1, useTabs: false });
+    const effects = editor.performPlain({ op: 'dedent' });
+    assert.equal(editor.text() !== text, shifted, String(tabs));
+    assert.equal(effects.length === 0, !shifted, String(tabs));
+    assert.equal(editor.undoGroupId, null, String(tabs));
+    assert.equal(editor.surface.doc.undoDepth, shifted ? 1 : 0, String(tabs));
+  }
+  const editor = Editor.withInput('x\n'.repeat(17), new Plain());
+  editor.setIndent({ tabWidth: 8, shiftWidth: MAX_INDENT_WIDTH, useTabs: false });
+  editor.performPlain({ op: 'selectAll' });
+  assert.deepEqual(editor.performPlain({ op: 'indent' }), []);
+  assert.equal(editor.surface.doc.undoDepth, 0);
 });

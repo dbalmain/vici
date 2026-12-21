@@ -536,6 +536,43 @@ mod tests {
     /// Shifting counts what every row gets, so many rows reach the limit with no
     /// count on the width. A refusal leaves everything where it was. Rendered as
     /// tabs, the megabyte a row gets is one byte here.
+    /// Astra round 7, #3: Plain rendered a dedent at the widest tab stop
+    /// unweighed, a gigabyte for a few hundred tabs, which JavaScript cannot
+    /// hold. It now refuses past vi's limit, leaving no group open.
+    #[test]
+    fn a_plain_shift_is_limited_by_what_its_tabs_expand_to() {
+        for (tabs, shifted) in [(15, true), (17, false)] {
+            let text = format!("{}x", "\t".repeat(tabs));
+            let mut editor = Editor::plain(&text);
+            editor
+                .set_indent(Indent {
+                    shift_width: 1,
+                    tab_width: 1 << 20,
+                    use_tabs: false,
+                })
+                .expect("the widest tab allowed");
+            let effects = editor.perform(PlainOp::Dedent);
+            assert_eq!(editor.buffer().to_string() != text, shifted, "{tabs}");
+            assert_eq!(effects.is_empty(), !shifted, "{tabs}");
+            assert_eq!(editor.undo_group_id(), None, "{tabs}");
+            let depth = editor.surface().document().history().undo_depth();
+            assert_eq!(depth, usize::from(shifted), "{tabs}");
+        }
+        // A right shift of many rows weighs the same way.
+        let mut editor = Editor::plain(&"x\n".repeat(17));
+        editor
+            .set_indent(Indent {
+                shift_width: 1 << 20,
+                tab_width: 8,
+                use_tabs: false,
+            })
+            .expect("the widest shift allowed");
+        editor.perform(PlainOp::SelectAll);
+        assert!(editor.perform(PlainOp::Indent).is_empty());
+        assert_eq!(editor.undo_group_id(), None);
+        assert_eq!(editor.surface().document().history().undo_depth(), 0);
+    }
+
     /// Astra round 6, #3: a tab width of `usize::MAX` made `<<` on a tab ask
     /// for a string of `usize::MAX - 1` spaces, and the capacity overflow
     /// unwound out of the command. Such a width is refused when set.

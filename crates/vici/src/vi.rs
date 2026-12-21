@@ -50,7 +50,7 @@ thread_local! {
 /// memory. Refusing beats making as many copies as fit, because nobody asked for
 /// that number either. The size is what the JavaScript side can hold in well
 /// under a gigabyte when the text is all line breaks, and both sides must agree.
-const MAX_REPEATED: usize = 16 << 20;
+pub(crate) const MAX_REPEATED: usize = 16 << 20;
 /// What replaying one key costs of [`MAX_REPEATED`]. An undo entry and an effect
 /// take far more room than the character they insert.
 const REPLAYED_KEY_COST: usize = 128;

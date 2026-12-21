@@ -6,7 +6,8 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
 import { shift } from './buffer.js';
-import { assertByteOffset, beginGroupAt, endGroupAt, holdsGroup, placeSurface, rowShift, surfaceOf, walkWithSelection } from './surface.js';
+import { assertByteOffset, beginGroupAt, endGroupAt, holdsGroup, indentGrowth, placeSurface, renderIndent, rowIndent, surfaceOf, walkWithSelection } from './surface.js';
+import { MAX_REPEATED } from './vi.js';
 
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
 /** @typedef {import('./buffer.js').Edit} Edit */
@@ -586,10 +587,24 @@ export class Plain {
    */
   #shiftRows(surface, first, last, right) {
     const indent = surface.indent;
+    const buf = surface.buffer;
+    /** @type {{ start: number, end: number, width: number }[]} */
+    const rows = [];
+    let growth = 0;
+    for (let row = last; row >= first; row -= 1) {
+      const shifted = rowIndent(buf, row, indent, right, 1);
+      if (shifted === null) continue;
+      rows.push(shifted);
+      growth += indentGrowth(shifted, indent);
+    }
+    // Weighed before anything is rendered: a wide tab stop makes even a left
+    // shift render each tab as that many spaces, past what a string can hold.
+    // Past vi's limit on what one keystroke may add, the shift does nothing.
+    if (growth > MAX_REPEATED) return [];
     /** @type {{ start: number, end: number, text: string }[]} */
     const edits = [];
-    for (let row = last; row >= first; row -= 1) {
-      const change = rowShift(surface.buffer, row, indent, right, 1);
+    for (const shifted of rows) {
+      const change = renderIndent(buf, shifted, indent);
       if (change !== null) edits.push(change);
     }
     if (edits.length === 0) return [];

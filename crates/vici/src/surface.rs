@@ -189,6 +189,17 @@ impl RowIndent {
         }
     }
 
+    /// The bytes rendering adds beyond the indentation the row holds.
+    pub(crate) fn growth(&self, indent: Indent) -> usize {
+        self.rendered_len(indent).saturating_sub(self.range.len())
+    }
+
+    /// The replacement, or `None` when rendering changes nothing.
+    pub(crate) fn edit(self, buf: &Buffer, indent: Indent) -> Option<(Range<usize>, String)> {
+        let rendered = self.render(indent);
+        (rendered != buf.text_in(self.range.clone())).then_some((self.range, rendered))
+    }
+
     fn render(&self, indent: Indent) -> String {
         let tab_width = indent.tab_width.max(1);
         if indent.use_tabs {
@@ -214,9 +225,7 @@ pub(crate) fn row_shift(
     right: bool,
     amount: usize,
 ) -> Option<(Range<usize>, String)> {
-    let shifted = RowIndent::shifted(buf, row, indent, right, amount)?;
-    let rendered = shifted.render(indent);
-    (rendered != buf.text_in(shifted.range.clone())).then_some((shifted.range, rendered))
+    RowIndent::shifted(buf, row, indent, right, amount)?.edit(buf, indent)
 }
 
 /// Where edit `index`'s text ends once the whole batch is applied, given the

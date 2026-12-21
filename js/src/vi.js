@@ -63,7 +63,7 @@ const MAX_REPLAY_DEPTH = 64;
  * that number either. The size is what fits in well under a gigabyte here when
  * the text is all line breaks, and Rust must agree on it.
  */
-const MAX_REPEATED = 16 * 1024 * 1024;
+export const MAX_REPEATED = 16 * 1024 * 1024;
 /**
  * What replaying one key costs of `MAX_REPEATED`. An undo entry and an effect
  * take far more room than the character they insert.
