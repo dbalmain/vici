@@ -59,6 +59,9 @@ impl Document {
 
     /// Replace `range` with `text`, recording it first so the history sees the
     /// pre-image.
+    ///
+    /// # Panics
+    /// If `range` is reversed, out of bounds, or not on `char` boundaries.
     pub fn replace(&mut self, range: Range<usize>, text: &str) -> Edit {
         let change = self.buffer.stage_replace(range, text);
         self.history.record(&change, &self.buffer);

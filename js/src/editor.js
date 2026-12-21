@@ -9,7 +9,7 @@
 
 import * as M from './motion.js';
 import { keys as parseKeys } from './keys.js';
-import { HostView, Surface, applyHostBatch, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
+import { HostView, Surface, applyHostBatch, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
 import { Plain, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
 import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viUndoGroupId } from './vi.js';
 
@@ -432,9 +432,13 @@ export class Editor {
     return applied.map((edit) => /** @type {Effect} */ ({ type: 'edit', edit }));
   }
 
-  /** @param {{ topRow: number, height: number }} viewport */
+  /**
+   * Replace the viewport facts. Throws a `RangeError`, changing nothing,
+   * unless both are nonnegative integers. The editor keeps a frozen copy.
+   * @param {{ topRow: number, height: number }} viewport
+   */
   setViewport(viewport) {
-    this.#surface.viewport = viewport;
+    this.#surface.viewport = checkedViewport(viewport);
   }
 
   /**

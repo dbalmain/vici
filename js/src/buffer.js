@@ -227,6 +227,11 @@ export class TextBuffer {
     return this.rows.length;
   }
 
+  /** Whether `at` falls inside a character's UTF-8 encoding. @param {number} at */
+  #inChar(at) {
+    return at < this.size && (this.byteAt(at) & 0xc0) === 0x80;
+  }
+
   /**
    * The byte at `at`, or `-1` past the end.
    * @param {number} at
@@ -415,12 +420,19 @@ export class TextBuffer {
   /**
    * Compute the change that replacing `[start, end)` with `text` would produce,
    * without mutating anything — so a history can observe the pre-image.
+   * Throws a `RangeError` unless `start..end` is an ordered range inside the
+   * buffer whose ends are on character boundaries, where Rust's
+   * `stage_replace` panics: anything else would corrupt the buffer.
    * @param {number} start
    * @param {number} end
    * @param {string} text
    * @returns {Change}
    */
   stage(start, end, text) {
+    if (!(Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start <= end && end <= this.size) ||
+        this.#inChar(start) || this.#inChar(end)) {
+      throw new RangeError(`not a range of whole characters in the buffer: ${String(start)}..${String(end)}`);
+    }
     const inserted = encode(text);
     const startPoint = this.pointAt(start);
     // Keeping `wide` current must not cost a pass over the text. A UTF-8

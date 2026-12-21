@@ -43,6 +43,8 @@ impl Buffer {
         &self.rope
     }
 
+    /// # Panics
+    /// If `range` is reversed or out of bounds.
     #[must_use]
     pub fn slice(&self, range: Range<usize>) -> RopeSlice<'_> {
         self.rope.slice(range)
@@ -75,6 +77,8 @@ impl Buffer {
         chunk.as_bytes()[idx - chunk_start]
     }
 
+    /// # Panics
+    /// If `byte > len_bytes()`.
     #[must_use]
     pub fn byte_to_point(&self, byte: usize) -> Point {
         let row = self.rope.byte_to_line_idx(byte, LINES);
@@ -92,6 +96,9 @@ impl Buffer {
     }
 
     /// Byte range of `row` **including** its line terminator.
+    ///
+    /// # Panics
+    /// If `row >= len_rows()`.
     #[must_use]
     pub fn row_range(&self, row: usize) -> Range<usize> {
         let start = self.rope.line_to_byte_idx(row, LINES);
@@ -107,6 +114,9 @@ impl Buffer {
     ///
     /// This is the range a line-scoped operation should target, so that
     /// restoring a row's content never disturbs the row structure.
+    ///
+    /// # Panics
+    /// If `row >= len_rows()`.
     #[must_use]
     pub fn row_content_range(&self, row: usize) -> Range<usize> {
         let full = self.row_range(row);
@@ -120,15 +130,22 @@ impl Buffer {
         full.start..end
     }
 
+    /// # Panics
+    /// If `row >= len_rows()`.
     #[must_use]
     pub fn row_text(&self, row: usize) -> String {
         self.text_in(self.row_content_range(row))
     }
 
+    /// # Panics
+    /// If `range` is reversed, out of bounds, or not on `char` boundaries.
     #[must_use]
     pub fn text_in(&self, range: Range<usize>) -> String {
-        let mut out = String::with_capacity(range.end - range.start);
-        for chunk in self.rope.slice(range).chunks() {
+        // Sliced first, so a reversed range panics as one rather than sizing
+        // an allocation from its wrapped length.
+        let slice = self.rope.slice(range);
+        let mut out = String::with_capacity(slice.len());
+        for chunk in slice.chunks() {
             out.push_str(chunk);
         }
         out

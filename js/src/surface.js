@@ -200,6 +200,24 @@ export function checkedIndent(indent) {
 }
 
 /**
+ * `viewport` as the editor keeps it: a frozen copy. Throws a `RangeError`,
+ * changing nothing, unless both fields are nonnegative safe integers, the
+ * values Rust's `usize` fields can hold here; a row number that is NaN or a
+ * fraction would put the caret at no byte at all.
+ * @param {{ topRow: number, height: number }} viewport
+ * @returns {Readonly<{ topRow: number, height: number }>}
+ */
+export function checkedViewport(viewport) {
+  const { topRow, height } = viewport;
+  for (const value of [topRow, height]) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RangeError(`viewport rows must be nonnegative integers, not ${String(value)}`);
+    }
+  }
+  return Object.freeze({ topRow, height });
+}
+
+/**
  * Where edit `index`'s text ends once the whole batch is applied, given the
  * batch's order by start. Edits before it in that order shift it by their
  * change in length; edits after it cannot reach it.

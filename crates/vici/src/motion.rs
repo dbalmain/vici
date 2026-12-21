@@ -702,7 +702,7 @@ pub fn resolve(
         Motion::Left => graphemes_left(buf, from, repeat, bound),
         Motion::Right => graphemes_right(buf, from, repeat, bound),
         Motion::Down => {
-            let target_row = (row + repeat).min(rows - 1);
+            let target_row = row.saturating_add(repeat).min(rows - 1);
             byte_at_col(buf, target_row, sticky, bound)
         }
         Motion::Up => {
@@ -712,7 +712,7 @@ pub fn resolve(
         Motion::FirstColumn => buf.row_content_range(row).start,
         Motion::FirstNonBlank => first_non_blank(buf, row),
         Motion::LastColumn => {
-            let target_row = (row + repeat - 1).min(rows - 1);
+            let target_row = row.saturating_add(repeat - 1).min(rows - 1);
             byte_at_col(buf, target_row, STICKY_END, bound)
         }
         Motion::WordForward { big } => steps(from, repeat, |pos| word_forward(buf, pos, big)),

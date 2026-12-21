@@ -536,6 +536,82 @@ mod tests {
     /// Shifting counts what every row gets, so many rows reach the limit with no
     /// count on the width. A refusal leaves everything where it was. Rendered as
     /// tabs, the megabyte a row gets is one byte here.
+    /// Astra round 7, #4: a viewport of `usize::MAX` rows overflowed a page
+    /// motion. Every number a host hands in is fed at its widest here, and
+    /// every motion that reads it runs.
+    #[test]
+    fn the_widest_host_numbers_never_panic() {
+        const MAX: usize = usize::MAX;
+        let text = "a\n\tb\nc\nd\ne";
+        let viewports = [(0, MAX), (MAX, MAX), (MAX, 1), (1, MAX - 1), (MAX, 2)];
+        for (top_row, height) in viewports {
+            let viewport = Viewport { top_row, height };
+            let mut editor = Editor::from_text(text);
+            editor.set_viewport(viewport);
+            assert!(
+                editor
+                    .set_indent(Indent {
+                        shift_width: MAX,
+                        tab_width: MAX,
+                        use_tabs: true,
+                    })
+                    .is_err()
+            );
+            editor.jump_to(MAX);
+            for script in [
+                "4G<C-f>",
+                "gg<C-f>",
+                "G<C-b>",
+                "<C-d>",
+                "<C-u>",
+                "H",
+                "M",
+                "L",
+                "3H",
+                "3L",
+                "999999999H",
+                "999999999L",
+                "999999999j",
+                "999999999k",
+                "999999999$",
+                "999999999G",
+                "999999999|",
+                "zt",
+                "zz",
+                "zb",
+                "V<C-f>>",
+                "<lt><lt>",
+            ] {
+                editor.type_keys(script).expect("valid");
+                editor.type_keys("<Esc>").expect("valid");
+            }
+
+            let mut plain = Editor::plain(text);
+            plain.set_viewport(viewport);
+            plain.jump_to(MAX);
+            for op in [
+                PlainOp::PageDown { extend: false },
+                PlainOp::PageUp { extend: true },
+                PlainOp::Select {
+                    anchor: MAX,
+                    cursor: MAX,
+                },
+                PlainOp::Select {
+                    anchor: 0,
+                    cursor: MAX,
+                },
+                PlainOp::Indent,
+                PlainOp::Dedent,
+                PlainOp::PageDown { extend: true },
+            ] {
+                plain.perform(op);
+            }
+        }
+        let mut editor = Editor::from_text(text);
+        editor.surface.history_mut().set_limit(Some(MAX));
+        editor.type_keys("xu<C-r>").expect("valid");
+    }
+
     /// Astra round 7, #3: Plain rendered a dedent at the widest tab stop
     /// unweighed, a gigabyte for a few hundred tabs, which JavaScript cannot
     /// hold. It now refuses past vi's limit, leaving no group open.

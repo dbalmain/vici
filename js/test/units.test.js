@@ -1162,3 +1162,33 @@ test('a Plain shift is limited by what its rows render to', () => {
   assert.deepEqual(editor.performPlain({ op: 'indent' }), []);
   assert.equal(editor.surface.doc.undoDepth, 0);
 });
+
+// Astra round 7, #4, mirrored: a viewport row that is NaN or a fraction put
+// the caret at no byte, and a range that is not one corrupted the buffer.
+test('host numbers are whole, or refused before they change anything', () => {
+  const editor = new Editor('a\n\tb\nc\nd\ne');
+  for (const viewport of [{ topRow: NaN, height: 5 }, { topRow: 0, height: 2.5 }, { topRow: -1, height: 2 }, { topRow: 0, height: Infinity }]) {
+    assert.throws(() => editor.setViewport(viewport), RangeError, JSON.stringify(viewport));
+  }
+  assert.deepEqual(editor.viewport, { topRow: 0, height: 0 });
+  const max = Number.MAX_SAFE_INTEGER;
+  for (const [topRow, height] of [[0, max], [max, max], [max, 1], [1, max - 1]]) {
+    editor.setViewport({ topRow, height });
+    for (const spec of ['4G<C-f>', 'gg<C-f>', 'G<C-b>', '<C-d>', '<C-u>', 'H', 'M', 'L', '3H', '3L', '999999999j', 'V<C-f>>', '<lt><lt>']) {
+      editor.typeKeys(spec);
+      editor.typeKeys('<Esc>');
+      assert.ok(Number.isSafeInteger(editor.surface.cursor), `${topRow} ${height} ${spec}`);
+    }
+    const plain = Editor.withInput('a\nb\nc', new Plain());
+    plain.setViewport({ topRow, height });
+    plain.performPlain({ op: 'pageDown', extend: false });
+    plain.performPlain({ op: 'pageUp', extend: true });
+    assert.ok(Number.isSafeInteger(plain.surface.cursor));
+  }
+  const document = new Document('aé');
+  for (const [start, end] of [[NaN, NaN], [1.5, 1.5], [2, 1], [0, 9], [-1, 0], [2, 2]]) {
+    assert.throws(() => document.replace(start, end, 'x'), RangeError, `${start}..${end}`);
+  }
+  assert.equal(document.buffer.length, 3);
+  assert.equal(document.undoDepth, 0);
+});
