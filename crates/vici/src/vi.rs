@@ -354,7 +354,7 @@ impl Input for Vi {
                 cx.close_insert_group();
             }
             cx.surface
-                .note_checkpoint(visual_checkpoint(cx.vi.last_visual));
+                .note_checkpoint(|| visual_checkpoint(cx.vi.last_visual));
         }
     }
 
@@ -393,8 +393,8 @@ impl Input for Vi {
         cx.close_insert_group();
         cx.vi.change_keys = None;
         cx.vi.change_shape = None;
-        cx.surface
-            .note_checkpoint(visual_checkpoint(cx.active_visual().or(cx.vi.last_visual)));
+        let visual = cx.active_visual().or(cx.vi.last_visual);
+        cx.surface.note_checkpoint(|| visual_checkpoint(visual));
     }
 
     fn after_reset(&mut self, _view: &mut HostView<'_>) {
@@ -564,7 +564,7 @@ impl<'a> Cx<'a> {
             return;
         }
         self.surface
-            .note_checkpoint(visual_checkpoint(self.vi.last_visual));
+            .note_checkpoint(|| visual_checkpoint(self.vi.last_visual));
         let edit = self.surface.replace(range, text);
         self.shift_positions_for(&edit, visual_edit);
         effects.push(Effect::Edit(edit));

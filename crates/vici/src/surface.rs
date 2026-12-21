@@ -586,8 +586,8 @@ impl Surface {
     }
 
     /// Offer the interpreter's checkpoint for the next change's undo step.
-    pub(crate) fn note_checkpoint(&mut self, checkpoint: Option<Checkpoint>) {
-        self.doc.history_mut().note_checkpoint(checkpoint);
+    pub(crate) fn note_checkpoint(&mut self, offer: impl FnOnce() -> Option<Checkpoint>) {
+        self.doc.history_mut().note_checkpoint(offer);
     }
 
     fn selection_at(&self, caret: usize) -> Option<Selection> {

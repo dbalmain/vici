@@ -6,6 +6,7 @@
 
 use core::any::Any;
 use core::fmt;
+use core::panic::{RefUnwindSafe, UnwindSafe};
 
 use crate::buffer::Buffer;
 use crate::edit::Change;
@@ -45,10 +46,14 @@ pub(crate) struct Selection {
 /// for a step's first change, drops it with the step on truncation or limit
 /// eviction, and hands its slot to the interpreter on every walk. What a walk
 /// does with it is the interpreter's rule.
+///
+/// Its contents carry every auto trait a document has, so holding one never
+/// pins a [`crate::Document`] or [`crate::Editor`] to a thread or makes it
+/// unwind-unsafe; `tests/auto_traits.rs` holds that from outside the crate.
 pub(crate) struct Checkpoint(Box<dyn Saved>);
 
 impl Checkpoint {
-    pub(crate) fn new<T: Any + fmt::Debug + Clone>(value: T) -> Self {
+    pub(crate) fn new<T: Payload>(value: T) -> Self {
         Self(Box::new(value))
     }
 
@@ -71,13 +76,23 @@ impl fmt::Debug for Checkpoint {
     }
 }
 
-/// Object-safe `Clone` and downcasting for [`Checkpoint`]'s contents.
-trait Saved: Any + fmt::Debug {
+/// What a [`Checkpoint`] may hold.
+pub(crate) trait Payload:
+    Any + fmt::Debug + Clone + Send + Sync + UnwindSafe + RefUnwindSafe
+{
+}
+
+impl<T: Any + fmt::Debug + Clone + Send + Sync + UnwindSafe + RefUnwindSafe> Payload for T {}
+
+/// Object-safe `Clone` and downcasting for [`Checkpoint`]'s contents. The
+/// auto-trait supertraits are what keep `dyn Saved` itself `Send`, `Sync` and
+/// unwind-safe.
+trait Saved: Any + fmt::Debug + Send + Sync + UnwindSafe + RefUnwindSafe {
     fn clone_box(&self) -> Box<dyn Saved>;
     fn as_any(&self) -> &dyn Any;
 }
 
-impl<T: Any + fmt::Debug + Clone> Saved for T {
+impl<T: Payload> Saved for T {
     fn clone_box(&self) -> Box<dyn Saved> {
         Box::new(self.clone())
     }
@@ -211,8 +226,16 @@ impl LinearHistory {
 
     /// Offer a checkpoint for the next change. It is kept only if that change
     /// starts a step; any later change, even a no-op, discards the offer.
-    pub(crate) fn note_checkpoint(&mut self, checkpoint: Option<Checkpoint>) {
-        self.next_checkpoint = checkpoint;
+    ///
+    /// The offer is built only when the next change could start a step: inside
+    /// a group that already holds changes it would be discarded, so `offer` is
+    /// not called and nothing is allocated.
+    pub(crate) fn note_checkpoint(&mut self, offer: impl FnOnce() -> Option<Checkpoint>) {
+        self.next_checkpoint = if self.depth > 0 && !self.open.is_empty() {
+            None
+        } else {
+            offer()
+        };
     }
 
     /// Open a group. Changes through the matching [`Self::end_group`] undo as
@@ -441,11 +464,11 @@ mod tests {
         let mut document = Document::from_text("abcdefgh");
         let offer = || Some(Checkpoint::new(7_u32));
         document.history_mut().begin_group(None);
-        document.history_mut().note_checkpoint(offer());
+        document.history_mut().note_checkpoint(offer);
         document.replace(0..1, "a"); // No-op: it does not start the step.
         document.delete(7..8); // First actual change had no checkpoint.
         document.history_mut().begin_group(Some(0));
-        document.history_mut().note_checkpoint(offer());
+        document.history_mut().note_checkpoint(offer);
         document.delete(0..2);
         document.history_mut().end_group(Some(0));
         document.history_mut().end_group(None);
@@ -464,7 +487,7 @@ mod tests {
         let mut document = Document::from_text("");
         document
             .history_mut()
-            .note_checkpoint(Some(Checkpoint::new(1_u32)));
+            .note_checkpoint(|| Some(Checkpoint::new(1_u32)));
         document.insert(0, "a");
         let read =
             |slot: &mut Option<Checkpoint>| slot.as_ref().and_then(|c| c.get::<u32>().copied());
