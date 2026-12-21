@@ -51,9 +51,11 @@ const CR = 0x0d;
  * @returns {number}
  */
 export function shift(edit, offset) {
-  if (offset <= edit.startByte) return offset;
-  if (offset >= edit.oldEndByte) return offset - edit.oldEndByte + edit.newEndByte;
-  return edit.startByte;
+  // Each field read once, so a host's edit answers one way per call.
+  const { startByte, oldEndByte, newEndByte } = edit;
+  if (offset <= startByte) return offset;
+  if (offset >= oldEndByte) return offset - oldEndByte + newEndByte;
+  return startByte;
 }
 
 /**

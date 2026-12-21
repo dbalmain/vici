@@ -17,6 +17,35 @@ import { keys } from './keys.js';
 /** @typedef {import('./keys.js').Key} Key */
 /** @typedef {{ b: number, [field: string]: any }} Binding */
 
+/**
+ * A frozen copy of a binding's data, every field read exactly once: plain
+ * objects and arrays are copied all the way down, and anything else that is
+ * not a primitive (a function, a class instance) is refused with a
+ * `TypeError`, since a binding is data.
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+function snapshotBinding(value) {
+  if (value === null || typeof value !== 'object') {
+    if (typeof value === 'function' || typeof value === 'symbol') {
+      throw new TypeError('a binding holds only data');
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    const count = value.length;
+    const copy = [];
+    for (let i = 0; i < count; i += 1) copy.push(snapshotBinding(value[i]));
+    return Object.freeze(copy);
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) throw new TypeError('a binding holds only plain objects');
+  /** @type {Record<string, unknown>} */
+  const copy = {};
+  for (const field of Object.keys(value)) copy[field] = snapshotBinding(/** @type {Record<string, unknown>} */ (value)[field]);
+  return Object.freeze(copy);
+}
+
 /** Layers. */
 export const L_NORMAL = 0;
 export const L_OPERATOR = 1;
@@ -54,7 +83,16 @@ export class Keymap {
    * @returns {this}
    */
   bind(layer, spec, binding) {
+    if (!(layer === L_NORMAL || layer === L_OPERATOR || layer === L_VISUAL || layer === L_INSERT)) {
+      throw new RangeError(`not a keymap layer: ${String(layer)}`);
+    }
     const path = keys(spec);
+    // Read once, here: vi reads a binding's fields many times per key, and a
+    // getter could answer each read differently.
+    const owned = snapshotBinding(binding);
+    if (owned === null || typeof owned !== 'object' || !Number.isSafeInteger(/** @type {Binding} */ (owned).b)) {
+      throw new TypeError('a binding is an object with an integer `b`');
+    }
     let node = this.layers[layer];
     for (let i = 0; i < path.length - 1; i += 1) {
       let next = node.get(path[i]);
@@ -64,7 +102,7 @@ export class Keymap {
       }
       node = next;
     }
-    node.set(path[path.length - 1], binding);
+    node.set(path[path.length - 1], owned);
     return this;
   }
 

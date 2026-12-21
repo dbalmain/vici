@@ -19,7 +19,7 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
-import { vim } from './keymap.js';
+import { Keymap, vim } from './keymap.js';
 import { reportedViKey } from './input-key.js';
 import { editsSince, noteCheckpoint } from './document.js';
 import { beginGroupAt, endGroupAt, holdsGroup, renderedLength, rowIndent, rowShift, surfaceOf, walkHistory } from './surface.js';
@@ -270,6 +270,7 @@ export class Vi {
 
   /** @param {import('./keymap.js').Keymap} [keymap] */
   constructor(keymap = vim()) {
+    if (!(keymap instanceof Keymap)) throw new TypeError('a Vi needs a Keymap');
     this.keymap = keymap;
     this.pending = new Pending();
     /** The unnamed register. */

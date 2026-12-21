@@ -8,6 +8,7 @@ import { BLANK, classOf } from './unicode.js';
 import { shift } from './buffer.js';
 import { assertByteOffset, beginGroupAt, endGroupAt, holdsGroup, indentGrowth, placeSurface, renderIndent, rowIndent, surfaceOf, walkWithSelection } from './surface.js';
 import { MAX_REPEATED } from './vi.js';
+import { checkedName } from './input-key.js';
 
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
 /** @typedef {import('./buffer.js').Edit} Edit */
@@ -823,6 +824,7 @@ export class Plain {
  * @returns {PlainOp | null}
  */
 function binding({ key, ctrl, meta, alt, shift: extend }, selected) {
+  checkedName(key);
   if (alt || (ctrl && meta)) return null;
   if ((ctrl || meta) && /^[a-zA-Z]$/.test(key)) {
     switch (key.toLowerCase()) {

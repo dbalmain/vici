@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 
-import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END } from '../src/index.js';
+import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift } from '../src/index.js';
 import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
@@ -1334,4 +1334,29 @@ test('every public offset is a whole number, and inside the buffer where it name
   assert.throws(() => e.applyEdits([{ from: 0, to: 0, text: 'x' }]), TypeError);
   assert.deepEqual(e.jumps, []);
   assert.equal(e.text(), 'abc');
+});
+
+test('a host object handed to the keymap, key spelling or shift is read once', () => {
+  let reads = 0;
+  const keymap = vim();
+  const motion = { get k() { reads += 1; return reads === 1 ? M.LAST_COLUMN : M.FIRST_COLUMN; } };
+  keymap.bind(L_NORMAL, 'Q', { b: 2, motion });
+  const e = new Editor('abc', keymap);
+  e.typeKeys('Q');
+  e.typeKeys('0Q');
+  assert.equal(e.cursor, 2);
+  assert.equal(reads, 1);
+  assert.throws(() => keymap.bind(9, 'Q', { b: 2, motion: { k: M.UP } }), RangeError);
+  assert.throws(() => keymap.bind(L_NORMAL, 'Q', { b: 2, motion: { k: () => 0 } }), TypeError);
+  assert.throws(() => new Editor('abc', /** @type {any} */ ({})), TypeError);
+  let keyReads = 0;
+  const shifty = { get key() { keyReads += 1; return keyReads === 1 ? 'Tab' : 'x'; }, shift: true, ctrl: false, alt: false, meta: false };
+  assert.equal(viKey(shifty), '<S-Tab>');
+  assert.equal(keyReads, 1);
+  assert.throws(() => Editor.plain('abc').handleInput(/** @type {any} */ ({ key: 5 })), TypeError);
+  assert.throws(() => inputKey(/** @type {any} */ (5)), TypeError);
+  let edgeReads = 0;
+  const edit = { get startByte() { edgeReads += 1; return edgeReads === 1 ? 2 : 0; }, oldEndByte: 4, newEndByte: 6 };
+  assert.equal(shift(/** @type {any} */ (edit), 3), 2);
+  assert.throws(() => editsBetween(/** @type {any} */ (5), 'x'), TypeError);
 });

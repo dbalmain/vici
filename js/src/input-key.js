@@ -44,6 +44,7 @@ const NAMES = {
  * @returns {InputKey}
  */
 export function inputKey(key, { ctrl = false, alt = false, shift = false, meta = false } = {}) {
+  checkedName(key);
   return { key, ctrl, alt, shift, meta };
 }
 
@@ -97,6 +98,7 @@ export function coreKey(input) {
  * @returns {Key | null}
  */
 export function reportedViKey({ key: name, ctrl, alt, shift, meta }) {
+  checkedName(name);
   if (meta) return null;
   const named = Object.hasOwn(NAMES, name)
     ? NAMES[name]
@@ -114,12 +116,23 @@ export function reportedViKey({ key: name, ctrl, alt, shift, meta }) {
  * @returns {string | null}
  */
 function spell(input, lower) {
-  const named = Object.hasOwn(NAMES, input.key) ? NAMES[input.key] : null;
-  if (named === 'Tab' && input.shift && !input.ctrl) return '<S-Tab>';
-  if (named !== null) return input.ctrl ? `<C-${named}>` : `<${named}>`;
-  if ([...input.key].length !== 1) return null;
-  if (input.ctrl) return `<C-${lower(input.key)}>`;
-  return input.key === '<' ? '<lt>' : input.key;
+  // Each field read once: a getter may answer differently per read.
+  const { key: name, shift, ctrl } = input;
+  checkedName(name);
+  const named = Object.hasOwn(NAMES, name) ? NAMES[name] : null;
+  if (named === 'Tab' && shift && !ctrl) return '<S-Tab>';
+  if (named !== null) return ctrl ? `<C-${named}>` : `<${named}>`;
+  if ([...name].length !== 1) return null;
+  if (ctrl) return `<C-${lower(name)}>`;
+  return name === '<' ? '<lt>' : name;
+}
+
+/**
+ * Throw a `TypeError` unless a reported key's name is a string.
+ * @param {unknown} name
+ */
+export function checkedName(name) {
+  if (typeof name !== 'string') throw new TypeError(`a key's name must be a string, not ${typeof name}`);
 }
 
 /**
