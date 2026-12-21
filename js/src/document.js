@@ -102,15 +102,15 @@ export let endOwned;
  */
 export let holdsBegin;
 /**
- * The changes the open group took in since `token`'s begin and still applies,
- * or none if that begin has ended. A begin nested inside another's sees only
- * its own part of the group they share. Undo inside the group commits what it
- * holds as a step; that step's changes stay this begin's while they are
- * applied, so redo gives them back. The changes are the history's own; never
- * change them.
- * @type {(document: Document, token: number) => readonly ReadonlyChange[]}
+ * The edits of the changes the open group took in since `token`'s begin and
+ * still applies, or none if that begin has ended. A begin nested inside
+ * another's sees only its own part of the group they share. Undo inside the
+ * group commits what it holds as a step; that step's changes stay this
+ * begin's while they are applied, so redo gives them back. The edits are the
+ * history's own frozen records.
+ * @type {(document: Document, token: number) => readonly ReadonlyEdit[]}
  */
-export let changesSince;
+export let editsSince;
 
 /** A buffer paired with a linear undo history. */
 export class Document {
@@ -136,9 +136,10 @@ export class Document {
   /** @type {number[]} For each of `#begins`, how many of `#open`'s changes came before it. */
   #from = [];
   /**
-   * @type {Change[][]} For each of `#begins`, its changes that undo inside the
-   * group committed as steps and are still applied, in application order: the
-   * part of its share that is no longer in `#open`.
+   * @type {Edit[][]} For each of `#begins`, the edits of its changes that undo
+   * inside the group committed as steps and are still applied, in application
+   * order: the part of its share that is no longer in `#open`. Edits only,
+   * as in Rust, where keeping changes would copy their text once per begin.
    */
   #kept = [];
   /** The last token issued. */
@@ -162,9 +163,12 @@ export class Document {
     beginOwned = (document, cursor, selection) => document.#begin(cursor, selection);
     endOwned = (document, token, cursor, selection) => document.#end(token, cursor, selection);
     holdsBegin = (document, token) => document.#begins.includes(token);
-    changesSince = (document, token) => {
+    editsSince = (document, token) => {
       const at = document.#begins.indexOf(token);
-      return at < 0 ? [] : [...document.#kept[at], ...document.#open.slice(document.#from[at])];
+      if (at < 0) return [];
+      const edits = document.#kept[at].slice();
+      appendEdits(edits, document.#open, document.#from[at]);
+      return edits;
     };
     walkDocumentHistory = (document, direction, walk) =>
       direction === 'undo' ? document.#undo(walk) : document.#redo(walk);
@@ -376,7 +380,7 @@ export class Document {
     this.#begins.forEach((token, at) => {
       const from = this.#from[at];
       if (from < open.length) {
-        appendFrom(this.#kept[at], open, from);
+        appendEdits(this.#kept[at], open, from);
         shares.push([token, from]);
       }
     });
@@ -442,7 +446,7 @@ export class Document {
     this.#openSelection = null;
     for (const [token, from] of this.#shares.get(group) ?? []) {
       const at = this.#begins.indexOf(token);
-      if (at >= 0) appendFrom(this.#kept[at], group.changes, from);
+      if (at >= 0) appendEdits(this.#kept[at], group.changes, from);
     }
     this.#at += 1;
     for (const change of group.changes) this.#buffer.apply(change);
@@ -506,16 +510,15 @@ function emptyStep() {
 }
 
 /**
- * Append `source[from..]` to `target` one by one: spreading it into `push`
- * passes each change as an argument, and one open group can hold more
- * changes than an engine takes arguments.
- * @template T
- * @param {T[]} target
- * @param {readonly T[]} source
+ * Append the edits of `changes[from..]` to `target` one by one: spreading
+ * them into `push` passes each as an argument, and one open group can hold
+ * more changes than an engine takes arguments.
+ * @param {Edit[]} target
+ * @param {readonly Change[]} changes
  * @param {number} from
  */
-function appendFrom(target, source, from) {
-  for (let i = from; i < source.length; i += 1) target.push(source[i]);
+function appendEdits(target, changes, from) {
+  for (let i = from; i < changes.length; i += 1) target.push(changes[i].edit);
 }
 
 /** @param {import('./buffer.js').Edit} edit */

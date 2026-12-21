@@ -21,7 +21,7 @@ import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
 import { vim } from './keymap.js';
 import { reportedViKey } from './input-key.js';
-import { changesSince, noteCheckpoint } from './document.js';
+import { editsSince, noteCheckpoint } from './document.js';
 import { beginGroupAt, endGroupAt, holdsGroup, rowShift, surfaceOf, walkHistory } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
@@ -263,7 +263,7 @@ export class Vi {
     viUndoGroupId = (vi, surface) =>
       vi.#insertToken !== null && holdsGroup(surface, vi.#insertToken) ? vi.#insertGroup : null;
     viInsertGroupEdits = (vi, surface) =>
-      vi.#insertToken === null ? [] : changesSince(surface.doc, vi.#insertToken).map((change) => change.edit);
+      vi.#insertToken === null ? [] : editsSince(surface.doc, vi.#insertToken);
   }
 
   /** @param {import('./keymap.js').Keymap} [keymap] */

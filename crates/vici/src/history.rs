@@ -9,7 +9,7 @@ use core::fmt;
 use core::panic::{RefUnwindSafe, UnwindSafe};
 
 use crate::buffer::Buffer;
-use crate::edit::Change;
+use crate::edit::{Change, Edit};
 
 /// Changes that reverse a step, and the caret to put back with them.
 ///
@@ -153,10 +153,12 @@ struct Begin {
     token: GroupToken,
     /// How many of `open`'s changes came before this begin.
     from: usize,
-    /// This begin's changes that undo inside the group committed as steps
-    /// and are still applied, in application order: the part of its share
-    /// that is no longer in `open`.
-    kept: Vec<Change>,
+    /// The edits of this begin's changes that undo inside the group
+    /// committed as steps and are still applied, in application order: the
+    /// part of its share that is no longer in `open`. Only the edits: the
+    /// step holds the text, and one copy of it per outstanding begin would
+    /// multiply a large change by the nesting depth.
+    kept: Vec<Edit>,
 }
 
 /// One begin of an undo group, as returned by [`crate::Surface::begin_group`].
@@ -211,16 +213,19 @@ impl LinearHistory {
         self.begins.iter().any(|begin| begin.token == token)
     }
 
-    /// The changes the open group took in since `token`'s begin and still
-    /// applies, or none if that begin has ended. A begin nested inside
-    /// another's sees only its own part of the group they share. Undo inside
-    /// the group commits what it holds as a step; that step's changes stay
-    /// this begin's while they are applied, so redo gives them back.
-    pub(crate) fn changes_since(&self, token: GroupToken) -> impl Iterator<Item = &Change> {
+    /// The edits of the changes the open group took in since `token`'s begin
+    /// and still applies, or none if that begin has ended. A begin nested
+    /// inside another's sees only its own part of the group they share. Undo
+    /// inside the group commits what it holds as a step; that step's changes
+    /// stay this begin's while they are applied, so redo gives them back.
+    pub(crate) fn edits_since(&self, token: GroupToken) -> impl Iterator<Item = Edit> + '_ {
         self.begins
             .iter()
             .filter(move |begin| begin.token == token)
-            .flat_map(|begin| begin.kept.iter().chain(&self.open[begin.from..]))
+            .flat_map(|begin| {
+                let open = self.open[begin.from..].iter().map(|change| change.edit);
+                begin.kept.iter().copied().chain(open)
+            })
     }
 
     fn is_open(&self) -> bool {
@@ -408,7 +413,9 @@ impl LinearHistory {
         let mut shares = Vec::new();
         for begin in &mut self.begins {
             if begin.from < self.open.len() {
-                begin.kept.extend_from_slice(&self.open[begin.from..]);
+                begin
+                    .kept
+                    .extend(self.open[begin.from..].iter().map(|change| change.edit));
                 shares.push((begin.token, begin.from));
             }
             // Every outstanding begin now starts at the new step's start.
@@ -472,7 +479,9 @@ impl LinearHistory {
         self.open_selection = None;
         for &(token, from) in &group.shares {
             if let Some(begin) = self.begins.iter_mut().find(|begin| begin.token == token) {
-                begin.kept.extend_from_slice(&group.changes[from..]);
+                begin
+                    .kept
+                    .extend(group.changes[from..].iter().map(|change| change.edit));
             }
         }
         let step = HistoryStep {

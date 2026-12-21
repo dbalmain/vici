@@ -257,8 +257,7 @@ impl Vi {
         let history = surface.document().history();
         self.insert_group
             .into_iter()
-            .flat_map(move |(_, token)| history.changes_since(token))
-            .map(|change| change.edit)
+            .flat_map(move |(_, token)| history.edits_since(token))
     }
 
     /// The offset remembered under a named or automatic mark name.
