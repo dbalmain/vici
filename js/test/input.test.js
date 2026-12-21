@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { Editor, PAST_END, Vi, inputKey, coreKey, key, viKey, vim, L_NORMAL } from '../src/index.js';
+import { Editor, PAST_END, Plain, Vi, inputKey, coreKey, key, viKey, vim, L_NORMAL } from '../src/index.js';
 import * as M from '../src/motion.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
@@ -421,4 +421,48 @@ test('a Plain editor keeps its surface while an undo group is open', () => {
   editor.performPlain({ op: 'undo' });
   assert.equal(editor.text(), 'one');
   assert.equal(other.text(), 'two');
+});
+
+test("a Plain cannot close its editor's typing group on another editor's surface", () => {
+  const plain = new Plain();
+  const editor = Editor.withInput('', plain);
+  const other = Editor.plain('two');
+  editor.performPlain({ op: 'insertText', text: 'a' });
+  const group = plain.undoGroupId;
+  assert.throws(() => plain.breakGroup(other.surface), TypeError);
+  assert.throws(() => plain.undo(other.surface), TypeError);
+  assert.throws(() => plain.insertText(other.surface, 'x'), TypeError);
+  assert.throws(() => plain.moveLeft(other.surface), TypeError);
+  assert.equal(plain.undoGroupId, group, 'the group stays open');
+  assert.deepEqual([other.text(), other.cursor, other.doc.depth], ['two', 0, 0]);
+  editor.applyEdits([{ from: 1, to: 1, text: 'H' }]);
+  editor.performPlain({ op: 'undo' });
+  assert.deepEqual([editor.text(), editor.doc.depth], ['a', 0]);
+  editor.performPlain({ op: 'undo' });
+  assert.equal(editor.text(), '');
+});
+
+test("a surface's document cannot be swapped for another editor's", () => {
+  const editor = Editor.plain('');
+  const other = Editor.plain('two');
+  const own = editor.doc;
+  editor.performPlain({ op: 'insertText', text: 'a' });
+  assert.throws(() => { /** @type {any} */ (editor.surface).doc = other.doc; }, TypeError);
+  assert.equal(editor.surface.doc, own);
+  editor.performPlain({ op: 'breakGroup' });
+  editor.applyEdits([{ from: 1, to: 1, text: 'H' }]);
+  editor.performPlain({ op: 'undo' });
+  assert.deepEqual([editor.text(), own.depth, other.doc.depth], ['a', 0, 0]);
+});
+
+test("vi cannot type into another editor's surface while its insert group is open", () => {
+  const vi = new Vi();
+  const editor = Editor.withInput('', vi);
+  const other = new Editor('two');
+  editor.typeKeys('ia');
+  assert.throws(() => vi.handleKey(other.surface, key('<Esc>')), TypeError);
+  assert.throws(() => vi.insertGroupEdits(other.surface), TypeError);
+  assert.deepEqual([vi.mode, vi.insertGroup, other.text(), other.doc.depth], [editor.input.mode, true, 'two', 0]);
+  editor.typeKeys('b<Esc>u');
+  assert.deepEqual([editor.text(), editor.doc.depth], ['', 0]);
 });

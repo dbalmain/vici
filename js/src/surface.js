@@ -346,6 +346,8 @@ export let applyHostBatch;
  * positions every interpreter shares.
  */
 export class Surface {
+  #doc;
+
   static {
     walkHistory = (surface, direction, walk) =>
       surface.#carryThrough(walkDocumentHistory(surface.doc, direction, walk));
@@ -355,7 +357,7 @@ export class Surface {
 
   /** @param {string} [text] */
   constructor(text = '') {
-    this.doc = new Document(text);
+    this.#doc = new Document(text);
     /** Host-supplied indentation policy. Shift width, tab width, and whether to render tabs. */
     this.indent = { shiftWidth: 4, tabWidth: 8, useTabs: false };
     /** Host-supplied viewport facts. Height zero means no host has reported one. */
@@ -370,6 +372,14 @@ export class Surface {
     this.jumps = [];
     /** An entry being visited, or `jumps.length` when the caret is at the present. */
     this.jumpAt = 0;
+  }
+
+  /**
+   * The document and its history, fixed for the surface's life: an
+   * interpreter's open undo group belongs to it.
+   */
+  get doc() {
+    return this.#doc;
   }
 
   // -- the caret -------------------------------------------------------

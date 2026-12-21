@@ -176,6 +176,12 @@ function pushesJump(motion) {
 export class Vi {
   /** @type {number | null} */
   #insertGroup = null;
+  /**
+   * The surface the insert group is open on. While it is open, vi belongs to
+   * that surface; see `#enter`.
+   * @type {Surface | null}
+   */
+  #groupSurface = null;
   #nextGroupId = 0;
   /**
    * The surface of the call in progress, and null between calls. Every entry
@@ -340,6 +346,7 @@ export class Vi {
    * @returns {readonly Readonly<Edit>[]}
    */
   insertGroupEdits(surface) {
+    this.#own(surface);
     return this.insertGroup ? surface.doc.open.map((change) => change.edit) : [];
   }
 
@@ -377,9 +384,22 @@ export class Vi {
    * @returns {Surface}
    */
   #enter(surface) {
+    this.#own(surface);
     const outer = this.#surface;
     this.#surface = surface;
     return outer;
+  }
+
+  /**
+   * Refuse a surface other than the one the insert group is open on, before
+   * anything changes: closing or extending the group there would leave the
+   * group's own document open forever.
+   * @param {Surface} surface
+   */
+  #own(surface) {
+    if (this.#groupSurface !== null && this.#groupSurface !== surface) {
+      throw new TypeError("vi's insert group is open on another surface");
+    }
   }
 
   /**
@@ -1574,12 +1594,14 @@ export class Vi {
     if (this.#insertGroup !== null) return;
     this.#surface.beginGroupAt(this.#surface.cursor, null);
     this.#insertGroup = ++this.#nextGroupId;
+    this.#groupSurface = this.#surface;
   }
 
   #closeInsertGroup() {
     if (this.#insertGroup === null) return;
     this.#surface.endGroupAt(this.#surface.cursor, null);
     this.#insertGroup = null;
+    this.#groupSurface = null;
   }
 
   // -- edits that need more than a span --------------------------------

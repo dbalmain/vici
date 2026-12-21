@@ -53,7 +53,11 @@ import { assertByteOffset, placeSurface, rowShift, surfaceOf } from './surface.j
 
 /** Non-modal editing interpreter. */
 export class Plain {
-  /** @type {{ kind: EditKind, id: number, cursor: number, anchor: number | null } | null} */
+  /**
+   * The undo group Plain is extending, and the surface it is open on. While
+   * it is open, Plain belongs to that surface; see `#own`.
+   * @type {{ kind: EditKind, id: number, cursor: number, anchor: number | null, surface: Surface } | null}
+   */
   #openGroup = null;
   #nextGroupId = 0;
 
@@ -297,6 +301,7 @@ export class Plain {
 
   /** @param {Surface} surface */
   selectAll(surface) {
+    this.#own(surface);
     const end = surface.buffer.length;
     const { cursor, anchor } = surface;
     placePlain(surface, end);
@@ -315,6 +320,7 @@ export class Plain {
    * @param {number} cursor
    */
   select(surface, anchor, cursor) {
+    this.#own(surface);
     assertByteOffset(anchor);
     const before = { cursor: surface.cursor, anchor: surface.anchor };
     surface.placeSelection(anchor, cursor, M.PAST_END, true);
@@ -369,6 +375,7 @@ export class Plain {
    * @param {number | null} sticky
    */
   #moveTo(surface, target, extend, sticky) {
+    this.#own(surface);
     const { cursor, anchor } = surface;
     if (extend) {
       if (surface.anchor === null || surface.anchor === surface.cursor) {
@@ -562,8 +569,13 @@ export class Plain {
 
   // -- history ---------------------------------------------------------
 
-  /** @param {Surface} surface */
+  /**
+   * Close the open undo group. Throws a `TypeError`, changing nothing, if
+   * `surface` is not the one the group is open on.
+   * @param {Surface} surface
+   */
   breakGroup(surface) {
+    this.#own(surface);
     if (this.#openGroup !== null) {
       const { cursor, anchor } = this.#openGroup;
       this.#openGroup = null;
@@ -636,11 +648,25 @@ export class Plain {
    * @param {EditKind} kind
    */
   #ensureGroup(surface, kind) {
+    this.#own(surface);
     if (this.#openGroup?.kind === kind) return;
     this.breakGroup(surface);
     const anchor = this.anchor(surface);
     surface.beginGroupAt(surface.cursor, anchor);
-    this.#openGroup = { kind, id: ++this.#nextGroupId, cursor: surface.cursor, anchor };
+    this.#openGroup = { kind, id: ++this.#nextGroupId, cursor: surface.cursor, anchor, surface };
+  }
+
+  /**
+   * Refuse a surface other than the one Plain's undo group is open on, before
+   * anything changes: closing or extending the group there would leave the
+   * group's own document open forever. Every public operation that moves,
+   * edits or groups reaches this first.
+   * @param {Surface} surface
+   */
+  #own(surface) {
+    if (this.#openGroup !== null && this.#openGroup.surface !== surface) {
+      throw new TypeError("this Plain's undo group is open on another surface");
+    }
   }
 
   /** @param {Surface} surface */
