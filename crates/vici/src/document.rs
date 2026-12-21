@@ -80,11 +80,22 @@ impl Document {
     /// Callers that do have one bracket the group themselves — see
     /// [`LinearHistory::begin_group`].
     ///
+    /// `edits` gets a [`GroupEdits`], which edits and reads this document
+    /// but cannot replace it or reach its history mutably: the group's begin
+    /// belongs to this history, and a closure that swapped another document
+    /// in would have this call end that one's begin instead.
+    ///
     /// The group ends even if `edits` panics, so a caller that catches the
     /// panic is not left recording into a group nobody will close. Every
     /// change is recorded and applied together, so the changes made before
     /// the panic are a consistent step.
-    pub fn grouped<T>(&mut self, edits: impl FnOnce(&mut Self) -> T) -> T {
+    ///
+    /// ```compile_fail
+    /// let mut a = vici::Document::from_text("a");
+    /// let mut b = vici::Document::from_text("b");
+    /// a.grouped(|edits| core::mem::swap(edits, &mut b));
+    /// ```
+    pub fn grouped<T>(&mut self, edits: impl FnOnce(&mut GroupEdits<'_>) -> T) -> T {
         /// Ends its begin when dropped, by token: a group `edits` left open is
         /// its own to close.
         struct Owned<'a> {
@@ -101,7 +112,9 @@ impl Document {
             document: self,
             token,
         };
-        edits(&mut *owned.document)
+        edits(&mut GroupEdits {
+            document: &mut *owned.document,
+        })
     }
 
     /// Undo the most recent step and return the changes that were applied.
@@ -135,6 +148,44 @@ impl Document {
     }
 }
 
+/// What [`Document::grouped`] lends its closure: the document's edits and
+/// reads, without the document itself.
+#[derive(Debug)]
+pub struct GroupEdits<'a> {
+    document: &'a mut Document,
+}
+
+impl GroupEdits<'_> {
+    #[must_use]
+    pub fn buffer(&self) -> &Buffer {
+        &self.document.buffer
+    }
+
+    #[must_use]
+    pub fn history(&self) -> &LinearHistory {
+        &self.document.history
+    }
+
+    /// See [`Document::replace`].
+    pub fn replace(&mut self, range: Range<usize>, text: &str) -> Edit {
+        self.document.replace(range, text)
+    }
+
+    pub fn insert(&mut self, at: usize, text: &str) -> Edit {
+        self.document.replace(at..at, text)
+    }
+
+    pub fn delete(&mut self, range: Range<usize>) -> Edit {
+        self.document.replace(range, "")
+    }
+
+    /// A group nested in this one, which collapses into it; see
+    /// [`Document::grouped`].
+    pub fn grouped<T>(&mut self, edits: impl FnOnce(&mut GroupEdits<'_>) -> T) -> T {
+        self.document.grouped(edits)
+    }
+}
+
 impl fmt::Display for Document {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.buffer.fmt(f)
@@ -162,8 +213,8 @@ mod tests {
     fn a_panic_caught_out_of_grouped_still_ends_its_group() {
         let mut document = Document::from_text("abc");
         let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            document.grouped(|document| {
-                document.replace(0..1, "X");
+            document.grouped(|edits| {
+                edits.replace(0..1, "X");
                 panic!("edits failed");
             })
         }));
@@ -174,5 +225,27 @@ mod tests {
         assert_eq!(document.to_string(), "Xbc");
         document.undo();
         assert_eq!(document.to_string(), "abc");
+    }
+
+    /// Astra round 6, #4: given the document itself, a closure could swap in
+    /// another whose group was open, and the guard ended that one's begin.
+    /// Lent only [`GroupEdits`], it can nest another document's group but
+    /// each guard ends its own begin.
+    #[test]
+    fn a_closure_working_on_another_document_leaves_its_group_alone() {
+        let mut a = Document::from_text("a");
+        let mut b = Document::from_text("b");
+        b.history_mut().begin_group(None);
+        b.insert(1, "B");
+        a.grouped(|edits| {
+            edits.insert(1, "A");
+            b.grouped(|other| other.insert(2, "b"));
+        });
+        assert_eq!(a.history().undo_depth(), 1);
+        assert_eq!(b.history().undo_depth(), 0, "b's own group is still open");
+        b.history_mut().end_group(None);
+        assert_eq!(b.history().undo_depth(), 1);
+        b.undo();
+        assert_eq!(b.to_string(), "b");
     }
 }

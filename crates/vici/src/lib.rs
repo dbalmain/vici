@@ -62,7 +62,7 @@ pub use command::{
     VisualKind,
 };
 pub use diff::edits_between;
-pub use document::Document;
+pub use document::{Document, GroupEdits};
 pub use edit::{Change, Edit, EditError, Point, TextEdit};
 pub use editor::{Editor, Effect};
 pub use history::{GroupToken, LinearHistory, Step};
