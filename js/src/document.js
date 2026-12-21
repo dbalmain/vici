@@ -296,9 +296,12 @@ export class Document {
    * @returns {number}
    */
   #begin(cursor, selection) {
+    // Read the caller's selection before anything moves: a getter that
+    // throws must leave the history as it was.
+    const owned = ownSelection(selection);
     if (this.#begins.length === 0) {
       this.#openCursor = cursor;
-      this.#openSelection = ownSelection(selection);
+      this.#openSelection = owned;
     }
     const token = ++this.#serial;
     this.#begins.push(token);
@@ -325,12 +328,14 @@ export class Document {
    * @param {Selection | null} selection
    */
   #end(token, cursor, selection) {
+    // As in #begin, before anything moves.
+    const owned = ownSelection(selection);
     const at = this.#begins.lastIndexOf(token);
     if (at < 0) return;
     this.#begins.splice(at, 1);
     this.#from.splice(at, 1);
     this.#kept.splice(at, 1);
-    if (this.#begins.length === 0) this.#finishOpen(cursor, selection);
+    if (this.#begins.length === 0) this.#finishOpen(cursor, owned);
   }
 
   /**
@@ -338,7 +343,7 @@ export class Document {
    * limit evicts at once takes them with it. Mirrors Rust's
    * `finish_open_sharing`.
    * @param {number | null} cursor
-   * @param {Selection | null} selection
+   * @param {Readonly<Selection> | null} selection already owned
    * @param {[number, number][]} [shares]
    */
   #finishOpen(cursor, selection, shares = []) {
@@ -355,7 +360,7 @@ export class Document {
         beforeCursor,
         afterCursor: cursor,
         beforeSelection,
-        afterSelection: ownSelection(selection),
+        afterSelection: selection,
       };
       this.#open = [];
       if (shares.length > 0) this.#shares.set(group, shares);

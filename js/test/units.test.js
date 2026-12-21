@@ -1097,3 +1097,48 @@ test('an edit effect is the frozen history record', () => {
   editor.typeKeys('u');
   assert.equal(editor.text(), 'abc');
 });
+
+// Astra round 7, #1: a selection whose getter throws was read after the group
+// had already ended, so the history lost its begin but kept the changes open.
+test('a group call whose selection throws changes nothing', () => {
+  const throwing = { get anchor() { throw new Error('host'); }, cursor: 0 };
+  const document = new Document('ab');
+  assert.throws(() => document.beginGroup(0, /** @type {any} */ (throwing)), /host/);
+  assert.equal(document.depth, 0);
+  document.beginGroup(1);
+  document.replace(0, 1, 'X');
+  assert.throws(() => document.endGroup(0, /** @type {any} */ (throwing)), /host/);
+  assert.equal(document.depth, 1);
+  assert.equal(document.open.length, 1);
+  document.endGroup(0);
+  assert.equal(document.undoDepth, 1);
+  assert.equal(document.undo().changes.length, 1);
+});
+
+// Astra round 7, #2: a replayed key that threw left vi one level deep in
+// replay, so `q` no longer stopped a recording and nothing was recorded.
+test('a replay that throws comes back out of replay', () => {
+  const editor = new Editor('abc\nabc\nabc');
+  editor.typeKeys('ylqapq');
+  editor.vi.register = { linewise: false, get text() { throw new Error('host'); } };
+  assert.throws(() => editor.typeKeys('@a'), /host/);
+  assert.equal(editor.vi.replayDepth, 0);
+  assert.deepEqual(editor.typeKeys('qbq'), [
+    { type: 'recordingStarted', register: 'b' },
+    { type: 'recordingStopped', register: 'b' },
+  ]);
+  // A visual `.` replays through its own path.
+  editor.typeKeys('vl<Esc>gv>');
+  let reads = 0;
+  editor.surface.indent = {
+    useTabs: false,
+    tabWidth: 8,
+    get shiftWidth() {
+      reads += 1;
+      if (reads > 1) throw new Error('host');
+      return 2;
+    },
+  };
+  assert.throws(() => editor.typeKeys('2.'), /host/);
+  assert.equal(editor.vi.replayDepth, 0);
+});

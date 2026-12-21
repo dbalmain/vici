@@ -1937,13 +1937,18 @@ export class Vi {
       this.#refuse(effects);
       return effects;
     }
+    // The depth comes back even if a replayed key throws, or vi would stay
+    // in replay and stop recording, resetting the allowance and catching `q`.
     this.replayDepth += 1;
-    for (let i = 0; i < times; i += 1) {
-      for (const key of script) {
-        for (const effect of this.#key(key)) effects.push(effect);
+    try {
+      for (let i = 0; i < times; i += 1) {
+        for (const key of script) {
+          for (const effect of this.#key(key)) effects.push(effect);
+        }
       }
+    } finally {
+      this.replayDepth -= 1;
     }
-    this.replayDepth -= 1;
     // A replayed command's refusal is its own, not that of the replay.
     this.refused = false;
     return effects;
@@ -2007,17 +2012,21 @@ export class Vi {
     const savedChange = this.lastChange;
     const savedEdit = this.lastChangeEdit;
     const savedShape = this.lastChangeShape;
+    // As in #replay, and the change `.` repeats is restored too.
     this.replayDepth += 1;
-    for (let i = 0; i < times; i += 1) {
-      this.#applyVisualShape(shape, effects);
-      for (const key of edit) {
-        for (const effect of this.#key(key)) effects.push(effect);
+    try {
+      for (let i = 0; i < times; i += 1) {
+        this.#applyVisualShape(shape, effects);
+        for (const key of edit) {
+          for (const effect of this.#key(key)) effects.push(effect);
+        }
       }
+    } finally {
+      this.replayDepth -= 1;
+      this.lastChange = savedChange;
+      this.lastChangeEdit = savedEdit;
+      this.lastChangeShape = savedShape;
     }
-    this.replayDepth -= 1;
-    this.lastChange = savedChange;
-    this.lastChangeEdit = savedEdit;
-    this.lastChangeShape = savedShape;
     // A replayed command's refusal is its own, not that of the replay.
     this.refused = false;
     return effects;

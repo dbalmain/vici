@@ -927,7 +927,7 @@ impl<'a> Cx<'a> {
                             // The selection is spent by the first application, so
                             // a count could only repeat the tail in normal mode
                             // afterwards — not what asking for it means.
-                            effects.extend(self.replay(edit, 1));
+                            effects.extend(self.replay(edit, 1, false));
                         }
                         _ => effects.push(Effect::Bell),
                     }
@@ -941,9 +941,7 @@ impl<'a> Cx<'a> {
                         _ => effects.push(Effect::Bell),
                     }
                 } else {
-                    let outer = std::mem::replace(&mut self.dot_replay, true);
-                    effects.extend(self.replay(&script, repeat));
-                    self.dot_replay = outer;
+                    effects.extend(self.replay(&script, repeat, true));
                 }
             }
 
@@ -953,7 +951,7 @@ impl<'a> Cx<'a> {
             }
 
             Command::PlayMacro(register) => match self.vi.macros.get(&register).cloned() {
-                Some(script) => effects.extend(self.replay(&script, repeat)),
+                Some(script) => effects.extend(self.replay(&script, repeat, false)),
                 None => effects.push(Effect::Bell),
             },
 
@@ -2033,23 +2031,66 @@ impl<'a> Cx<'a> {
 
     // -- replay ----------------------------------------------------------
 
-    fn replay(&mut self, script: &[Key], times: usize) -> Vec<Effect> {
+    /// Replay `script` `times` times; `dot` marks a normal-mode `.`.
+    fn replay(&mut self, script: &[Key], times: usize, dot: bool) -> Vec<Effect> {
         let mut effects = Vec::new();
         let cost = script.len().saturating_mul(REPLAYED_KEY_COST);
         if self.vi.replay_depth >= MAX_REPLAY_DEPTH || !self.may_run(cost, times) {
             self.refuse(&mut effects);
             return effects;
         }
-        self.vi.replay_depth += 1;
-        for _ in 0..times {
-            for key in script {
-                effects.extend(self.handle_key(*key));
+        self.replaying(dot, false, |cx| {
+            for _ in 0..times {
+                for key in script {
+                    effects.extend(cx.handle_key(*key));
+                }
             }
-        }
-        self.vi.replay_depth -= 1;
+        });
         // A replayed command's refusal is its own, not that of the replay.
         self.vi.refused = false;
         effects
+    }
+
+    /// Run `body` one replay level deeper, as a `.` if `dot`, and with the
+    /// change `.` repeats kept if `keep_change`. All of it comes back even if
+    /// `body` panics, or vi would stay in replay: recording nothing, never
+    /// renewing the allowance, and letting `q` through to the parser.
+    fn replaying(&mut self, dot: bool, keep_change: bool, body: impl FnOnce(&mut Self)) {
+        /// The outer replay's state, put back when dropped.
+        struct Outer<'r, 'a> {
+            cx: &'r mut Cx<'a>,
+            dot: bool,
+            change: Option<(Vec<Key>, usize, Option<VisualShape>)>,
+        }
+        impl Drop for Outer<'_, '_> {
+            fn drop(&mut self) {
+                let vi = &mut *self.cx.vi;
+                vi.replay_depth -= 1;
+                self.cx.dot_replay = self.dot;
+                if let Some((change, edit, shape)) = self.change.take() {
+                    vi.last_change = change;
+                    vi.last_change_edit = edit;
+                    vi.last_change_shape = shape;
+                }
+            }
+        }
+        let change = keep_change.then(|| {
+            let vi = &*self.vi;
+            (
+                vi.last_change.clone(),
+                vi.last_change_edit,
+                vi.last_change_shape,
+            )
+        });
+        let outer_dot = self.dot_replay;
+        self.dot_replay |= dot;
+        let outer = Outer {
+            cx: self,
+            dot: outer_dot,
+            change,
+        };
+        outer.cx.vi.replay_depth += 1;
+        body(outer.cx);
     }
 
     fn visual_shape(&self) -> Option<VisualShape> {
@@ -2105,20 +2146,14 @@ impl<'a> Cx<'a> {
             self.refuse(&mut effects);
             return effects;
         }
-        let saved_change = self.vi.last_change.clone();
-        let saved_edit = self.vi.last_change_edit;
-        let saved_shape = self.vi.last_change_shape;
-        self.vi.replay_depth += 1;
-        for _ in 0..times {
-            self.apply_visual_shape(shape, &mut effects);
-            for key in edit {
-                effects.extend(self.handle_key(*key));
+        self.replaying(false, true, |cx| {
+            for _ in 0..times {
+                cx.apply_visual_shape(shape, &mut effects);
+                for key in edit {
+                    effects.extend(cx.handle_key(*key));
+                }
             }
-        }
-        self.vi.replay_depth -= 1;
-        self.vi.last_change = saved_change;
-        self.vi.last_change_edit = saved_edit;
-        self.vi.last_change_shape = saved_shape;
+        });
         // A replayed command's refusal is its own, not that of the replay.
         self.vi.refused = false;
         effects

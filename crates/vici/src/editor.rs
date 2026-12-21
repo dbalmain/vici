@@ -598,6 +598,35 @@ mod tests {
         assert_eq!(editor.buffer().to_string(), "abc");
     }
 
+    /// Astra round 7, #2: a replayed key that unwound left vi one replay
+    /// level deep, so `q` no longer stopped a recording and keys went
+    /// unrecorded; a visual `.` also lost the change it repeats.
+    #[test]
+    fn a_replay_that_panics_comes_back_out_of_replay() {
+        let mut editor = Editor::from_text("abcdef");
+        editor.type_keys("qaxq").expect("valid");
+        crate::vi::PANIC_AFTER_EDIT.set(true);
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            editor.type_keys("@a").expect("valid")
+        }));
+        assert!(caught.is_err());
+        let effects = editor.type_keys("qbq").expect("valid");
+        assert!(
+            effects.contains(&Effect::RecordingStopped('b')),
+            "{effects:?}"
+        );
+
+        let mut editor = Editor::from_text("abcdef");
+        editor.type_keys("vlx").expect("valid");
+        let change = editor.last_change().to_vec();
+        crate::vi::PANIC_AFTER_EDIT.set(true);
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            editor.type_keys(".").expect("valid")
+        }));
+        assert!(caught.is_err());
+        assert_eq!(editor.last_change(), change);
+    }
+
     #[test]
     fn a_shift_is_limited_by_what_all_its_rows_get() {
         for (script, shifted) in [
