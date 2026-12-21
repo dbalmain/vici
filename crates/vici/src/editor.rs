@@ -789,6 +789,30 @@ mod tests {
         assert_eq!(editor.buffer().to_string(), "x");
     }
 
+    fn spans(editor: &Editor<Vi>) -> Vec<(usize, usize, usize)> {
+        editor
+            .insert_group_edits()
+            .map(|edit| (edit.start_byte, edit.old_end_byte, edit.new_end_byte))
+            .collect()
+    }
+
+    /// Undo commits the open group, so a begin that came after some of its
+    /// changes must start again from the new step's end, not index past
+    /// what is left open.
+    #[test]
+    fn undo_restarts_a_later_begins_share_of_the_open_group() {
+        let mut editor = Editor::from_text("x");
+        editor.surface.begin_group(0);
+        editor.type_keys("ia<Esc>ib").expect("valid keys");
+        editor.surface.undo();
+        assert_eq!(editor.buffer().to_string(), "x");
+        assert_eq!(spans(&editor), []);
+        editor.type_keys("c").expect("valid keys");
+        // Host undo leaves the caret where it was, after the undone `b`.
+        assert_eq!(editor.buffer().to_string(), "xc");
+        assert_eq!(spans(&editor), [(1, 1, 2)]);
+    }
+
     /// A group closed behind an interpreter, with nothing of the host's
     /// around it, is no longer the interpreter's: later typing starts a new
     /// one instead of recording ungrouped single-character steps.

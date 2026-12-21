@@ -655,6 +655,27 @@ test('insert group edits are the current session\'s inside a host group', () => 
   assert.equal(editor.text(), 'x');
 });
 
+/** @param {Editor} editor */
+const spans = (editor) =>
+  editor.insertGroupEdits().map(({ startByte, oldEndByte, newEndByte }) => [startByte, oldEndByte, newEndByte]);
+
+// Kimi review 1, P3: undo commits the open group, so a begin that came after
+// some of its changes must start again from the new step's end. Without that
+// Rust indexes past what is left open, and JS drops the next edit. Mirrors
+// Rust's undo_restarts_a_later_begins_share_of_the_open_group.
+test("undo restarts a later begin's share of the open group", () => {
+  const editor = new Editor('x');
+  editor.surface.beginGroup(0);
+  editor.typeKeys('ia<Esc>ib');
+  editor.surface.undo();
+  assert.equal(editor.text(), 'x');
+  assert.deepEqual(spans(editor), []);
+  editor.typeKeys('c');
+  // Host undo leaves the caret where it was, after the undone `b`.
+  assert.equal(editor.text(), 'xc');
+  assert.deepEqual(spans(editor), [[1, 1, 2]]);
+});
+
 // Astra round 4, #4: reading the selection is a read. It used to reopen an
 // insert group the host had closed, so a repaint decided what undo removed.
 
