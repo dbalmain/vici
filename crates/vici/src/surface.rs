@@ -573,16 +573,42 @@ impl Surface {
 
     // -- history ---------------------------------------------------------
 
-    /// Open an undo group, or nest inside the open one. Undo puts the caret
-    /// and any active selection anchor back when this is the outermost group.
-    pub fn begin_group(&mut self, caret: usize) {
+    /// Open an undo group, or nest inside the open one, and return this
+    /// begin's token. Undo puts the caret and any active selection anchor
+    /// back when this is the outermost group.
+    ///
+    /// A begin that stays open while someone else may begin and end groups
+    /// too (an interpreter's group held across keys, or one wrapping another
+    /// interpreter) ends with [`Self::end_owned_group`], which ends this
+    /// begin and no other.
+    pub fn begin_group(&mut self, caret: usize) -> GroupToken {
         let selection = self.selection_at(caret);
-        self.doc.history_mut().begin_owned(Some(caret), selection);
+        self.doc.history_mut().begin_owned(Some(caret), selection)
+    }
+
+    /// End `token`'s begin, wherever it is among those outstanding; nothing
+    /// if it has already ended, whoever ended it. Redo puts the caret and any
+    /// active selection anchor at this boundary when this closes the group.
+    pub fn end_owned_group(&mut self, token: GroupToken, caret: usize) {
+        let selection = self.selection_at(caret);
+        self.doc
+            .history_mut()
+            .end_owned(token, Some(caret), selection);
+    }
+
+    /// Whether `token`'s begin is still outstanding: false once it has
+    /// ended, whoever ended it.
+    #[must_use]
+    pub fn holds_group(&self, token: GroupToken) -> bool {
+        self.doc.history().holds(token)
     }
 
     /// Close the innermost undo group: the begin most recently made and not
     /// yet ended, whoever made it. Redo puts the caret and any active
     /// selection anchor at this boundary when closing the outermost one.
+    ///
+    /// Only a caller that knows its begin is the innermost one, such as a
+    /// begin and end within one call, can rely on this ending its own.
     pub fn end_group(&mut self, caret: usize) {
         let selection = self.selection_at(caret);
         self.doc.history_mut().end_innermost(Some(caret), selection);
@@ -611,11 +637,6 @@ impl Surface {
         self.doc
             .history_mut()
             .end_owned(token, Some(caret), selection);
-    }
-
-    /// Whether `token`'s begin is still outstanding.
-    pub(crate) fn holds(&self, token: GroupToken) -> bool {
-        self.doc.history().holds(token)
     }
 
     /// Offer the interpreter's checkpoint for the next change's undo step.

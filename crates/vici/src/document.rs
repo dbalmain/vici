@@ -84,9 +84,10 @@ impl Document {
     /// That is deliberate — a panic here means buffer and history have already
     /// diverged, and silently closing the group would hide it.
     pub fn grouped<T>(&mut self, edits: impl FnOnce(&mut Self) -> T) -> T {
-        self.history.begin_group(None);
+        let token = self.history.begin_owned(None, None);
         let out = edits(self);
-        self.history.end_group(None);
+        // By token: a group `edits` left open is its own to close.
+        self.history.end_owned(token, None, None);
         out
     }
 

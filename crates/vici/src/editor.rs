@@ -142,9 +142,11 @@ impl Editor {
         self.input.undo_group_id()
     }
 
-    /// While an insert group is open, copies of the edits it holds so far,
-    /// in application order. This can include the command that entered
-    /// insert, such as the deletion from `cw`.
+    /// While an insert group is open, copies of the edits this insert
+    /// session has made so far, in application order. This can include the
+    /// command that entered insert, such as the deletion from `cw`. A group
+    /// open around several sessions undoes them together, but only the
+    /// current session's edits are returned.
     pub fn insert_group_edits(&self) -> impl Iterator<Item = Edit> + '_ {
         self.input.insert_group_edits(&self.surface)
     }
@@ -759,6 +761,32 @@ mod tests {
         editor.surface.end_group(1);
         editor.type_keys("u").expect("valid keys");
         assert_eq!(editor.buffer().to_string(), "");
+    }
+
+    /// A host group open across two insert sessions holds both, but
+    /// completion asks only for the current session's edits: replaying
+    /// `<BS>` over the first session's typing would make `.` delete text
+    /// its keys never typed.
+    #[test]
+    fn insert_group_edits_are_the_current_sessions_inside_a_host_group() {
+        let mut editor = Editor::from_text("x");
+        editor.surface.begin_group(0);
+        editor.type_keys("ia<Esc>").expect("valid keys");
+        editor
+            .apply_edits(&[TextEdit::new(0..0, "H")], ApplyOptions::default())
+            .expect("valid edit");
+        editor.type_keys("clb").expect("valid keys");
+        // `cl` on `a` deletes it, then `b` is typed.
+        assert_eq!(editor.buffer().to_string(), "Hbx");
+        let edits: Vec<_> = editor.insert_group_edits().collect();
+        assert_eq!(edits.len(), 2, "{edits:?}");
+        assert_eq!((edits[0].start_byte, edits[0].old_end_byte), (1, 2));
+        assert_eq!((edits[1].start_byte, edits[1].new_end_byte), (1, 2));
+        editor.type_keys("<Esc>").expect("valid keys");
+        assert_eq!(editor.insert_group_edits().count(), 0);
+        editor.surface.end_group(1);
+        editor.type_keys("u").expect("valid keys");
+        assert_eq!(editor.buffer().to_string(), "x");
     }
 
     /// A group closed behind an interpreter, with nothing of the host's

@@ -9,6 +9,7 @@
 
 use crate::edit::Edit;
 use crate::editor::Effect;
+use crate::history::GroupToken;
 use crate::input_key::InputKey;
 use crate::motion::Bound;
 use crate::surface::{EditBatch, Surface};
@@ -20,10 +21,12 @@ use crate::surface::{EditBatch, Surface};
 /// that the effects returned to the host leave out.
 ///
 /// ```
-/// # use vici::HostView;
-/// fn close_my_group(view: &mut HostView<'_>) {
+/// # use vici::{GroupToken, HostView};
+/// fn close_my_group(view: &mut HostView<'_>, mine: GroupToken) {
 ///     let caret = view.surface().cursor();
-///     view.end_group(caret);
+///     if view.surface().holds_group(mine) {
+///         view.end_owned_group(mine, caret);
+///     }
 /// }
 /// ```
 ///
@@ -48,10 +51,15 @@ impl<'a> HostView<'a> {
         self.surface
     }
 
-    /// Open an undo group, or nest inside the open one; see
-    /// [`Surface::begin_group`].
-    pub fn begin_group(&mut self, caret: usize) {
-        self.surface.begin_group(caret);
+    /// Open an undo group, or nest inside the open one, and return this
+    /// begin's token; see [`Surface::begin_group`].
+    pub fn begin_group(&mut self, caret: usize) -> GroupToken {
+        self.surface.begin_group(caret)
+    }
+
+    /// End `token`'s begin and no other; see [`Surface::end_owned_group`].
+    pub fn end_owned_group(&mut self, token: GroupToken, caret: usize) {
+        self.surface.end_owned_group(token, caret);
     }
 
     /// Close the innermost undo group; see [`Surface::end_group`].

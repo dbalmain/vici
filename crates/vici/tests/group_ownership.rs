@@ -9,6 +9,9 @@
 //! it knew about the old document, and cloning a whole editor, which keeps
 //! everything.
 
+use vici::{
+    Bound, Effect, GroupToken, HostView, Input, InputKey, KeyCode, Mods, Status, Surface, Vi,
+};
 use vici::{Editor, Mode, Plain, PlainOp};
 
 fn typed(editor: &mut Editor<Plain>, text: &str) {
@@ -108,4 +111,72 @@ fn installing_vi_keeps_configuration_and_drops_positions() {
     // The macro `x` survives.
     b.type_keys("0@q").unwrap();
     assert_eq!(b.buffer().to_string(), "bcdetwofgh one");
+}
+
+/// Wraps vi, and holds a group of its own from F1 to F2 around whatever vi
+/// does in between: a third-party interpreter built from the public API.
+#[derive(Debug, Default)]
+struct Bracketing {
+    vi: Vi,
+    mine: Option<GroupToken>,
+}
+
+impl Input for Bracketing {
+    fn handle_input(&mut self, surface: &mut Surface, key: InputKey) -> Vec<Effect> {
+        match key.code {
+            KeyCode::F(1) => self.mine = Some(surface.begin_group(surface.cursor())),
+            KeyCode::F(2) => {
+                if let Some(mine) = self.mine.take() {
+                    assert!(surface.holds_group(mine));
+                    surface.end_owned_group(mine, surface.cursor());
+                    assert!(!surface.holds_group(mine));
+                }
+            }
+            _ => return self.vi.handle_input(surface, key),
+        }
+        Vec::new()
+    }
+
+    fn status(&self) -> Status {
+        self.vi.status()
+    }
+
+    fn bound(&self) -> Bound {
+        self.vi.bound()
+    }
+
+    fn attach(&mut self, view: &mut HostView<'_>) {
+        self.mine = None;
+        self.vi.attach(view);
+    }
+}
+
+fn press(editor: &mut Editor<Bracketing>, keys: &str) {
+    for ch in keys.chars() {
+        let code = match ch {
+            '1' | '2' => KeyCode::F(ch as u8 - b'0'),
+            '.' => KeyCode::Esc,
+            _ => KeyCode::Char(ch),
+        };
+        editor.handle_input(InputKey::new(code, Mods::NONE));
+    }
+}
+
+/// A custom interpreter's group, open around vi's insert session (depth 2),
+/// then the custom one's own level ended (2 → 1). Its token ends its begin,
+/// not vi's, which ends the group at `<Esc>`: the session is one step and
+/// the next is another. Ending the innermost level instead closed vi's
+/// begin, so the custom begin was never ended and both sessions undid as
+/// one.
+#[test]
+fn a_custom_interpreter_ends_its_own_begin_not_vis() {
+    let mut editor = Editor::with_input("", Bracketing::default());
+    // F1, `ia`, F2, `b<Esc>`.
+    press(&mut editor, "1ia2b.");
+    assert_eq!(editor.buffer().to_string(), "ab");
+    assert_eq!(editor.document().history().undo_depth(), 1);
+    press(&mut editor, "ic.");
+    assert_eq!(editor.document().history().undo_depth(), 2);
+    press(&mut editor, "u");
+    assert_eq!(editor.buffer().to_string(), "ab");
 }

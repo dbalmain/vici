@@ -255,11 +255,31 @@ export class HostView {
   }
 
   /**
-   * Open an undo group, or nest inside the open one; see `Surface.beginGroup`.
+   * Open an undo group, or nest inside the open one, and return this begin's
+   * token; see `Surface.beginGroup`.
    * @param {number} caret
+   * @returns {number}
    */
   beginGroup(caret) {
-    this.#surface.beginGroup(caret);
+    return this.#surface.beginGroup(caret);
+  }
+
+  /**
+   * End `token`'s begin and no other; see `Surface.endOwnedGroup`.
+   * @param {number} token
+   * @param {number} caret
+   */
+  endOwnedGroup(token, caret) {
+    this.#surface.endOwnedGroup(token, caret);
+  }
+
+  /**
+   * Whether `token`'s begin is still outstanding; see `Surface.holdsGroup`.
+   * @param {number} token
+   * @returns {boolean}
+   */
+  holdsGroup(token) {
+    return this.#surface.holdsGroup(token);
   }
 
   /**
@@ -674,17 +694,49 @@ export class Surface {
   // -- history ---------------------------------------------------------
 
   /**
-   * Open an undo group, or nest inside the open one. Undo puts the caret and
-   * any active selection anchor back when this is the outermost group.
+   * Open an undo group, or nest inside the open one, and return this begin's
+   * token. Undo puts the caret and any active selection anchor back when this
+   * is the outermost group.
+   *
+   * A begin that stays open while someone else may begin and end groups too
+   * (an interpreter's group held across keys, or a host's around an
+   * interpreter's) ends with `endOwnedGroup`, which ends this begin and no
+   * other. Tokens mean something only to the document that issued them, so
+   * an interpreter drops its tokens in `attach`.
    * @param {number} caret
+   * @returns {number}
    */
   beginGroup(caret) {
-    this.doc.beginGroup(caret, this.#selectionAt(caret));
+    return beginOwned(this.doc, caret, this.#selectionAt(caret));
   }
 
   /**
-   * Close the innermost undo group. Redo puts the caret and any active
-   * selection anchor at this boundary when closing the outermost one.
+   * End `token`'s begin, wherever it is among those outstanding; nothing if
+   * it has already ended, whoever ended it. Redo puts the caret and any
+   * active selection anchor at this boundary when this closes the group.
+   * @param {number} token
+   * @param {number} caret
+   */
+  endOwnedGroup(token, caret) {
+    endOwned(this.doc, token, caret, this.#selectionAt(caret));
+  }
+
+  /**
+   * Whether `token`'s begin is still outstanding: false once it has ended,
+   * whoever ended it.
+   * @param {number} token
+   * @returns {boolean}
+   */
+  holdsGroup(token) {
+    return holdsBegin(this.doc, token);
+  }
+
+  /**
+   * Close the innermost undo group: the begin most recently made and not yet
+   * ended, whoever made it. Redo puts the caret and any active selection
+   * anchor at this boundary when closing the outermost one. Only a caller
+   * that knows its begin is the innermost one, such as a begin and end within
+   * one call, can rely on this ending its own.
    * @param {number} caret
    */
   endGroup(caret) {

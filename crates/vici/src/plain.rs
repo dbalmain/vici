@@ -668,7 +668,7 @@ impl Plain {
         if self
             .open_group
             .as_ref()
-            .is_some_and(|group| !surface.holds(group.token))
+            .is_some_and(|group| !surface.holds_group(group.token))
         {
             self.open_group = None;
         }
@@ -678,7 +678,7 @@ impl Plain {
     pub(crate) fn open_group_on(&self, surface: &Surface) -> Option<u64> {
         self.open_group
             .as_ref()
-            .filter(|group| surface.holds(group.token))
+            .filter(|group| surface.holds_group(group.token))
             .map(|group| group.id)
     }
 

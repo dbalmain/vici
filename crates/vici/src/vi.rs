@@ -244,20 +244,18 @@ impl Vi {
         self.insert_group.map(|(id, _)| id)
     }
 
-    /// While an insert group is open, return copies of the pending edits in
-    /// the outermost undo group in application order. This can include the
-    /// command that entered Insert, such as the deletion from `cw`.
+    /// While an insert group is open, return copies of the edits made since
+    /// its begin, in application order: this session's, from the command
+    /// that entered Insert (such as the deletion from `cw`) on. A host group
+    /// open around several sessions holds them all; only the current one's
+    /// are returned.
     pub(crate) fn insert_group_edits<'a>(
         &self,
         surface: &'a Surface,
     ) -> impl Iterator<Item = Edit> + 'a {
-        let changes = if self
-            .insert_group
-            .is_some_and(|(_, token)| surface.holds(token))
-        {
-            surface.document().history().open_changes()
-        } else {
-            &[]
+        let changes = match self.insert_group {
+            Some((_, token)) => surface.document().history().changes_since(token),
+            None => &[],
         };
         changes.iter().map(|change| change.edit)
     }
@@ -462,7 +460,7 @@ impl<'a> Cx<'a> {
     fn new(vi: &'a mut Vi, surface: &'a mut Surface) -> Self {
         let stale = vi
             .insert_group
-            .is_some_and(|(_, token)| !surface.holds(token));
+            .is_some_and(|(_, token)| !surface.holds_group(token));
         let mut cx = Cx {
             vi,
             surface,

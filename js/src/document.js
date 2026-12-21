@@ -95,6 +95,13 @@ export let endOwned;
  * @type {(document: Document, token: number) => boolean}
  */
 export let holdsBegin;
+/**
+ * The changes the open group took in since `token`'s begin, or none if that
+ * begin has ended. A begin nested inside another's sees only its own part
+ * of the group they share. Live; never change them.
+ * @type {(document: Document, token: number) => readonly ReadonlyChange[]}
+ */
+export let changesSince;
 
 /** A buffer paired with a linear undo history. */
 export class Document {
@@ -117,6 +124,8 @@ export class Document {
   #buffer;
   /** @type {number[]} Every begin not yet ended, oldest first; a group is open while any is. */
   #begins = [];
+  /** @type {number[]} For each of `#begins`, how many of `#open`'s changes came before it. */
+  #from = [];
   /** The last token issued. */
   #serial = 0;
   /** @type {unknown} */
@@ -131,6 +140,10 @@ export class Document {
     beginOwned = (document, cursor, selection) => document.#begin(cursor, selection);
     endOwned = (document, token, cursor, selection) => document.#end(token, cursor, selection);
     holdsBegin = (document, token) => document.#begins.includes(token);
+    changesSince = (document, token) => {
+      const at = document.#begins.indexOf(token);
+      return at < 0 ? [] : document.#open.slice(document.#from[at]);
+    };
     walkDocumentHistory = (document, direction, walk) =>
       direction === 'undo' ? document.#undo(walk) : document.#redo(walk);
   }
@@ -259,6 +272,7 @@ export class Document {
     }
     const token = ++this.#serial;
     this.#begins.push(token);
+    this.#from.push(this.#open.length);
     return token;
   }
 
@@ -283,6 +297,7 @@ export class Document {
     const at = this.#begins.lastIndexOf(token);
     if (at < 0) return;
     this.#begins.splice(at, 1);
+    this.#from.splice(at, 1);
     if (this.#begins.length === 0) this.#finishOpen(cursor, selection);
   }
 
@@ -317,7 +332,11 @@ export class Document {
    * from no recorded caret. Mirrors Rust's `History::commit_open`.
    */
   #commitOpen() {
-    if (this.#open.length > 0) this.#finishOpen(null, null);
+    if (this.#open.length > 0) {
+      this.#finishOpen(null, null);
+      // Every outstanding begin now starts at the new step's start.
+      this.#from.fill(0);
+    }
   }
 
   /**

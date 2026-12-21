@@ -559,6 +559,102 @@ test("closing the inner level ends vi's insert begin, not the host's", () => {
   assert.deepEqual([editor.text(), editor.doc.depth], ['', 0]);
 });
 
+/**
+ * A third-party interpreter that types into one group of its own, held open
+ * until Esc. It ends its begin by token, and checks the token before typing
+ * into a group a host may have closed behind it.
+ */
+class Holding {
+  /** @type {number | null} */
+  mine = null;
+
+  /**
+   * @param {Surface} surface
+   * @param {import('../src/input-key.js').InputKey} input
+   */
+  handleInput(surface, { key }) {
+    if (key === 'Escape') {
+      if (this.mine !== null) surface.endOwnedGroup(this.mine, surface.cursor);
+      this.mine = null;
+      return [];
+    }
+    const at = surface.cursor;
+    if (this.mine === null || !surface.holdsGroup(this.mine)) this.mine = surface.beginGroup(at);
+    const edit = surface.replace(at, at, key);
+    surface.place(edit.newEndByte, PAST_END);
+    return [{ type: 'edit', edit }];
+  }
+
+  status() {
+    return { name: 'holding' };
+  }
+
+  bound() {
+    return PAST_END;
+  }
+
+  attach() {
+    this.mine = null;
+  }
+}
+
+// Astra round 5: a custom interpreter had only positional group ends, so
+// the round-4 nesting failure reached it. Host begin, the interpreter's
+// begin inside it, the host ends the inner level (2 -> 1): the
+// interpreter's Esc used to end the host's begin, so the host's later edit
+// was a step of its own and undo left "a" behind.
+test("closing the inner level ends a custom interpreter's begin, not the host's", () => {
+  const editor = Editor.withInput('', new Holding());
+  editor.surface.beginGroup(0);
+  editor.handleInput(inputKey('a'));
+  assert.equal(editor.doc.depth, 2);
+  editor.surface.endGroup(1);
+  editor.handleInput(inputKey('Escape'));
+  assert.equal(editor.doc.depth, 1, "the host's level is still open");
+  editor.surface.replace(1, 1, 'H');
+  editor.surface.endGroup(2);
+  editor.surface.undo();
+  assert.deepEqual([editor.text(), editor.doc.depth], ['', 0]);
+});
+
+// The reverse nesting: the interpreter's begin is the outer one. Its Esc,
+// while a host level is open inside it, ends its own begin and leaves the
+// host's, so the group closes at the host's end.
+test("a custom interpreter's end leaves a host level open inside it", () => {
+  const editor = Editor.withInput('', new Holding());
+  editor.handleInput(inputKey('a'));
+  const host = editor.surface.beginGroup(1);
+  editor.handleInput(inputKey('Escape'));
+  assert.equal(editor.surface.holdsGroup(host), true);
+  editor.surface.replace(1, 1, 'H');
+  editor.surface.endOwnedGroup(host, 2);
+  assert.deepEqual([editor.doc.depth, editor.doc.undoDepth], [0, 1]);
+  editor.surface.undo();
+  assert.equal(editor.text(), '');
+});
+
+// Astra round 5: a host group open across two insert sessions holds both,
+// but completion asks for the current session's edits only. With the first
+// session's typing included, a completion replayed <BS> over it, so `.`
+// deleted text its keys never typed.
+test('insert group edits are the current session\'s inside a host group', () => {
+  const editor = new Editor('x');
+  editor.surface.beginGroup(0);
+  editor.typeKeys('ia<Esc>');
+  editor.applyEdits([{ from: 0, to: 0, text: 'H' }]);
+  editor.typeKeys('clb');
+  assert.equal(editor.text(), 'Hbx');
+  assert.deepEqual(
+    editor.insertGroupEdits().map(({ startByte, oldEndByte, newEndByte }) => [startByte, oldEndByte, newEndByte]),
+    [[1, 2, 1], [1, 1, 2]],
+  );
+  editor.typeKeys('<Esc>');
+  assert.deepEqual(editor.insertGroupEdits(), []);
+  editor.surface.endGroup(1);
+  editor.typeKeys('u');
+  assert.equal(editor.text(), 'x');
+});
+
 // Astra round 4, #4: reading the selection is a read. It used to reopen an
 // insert group the host had closed, so a repaint decided what undo removed.
 

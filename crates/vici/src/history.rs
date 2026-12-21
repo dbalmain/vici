@@ -143,19 +143,20 @@ struct Group {
     checkpoint: Option<Checkpoint>,
 }
 
-/// One outstanding begin of a group, as issued by
-/// [`LinearHistory::begin_owned`].
+/// One begin of an undo group, as returned by [`crate::Surface::begin_group`].
 ///
 /// Groups nest and collapse into the outermost, so every begin still
 /// outstanding adds to the same undo step. Each begin has its own token,
-/// though, so whoever opened a level closes that level and no other: a host
-/// that closes the innermost level ends an interpreter's begin, and the
-/// interpreter can tell. Tokens count up per history and are only ever
-/// compared with the history that issued them: an interpreter is driven by
-/// one editor. A cloned history keeps the same outstanding tokens, which is
-/// what lets the copy of an editor keep extending its copied group.
+/// though, so whoever opened a level closes that level and no other
+/// ([`crate::Surface::end_owned_group`]): a host that closes the innermost
+/// level ends an interpreter's begin, and the interpreter can tell
+/// ([`crate::Surface::holds_group`]). Tokens count up per history and mean
+/// something only to the history that issued them, so an interpreter drops
+/// its tokens in [`crate::Input::attach`] along with its other document
+/// state. A cloned history keeps the same outstanding tokens, which is what
+/// lets the copy of an editor keep extending its copied group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct GroupToken(u64);
+pub struct GroupToken(u64);
 
 /// A linear undo stack with grouping.
 ///
@@ -163,9 +164,9 @@ pub(crate) struct GroupToken(u64);
 /// truncates the redo tail.
 #[derive(Debug, Clone, Default)]
 pub struct LinearHistory {
-    /// Every begin not yet ended, oldest first. A group is open while any
-    /// is.
-    begins: Vec<GroupToken>,
+    /// Every begin not yet ended, oldest first, with how many of `open`'s
+    /// changes came before it. A group is open while any begin is.
+    begins: Vec<(GroupToken, usize)>,
     /// The last token issued.
     serial: u64,
     /// `groups[..cursor]` are applied to the buffer; `groups[cursor..]` are the
@@ -191,7 +192,17 @@ impl LinearHistory {
     /// Whether `token`'s begin is still outstanding here. False once it has
     /// ended, whoever ended it.
     pub(crate) fn holds(&self, token: GroupToken) -> bool {
-        self.begins.contains(&token)
+        self.begins.iter().any(|&(begun, _)| begun == token)
+    }
+
+    /// The changes the open group took in since `token`'s begin, or none if
+    /// that begin has ended. A begin nested inside another's sees only its
+    /// own part of the group they share.
+    pub(crate) fn changes_since(&self, token: GroupToken) -> &[Change] {
+        self.begins
+            .iter()
+            .find(|&&(begun, _)| begun == token)
+            .map_or(&[], |&(_, from)| &self.open[from..])
     }
 
     fn is_open(&self) -> bool {
@@ -216,10 +227,6 @@ impl LinearHistory {
     #[must_use]
     pub fn redo_depth(&self) -> usize {
         self.groups.len() - self.cursor
-    }
-
-    pub(crate) fn open_changes(&self) -> &[Change] {
-        &self.open
     }
 
     /// Observe a change about to be applied to `buf`.
@@ -295,7 +302,7 @@ impl LinearHistory {
         }
         self.serial += 1;
         let token = GroupToken(self.serial);
-        self.begins.push(token);
+        self.begins.push((token, self.open.len()));
         token
     }
 
@@ -309,7 +316,7 @@ impl LinearHistory {
 
     /// [`Self::end_group`] with an optional directed selection.
     pub(crate) fn end_innermost(&mut self, cursor: Option<usize>, selection: Option<Selection>) {
-        if let Some(&innermost) = self.begins.last() {
+        if let Some(&(innermost, _)) = self.begins.last() {
             self.end_owned(innermost, cursor, selection);
         }
     }
@@ -323,7 +330,7 @@ impl LinearHistory {
         cursor: Option<usize>,
         selection: Option<Selection>,
     ) {
-        let Some(at) = self.begins.iter().rposition(|&begun| begun == token) else {
+        let Some(at) = self.begins.iter().rposition(|&(begun, _)| begun == token) else {
             return;
         };
         self.begins.remove(at);
@@ -360,6 +367,10 @@ impl LinearHistory {
     fn commit_open(&mut self) {
         if !self.open.is_empty() {
             self.finish_open(None, None);
+            // Every outstanding begin now starts at the new step's start.
+            for (_, from) in &mut self.begins {
+                *from = 0;
+            }
         }
     }
 

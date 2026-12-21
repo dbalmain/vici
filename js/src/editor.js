@@ -294,9 +294,11 @@ export class Editor {
   }
 
   /**
-   * While vi's insert group is open, the edits it holds so far in
-   * application order. This can include the command that entered insert,
-   * such as the deletion from `cw`. Hosts can recognize their own edits by
+   * While vi's insert group is open, the edits this insert session has made
+   * so far, in application order. This can include the command that entered
+   * insert, such as the deletion from `cw`. A host group open around several
+   * sessions undoes them together, but only the current session's edits are
+   * returned. Hosts can recognize their own edits by
    * identity. The records are the history's own: read them, never change
    * them.
    * @returns {readonly import('./document.js').ReadonlyEdit[]}
