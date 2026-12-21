@@ -235,6 +235,49 @@ function endAfterEdits(edits, order, index) {
   return end;
 }
 
+/**
+ * A host's edits as plain values, each field read exactly once, in list
+ * order. Throws a `Malformed` `EditError` unless `edits` is an array of
+ * objects; the fields are checked later, on the copy.
+ * @param {readonly TextEdit[]} edits
+ * @returns {readonly TextEdit[]}
+ */
+function snapshotEdits(edits) {
+  if (!Array.isArray(edits)) {
+    throw new EditError('Malformed', 'edits must be an array of { from, to, text }', { index: null });
+  }
+  const count = edits.length;
+  /** @type {TextEdit[]} */
+  const copy = [];
+  for (let index = 0; index < count; index += 1) {
+    const edit = edits[index];
+    if (edit === null || typeof edit !== 'object') {
+      throw new EditError('Malformed', `edit ${index} is not { from, to, text }`, { index });
+    }
+    const { from, to, text } = edit;
+    copy.push(Object.freeze({ from, to, text }));
+  }
+  return Object.freeze(copy);
+}
+
+/**
+ * A host's `applyEdits` options as plain values, each read exactly once.
+ * Throws a `TypeError` unless `options` is an object (or absent) and
+ * `joinInsert` a boolean (or absent); `cursorAfter` is checked against the
+ * edits later.
+ * @param {{ cursorAfter?: number, joinInsert?: boolean } | null | undefined} options
+ * @returns {{ cursorAfter: number | undefined | null, joinInsert: boolean }}
+ */
+function snapshotOptions(options) {
+  if (options === undefined || options === null) return { cursorAfter: undefined, joinInsert: false };
+  if (typeof options !== 'object') throw new TypeError('applyEdits options must be an object');
+  const { cursorAfter, joinInsert } = options;
+  if (joinInsert !== undefined && typeof joinInsert !== 'boolean') {
+    throw new TypeError(`joinInsert must be a boolean, not ${String(joinInsert)}`);
+  }
+  return { cursorAfter, joinInsert: joinInsert ?? false };
+}
+
 /** Each view's surface, for vi's hooks; see `surfaceOf`. */
 const SURFACES = new WeakMap();
 
@@ -711,13 +754,16 @@ export class Surface {
    * anything. Throws an `EditError` if a range is malformed, ends before it
    * starts, reaches past the buffer, splits a character, or overlaps another,
    * or `cursorAfter` names no edit.
-   * @param {readonly TextEdit[]} edits
-   * @param {{ cursorAfter?: number, joinInsert?: boolean }} [options]
+   * @param {readonly TextEdit[]} hostEdits
+   * @param {{ cursorAfter?: number, joinInsert?: boolean }} [hostOptions]
    * @returns {EditBatch}
    */
-  #prepare(edits, options = {}) {
+  #prepare(hostEdits, hostOptions = {}) {
+    // Read once, before anything is checked: a getter may answer differently
+    // on each read, and only the answers checked may be applied.
+    const edits = snapshotEdits(hostEdits);
+    const { cursorAfter, joinInsert } = snapshotOptions(hostOptions);
     const order = this.#checkEdits(edits);
-    const { cursorAfter, joinInsert = false } = options ?? {};
     let placed = null;
     if (cursorAfter !== undefined && cursorAfter !== null) {
       if (!Number.isSafeInteger(cursorAfter) || cursorAfter < 0 || cursorAfter >= edits.length) {
@@ -766,17 +812,10 @@ export class Surface {
    * @returns {number[]}
    */
   #checkEdits(edits) {
-    if (!Array.isArray(edits)) {
-      throw new EditError('Malformed', 'edits must be an array of { from, to, text }', { index: null });
-    }
     const buf = this.#doc.buffer;
     const size = buf.length;
     for (let index = 0; index < edits.length; index += 1) {
-      const edit = edits[index];
-      if (edit === null || typeof edit !== 'object') {
-        throw new EditError('Malformed', `edit ${index} is not { from, to, text }`, { index });
-      }
-      const { from, to, text } = edit;
+      const { from, to, text } = edits[index];
       if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || typeof text !== 'string') {
         throw new EditError('Malformed', `edit ${from}..${to} needs two byte offsets and a string`, { index });
       }

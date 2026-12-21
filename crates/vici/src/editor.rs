@@ -345,10 +345,12 @@ impl<I: Input> Editor<I> {
     /// The destination is clamped to the buffer and pulled back to a grapheme
     /// boundary, so byte-oriented hosts cannot leave the caret mid-character.
     pub fn jump_to(&mut self, offset: usize) {
-        self.surface.push_jump();
-        let before = self.surface.cursor();
+        // The interpreter's policy first, as in JS, where a custom `bound` may
+        // throw: no jump is remembered for a move that never happened.
         let bound = self.input.bound();
         let eof_cr = self.input.eof_includes_cr();
+        self.surface.push_jump();
+        let before = self.surface.cursor();
         self.surface.place_with(offset, bound, eof_cr);
         let after = self.surface.cursor();
         if bound == motion::Bound::PastEnd && self.surface.anchor == Some(after) {

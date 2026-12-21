@@ -337,10 +337,12 @@ export class Editor {
    */
   jumpTo(offset) {
     assertByteOffset(offset);
-    this.#surface.pushJump();
-    const before = this.#surface.cursor;
+    // The interpreter's policy first: a custom `bound` may throw, and the jump
+    // must not be remembered for a move that never happened.
     const bound = this.#drive.bound();
     const eofCr = this.#drive.eofIncludesCr?.() ?? false;
+    this.#surface.pushJump();
+    const before = this.#surface.cursor;
     placeSurface(this.#surface, offset, bound, eofCr);
     if (bound === M.PAST_END && this.#surface.anchor === this.#surface.cursor) this.#surface.anchor = null;
     this.#drive.onJump?.(new HostView(this.#surface), before, this.#surface.cursor);
@@ -400,18 +402,25 @@ export class Editor {
    *   first, so each is in the coordinates of the buffer it was applied to
    */
   applyEdits(edits, options = {}) {
-    const buffer = this.#surface.buffer;
-    const stamp = buffer.stamp;
+    // Every host getter is read exactly once, into plain values, before
+    // anything is validated or changed; a getter that edits the document has
+    // run before the batch exists, so the batch is checked against its result.
     const batch = prepareHostBatch(this.#surface, edits, options);
     // Frozen, so a hook can read the batch but not rewrite what was validated.
     for (const change of batch.changes) Object.freeze(change);
     Object.freeze(batch.changes);
-    this.#drive.beforeHostEdit?.(new HostView(this.#surface), Object.freeze(batch));
+    const buffer = this.#surface.buffer;
+    const stamp = buffer.stamp;
+    const unchanged = () => this.#surface.buffer === buffer && buffer.stamp === stamp;
+    // Everything that may throw before the interpreter is told: a built-in
+    // interpreter's hook opens a group the rest of this call closes.
     const bound = this.#drive.bound();
     const eofCr = this.#drive.eofIncludesCr?.() ?? false;
-    if (this.#surface.buffer !== buffer || buffer.stamp !== stamp) {
-      throw new TypeError('the document changed during host edit validation');
-    }
+    if (!unchanged()) throw new TypeError('the document changed during host edit validation');
+    this.#drive.beforeHostEdit?.(new HostView(this.#surface), Object.freeze(batch));
+    // Only a third-party hook holding the editor can get here; its own state
+    // is its own to restore.
+    if (!unchanged()) throw new TypeError('the document changed during host edit validation');
     const start = this.#surface.cursor;
     /** @type {Edit[]} */
     let applied = [];

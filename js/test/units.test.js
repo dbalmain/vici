@@ -1219,3 +1219,65 @@ test('a key or text that is not a string is refused before anything moves', () =
   assert.equal(plain.surface.doc.depth, 0);
   assert.equal(plain.surface.doc.undoDepth, 1);
 });
+
+test('an options getter that edits the document leaves no group open', () => {
+  const p = Editor.plain('abc');
+  p.applyEdits([{ from: 0, to: 0, text: 'x' }], {
+    get joinInsert() {
+      p.setText('ABC');
+      return false;
+    },
+  });
+  // The getter ran before the batch was read, so the batch lands on its text.
+  assert.equal(p.text(), 'xABC');
+  assert.equal(p.doc.depth, 0);
+  p.applyEdits([{ from: 0, to: 0, text: 'y' }]);
+  assert.equal(p.doc.depth, 0);
+  assert.equal(p.doc.undoDepth, 3);
+});
+
+test('applyEdits reads each host field once and applies what it checked', () => {
+  /** @type {Record<string, number>} */
+  const reads = {};
+  /** @param {string} name @param {number[]} answers */
+  const field = (name, answers) => () => answers[Math.min((reads[name] = (reads[name] ?? 0) + 1) - 1, answers.length - 1)];
+  const to = field('to', [0, 9]);
+  const after = field('cursorAfter', [0, 7]);
+  const join = field('joinInsert', [0, 1]);
+  const p = Editor.plain('abc');
+  const edits = [
+    { from: 0, get to() { return to(); }, text: 'z' },
+    { from: 2, to: 2, text: 'Y' },
+  ];
+  const options = { get cursorAfter() { return after(); }, get joinInsert() { return join() === 1; } };
+  p.applyEdits(edits, options);
+  assert.equal(p.text(), 'zabYc');
+  assert.equal(p.cursor, 1);
+  assert.deepEqual(reads, { to: 1, cursorAfter: 1, joinInsert: 1 });
+  assert.equal(p.doc.depth, 0);
+  // An array whose length or elements answer differently per read.
+  let lengthReads = 0;
+  const shifty = new Proxy([{ from: 0, to: 0, text: 'q' }], {
+    get(target, key, receiver) {
+      if (key === 'length') return ++lengthReads === 1 ? 1 : 2;
+      if (key === '1') return { from: 0, to: 99, text: '' };
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  p.applyEdits(shifty);
+  assert.equal(p.text(), 'qzabYc');
+  assert.equal(lengthReads, 1);
+  assert.throws(() => p.applyEdits([], { joinInsert: 1 }), TypeError);
+  assert.throws(() => p.applyEdits([], 5), TypeError);
+});
+
+test('jumpTo remembers nothing when the interpreter cannot say where the caret may go', () => {
+  const e = Editor.withInput('abc', {
+    bound() { throw new Error('no bound'); },
+    handleInput() { return []; },
+    status() { return { name: 'x' }; },
+  });
+  assert.throws(() => e.jumpTo(1), /no bound/);
+  assert.deepEqual(e.jumps, []);
+  assert.equal(e.cursor, 0);
+});
