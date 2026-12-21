@@ -183,6 +183,42 @@ test('a limit discards the oldest steps', () => {
   assert.equal(document.undo().changes.length, 0);
 });
 
+// Kimi review 2: each undone step redoes onto the one before it, so a limit
+// that cuts into the redo tail keeps its near end. Applied steps go first, as
+// the oldest. Appending makes a wrong kept step land out of range; prepending
+// makes it apply cleanly to the wrong text. Mirrors Rust's
+// `a_limit_cuts_the_redo_tail_from_its_far_end`.
+
+test('a limit cuts the redo tail from its far end', () => {
+  for (const append of [true, false]) {
+    /** The text after the first `n` inserts. @param {number} n */
+    const text = (n) => {
+      const made = 'abcd'.slice(0, n);
+      return append ? made : [...made].reverse().join('');
+    };
+    for (const [undone, limit, kept, redone] of [
+      [4, 1, 0, 1],
+      [4, 2, 0, 2],
+      [3, 1, 1, 2],
+      [2, 1, 2, 3],
+      [1, 2, 3, 4],
+    ]) {
+      const document = new Document('');
+      ['a', 'b', 'c', 'd'].forEach((letter, at) => {
+        const start = append ? at : 0;
+        document.replace(start, start, letter);
+      });
+      for (let i = 0; i < undone; i++) document.undo();
+      document.setLimit(limit);
+      const label = `append ${append}, undone ${undone}, limit ${limit}`;
+      assert.equal(document.buffer.toString(), text(kept), label);
+      assert.equal(document.undoDepth + document.redoDepth, limit, label);
+      while (document.redo().changes.length > 0);
+      assert.equal(document.buffer.toString(), text(redone), label);
+    }
+  }
+});
+
 test('groups record directed selection before and after', () => {
   const document = new Document('hello world');
   document.beginGroup(6, { anchor: 11, cursor: 6 });

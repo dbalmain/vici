@@ -456,24 +456,29 @@ export class Document {
     this.#groups.length = this.#at;
     this.#groups.push(group);
     this.#at = this.#groups.length;
-    if (this.#limit !== null && this.#groups.length > this.#limit) {
-      const excess = this.#groups.length - this.#limit;
-      this.#groups.splice(0, excess);
-      this.#at = Math.max(this.#at - excess, 0);
-    }
+    this.#trim();
   }
 
   /**
-   * Keep at most `limit` undo steps, discarding the oldest immediately.
+   * Keep at most `limit` steps, applied and undone together, discarding the
+   * excess immediately: the oldest applied steps first, then the far end of
+   * the redo tail. Each undone step redoes onto the one before it, so the
+   * redo tail is cut from its far end and never loses a step a kept one
+   * needs. Mirrors Rust's `LinearHistory::set_limit`.
    * @param {number | null} limit
    */
   setLimit(limit) {
     this.#limit = limit;
-    if (limit !== null && this.#groups.length > limit) {
-      const excess = this.#groups.length - limit;
-      this.#groups.splice(0, excess);
-      this.#at = Math.max(this.#at - excess, 0);
-    }
+    this.#trim();
+  }
+
+  #trim() {
+    if (this.#limit === null || this.#groups.length <= this.#limit) return;
+    const excess = this.#groups.length - this.#limit;
+    const applied = Math.min(excess, this.#at);
+    this.#groups.length -= excess - applied;
+    this.#groups.splice(0, applied);
+    this.#at -= applied;
   }
 }
 

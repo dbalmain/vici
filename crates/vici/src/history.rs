@@ -227,7 +227,11 @@ impl LinearHistory {
         !self.begins.is_empty()
     }
 
-    /// Keep at most `limit` undo steps, discarding the oldest immediately.
+    /// Keep at most `limit` steps, applied and undone together, discarding
+    /// the excess immediately: the oldest applied steps first, then the far
+    /// end of the redo tail. Each undone step redoes onto the one before it,
+    /// so the redo tail is cut from its far end and never loses a step a kept
+    /// one needs.
     ///
     /// `None` keeps every step.
     pub fn set_limit(&mut self, limit: Option<usize>) {
@@ -489,8 +493,10 @@ impl LinearHistory {
             && self.groups.len() > limit
         {
             let excess = self.groups.len() - limit;
-            self.groups.drain(..excess);
-            self.cursor = self.cursor.saturating_sub(excess);
+            let applied = excess.min(self.cursor);
+            self.groups.truncate(self.groups.len() - (excess - applied));
+            self.groups.drain(..applied);
+            self.cursor -= applied;
         }
     }
 }
@@ -536,6 +542,47 @@ mod tests {
         document.undo();
         assert_eq!(document.to_string(), "a");
         assert!(document.undo().is_empty());
+    }
+
+    /// Kimi review 2: each undone step redoes onto the one before it, so a
+    /// limit that cuts into the redo tail keeps its near end. Applied steps
+    /// go first, as the oldest. Appending makes a wrong kept step land out of
+    /// range; prepending makes it apply cleanly to the wrong text.
+    #[test]
+    fn a_limit_cuts_the_redo_tail_from_its_far_end() {
+        for append in [true, false] {
+            // The text after the first `n` inserts.
+            let text = |n: usize| {
+                let made = &"abcd"[..n];
+                if append {
+                    made.to_owned()
+                } else {
+                    made.chars().rev().collect()
+                }
+            };
+            for (undone, limit, kept, redone) in [
+                (4, 1, 0, 1),
+                (4, 2, 0, 2),
+                (3, 1, 1, 2),
+                (2, 1, 2, 3),
+                (1, 2, 3, 4),
+            ] {
+                let mut document = Document::from_text("");
+                for (at, letter) in ["a", "b", "c", "d"].into_iter().enumerate() {
+                    document.insert(if append { at } else { 0 }, letter);
+                }
+                for _ in 0..undone {
+                    document.undo();
+                }
+                document.history_mut().set_limit(Some(limit));
+                let case = format!("append {append}, undone {undone}, limit {limit}");
+                assert_eq!(document.to_string(), text(kept), "{case}");
+                let history = document.history();
+                assert_eq!(history.undo_depth() + history.redo_depth(), limit, "{case}");
+                while !document.redo().is_empty() {}
+                assert_eq!(document.to_string(), text(redone), "{case}");
+            }
+        }
     }
 
     #[test]
