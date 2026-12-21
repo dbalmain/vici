@@ -243,24 +243,23 @@ lifetime. Configure a custom interpreter before attaching it. Use
 without changing the shape of Rust's `Step`. The editor keeps batch
 preparation and application together; hooks inspect the validated batch.
 
-Two seam decisions remain:
+Two seams were left open. The first is built and the second is on the
+roadmap (D77, answer C):
 
-1. **Interpreter checkpoints in history.** History currently saves vi's
-   visual area at the first text change and owns the exchange rule. Give each
-   undo step an optional interpreter-owned checkpoint. History should own
-   its timing, truncation and lifetime. Vi should decide whether to exchange
-   saved and live marks on each walk, including when a reset cleared the
-   live area. Decide how Rust carries a typed checkpoint through
-   `Editor<I>`, `Surface` and `Document` while keeping the public `Step`
-   unchanged. Use the existing vi fixtures to hold the move to Vim's rule.
-2. **An adapter for a third browser interpreter.** The shipped DOM component
-   accepts a Plain instance or defaults to vi. Introduce a host adapter
-   paired with its headless editor. Give it the decisions for key claims
-   and dispatch, caret and selection presentation, DOM gestures and edits,
-   and completion policy. Keep focus, layout, clipboard, IME and the idle
-   clock in the DOM component. Mount a third adapter through the production
-   component and drive keys and selection there. The current key recorder
-   uses a separate headless editor.
+1. **Interpreter checkpoints in history (built).** Each undo step carries an
+   optional checkpoint that history treats as opaque. History saves the one
+   offered for a step's first change, including a host edit's or reset's,
+   and drops it with the step on truncation or limit eviction. On each walk
+   it hands the step's checkpoint slot to the interpreter before the
+   changes apply. Vi stores its visual area there and owns Vim's rule:
+   exchange the saved and live areas, or keep the saved one when a reset
+   cleared the live one. Rust carries the checkpoint as a crate-private
+   boxed `Any`. `Document` and `Surface` stay non-generic and free of vi
+   types, and the public `Step` and undo/redo are unchanged. JS keeps the
+   checkpoint in a `WeakMap` keyed by step and walks with a function that
+   returns the checkpoint to keep.
+2. **An adapter for a third browser interpreter.** Moved to `ROADMAP.md`
+   ("Bigger, later"), to be designed with the first third interpreter.
 
 ## Open questions for Dave
 
@@ -304,7 +303,7 @@ Sol's answers (round 1) are folded into the recommendations. Dave answered on
      text change in a step. As in Vim, undo and redo exchange a saved area
      with the live one. A step that saved no area leaves the live one in place.
      Later edits in the step do not remap the checkpoint. When a host reset
-     clears the live area, history restores the saved one without replacing it.
+     clears the live area, undo restores the saved one without replacing it.
    - For example, on `abcdefghij`, select `bcd` with `lvll` and run a macro
      containing `<Esc>$x0vld`. The first change saves `bcd`, so `ugv`
      reselects `bcd` even though the macro visually deleted `ab`.

@@ -124,6 +124,14 @@ redo restore that area according to vi's history rule.
   `vici-leap` crate against the public API.** If that turns out to be
   impossible, the missing seam is a more interesting finding than another
   built-in, and a better README argument than the one currently made in prose.
+- **A browser adapter for a third interpreter.** The DOM component accepts a
+  Plain instance or defaults to vi. A third interpreter needs a host adapter
+  paired with its headless editor. The adapter would decide key claims and
+  dispatch, caret and selection presentation, DOM gestures and edits, and
+  completion policy. Focus, layout, clipboard, IME and the idle clock stay in
+  the DOM component. Design it with the first third interpreter, mounted
+  through the production component with keys and selection driven there. The
+  current key recorder uses a separate headless editor.
 
 ## Later vi fidelity pass
 
