@@ -390,10 +390,12 @@ export class Document {
   #undo(walk) {
     this.#commitOpen();
     if (this.#at === 0) return EMPTY_STEP;
+    const group = this.#groups[this.#at - 1];
+    // The walk runs interpreter code, so it goes before anything here moves:
+    // if it throws, the history still matches the buffer.
+    if (walk) this.#walk(group, walk);
     this.#openSelection = null;
     this.#at -= 1;
-    const group = this.#groups[this.#at];
-    if (walk) this.#walk(group, walk);
     for (const [token, from] of this.#shares.get(group) ?? []) {
       const at = this.#begins.indexOf(token);
       if (at >= 0) this.#kept[at].length -= group.changes.length - from;
@@ -423,9 +425,10 @@ export class Document {
     // open group holds changes there is nothing to redo, and an exhausted redo
     // must not split the group.
     if (this.#at >= this.#groups.length) return EMPTY_STEP;
-    this.#openSelection = null;
     const group = this.#groups[this.#at];
+    // As in #undo, before anything moves.
     if (walk) this.#walk(group, walk);
+    this.#openSelection = null;
     for (const [token, from] of this.#shares.get(group) ?? []) {
       const at = this.#begins.indexOf(token);
       if (at >= 0) this.#kept[at].push(...group.changes.slice(from));

@@ -436,10 +436,12 @@ impl LinearHistory {
         if self.cursor == 0 {
             return HistoryStep::default();
         }
+        let group = &mut self.groups[self.cursor - 1];
+        // The walk runs interpreter code, so it goes before anything here
+        // moves: if it panics, the history still matches the buffer.
+        walk(&mut group.checkpoint);
         self.open_selection = None;
         self.cursor -= 1;
-        let group = &mut self.groups[self.cursor];
-        walk(&mut group.checkpoint);
         for &(token, from) in &group.shares {
             if let Some(begin) = self.begins.iter_mut().find(|begin| begin.token == token) {
                 let len = begin.kept.len() - (group.changes.len() - from);
@@ -464,9 +466,10 @@ impl LinearHistory {
         if self.cursor >= self.groups.len() {
             return HistoryStep::default();
         }
-        self.open_selection = None;
         let group = &mut self.groups[self.cursor];
+        // As in `undo_step`, before anything moves.
         walk(&mut group.checkpoint);
+        self.open_selection = None;
         for &(token, from) in &group.shares {
             if let Some(begin) = self.begins.iter_mut().find(|begin| begin.token == token) {
                 begin.kept.extend_from_slice(&group.changes[from..]);

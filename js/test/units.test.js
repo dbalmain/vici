@@ -268,6 +268,26 @@ test('walks hand over the checkpoint and keep what the walk returns', () => {
   assert.deepEqual(seen, [1, 2, 2, undefined]);
 });
 
+// A walk runs interpreter code and may throw. It runs before the history
+// moves, so a caught throw leaves the history matching the buffer.
+
+test('a walk that throws leaves the history where it was', () => {
+  const document = new Document('');
+  document.replace(0, 0, 'a');
+  document.replace(1, 1, 'b');
+  const boom = () => {
+    throw new Error('walk');
+  };
+  assert.throws(() => walkDocumentHistory(document, 'undo', boom), /walk/);
+  assert.deepEqual([document.buffer.toString(), document.undoDepth], ['ab', 2]);
+  document.undo();
+  assert.equal(document.buffer.toString(), 'a');
+  assert.throws(() => walkDocumentHistory(document, 'redo', boom), /walk/);
+  assert.deepEqual([document.buffer.toString(), document.redoDepth], ['a', 1]);
+  document.redo();
+  assert.equal(document.buffer.toString(), 'ab');
+});
+
 test('public Document history keeps interpreter checkpoints private', () => {
   const editor = new Editor('abcdefgh');
   editor.typeKeys('lvld');
