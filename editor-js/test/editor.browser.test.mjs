@@ -471,6 +471,32 @@ test("Plain draws a directed, decorated selection independently of native select
   assert.equal(await page("editor.code.querySelector('.vici-selection')"), null);
 });
 
+test("vi paints the visual selection up to and under the block cursor", async () => {
+  await loadSheet();
+  const painted = `[...editor.code.querySelectorAll('.vici-selection')].map(el => el.textContent)`;
+  const breaks = `editor.code.querySelectorAll('.vici-selection-break').length`;
+  const mount = (text) => page(`editor.setText(${JSON.stringify(text)}); editor.focus()`);
+  const type = async (keys) => {
+    for (const k of keys) await key(k, "", 0, k, /[A-Z]/.test(k) ? SHIFT : 0);
+  };
+  await mount("one two\n\nthree\n");
+  await type("wv");
+  assert.deepEqual(await page(`[${painted}, editor.mode]`), [["t"], "visual"]);
+  await type("e");
+  assert.deepEqual(await page(painted), ["two"]);
+  await key("Escape", "Escape", 27);
+  assert.deepEqual(await page(painted), []);
+  // Backwards over a blank line, the cursor at the selection's start: the
+  // line endings after it are painted too, except the one the block covers.
+  await type("GggjV");
+  assert.deepEqual(await page(`[${painted}, ${breaks}]`), [["  \n".slice(1)], 0]);
+  await type("j");
+  assert.deepEqual(await page(`[${painted}, ${breaks}]`), [["\nthree\n"], 2]);
+  await type("kk");
+  assert.deepEqual(await page(`[${painted}, ${breaks}]`), [["one two\n\n"], 2]);
+  await key("Escape", "Escape", 27);
+});
+
 test("Plain paints selected CRLF and blank lines, with the caret on the trailing row", async () => {
   const text = "a\r\n\nz\n";
   await mountPlain(text);

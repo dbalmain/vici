@@ -767,10 +767,13 @@ export class VimEditor {
     // the block still has something to be.
     const atBreak = rest === "" || rest.startsWith("\n");
     const under = atBreak ? " " : [...rest][0];
-    if (before) into.append(document.createTextNode(before));
+    if (before) this.#appendText(into, before, selected);
     into.append(this.caret(under));
-    const after = atBreak ? rest : rest.slice(under.length);
-    if (after) into.append(document.createTextNode(after));
+    // The block already fills the cell a selected line ending would paint.
+    const lineEnd = rest.startsWith("\n") ? "\n" : "";
+    if (lineEnd) into.append(document.createTextNode(lineEnd));
+    const after = rest.slice(atBreak ? lineEnd.length : under.length);
+    if (after) this.#appendText(into, after, selected);
   }
 
   drawStatus(revealCaret = true) {
@@ -849,7 +852,7 @@ export class VimEditor {
   }
 
   /**
-   * Draw `text` with highlight spans, diagnostics and the Plain selection
+   * Draw `text` with highlight spans, diagnostics and the selection
    * merged in one pass. Ignore stale decorations that split a UTF-8 character.
    */
   drawDecorated(into, text, cursor, selection = null) {
@@ -1113,11 +1116,25 @@ export class VimEditor {
     return encoder.encode(before.toString()).length;
   }
 
+  /**
+   * vi's visual selection as drawn. A linewise range holding the last row
+   * starts at the line ending before it, which is what `d` must remove; that
+   * line is not selected, so the drawing starts on the next row.
+   */
+  #visualSelection() {
+    const selection = this.editor.selection();
+    if (selection === null || this.editor.mode !== VISUAL_LINE) return selection;
+    const [start, end] = selection;
+    const { buffer } = this.editor;
+    const row = buffer.rowOf(start);
+    return [start === buffer.rowStart(row) ? start : buffer.rowStart(row + 1), end];
+  }
+
   draw(revealCaret = true) {
     this.code.textContent = "";
     const text = this.editor.text();
     const cursor = this.editor.cursor;
-    const selection = this.#plain === null ? null : this.editor.plainSelection();
+    const selection = this.#plain === null ? this.#visualSelection() : this.editor.plainSelection();
     if (selection === null && this.#spans.length === 0 && this.#diagnostics.length === 0) {
       this.drawText(this.code, text, cursor);
     } else {
