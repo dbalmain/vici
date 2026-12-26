@@ -16,7 +16,8 @@ export class ExError extends Error {}
  */
 
 const ADDRESS = String.raw`[.$]|'[<>]|[0-9]+`;
-const COMMAND = new RegExp(String.raw`^\s*(?:(%)|(${ADDRESS})(?:,(${ADDRESS}))?)?\s*s([/#])`, 'u');
+// Only blanks may surround a command, since `\s` and Rust's white space differ.
+const COMMAND = new RegExp(String.raw`^[ \t]*(?:(%)|(${ADDRESS})(?:,(${ADDRESS}))?)?[ \t]*s([/#])`, 'u');
 
 /** @param {string} text @returns {Address} */
 const address = (text) => (/^[0-9]/.test(text) ? Number(text) : /** @type {Address} */ (text));
@@ -44,7 +45,7 @@ export function parseSubstitute(line) {
     every: false,
     ignoreCase: null,
   };
-  for (const flag of flags.trim()) {
+  for (const flag of flags.replace(/^[ \t]+|[ \t]+$/gu, '')) {
     if (flag === 'g') command.every = true;
     else if (flag === 'i') command.ignoreCase = true;
     else if (flag === 'I') command.ignoreCase = false;

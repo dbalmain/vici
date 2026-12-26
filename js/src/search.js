@@ -3,7 +3,7 @@
 // Every row's content is a text of its own, so `^` and `$` are the row's ends
 // and no match crosses a line break. Patterns are JavaScript's own regular
 // expressions, where the Rust crate uses `regex`, and the two may differ; see
-// "Search" in js/README.md. That includes time: a pattern such as `(a+)+b`
+// "Patterns" in js/README.md. That includes time: a pattern such as `(a+)+b`
 // can take exponentially long here, and nothing can stop it once it runs.
 
 import { utf8Length } from './diff.js';

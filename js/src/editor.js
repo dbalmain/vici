@@ -507,7 +507,8 @@ export class Editor {
    *
    * The whole change is one undo step. The caret goes to the last row changed,
    * and where it was goes on the jump list. `.` and macros never see it. An
-   * error, which is a message for the user, changes nothing.
+   * error, which is a message for the user, changes no text; a pattern that
+   * matched nothing still becomes the last search.
    * @param {string} line
    * @returns {Substituted | { error: string } | null}
    */

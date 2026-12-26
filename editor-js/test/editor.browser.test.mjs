@@ -365,6 +365,12 @@ test("a :s line edits, reports and shifts like any other edit, and its errors sh
   assert.match(await page(`keys("/", "[", "<CR>"), editor.message`), /^invalid pattern: /);
   assert.equal(await page(`keys(...": 3 ", "<CR>"), editor.editor.cursorPoint().row`), 2);
   assert.equal(await page(`keys(...":set x", "<CR>"), editor.message`), "not an editor command: set x");
+  // Highlights after a match move with it, and one the match overlaps goes.
+  await page(`editor.setSpans([{ start: 0, end: 3, scope: "keyword" }, { start: 4, end: 6, scope: "string" }]);
+    editor.setDiagnostics([{ start: 4, end: 6, severity: 1 }]);
+    keys(...":1s/one/three/", "<CR>")`);
+  assert.deepEqual(await page(`["hl-keyword", "hl-string", "vici-diag-error"].map((name) =>
+    [...editor.code.querySelectorAll("." + name)].map((el) => el.textContent).join(""))`), ["", "a1", "a1"]);
 });
 
 test("Backspace on the command line deletes a whole character outside the BMP", async () => {

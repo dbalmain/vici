@@ -178,7 +178,8 @@ impl Editor {
     ///
     /// The whole change is one undo step. The caret goes to the last row
     /// changed, and where it was goes on the jump list. `.` and macros never
-    /// see it. An error, which is a message for the user, changes nothing.
+    /// see it. An error, which is a message for the user, changes no text; a
+    /// pattern that matched nothing still becomes the last search.
     pub fn substitute(&mut self, line: &str) -> Option<Result<Substituted, String>> {
         self.input.substitute(&mut self.surface, line)
     }

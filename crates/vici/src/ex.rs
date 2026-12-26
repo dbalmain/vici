@@ -40,10 +40,14 @@ pub(crate) struct Substitute {
     pub ignore_case: Option<bool>,
 }
 
+/// What may surround a command: only these, since the two engines' ideas of
+/// Unicode white space differ.
+const BLANK: [char; 2] = [' ', '\t'];
+
 /// Read `line`, which is what follows the `:`. `None` when it is not a
 /// substitute command, so the host can try its own.
 pub(crate) fn parse(line: &str) -> Option<Result<Substitute, String>> {
-    let line = line.trim_start();
+    let line = line.trim_start_matches(BLANK);
     let (first, last, rest) = if let Some(rest) = line.strip_prefix('%') {
         (Address::Row(Some(1)), Address::Last, rest)
     } else {
@@ -58,7 +62,7 @@ pub(crate) fn parse(line: &str) -> Option<Result<Substitute, String>> {
             },
         }
     };
-    let rest = rest.trim_start().strip_prefix('s')?;
+    let rest = rest.trim_start_matches(BLANK).strip_prefix('s')?;
     let delimiter = rest.chars().next().filter(|ch| matches!(ch, '/' | '#'))?;
     let (pattern, rest) = field(&rest[1..], delimiter);
     let (replacement, flags) = field(rest, delimiter);
@@ -73,7 +77,7 @@ pub(crate) fn parse(line: &str) -> Option<Result<Substitute, String>> {
         every: false,
         ignore_case: None,
     };
-    for flag in flags.trim().chars() {
+    for flag in flags.trim_matches(BLANK).chars() {
         match flag {
             'g' => command.every = true,
             'i' => command.ignore_case = Some(true),

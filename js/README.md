@@ -18,7 +18,7 @@ editor.text(); // 'SELECT id, name\nfrom users'
 
 This is a second implementation of the [Rust core](../README.md) in the same
 repository, not a binding to it. The Rust crate is the behavioural oracle: this
-engine passes all **707 vi** fixture cases, rendering the same state block
+engine passes all **803 vi** fixture cases, rendering the same state block
 character for character, and a differential fuzzer keeps it that way.
 
 ## Why not WASM
@@ -38,7 +38,8 @@ edit, mark and register position is a UTF-8 byte offset, because that is the
 shape `tree_sitter::InputEdit` wants. An engine that stores a JavaScript string
 must convert on every offset it hands out, on every keystroke, forever. Storing
 UTF-8 in a `Uint8Array` gap buffer makes the offsets _be_ the storage, and turns
-the row index, word motions and search into byte arithmetic. The cost lands on
+the row index and word motions into byte arithmetic. Search pays the other way: a
+`RegExp` needs a string, so it decodes the text. The rest of the cost lands on
 `text()`, which decodes — so hosts should read it when they need to render, not
 in a loop.
 
@@ -103,7 +104,7 @@ downloads. Same pipeline for both. See [reports/size.md](reports/size.md).
 
 Two mechanisms, both cheap to run.
 
-**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 707 vi cases
+**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 803 vi cases
 and `tests/snapshots/` holds the state each one produces. `pnpm test` runs every
 case through this engine and compares the rendered block — text, cursor, mode,
 selection, register, history depth, jumps, marks, pending keys, last change,
@@ -181,6 +182,7 @@ editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row
 editor.setText(text); // resets caret, marks, jumps and mode; one undo step, history kept
 editor.jumpTo(offset); // host-side navigation, clamped; throws TypeError unless a non-negative integer
 editor.applyEdits([{ from, to, text }], { cursorAfter, joinInsert }); // → Effect[]; throws EditError
+editor.substitute("%s/a/b/g"); // a `:s` line → { effects, count, rows } | { error } | null when it is another command
 editsBetween(oldText, newText); // → [{ from, to, text }], minimal edits for applyEdits
 ```
 
@@ -377,8 +379,11 @@ mode, selection — is queryable, so it is not duplicated into the stream:
   type: "scroll", scroll;
 }
 {
-  type: "prompt";
-} // `:`
+  type: "prompt", text;
+} // `:`, with the text it opens with: "'<,'>" from a visual mode, else ""
+{
+  type: "invalidPattern", message;
+}
 {
   type: "bell";
 }
