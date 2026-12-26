@@ -477,15 +477,6 @@ export class TextBuffer {
   }
 
   /**
-   * The whole buffer as one contiguous array, for scanning.
-   * @returns {Uint8Array}
-   */
-  contiguous() {
-    this.#moveGap(this.size);
-    return this.data.subarray(0, this.size);
-  }
-
-  /**
    * Compute the change that replacing `[start, end)` with `text` would produce,
    * without mutating anything — so a history can observe the pre-image.
    * Throws a `RangeError` unless `start..end` is an ordered range inside the
