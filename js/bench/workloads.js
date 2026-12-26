@@ -80,6 +80,8 @@ export function workloads() {
     { name: 'undo-storm', text: prose(10 * 1024), script: `${'ia<Esc>'.repeat(100)}${'u'.repeat(100)}` },
     { name: 'macro', text: 'one two three\nfour five six\nseven eight nine', script: 'qa~jq200@a' },
     { name: 'search', text: withNeedle(medium), script: '/needle<CR>nnn' },
+    { name: 'search-regex', text: withNeedle(medium), script: '/ne+dle\\b<CR>nnn' },
+    { name: 'search-dense', text: medium, script: '/e<CR>nnn' },
     { name: 'operator-all', text: medium, script: 'ggdG' },
     { name: 'edit-session', text: readFileSync(FEATURES, 'utf8'), script: 'ggjwcwSELECT<Esc>viwywpu' },
   ];

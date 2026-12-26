@@ -1465,3 +1465,53 @@ test('a host object handed to the keymap, key spelling or shift is read once', (
   assert.equal(shift(/** @type {any} */ (edit), 3), 2);
   assert.throws(() => editsBetween(/** @type {any} */ (5), 'x'), TypeError);
 });
+
+test('patterns are JavaScript regexes, whose own syntax the Rust engine may not have', () => {
+  for (const [text, script, want] of [
+    ['ab ac', ':s/a(?=c)/x/<CR>', 'ab xc'],
+    ['ab ac', ':s/(?<lt>!^)a/x/<CR>', 'ab xc'],
+    ['abab aab', ':s/(a)\\1/x/<CR>', 'abab xb'],
+    ['é1', ':s/\\w/x/<CR>', 'éx'],
+  ]) {
+    const editor = new Editor(text);
+    const line = keys(script).slice(1, -1).map((k) => (k === '<lt>' ? '<' : k === '<Space>' ? ' ' : k)).join('');
+    const done = editor.substitute(line);
+    assert.ok(done !== null && 'count' in done, line);
+    assert.equal(editor.text(), want, line);
+  }
+  const outcome = new Editor('a').substitute('s/[/x/');
+  assert.ok(outcome !== null && 'error' in outcome);
+  assert.match(outcome.error, /^invalid pattern: [^/]+$/);
+});
+
+test('a substitution needs an idle normal mode, and says so', () => {
+  for (const script of ['i', 'v', 'd', '2']) {
+    const editor = new Editor('aaa');
+    editor.typeKeys(script);
+    assert.deepEqual(editor.substitute('s/a/b/'), { error: 'a substitution runs in normal mode' }, script);
+    assert.equal(editor.substitute('w'), null);
+    assert.equal(editor.text(), 'aaa');
+  }
+});
+
+test('search and :s stay linear in the matches of a row and of the text', () => {
+  /** @param {number} size */
+  const time = (size) => {
+    let best = Infinity;
+    for (let run = 0; run < 5; run += 1) {
+      const row = new Editor('é'.repeat(size));
+      const rows = new Editor('é\n'.repeat(size));
+      const start = performance.now();
+      row.typeKeys('/é<CR>n');
+      row.substitute('%s/é/e/g');
+      rows.typeKeys('/é<CR>n');
+      rows.substitute('%s/é/e/g');
+      best = Math.min(best, performance.now() - start);
+    }
+    return best;
+  };
+  time(1000);
+  const [small, large] = [time(2000), time(16000)];
+  // Eight times the text: 64 times the work if anything rescans.
+  assert.ok(large < small * 32, `${small} ms then ${large} ms`);
+});

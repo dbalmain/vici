@@ -347,6 +347,26 @@ test("Ctrl+I is not Tab to completion: it neither accepts an item nor opens the 
   await assertState("editor", "insert", "s\tc\t");
 });
 
+test("a :s line edits, reports and shifts like any other edit, and its errors show", async () => {
+  await page(`
+    window.changes = [];
+    mount({ text: "one a1\\ntwo a2\\nthree\\n", lineComment: "#", onChange: (text) => window.changes.push(text) });
+    window.keys = (...keys) => keys.forEach((key) => editor.handle(key));
+    window.state = () => [editor.text(), editor.message, editor.ex, editor.leaderPending];
+  `);
+  // The leader is `\`, which is also how a pattern spells a digit.
+  assert.deepEqual(await page(String.raw`keys("/", "\\", "d", "<CR>"), [...state(), editor.editor.cursor]`), ["one a1\ntwo a2\nthree\n", "", null, false, 5]);
+  assert.deepEqual(await page(`keys("0", "V", "j", ":"), state()`), ["one a1\ntwo a2\nthree\n", "", "'<,'>", false]);
+  assert.deepEqual(await page(String.raw`keys(..."s/a(\\d)/$1 ", "<CR>"), state()`), ["one 1 \ntwo 2 \nthree\n", "2 substitutions on 2 rows", null, false]);
+  assert.deepEqual(await page("window.changes"), ["one 1 \ntwo 2 \nthree\n"]);
+  assert.deepEqual(await page(`keys(..."u:1s/one/one/", "<CR>"), state()`), ["one a1\ntwo a2\nthree\n", "1 substitution on 1 row", null, false]);
+  assert.equal(await page("window.changes.length"), 2);
+  assert.deepEqual(await page(`keys(...":s/zzz/x/", "<CR>"), state()`), ["one a1\ntwo a2\nthree\n", "no match: zzz", null, false]);
+  assert.match(await page(`keys("/", "[", "<CR>"), editor.message`), /^invalid pattern: /);
+  assert.equal(await page(`keys(...": 3 ", "<CR>"), editor.editor.cursorPoint().row`), 2);
+  assert.equal(await page(`keys(...":set x", "<CR>"), editor.message`), "not an editor command: set x");
+});
+
 test("Backspace on the command line deletes a whole character outside the BMP", async () => {
   await page("editor.focus()");
   await key(":", "Semicolon", 186, ":", 8);

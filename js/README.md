@@ -73,7 +73,7 @@ dispatch and p95, are in [reports/bench.md](reports/bench.md).
 | `delete-word` — 200 × `dw`, 100 KiB   | **428 µs** |           4.03 ms | 9.4× |
 | `undo-storm` — 100 inserts, 100 undos | **305 µs** |           1.66 ms | 5.4× |
 | `macro` — `qa~jq200@a`                | **391 µs** |            815 µs | 2.1× |
-| `search` — `/needle<CR>nnn`, 100 KiB  | **382 µs** |           1.15 ms | 3.0× |
+| `search` — `/needle<CR>nnn`, 100 KiB  | **629 µs** |           1.15 ms | 1.8× |
 | `operator-all` — `ggdG`, 100 KiB      |      28 µs |        **7.7 µs** | 0.3× |
 | `edit-session` — mixed script, 19 KiB | **112 µs** |           1.85 ms | 17×  |
 
@@ -119,8 +119,9 @@ for line.
 **The differential fuzzer.** `pnpm run fuzz` generates buffers and keystroke
 scripts, runs them through the in-tree Rust oracle and this engine, and diffs
 the resulting state blocks.
-Grapheme-cluster traps and regex-shaped search patterns are out of scope; the
-generator hunts for differences in how editing commands are interpreted.
+Its patterns are ones both engines read alike, and grapheme-cluster traps are out
+of scope; the generator hunts for differences in how editing commands are
+interpreted.
 
 ```sh
 pnpm run fuzz --cases 8000 --seed 7
@@ -407,10 +408,30 @@ are where to look first if one turns up.
   `to_lowercase` including the one-to-many forms (`ß` → `SS`). Applying them to
   a single code point also avoids JavaScript's context-sensitive final-sigma
   rule, which Rust's per-character mapping does not have.
-- **Search.** The smartcase policy is identical and matching is literal, as in
-  the Rust core. An ASCII pattern over a buffer that also contains non-ASCII
-  takes a byte path that folds ASCII case only, so a pattern of `k` will not
-  match a Kelvin sign the way the general path would.
+- **Patterns.** `/` and `:s` use JavaScript's `RegExp` with the `u` flag here and
+  the `regex` crate in Rust, by choice: aligning them would take a matching
+  engine of our own. Everything around the pattern is the same. What differs:
+
+  | Pattern                            | Here                               | Rust                             |
+  | ---------------------------------- | ---------------------------------- | -------------------------------- |
+  | `(?=…)`, `(?<!…)`, `(a)\1`         | works                              | invalid                          |
+  | `(?P<name>…)`, `[[:alpha:]]`, `\<` | invalid, or means something else   | works                            |
+  | `\d`, `\w`, `\b`                   | ASCII                              | Unicode                          |
+  | `.`                                | not `\r`, U+2028 or U+2029         | any character in the row         |
+  | `x*`, where it matches nothing     | may match at a place Rust does not | may match at a place JS does not |
+
+  The wording of an invalid pattern's message differs too.
+
+### A pattern can hang the page
+
+`RegExp` backtracks, so some patterns take time that is exponential in the text:
+`(a+)+b` on a row of thirty `a`s takes seconds, and longer rows never finish.
+It runs on the page's own thread, and nothing can interrupt it. Patterns whose
+repeats are not nested or overlapping are safe, and the Rust crate, whose regexes
+take linear time, is not affected.
+
+This is accepted for now. If it bites, the fix is to run the regexes in a worker,
+which can be killed after a time limit, and to report an error.
 
 ## Next
 

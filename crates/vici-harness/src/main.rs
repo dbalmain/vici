@@ -226,7 +226,14 @@ impl App {
                     for effect in &done.effects {
                         self.log_effect(effect);
                     }
-                    self.message = format!("{} replaced on {} rows", done.count, done.rows);
+                    let plural = |count| if count == 1 { "" } else { "s" };
+                    self.message = format!(
+                        "{} substitution{} on {} row{}",
+                        done.count,
+                        plural(done.count),
+                        done.rows,
+                        plural(done.rows)
+                    );
                 }
                 Err(message) => self.message = message,
             }

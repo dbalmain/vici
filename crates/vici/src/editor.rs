@@ -478,6 +478,39 @@ impl<I: Input> Editor<I> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The `regex` crate's own syntax and Unicode classes, which the JS engine
+    /// does not share; the shared fixtures keep to what both read alike.
+    #[test]
+    fn patterns_are_the_regex_crates() {
+        for (text, line, want) in [
+            ("scat cat", r"s/\<cat/x/", "scat x"),
+            ("1a", "s/[[:alpha:]]/x/", "1x"),
+            ("ab", "s/(?P<first>a)/${first}1/", "a1b"),
+            ("é1", r"s/\w/x/", "x1"),
+        ] {
+            let mut editor = Editor::from_text(text);
+            let done = editor.substitute(line).expect("a substitution");
+            assert_eq!(done.map(|done| done.count), Ok(1), "{line}");
+            assert_eq!(editor.buffer().to_string(), want, "{line}");
+        }
+        let error = Editor::from_text("a").substitute("s/(?=a)/x/");
+        let message = error.expect("a substitution").expect_err("no lookahead");
+        assert!(message.starts_with("invalid pattern: "), "{message}");
+        assert_eq!(message.lines().count(), 1, "{message}");
+    }
+
+    #[test]
+    fn a_substitution_needs_an_idle_normal_mode() {
+        for script in ["i", "v", "d", "2"] {
+            let mut editor = Editor::from_text("aaa");
+            editor.type_keys(script).expect("valid test keys");
+            let refused = Err("a substitution runs in normal mode".to_owned());
+            assert_eq!(editor.substitute("s/a/b/"), Some(refused), "{script}");
+            assert_eq!(editor.substitute("w"), None);
+            assert_eq!(editor.buffer().to_string(), "aaa");
+        }
+    }
     use crate::command::{Command, Motion, VisualKind};
     use crate::key::{KeyCode, Mods};
     use crate::keymap::{Binding, Layer};

@@ -7,8 +7,8 @@
 // therefore ours, and each is here because vici cannot do it rather than
 // because it forgot to:
 //
-//   * `:` emits `{ type: 'prompt' }` and stops -- the whole ex line is the
-//     host's, so `:w` is ours to define.
+//   * `:` emits `{ type: 'prompt' }` and stops -- the line is the host's to
+//     collect, so `:w` is ours to define. `:s` is vici's, handed back to it.
 //   * Bindings are plain data with no closures, so `<leader>F` cannot be a
 //     vici binding that calls our formatter. The host intercepts the sequence
 //     before `handleKey` sees it.
@@ -1276,7 +1276,12 @@ export class VimEditor {
     for (const hook of this.#hooks) {
       if (hook.onKey?.(key, this) === true) return;
     }
-    if (this.editor.mode === NORMAL && (key === this.options.leader || keyText(key) === this.options.leader)) {
+    // Not in the middle of a command: `\` is part of the pattern in `/\d`.
+    if (
+      this.editor.mode === NORMAL &&
+      this.editor.pendingKeys().length === 0 &&
+      (key === this.options.leader || keyText(key) === this.options.leader)
+    ) {
       this.leaderPending = true;
       return this.render();
     }
@@ -1295,7 +1300,9 @@ export class VimEditor {
     const edits = [];
     for (const effect of effects) {
       if (effect.type === "prompt") {
-        this.ex = "";
+        this.ex = effect.text;
+      } else if (effect.type === "invalidPattern") {
+        this.message = effect.message;
       } else if (effect.type === "edit") {
         this.#shiftDecorations(effect.edit);
         edits.push(effect.edit);
@@ -1447,7 +1454,7 @@ export class VimEditor {
     } else if (key === "<CR>") {
       const line = this.ex;
       this.ex = null;
-      this.runEx(line.trim());
+      this.runEx(line);
     } else if (key === "<BS>") {
       // By code point: a printable key outside the BMP appends two UTF-16
       // units, and removing one would leave a lone surrogate behind.
@@ -1460,11 +1467,15 @@ export class VimEditor {
   }
 
   /**
-   * The ex commands this host defines. Deliberately four, not an ex parser:
-   * anything beyond these belongs in vici or in the app, and a half-built ex
-   * language is the kind of thing that quietly becomes the product.
+   * Run an ex line: vici's `:s`, or one of the four commands this host
+   * defines. Deliberately four, not an ex parser: anything beyond these belongs
+   * in vici or in the app, and a half-built ex language is the kind of thing
+   * that quietly becomes the product.
    */
-  runEx(line) {
+  runEx(typed) {
+    // As typed: `:s/a/ ` replaces with a space.
+    if (this.#substitute(typed)) return this.render();
+    const line = typed.trim();
     if (line === "w" || line === "write") return this.runFormat({ write: true });
     if (line === "q" || line === "q!") {
       this.message = "nothing to quit -- this editor is the page";
@@ -1478,6 +1489,23 @@ export class VimEditor {
     }
     this.message = line === "" ? "" : `not an editor command: ${line}`;
     this.render();
+  }
+
+  /** Offer an ex line to vici's `:s`. False when it is some other command. */
+  #substitute(line) {
+    const beforeText = this.#batchDepth > 0 ? null : this.editor.text();
+    const outcome = this.editor.substitute(line);
+    if (outcome === null) return false;
+    if ("error" in outcome) {
+      this.message = outcome.error;
+      return true;
+    }
+    const { effects, count, rows } = outcome;
+    const edits = effects.map((effect) => effect.edit);
+    for (const edit of edits) this.#shiftDecorations(edit);
+    this.message = `${count} substitution${count === 1 ? "" : "s"} on ${rows} row${rows === 1 ? "" : "s"}`;
+    this.#afterEdit(edits, beforeText, "typed");
+    return true;
   }
 
   // -- formatting ------------------------------------------------------

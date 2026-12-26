@@ -166,6 +166,24 @@ const EDGE_SCRIPTS = [
   '3.', 'Vj>.', ':',
 ];
 
+// Read alike by both engines' regexes. None matches nothing, where the two
+// step on differently.
+const PATTERNS = ['a', '[a-c]', '\\d+', 'x|y', '(b)(a)?', '^.', '.$', '[^ ]+', '([a-z])[a-z]*', 'Foo', '\\S ', '\\.', '日|é', '('];
+const REPLACEMENTS = ['', 'x', '[$0]', '$1', '\\1$$', '\\n', 'a\\/b', '日', '$2', '&'];
+const RANGES = ['', '', '%', '%', '.,$', '1', '2,3', "'<lt>,'>", '3,1', '$'];
+const FLAGS = ['', 'g', 'g', 'gi', 'I'];
+
+/**
+ * @param {() => number} next
+ * @returns {string}
+ */
+function substituteStep(next) {
+  const pattern = next() < 0.15 ? '' : pick(next, PATTERNS);
+  const visual = next() < 0.2;
+  const range = visual ? '' : pick(next, RANGES);
+  return `${visual ? pick(next, ['V', 'vj', 'Vk']) : ''}:${range}s/${pattern}/${pick(next, REPLACEMENTS)}/${pick(next, FLAGS)}<CR>`;
+}
+
 const PREFIXES = ['', 'w', '$', 'G', 'e', '2w', 'ggj', 'fa'];
 
 const EXTRAS = [
@@ -396,7 +414,8 @@ function step(next) {
   if (roll < 0.87) return pick(next, SURROUND);
   if (roll < 0.92) return pick(next, PENDING_SCRIPTS);
   if (roll < 0.96) {
-    const needle = pick(next, ['a', 'b', 'x', 'END', 'zz', 'ID', 'Foo', ' ']);
+    if (next() < 0.5) return substituteStep(next);
+    const needle = pick(next, ['a', 'b', 'x', 'END', 'zz', 'ID', 'Foo', ' ', '', ...PATTERNS]);
     const cmd = next() < 0.7 ? '/' : '?';
     return `${cmd}${needle}<CR>${next() < 0.5 ? 'n' : 'N'}`;
   }
@@ -495,7 +514,12 @@ function generateCase(next, campaign, index) {
         ]) + (next() < 0.4 ? pick(next, ['.', 'u', '3.']) : '');
       break;
     case 'search': {
-      const needle = pick(next, ['a', 'b', 'x', 'e', 'END', 'id', 'ID', 'Foo', 'ß', ' ']);
+      if (next() < 0.4) {
+        entry.keys = substituteStep(next) + pick(next, ['', 'u', 'u<C-r>', 'n', '.', 'gv', '<C-o>', 'x:s//y/g<CR>']);
+        if (next() < 0.3) entry.keys = step(next) + entry.keys;
+        break;
+      }
+      const needle = pick(next, ['a', 'b', 'x', 'e', 'END', 'id', 'ID', 'Foo', 'ß', ' ', '$', '^', ...PATTERNS]);
       const cmd = next() < 0.6 ? '/' : '?';
       const op = pick(next, ['', 'd', 'c', 'y', 'gU']);
       entry.keys = `${op}${cmd}${needle}<CR>`;

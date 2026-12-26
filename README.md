@@ -252,14 +252,34 @@ selection and the edit that ran on it, so `.` in normal mode replays the whole
 `viwS)` while `.` pressed inside visual mode applies just the `S)` to the
 selection in hand.
 
-Search is literal and wraps around the buffer. Its smartcase policy is simple:
-an all-lowercase pattern matches case-insensitively, while any uppercase letter
-makes the pattern case-sensitive. There is deliberately no regex dependency.
+`/` and `?` search for a regular expression and wrap around the buffer. A
+pattern matches within one row, so `^` and `$` are the row's ends. Its smartcase
+policy is simple: an all-lowercase pattern matches case-insensitively, while an
+uppercase letter, other than one straight after a backslash, makes the pattern
+case-sensitive. An empty pattern is the last search. The syntax is the
+[`regex`](https://docs.rs/regex/latest/regex/#syntax) crate's here and
+JavaScript's in the port; see [the differences](js/README.md#known-divergences).
+
+`:s` replaces: `[range]s/pattern/replacement/[flags]`. The host collects the line,
+since it owns the `:` prompt, and hands it to `Editor::substitute`.
+
+| Part        | What it takes                                                                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Range       | `%`, or one or two of a row number, `.`, `$`, `'<`, `'>`. None is the caret's row; `:` from visual mode fills in `'<,'>`                                                |
+| Pattern     | As for `/`. Empty is the last search, and any other becomes it, so `:s//new/` replaces what `/` found                                                                    |
+| Replacement | `$1` or `\1` for a group, `$0` for the whole match, `${12}`, `${name}`, `$$` for a dollar; `\n` starts a row, `\t` is a tab, and a backslash makes punctuation literal |
+| Flags       | `g` for every match on a row and not only the first; `i` and `I` to ignore case and to heed it                                                                          |
+
+The delimiter may be `#` in place of `/`, and `\/` is a `/` in either half. The
+whole line is one undo step. `.` does not repeat it, and a macro records the `:`
+but not the line, which the host has.
 
 ## What isn't
 
-- **Ex commands.** `:` opens a host prompt; the core does not parse or execute
-  ex commands itself.
+- **Ex commands**, apart from `:s`. `:` opens a host prompt, and any other line
+  is the host's. `:s` has no `c` flag, no marks but `'<` and `'>`, and no
+  offsets such as `.+3`.
+- **Patterns across rows.** No match includes a line break.
 - **Named registers.** One unnamed register, deliberately. This is a core for
   self-contained single-buffer editing, not a vi clone.
 - **Visual block** and the normal-mode `s S` shortcuts.
@@ -331,8 +351,8 @@ pnpm test                                        # every fixture case, plus laye
 pnpm run fuzz --oracle rust --cases 5000         # random scripts, diffed against the crate
 ```
 
-Search is the one documented split: Rust stays literal/smartcase, JS may grow a
-JS-regex path later. Everything else has to match.
+What a pattern means is the one documented split: each engine uses the regular
+expressions its language has. Everything else has to match.
 
 ## Releasing
 

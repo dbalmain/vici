@@ -482,10 +482,23 @@
 [x] 3/foo<CR>      third match      [ ] 3n  third repeat
 [x] d/foo<CR>      exclusive operator target
 [x] <BS> edits the pattern          [ ] <Esc> cancels it
+[ ] /[0-9]+<CR>    a regular expression
+[ ] /<CR> ?<CR>    the last search again
+[ ] /[<CR>         an invalid pattern says why, and moves nothing
+[ ] :s/a/b/        replace the first match on the row
+[ ] :s/a/b/g       every match on the row
+[ ] :%s/a/b/g      every match in the buffer; also :2,5s :.,$s
+[ ] V...:s/a/b/    the selected rows; the prompt opens with '<,'>
+[ ] :s//b/         replace what was last searched for
+[ ] :s/(a)(b)/$2$1/   groups, also \2\1; $0 is the whole match
+[ ] :s/, /,\n/g    \n in the replacement starts a row
+[ ] :s/a/b/i       ignore case; I heeds it
+[ ] u              undoes a whole :s
 
     Search wraps at either end. An all-lowercase pattern ignores
-    case; any uppercase letter makes it case-sensitive. Matching
-    is literal, not regex. Successful searches leave a jump.
+    case; any uppercase letter makes it case-sensitive, except one
+    after a backslash. A match stays within its row. Successful
+    searches and substitutions leave a jump.
 
 --------------------------------------------------------------
  21. SURROUND

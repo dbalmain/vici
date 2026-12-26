@@ -73,10 +73,16 @@ same way, so the stash is now of historical interest only.
   checklist ever needs resetting: `git revert 1f4d2f3`.)
 - **Search is a core-resolved motion.** `Pending` collects `/` and `?` patterns
   as ordinary replayable keys, so operators, counts, dot-repeat and macros use
-  the same paths as every other motion. Matching is private, literal and
-  smartcase; there is no `Matcher` trait because one policy with no second
-  implementation does not justify a framework. Extracting one later is
-  mechanical if a real host needs regex.
+  the same paths as every other motion. Matching is private, smartcase and by
+  row, with the `regex` crate here and `RegExp` in JS; there is no `Matcher`
+  trait.
+- **`:s` is the core's and the prompt is the host's.** The host collects the line
+  and offers it to `substitute` before its own commands. So a macro replays the
+  `:` and not the line; collecting the line in `Pending`, as `/` does, would fix
+  that.
+- **A JS pattern can hang the page**, because `RegExp` backtracks. Accepted until
+  someone hits it; the fix is a worker killed after a time limit. See
+  js/README.md.
 
 ## Position store and jump list
 
@@ -134,8 +140,7 @@ redo restore that area according to vi's history rule.
   **`ys` is the only remaining surround command**; it needs the real
   motion/text-object target grammar that was out of scope here. `t` for HTML
   tags can wait with it.
-- **leap.vim.** Needs the viewport (done), the jump list, and search's literal
-  scanning machinery. Its resolved destination now has a public seam:
+- **leap.vim.** Needs the viewport (done), the jump list, and a literal scan. Its resolved destination now has a public seam:
   `Motion::ToOffset { offset, linewise }`. Operator-pending can consume the
   label keypress and hand that concrete motion back to the core. Its dot-repeat
   is the first genuine break in "everything is key replay" — vim re-searches the
