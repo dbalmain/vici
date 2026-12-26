@@ -251,14 +251,10 @@ impl Pending {
                 let Some(search) = self.search.take() else {
                     return self.reject();
                 };
-                if search.pattern.is_empty() {
-                    self.reject()
-                } else {
-                    self.finish(self.with_motion(Motion::Search {
-                        pattern: search.pattern,
-                        backward: search.backward,
-                    }))
-                }
+                self.finish(self.with_motion(Motion::Search {
+                    pattern: search.pattern,
+                    backward: search.backward,
+                }))
             }
             KeyCode::Backspace if key.mods.is_empty() => {
                 let Some(search) = self.search.as_mut() else {
@@ -586,7 +582,7 @@ mod tests {
         ));
         assert!(matches!(
             resolve_in(Mode::Normal, "/<CR>"),
-            Resolution::Rejected { .. }
+            Resolution::Command { .. }
         ));
     }
 

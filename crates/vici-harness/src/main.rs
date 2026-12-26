@@ -170,11 +170,14 @@ impl App {
                     self.apply_scroll(scroll);
                     scrolled = true;
                 }
-                Effect::CommandPrompt => {
+                Effect::CommandPrompt { text } => {
                     self.prompt = Some(Prompt {
-                        input: String::new(),
+                        input: text.to_owned(),
                     });
                 }
+                Effect::InvalidPattern(message) => self.message = message,
+                // An invalid pattern has said more than this would.
+                Effect::Bell if !self.message.is_empty() => {}
                 Effect::Bell => self.say("bell"),
                 Effect::ModeChanged(_)
                 | Effect::RecordingStarted(_)
@@ -215,6 +218,21 @@ impl App {
     }
 
     fn run_prompt(&mut self, prompt: &Prompt) {
+        // Untrimmed: `:s/a/ ` replaces with a space.
+        if let Some(outcome) = self.editor.substitute(&prompt.input) {
+            match outcome {
+                Ok(done) => {
+                    self.modified |= !done.effects.is_empty();
+                    for effect in &done.effects {
+                        self.log_effect(effect);
+                    }
+                    self.message = format!("{} replaced on {} rows", done.count, done.rows);
+                }
+                Err(message) => self.message = message,
+            }
+            self.follow_cursor();
+            return;
+        }
         match prompt.input.trim() {
             "" => {}
             "w" => self.save(),
@@ -225,8 +243,9 @@ impl App {
                 self.quit = true;
             }
             other => {
-                self.message =
-                    format!("`:{other}` is a host concern, and this host only knows w, q, q!, wq");
+                self.message = format!(
+                    "`:{other}` is a host concern, and this host only knows w, q, q!, wq and s"
+                );
             }
         }
     }
@@ -495,7 +514,8 @@ impl App {
             ),
             Effect::ModeChanged(mode) => (format!("mode  {mode:?}"), Color::Blue),
             Effect::Scroll(scroll) => (format!("scroll {scroll:?}"), Color::Cyan),
-            Effect::CommandPrompt => ("command prompt :".to_owned(), Color::Yellow),
+            Effect::CommandPrompt { text } => (format!("command prompt :{text}"), Color::Yellow),
+            Effect::InvalidPattern(message) => (message.clone(), Color::Red),
             Effect::Bell => ("bell".to_owned(), Color::Red),
             Effect::RecordingStarted(reg) => (format!("recording @{reg}"), Color::Red),
             Effect::RecordingStopped(reg) => (format!("recorded  @{reg}"), Color::Red),

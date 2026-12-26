@@ -22,8 +22,9 @@ use std::ops::Range;
 
 use crate::buffer::Buffer;
 use crate::command::{Command, InsertAt, Mode, Motion, Operator, Scroll, Target, VisualKind};
-use crate::edit::{Edit, Point};
+use crate::edit::{Edit, Point, TextEdit};
 use crate::editor::Effect;
+use crate::ex::{self, Address, Substitute, Substituted, Template};
 use crate::history::{Checkpoint, GroupToken, HistoryStep};
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
@@ -31,7 +32,8 @@ use crate::key::{Key, Mods};
 use crate::keymap::Keymap;
 use crate::motion::{self, Bound, Find, STICKY_END, Span};
 use crate::pending::{Pending, Resolution};
-use crate::surface::{EditBatch, RowIndent, Surface, row_shift};
+use crate::search;
+use crate::surface::{ApplyOptions, EditBatch, RowIndent, Surface, row_shift};
 
 /// How deep `.` and `@` may nest before the editor refuses, so a macro that plays
 /// itself terminates instead of overflowing the stack.
@@ -315,6 +317,16 @@ impl Vi {
     #[must_use]
     pub fn last_change(&self) -> &[Key] {
         &self.last_change
+    }
+
+    /// [`crate::Editor::substitute`], on the surface it pairs with this vi.
+    pub(crate) fn substitute(
+        &mut self,
+        surface: &mut Surface,
+        line: &str,
+    ) -> Option<Result<Substituted, String>> {
+        let command = ex::parse(line)?;
+        Some(command.and_then(|command| Cx::new(self, surface).substitute(&command)))
     }
 
     /// Where the caret may sit: on a character in normal and visual mode,
@@ -699,9 +711,9 @@ impl<'a> Cx<'a> {
                     effects.push(Effect::Bell);
                     return effects;
                 };
-                // A submitted pattern becomes the last search even when it has
-                // no match; `n` then repeats that same failed search, as vi does.
-                self.remember_search(&target);
+                let Some(target) = self.settle_search(target, &mut effects) else {
+                    return effects;
+                };
                 let vertical = matches!(target, Motion::Up | Motion::Down);
                 let column = self
                     .vi
@@ -753,7 +765,13 @@ impl<'a> Cx<'a> {
 
             Command::Operate { operator, target } => {
                 self.remember_target_find(&target);
-                self.remember_target_search(&target);
+                let target = match target {
+                    Target::Motion(motion) => match self.settle_search(motion, &mut effects) {
+                        Some(motion) => Target::Motion(motion),
+                        None => return effects,
+                    },
+                    target => target,
+                };
                 match self.span_of(operator, target, count) {
                     Some(span) => {
                         let amount = if self.vi.mode.is_visual() {
@@ -1001,7 +1019,15 @@ impl<'a> Cx<'a> {
                 }
                 effects.push(Effect::Scroll(scroll));
             }
-            Command::CommandPrompt => effects.push(Effect::CommandPrompt),
+            Command::CommandPrompt => {
+                let text = if self.vi.mode.is_visual() {
+                    self.leave_visual(true, &mut effects);
+                    "'<,'>"
+                } else {
+                    ""
+                };
+                effects.push(Effect::CommandPrompt { text });
+            }
 
             Command::InsertText(ch) => {
                 let text = ch.to_string();
@@ -1274,15 +1300,134 @@ impl<'a> Cx<'a> {
         }
     }
 
-    fn remember_search(&mut self, motion: &Motion) {
-        if let Motion::Search { pattern, backward } = motion {
-            self.vi.last_search = Some((pattern.clone(), *backward));
-        }
+    /// Settle what a search looks for before anything runs: an empty pattern
+    /// is the last one, and a new one becomes the last, even when nothing
+    /// matches it. Any other motion passes through. `None`, with the command
+    /// refused so `.` does not keep it, when there is no last search or the
+    /// pattern is not valid.
+    fn settle_search(&mut self, motion: Motion, effects: &mut Vec<Effect>) -> Option<Motion> {
+        let Motion::Search { pattern, backward } = motion else {
+            return Some(motion);
+        };
+        let pattern = if pattern.is_empty() {
+            self.vi.last_search.as_ref().map(|(last, _)| last.clone())
+        } else {
+            match search::compile(&pattern, None) {
+                Ok(_) => Some(pattern),
+                Err(message) => {
+                    effects.push(Effect::InvalidPattern(message));
+                    None
+                }
+            }
+        };
+        let Some(pattern) = pattern else {
+            self.refuse(effects);
+            return None;
+        };
+        self.vi.last_search = Some((pattern.clone(), backward));
+        Some(Motion::Search { pattern, backward })
     }
 
-    fn remember_target_search(&mut self, target: &Target) {
-        if let Target::Motion(motion) = target {
-            self.remember_search(motion);
+    // -- `:s` ------------------------------------------------------------
+
+    fn substitute(&mut self, command: &Substitute) -> Result<Substituted, String> {
+        if self.vi.mode != Mode::Normal || !self.vi.pending.is_idle() {
+            return Err("a substitution runs in normal mode".to_owned());
+        }
+        let first = self.address_row(command.first)?;
+        let last = self.address_row(command.last)?;
+        if last < first {
+            return Err("the range is backwards".to_owned());
+        }
+        let (pattern, backward) = match &self.vi.last_search {
+            Some((pattern, backward)) if command.pattern.is_empty() => (pattern.clone(), *backward),
+            None if command.pattern.is_empty() => return Err("no previous search".to_owned()),
+            last => (
+                command.pattern.clone(),
+                last.as_ref().is_some_and(|(_, backward)| *backward),
+            ),
+        };
+        let regex = search::compile(&pattern, command.ignore_case)?;
+        let template = Template::parse(&command.replacement, &regex)?;
+        self.vi.last_search = Some((pattern.clone(), backward));
+
+        let (mut edits, mut rows) = (Vec::new(), 0);
+        for row in first..=last {
+            let range = self.buffer().row_content_range(row);
+            let text = self.buffer().text_in(range.clone());
+            let before = edits.len();
+            let limit = if command.every { usize::MAX } else { 1 };
+            for found in regex.captures_iter(&text).take(limit) {
+                let whole = found.get_match();
+                edits.push(TextEdit::new(
+                    range.start + whole.start()..range.start + whole.end(),
+                    template.expand(&found),
+                ));
+            }
+            rows += usize::from(edits.len() > before);
+        }
+        if edits.is_empty() {
+            return Err(format!("no match: {pattern}"));
+        }
+        let batch = self
+            .surface
+            .prepare(&edits, ApplyOptions::default())
+            .map_err(|error| error.to_string())?;
+        let effects = self.apply_substitution(&batch);
+        Ok(Substituted {
+            effects,
+            count: edits.len(),
+            rows,
+        })
+    }
+
+    /// Apply `batch` as one undo step that leaves the caret on the last row
+    /// changed. The caret is placed before the step closes, so redo returns
+    /// there too.
+    fn apply_substitution(&mut self, batch: &EditBatch<'_>) -> Vec<Effect> {
+        if !batch.changes_text() {
+            return Vec::new();
+        }
+        let caret = self.surface.cursor;
+        let group = self.surface.begin_group_at(caret, None);
+        self.surface
+            .note_checkpoint(|| visual_checkpoint(self.vi.last_visual));
+        // Before the edits, which then carry it like any other jump.
+        self.surface.push_jump();
+        let (applied, _) = self.surface.apply_batch(batch, caret);
+        for edit in &applied {
+            self.shift_positions(edit);
+        }
+        self.remember_edits(&applied);
+        // Applied last to first, so the first is the lowest in the text.
+        let mut end = applied[0].new_end_byte;
+        for edit in &applied[1..] {
+            end = edit.shift(end);
+        }
+        let row = self.buffer().byte_to_point(end).row;
+        self.place_cursor(motion::first_non_blank(self.buffer(), row));
+        self.surface.end_group_at(group, self.surface.cursor, None);
+        applied.into_iter().map(Effect::Edit).collect()
+    }
+
+    fn address_row(&self, address: Address) -> Result<usize, String> {
+        let last = self.buffer().len_rows() - 1;
+        // The remembered selection, not the marks: a linewise selection of the
+        // final row has `'<` on the line break before it.
+        let visual = || {
+            let visual = self.vi.last_visual.ok_or("nothing has been selected")?;
+            let (one, two) = (visual.anchor.row.min(last), visual.cursor.row.min(last));
+            Ok::<_, String>((one.min(two), one.max(two)))
+        };
+        match address {
+            Address::Row(row) => row
+                .and_then(|row| row.checked_sub(1))
+                .filter(|&row| row <= last)
+                .ok_or_else(|| "the range is outside the text".to_owned()),
+            Address::Current => Ok(self.cursor_point().row),
+            Address::Last => Ok(last),
+            Address::VisualFirst => Ok(visual()?.0),
+            Address::VisualLast => Ok(visual()?.1),
         }
     }
 

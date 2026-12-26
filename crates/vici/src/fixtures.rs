@@ -21,6 +21,10 @@
 //! `diff text` applies [`edits_between`] the buffer and `text`, escaped like a
 //! `text` line: a formatter that answers with the whole document.
 //!
+//! The runner is the host of the `:` prompt: once the keys open one, it collects
+//! the keys up to `<CR>` as the line, and offers it to [`Editor::substitute`].
+//! What came of it shows among the effects.
+//!
 //! Rust and JS both consume this format; a fuzzer that finds drift should emit
 //! another case, not a one-off assert.
 
@@ -29,7 +33,7 @@ use std::fmt::Write;
 
 use crate::{
     ApplyOptions, EditError, Editor, Effect, Indent, InputKey, KeyCode, Mods, ParseError, Plain,
-    PlainOp, TextEdit, Viewport, edits_between, render,
+    PlainOp, Substituted, TextEdit, Viewport, edits_between, keys, render,
 };
 
 #[derive(Default, Clone, Debug)]
@@ -269,6 +273,59 @@ fn number(value: &str, name: &str) -> usize {
         .unwrap_or_else(|_| panic!("{name}: invalid setting number {value}"))
 }
 
+/// The host's half of the `:` prompt.
+#[derive(Default)]
+struct Host {
+    prompt: Option<String>,
+}
+
+impl Host {
+    fn type_keys(&mut self, editor: &mut Editor, spec: &str) -> Result<Vec<String>, ParseError> {
+        let mut events = Vec::new();
+        for key in keys(spec)? {
+            let Some(mut line) = self.prompt.take() else {
+                for effect in editor.handle_key(key) {
+                    if let Effect::CommandPrompt { text } = effect {
+                        self.prompt = Some(text.to_owned());
+                    }
+                    events.push(render_effect(&effect));
+                }
+                continue;
+            };
+            match key.code {
+                KeyCode::Enter => events.extend(render_substitution(editor.substitute(&line))),
+                KeyCode::Esc => {}
+                KeyCode::Backspace => {
+                    if line.pop().is_some() {
+                        self.prompt = Some(line);
+                    }
+                }
+                _ => {
+                    line.extend(key.as_text());
+                    self.prompt = Some(line);
+                }
+            }
+        }
+        Ok(events)
+    }
+}
+
+fn render_substitution(outcome: Option<Result<Substituted, String>>) -> Vec<String> {
+    match outcome {
+        None => vec!["not a substitution".to_owned()],
+        // Why a pattern is invalid is worded by each engine's own regexes.
+        Some(Err(message)) if message.starts_with("invalid pattern") => {
+            vec!["invalid pattern".to_owned()]
+        }
+        Some(Err(message)) => vec![format!("error: {message}")],
+        Some(Ok(done)) => {
+            let mut events: Vec<_> = done.effects.iter().map(render_effect).collect();
+            events.push(format!("substituted {} on {} rows", done.count, done.rows));
+            events
+        }
+    }
+}
+
 /// Drive the editor and return one snapshot block, including the trailing
 /// blank line that separates cases.
 pub fn run_case(case: &Case) -> Result<String, ParseError> {
@@ -281,14 +338,11 @@ pub fn run_case(case: &Case) -> Result<String, ParseError> {
             .set_indent(indent)
             .expect("parse_settings checked the indent");
     }
-    let mut events: Vec<String> = editor
-        .type_keys(&case.keys)?
-        .iter()
-        .map(render_effect)
-        .collect();
+    let mut host = Host::default();
+    let mut events = host.type_keys(&mut editor, &case.keys)?;
     for step in &case.then {
         match step {
-            Step::Keys(keys) => events.extend(editor.type_keys(keys)?.iter().map(render_effect)),
+            Step::Keys(keys) => events.extend(host.type_keys(&mut editor, keys)?),
             Step::Apply(edits, options) => match editor.apply_edits(edits, *options) {
                 Ok(effects) => events.extend(effects.iter().map(render_effect)),
                 Err(error) => events.push(render_refusal(&error)),
@@ -388,7 +442,8 @@ pub fn render_effect(effect: &Effect) -> String {
         ),
         Effect::ModeChanged(mode) => format!("mode {mode:?}"),
         Effect::Scroll(scroll) => format!("scroll {scroll:?}"),
-        Effect::CommandPrompt => "command prompt :".to_owned(),
+        Effect::CommandPrompt { text } => format!("command prompt :{text}"),
+        Effect::InvalidPattern(_) => "invalid pattern".to_owned(),
         Effect::Bell => "bell".to_owned(),
         Effect::RecordingStarted(register) => format!("recording @{register}"),
         Effect::RecordingStopped(register) => format!("recorded @{register}"),

@@ -2999,3 +2999,380 @@ keys jlvl<Esc>ggi<CR><Esc>gv
 case open-above-at-row-start-moves-gv-row
 text abcdef
 keys 3lvll<Esc>0Ox<Esc>gv
+---
+# Regex search and :s
+case search-regex
+text foo a12 b345
+keys /[0-9]+<CR>nx
+---
+case search-regex-operator
+text foo bar12 baz
+keys d/[0-9]<CR>
+---
+case search-does-not-overlap
+text aaaa b
+keys /aa<CR>nx
+---
+case search-row-end
+text abc\nde
+keys /$<CR>nx
+---
+case search-row-end-operator
+text abc
+keys /$<CR>0dn
+---
+case search-row-end-operator-first
+text abc
+keys d/$<CR>
+---
+case search-row-start
+text abc\nde\nf
+keys /^<CR>nx
+---
+case search-row-end-crlf
+text abc\r\nde\r\n
+keys /$<CR>x
+---
+case search-escaped-uppercase
+text foo BAR
+keys /\Sar<CR>x
+---
+case search-empty-repeats-last
+text foo x foo x foo
+keys /foo<CR>/<CR>x
+---
+case search-empty-other-direction
+text foo x foo x foo
+keys $?foo<CR>/<CR>x
+---
+case search-empty-operator
+text a foo b foo c
+keys /foo<CR>d/<CR>
+---
+case search-empty-without-last
+text foo
+keys /<CR>
+---
+case search-empty-dot
+text foo x foo y foo z foo
+keys /foo<CR>0d/<CR>.
+---
+case search-invalid
+text foo
+keys /[<CR>
+---
+case search-invalid-keeps-last
+text x foo foo
+keys /foo<CR>/[<CR>nx
+---
+case search-invalid-operator-is-no-change
+text abc foo
+keys xd/[<CR>.
+---
+case search-invalid-change-stays-normal
+text abc foo
+keys c/[<CR>x
+---
+case search-emoji-backspace
+text aaa
+keys /😀<BS>a<CR>x
+---
+case search-emoji-before
+text 😀x 😀y
+keys /y<CR>x
+---
+case substitute-first-on-row
+text a a\na a
+keys :s/a/b/<CR>
+---
+case substitute-every-on-row
+text a a\na a
+keys :s/a/b/g<CR>
+---
+case substitute-first-on-each-row
+text aaa\naaa
+keys :%s/a/b/<CR>
+---
+case substitute-all
+text aaa\naaa
+keys :%s/a/b/g<CR>
+---
+case substitute-undo-redo
+text abc\n  abc
+keys :%s/abc/xyz/<CR>u<C-r>
+---
+case substitute-undo
+text x abc\n  abc
+keys lll:%s/abc/xyz/<CR>u
+---
+case substitute-jump
+text abc\nabc
+keys :%s/b/y/<CR><C-o>
+---
+case substitute-jump-carried
+text abc\nabc
+keys ll:%s/a/xyz/<CR><C-o>
+---
+case substitute-rows
+text a\na\na\na
+keys :2,3s/a/b/<CR>
+---
+case substitute-row
+text a\na\na
+keys :3s/a/b/<CR>
+---
+case substitute-to-last
+text a\na\na
+keys j:.,$s/a/b/<CR>
+---
+case substitute-row-zero
+text a
+keys :0s/a/b/<CR>
+---
+case substitute-row-past-end
+text a
+keys :2s/a/b/<CR>
+---
+case substitute-row-huge
+text a
+keys :99999999999999999999999s/a/b/<CR>
+---
+case substitute-range-backwards
+text a\na
+keys :2,1s/a/b/<CR>
+---
+case substitute-visual
+text a\na\na
+keys Vj:s/a/b/<CR>
+---
+case substitute-visual-last-row
+text a\na
+keys GV:s/a/b/<CR>
+---
+case substitute-visual-empty-last-row
+text a\n
+keys Gv:s/^/b/<CR>
+---
+case substitute-visual-upwards
+text a\na\na
+keys Gvk:s/a/b/<CR>
+---
+case substitute-visual-then-gv
+text abc\nabc
+keys lvj:s/a/xx/<CR>gv
+---
+case substitute-visual-crlf
+text a\r\na\r\n
+keys jV:s/a/b/<CR>
+---
+case substitute-visual-cancelled
+text abc
+keys v:<Esc>x
+---
+case substitute-nothing-selected
+text a
+keys :'<lt>,'>s/a/b/<CR>
+---
+case substitute-last-search
+text foo bar foo
+keys /ba.<CR>:s//x/<CR>
+---
+case substitute-becomes-last-search
+text a b a b
+keys :s/b/c/<CR>nx
+---
+case substitute-keeps-search-direction
+text x b b b
+keys $?x<CR>$:s/b/c/<CR>nx
+---
+case substitute-no-last-search
+text foo
+keys :s//x/<CR>
+---
+case substitute-no-match
+text foo
+keys :s/z/x/<CR>
+---
+case substitute-no-match-is-last-search
+text foo\nz
+keys :s/z/x/<CR>nx
+---
+case substitute-error-keeps-last-search
+text foo new
+keys /new<CR>0:s/foo/$9/<CR>nx
+---
+case substitute-ignore-case
+text Foo foo
+keys :s/FOO/x/gi<CR>
+---
+case substitute-ignore-case-is-not-kept
+text Foo FOO
+keys :s/FO/x/i<CR>nx
+---
+case substitute-heed-case
+text Foo foo
+keys :s/foo/x/gI<CR>
+---
+case substitute-smartcase
+text Foo foo
+keys :s/foo/x/g<CR>
+---
+case substitute-groups
+text john smith
+keys :s/(\w+) (\w+)/$2, \1/<CR>
+---
+case substitute-whole-match
+text a b
+keys :s/\w/[$0]/g<CR>
+---
+case substitute-digit-then-text
+text ab
+keys :s/(a)/$1x$12/<CR>
+---
+case substitute-named-group
+text ab
+keys :s/(?<lt>first>a)/${first}${1}/<CR>
+---
+case substitute-missing-group
+text ab
+keys :s/(a)/$2/<CR>
+---
+case substitute-missing-name
+text ab
+keys :s/(a)/${b}/<CR>
+---
+case substitute-missing-brace
+text ab
+keys :s/(a)/${1/<CR>
+---
+case substitute-absent-group
+text b\na
+keys :%s/(a)|(b)/$1/<CR>
+---
+case substitute-dollars
+text a
+keys :s/a/$$1 $ $x/<CR>
+---
+case substitute-ampersand
+text a
+keys :s/a/&&/<CR>
+---
+case substitute-escapes
+text a
+keys :s/a/\\\t\&\ \//<CR>
+---
+case substitute-unsupported-escape
+text a
+keys :s/a/\u/<CR>
+---
+case substitute-trailing-backslash
+text a
+keys :s/a/\<CR>
+---
+case substitute-new-row
+text a,b,c\nd
+keys :s/,/\n/g<CR>
+---
+case substitute-new-row-crlf
+text a,b\r\nc
+keys :s/,/\r/<CR>
+---
+case substitute-new-row-at-end
+text ab\nc
+keys :s/b/x\n/<CR>
+---
+case substitute-escaped-delimiter
+text a/b
+keys :s/\//-/<CR>
+---
+case substitute-hash-delimiter
+text /a/b
+keys :s#/a#/c\#d#<CR>
+---
+case substitute-escaped-backslash
+text a\\/b
+keys :s/\\\//-/<CR>
+---
+case substitute-with-space
+text abc
+keys :s/b/ <CR>
+---
+case substitute-without-replacement
+text abc
+keys :s/b<CR>
+---
+case substitute-row-end
+text a\nb\n
+keys :%s/$/!/<CR>
+---
+case substitute-row-start
+text a\n\nb
+keys :%s/^/> /<CR>
+---
+case substitute-crlf
+text a\r\na\r\n
+keys :%s/a$/b/<CR>
+---
+case substitute-emoji
+text 😀x😀x
+keys :s/x/yy/g<CR>
+---
+case substitute-within-cluster
+text e\u{301}e
+keys :s/e/a/g<CR>
+---
+case substitute-same-text
+text b\na\na
+keys x:%s/a/a/g<CR>
+---
+case substitute-same-text-keeps-redo
+text ab
+keys xu:s/a/a/<CR><C-r>
+---
+case substitute-some-same-text
+text ab\nxb\na
+keys :%s/[ax]/a/<CR>
+---
+case substitute-deletes
+text foo bar
+keys w:s/bar//<CR>
+---
+case substitute-dot-repeats-before
+text abcd\nabcd
+keys x:%s/d/e/<CR>.
+---
+case substitute-marks
+text abc\nabc
+keys llmajmb:%s/a/xyz/<CR>`a
+---
+case substitute-bad-flag
+text a
+keys :s/a/b/c<CR>
+---
+case substitute-invalid-pattern
+text a
+keys :s/[/b/<CR>
+---
+case substitute-edited-line
+text aaa
+keys :s/a/xx<BS>/g<CR>
+---
+case substitute-cancelled
+text aaa
+keys :s/a/b<Esc>x
+---
+case substitute-prompt-erased
+text aaa
+keys :s<BS><BS>x
+---
+case substitute-not-a-command
+text aaa
+keys :set x<CR>x
+---
+case substitute-typed-not-run
+text aaa
+keys i:s/a/b/<Esc>
+---
+case substitute-searched-not-run
+text a :s b
+keys /:s<CR>x

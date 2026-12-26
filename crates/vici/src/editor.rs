@@ -13,6 +13,7 @@ use crate::buffer::Buffer;
 use crate::command::{Mode, Scroll};
 use crate::document::Document;
 use crate::edit::{Edit, EditError, Point, TextEdit};
+use crate::ex::Substituted;
 use crate::host::{Indent, IndentError, Viewport};
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
@@ -34,8 +35,15 @@ pub enum Effect {
     ModeChanged(Mode),
     /// The core does not own the viewport.
     Scroll(Scroll),
-    /// `:`
-    CommandPrompt,
+    /// `:`. The host opens its prompt holding `text`, which is `'<,'>` when
+    /// `:` was typed over a visual selection. Offer the line to
+    /// [`Editor::substitute`] before the host's own commands.
+    CommandPrompt {
+        text: &'static str,
+    },
+    /// A search was given a pattern that is not one; the message says why.
+    /// [`Self::Bell`] follows it.
+    InvalidPattern(String),
     /// Input was not a valid sequence.
     Bell,
     RecordingStarted(char),
@@ -156,6 +164,23 @@ impl Editor {
     /// Feed one key in vi's spelling.
     pub fn handle_key(&mut self, key: Key) -> Vec<Effect> {
         self.input.handle_key(&mut self.surface, key)
+    }
+
+    /// Run an ex line, without its `:`, if it is a substitute command:
+    /// `[range]s/pattern/replacement/[flags]`. `None` means it is some other
+    /// command, for the host to try.
+    ///
+    /// The range is `%`, or one or two of a row number, `.`, `$`, `'<` and
+    /// `'>`; with none it is the caret's row. The first match on each row is
+    /// replaced, or every one with the flag `g`; `i` and `I` ignore case and
+    /// heed it. An empty pattern is the last search, and any other becomes it.
+    /// The delimiter may be `#` as well as `/`.
+    ///
+    /// The whole change is one undo step. The caret goes to the last row
+    /// changed, and where it was goes on the jump list. `.` and macros never
+    /// see it. An error, which is a message for the user, changes nothing.
+    pub fn substitute(&mut self, line: &str) -> Option<Result<Substituted, String>> {
+        self.input.substitute(&mut self.surface, line)
     }
 
     /// Feed several keys.

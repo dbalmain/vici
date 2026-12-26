@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import { Editor, EditError, editsBetween, inputKey } from '../src/index.js';
 import * as C from '../src/command.js';
-import { render } from '../src/keys.js';
+import { keys, keyText, render } from '../src/keys.js';
 
 const ROOT = fileURLToPath(new URL('../../crates/vici/tests/', import.meta.url));
 
@@ -215,7 +215,9 @@ function renderEffect(effect) {
     case 'scroll':
       return `scroll ${SCROLLS[effect.scroll]}`;
     case 'prompt':
-      return 'command prompt :';
+      return `command prompt :${effect.text}`;
+    case 'invalidPattern':
+      return 'invalid pattern';
     case 'recordingStarted':
       return `recording @${effect.register}`;
     case 'recordingStopped':
@@ -260,6 +262,53 @@ export function renderCase(name, editor, events) {
 }
 
 /**
+ * The host's half of the `:` prompt: once the keys open one, collect the keys
+ * up to `<CR>` as the line and offer it to `editor.substitute`. Mirrors
+ * `Host` in `fixtures.rs`.
+ * @param {Editor} editor
+ * @returns {(spec: string) => string[]}
+ */
+function promptHost(editor) {
+  /** @type {string | null} */
+  let prompt = null;
+  return (spec) => {
+    const events = [];
+    for (const key of keys(spec)) {
+      if (prompt === null) {
+        for (const effect of editor.handleKey(key)) {
+          if (effect.type === 'prompt') prompt = effect.text;
+          events.push(renderEffect(effect));
+        }
+      } else if (key === '<CR>') {
+        const line = prompt;
+        prompt = null;
+        events.push(...renderSubstitution(editor.substitute(line)));
+      } else if (key === '<Esc>') {
+        prompt = null;
+      } else if (key === '<BS>') {
+        prompt = prompt === '' ? null : Array.from(prompt).slice(0, -1).join('');
+      } else {
+        prompt += keyText(key) ?? '';
+      }
+    }
+    return events;
+  };
+}
+
+/**
+ * @param {ReturnType<Editor['substitute']>} outcome
+ * @returns {string[]}
+ */
+function renderSubstitution(outcome) {
+  if (outcome === null) return ['not a substitution'];
+  if ('error' in outcome) {
+    // Why a pattern is invalid is worded by each engine's own regexes.
+    return [outcome.error.startsWith('invalid pattern') ? 'invalid pattern' : `error: ${outcome.error}`];
+  }
+  return [...outcome.effects.map(renderEffect), `substituted ${outcome.count} on ${outcome.rows} rows`];
+}
+
+/**
  * @param {Case} entry
  * @returns {string}
  */
@@ -267,10 +316,11 @@ export function runCase(entry) {
   const editor = new Editor(entry.text);
   if (entry.viewport) editor.setViewport(entry.viewport);
   if (entry.indent) editor.setIndent(entry.indent);
-  const events = editor.typeKeys(entry.keys).map(renderEffect);
+  const typeKeys = promptHost(editor);
+  const events = typeKeys(entry.keys);
   for (const step of entry.then ?? []) {
     if ('keys' in step) {
-      events.push(...editor.typeKeys(step.keys).map(renderEffect));
+      events.push(...typeKeys(step.keys));
       continue;
     }
     if ('diff' in step) {

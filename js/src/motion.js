@@ -11,7 +11,8 @@
 // - **Characters** for word motions and delimiter scanning, which cross rows.
 //   These step UTF-8 lead bytes and never materialise a string.
 
-import { BLANK, PUNCT, classOf, isSpace, isBlank, hasUppercase, graphemeStarts } from './unicode.js';
+import { BLANK, PUNCT, classOf, isSpace, isBlank, graphemeStarts } from './unicode.js';
+import { search } from './search.js';
 
 /** Motion kinds. Small integers so the reducer's switches stay dense. */
 export const LEFT = 1;
@@ -260,7 +261,7 @@ function graphemesLeft(buf, byte, count, bound) {
  * @param {number} row
  * @returns {number}
  */
-function firstNonBlank(buf, row) {
+export function firstNonBlank(buf, row) {
   const end = buf.rowContentEnd(row);
   let at = buf.rowStart(row);
   while (at < end && isSpace(buf.charAt(at))) at = buf.nextChar(at);
@@ -586,165 +587,6 @@ const PAIRS = [0x28, 0x29, 0x5b, 0x5d, 0x7b, 0x7d];
 const QUOTES = [0x22, 0x27, 0x60];
 
 // ---------------------------------------------------------------------------
-// search
-// ---------------------------------------------------------------------------
-
-/** @type {{ buf: TextBuffer | null, stamp: number, pattern: string, at: number[] }} */
-const found = { buf: null, stamp: -1, pattern: '', at: [] };
-
-/**
- * Every literal match of `pattern`, in order.
- *
- * Smartcase: an all-lowercase pattern matches case-insensitively, while any
- * uppercase letter makes it case-sensitive. Matches must begin at a grapheme
- * boundary, so a pattern cannot land inside a cluster.
- * @param {TextBuffer} buf
- * @param {string} pattern
- * @returns {number[]}
- */
-function matches(buf, pattern) {
-  if (found.buf === buf && found.stamp === buf.stamp && found.pattern === pattern) return found.at;
-  const sensitive = hasUppercase(pattern);
-  const ascii = !/[^\x00-\x7f]/.test(pattern);
-  const at =
-    ascii && (sensitive || buf.wide === 0)
-      ? scanBytes(buf, pattern, sensitive)
-      : scanText(buf, pattern, sensitive);
-  found.buf = buf;
-  found.stamp = buf.stamp;
-  found.pattern = pattern;
-  found.at = at;
-  return at;
-}
-
-/**
- * @param {TextBuffer} buf
- * @param {string} pattern
- * @param {boolean} sensitive
- * @returns {number[]}
- */
-function scanBytes(buf, pattern, sensitive) {
-  const bytes = buf.contiguous();
-  const needle = new Uint8Array(pattern.length);
-  for (let i = 0; i < pattern.length; i += 1) {
-    const code = pattern.charCodeAt(i);
-    needle[i] = sensitive ? code : code | (isAlpha(code) ? 0x20 : 0);
-  }
-  const first = needle[0];
-  // Candidates come from the engine's own `indexOf`, which is vectorised;
-  // testing every byte here costs several times as much. A folded search has
-  // two possible first bytes, so it runs two scans and takes the nearer hit.
-  const other = !sensitive && isAlpha(first) ? first & ~0x20 : -1;
-  const limit = bytes.length - needle.length;
-  /** @type {number[]} */
-  const out = [];
-  // Each candidate keeps its own cursor. Re-asking for one that has already
-  // reported "no more" would rescan the whole tail per hit, which is how a
-  // linear search turns quadratic on a buffer that holds only one of the two
-  // cases — the common one, since prose is mostly lowercase.
-  let lower = bytes.indexOf(first, 0);
-  let upper = other >= 0 ? bytes.indexOf(other, 0) : -1;
-  for (;;) {
-    const hit = lower < 0 ? upper : upper < 0 ? lower : Math.min(lower, upper);
-    if (hit < 0 || hit > limit) break;
-    let i = 1;
-    for (; i < needle.length; i += 1) {
-      const byte = bytes[hit + i];
-      if (byte !== needle[i] && (sensitive || (byte | (isAlpha(byte) ? 0x20 : 0)) !== needle[i])) break;
-    }
-    // A `\r\n` is one grapheme, so a match cannot start on its newline.
-    if (i === needle.length && !(first === 0x0a && hit > 0 && bytes[hit - 1] === 0x0d)) out.push(hit);
-    const next = hit + 1;
-    if (lower >= 0 && lower < next) lower = bytes.indexOf(first, next);
-    if (upper >= 0 && upper < next) upper = bytes.indexOf(other, next);
-  }
-  return out;
-}
-
-/**
- * @param {number} code
- * @returns {boolean}
- */
-function isAlpha(code) {
-  return (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a);
-}
-
-/**
- * The general path: grapheme starts of the whole buffer, tested with the same
- * progressive case folding Rust uses, so `ß` cannot half-match.
- * @param {TextBuffer} buf
- * @param {string} pattern
- * @param {boolean} sensitive
- * @returns {number[]}
- */
-function scanText(buf, pattern, sensitive) {
-  const text = buf.toString();
-  const folded = sensitive ? null : pattern.toLowerCase();
-  /** @type {number[]} */
-  const out = [];
-  let byte = 0;
-  let next = 0;
-  const starts = graphemeStarts(text);
-  for (let s = 0; s < starts.length; s += 1) {
-    while (next < starts[s]) {
-      const cp = /** @type {number} */ (text.codePointAt(next));
-      byte += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
-      next += cp > 0xffff ? 2 : 1;
-    }
-    if (literalPrefix(text, starts[s], pattern, folded)) out.push(byte);
-  }
-  return out;
-}
-
-/**
- * @param {string} text
- * @param {number} at
- * @param {string} pattern
- * @param {string | null} folded
- * @returns {boolean}
- */
-function literalPrefix(text, at, pattern, folded) {
-  if (folded === null) return text.startsWith(pattern, at);
-  let candidate = '';
-  for (let i = at; i < text.length; ) {
-    const cp = /** @type {number} */ (text.codePointAt(i));
-    i += cp > 0xffff ? 2 : 1;
-    candidate += String.fromCodePoint(cp).toLowerCase();
-    if (candidate === folded) return true;
-    if (!folded.startsWith(candidate)) return false;
-  }
-  return false;
-}
-
-/**
- * Find the counted literal match in `direction`, wrapping at either end.
- * @param {TextBuffer} buf
- * @param {number} from
- * @param {string} pattern
- * @param {boolean} backward
- * @param {number} repeat
- * @returns {number | null}
- */
-function search(buf, from, pattern, backward, repeat) {
-  if (pattern === '') return null;
-  const at = matches(buf, pattern);
-  if (at.length === 0) return null;
-  // The first match is found from the cursor: the index of the first one at or
-  // past it going backwards, or beyond it going forwards. The rest of the count
-  // walks the list, wrapping.
-  const pivot = backward ? from : from + 1;
-  let low = 0;
-  let high = at.length;
-  while (low < high) {
-    const mid = (low + high) >> 1;
-    if (at[mid] >= pivot) high = mid;
-    else low = mid + 1;
-  }
-  const further = Math.max(repeat - 1, 0) % at.length;
-  return at[(backward ? low - 1 + 2 * at.length - further : low + further) % at.length];
-}
-
-// ---------------------------------------------------------------------------
 // motion resolution
 // ---------------------------------------------------------------------------
 
@@ -856,7 +698,7 @@ export function resolve(buf, from, motion, count, ctx) {
       break;
     }
     case SEARCH: {
-      const hit = search(buf, from, /** @type {string} */ (motion.pattern), Boolean(motion.backward), repeat);
+      const hit = search(buf, from, /** @type {string} */ (motion.pattern), Boolean(motion.backward), repeat, bound);
       if (hit === null) return null;
       target = hit;
       break;
@@ -864,7 +706,7 @@ export function resolve(buf, from, motion, count, ctx) {
     case REPEAT_SEARCH: {
       if (!ctx.lastSearch) return null;
       const [pattern, backward] = ctx.lastSearch;
-      const hit = search(buf, from, pattern, backward !== Boolean(motion.reverse), repeat);
+      const hit = search(buf, from, pattern, backward !== Boolean(motion.reverse), repeat, bound);
       if (hit === null) return null;
       target = hit;
       break;

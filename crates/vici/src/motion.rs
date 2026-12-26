@@ -27,6 +27,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::buffer::Buffer;
 use crate::command::{Motion, ObjectScope, TextObject};
 use crate::host::Viewport;
+use crate::search::search;
 
 /// A remembered `f`/`t`/`F`/`T` search, for `;` and `,` to repeat.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -241,7 +242,7 @@ fn graphemes_left(buf: &Buffer, byte: usize, count: usize, bound: Bound) -> usiz
     )
 }
 
-fn first_non_blank(buf: &Buffer, row: usize) -> usize {
+pub(crate) fn first_non_blank(buf: &Buffer, row: usize) -> usize {
     let range = buf.row_content_range(row);
     let text = buf.text_in(range.clone());
     let offset = text
@@ -593,69 +594,6 @@ fn screen_motion(
     Some(first_non_blank(buf, row))
 }
 
-/// Find the counted literal match in `direction`, wrapping at either end.
-fn search(
-    buf: &Buffer,
-    from: usize,
-    pattern: &str,
-    backward: bool,
-    repeat: usize,
-) -> Option<usize> {
-    if pattern.is_empty() {
-        return None;
-    }
-
-    // Whole-buffer materialisation is acceptable for the one literal matching
-    // policy this crate has today. A rope-aware matcher can replace this private
-    // function if profiling ever makes that extra machinery worthwhile.
-    let text = buf.to_string();
-    let sensitive = pattern.chars().any(char::is_uppercase);
-    let folded = (!sensitive).then(|| {
-        pattern
-            .chars()
-            .flat_map(char::to_lowercase)
-            .collect::<String>()
-    });
-    let matches: Vec<_> = text
-        .grapheme_indices(true)
-        .map(|(offset, _)| offset)
-        .filter(|&offset| literal_prefix(&text[offset..], pattern, folded.as_deref()))
-        .collect();
-    if matches.is_empty() {
-        return None;
-    }
-
-    // The first match is found from the cursor; the rest of the count walks the
-    // list, wrapping.
-    let count = matches.len();
-    let further = repeat.saturating_sub(1) % count;
-    let landed = if backward {
-        let first = matches.partition_point(|&offset| offset < from);
-        (first + count - 1 + count - further) % count
-    } else {
-        let first = matches.partition_point(|&offset| offset <= from);
-        (first + further) % count
-    };
-    Some(matches[landed])
-}
-
-fn literal_prefix(text: &str, pattern: &str, folded_pattern: Option<&str>) -> bool {
-    let Some(folded_pattern) = folded_pattern else {
-        return text.starts_with(pattern);
-    };
-    let mut candidate = String::new();
-    for ch in text.chars() {
-        candidate.extend(ch.to_lowercase());
-        if candidate == folded_pattern {
-            return true;
-        }
-        if !folded_pattern.starts_with(&candidate) {
-            return false;
-        }
-    }
-    false
-}
-
 /// `count` steps from `from`, stopping early at one that goes nowhere: a huge
 /// count costs no more than the text it can cross.
 fn steps(from: usize, count: usize, step: impl Fn(usize) -> usize) -> usize {
@@ -733,10 +671,12 @@ pub fn resolve(
             }
             find_in_row(buf, from, find, repeat, true)?
         }
-        Motion::Search { pattern, backward } => search(buf, from, &pattern, backward, repeat)?,
+        Motion::Search { pattern, backward } => {
+            search(buf, from, &pattern, backward, repeat, bound)?
+        }
         Motion::RepeatSearch { reverse } => {
             let (pattern, backward) = last_search?;
-            search(buf, from, pattern, backward != reverse, repeat)?
+            search(buf, from, pattern, backward != reverse, repeat, bound)?
         }
         // `G` and `gg` take the count as an absolute row, 1-based.
         Motion::GotoRow => {

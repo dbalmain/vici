@@ -12,7 +12,7 @@ import { checkedText } from './buffer.js';
 import { keys as parseKeys } from './keys.js';
 import { HostView, Surface, applyHostBatch, assertBound, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
 import { Plain, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
-import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viUndoGroupId } from './vi.js';
+import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viSubstitute, viUndoGroupId } from './vi.js';
 
 export { EditError } from './surface.js';
 
@@ -22,9 +22,16 @@ export { EditError } from './surface.js';
 /** @typedef {import('./input.js').Input} Input */
 /**
  * @typedef {{ type: 'edit', edit: Edit } | { type: 'mode', mode: number } |
- *   { type: 'scroll', scroll: number } | { type: 'prompt' } | { type: 'bell' } |
+ *   { type: 'scroll', scroll: number } | { type: 'prompt', text: string } | { type: 'bell' } |
+ *   { type: 'invalidPattern', message: string } |
  *   { type: 'recordingStarted', register: string } |
  *   { type: 'recordingStopped', register: string }} Effect
+ */
+/**
+ * What a `:s` did: one edit effect per changed match, applied last to first;
+ * how many matches were replaced, ones replaced by the same text included; and
+ * how many rows those were on.
+ * @typedef {{ effects: Effect[], count: number, rows: number }} Substituted
  */
 
 /**
@@ -485,6 +492,27 @@ export class Editor {
    */
   handleKey(key) {
     return viHandleKey(this.#vi, this.#surface, key);
+  }
+
+  /**
+   * Run an ex line, without its `:`, if it is a substitute command:
+   * `[range]s/pattern/replacement/[flags]`. Null means it is some other
+   * command, for the host to try.
+   *
+   * The range is `%`, or one or two of a row number, `.`, `$`, `'<` and `'>`;
+   * with none it is the caret's row. The first match on each row is replaced,
+   * or every one with the flag `g`; `i` and `I` ignore case and heed it. An
+   * empty pattern is the last search, and any other becomes it. The delimiter
+   * may be `#` as well as `/`.
+   *
+   * The whole change is one undo step. The caret goes to the last row changed,
+   * and where it was goes on the jump list. `.` and macros never see it. An
+   * error, which is a message for the user, changes nothing.
+   * @param {string} line
+   * @returns {Substituted | { error: string } | null}
+   */
+  substitute(line) {
+    return viSubstitute(this.#vi, this.#surface, line);
   }
 
   /**

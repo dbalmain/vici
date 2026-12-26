@@ -210,7 +210,6 @@ export class Pending {
   #feedSearch(key) {
     const search = /** @type {{ pattern: string, backward: boolean }} */ (this.search);
     if (key === '<CR>') {
-      if (search.pattern === '') return this.#end(REJECTED);
       this.search = null;
       return this.#finish(
         this.#withMotion({ k: M.SEARCH, pattern: search.pattern, backward: search.backward }),
@@ -218,7 +217,7 @@ export class Pending {
     }
     if (key === '<BS>') {
       if (search.pattern === '') return this.#end(CANCELLED);
-      search.pattern = search.pattern.slice(0, -1);
+      search.pattern = Array.from(search.pattern).slice(0, -1).join('');
       // `keys` doubles as showcmd. Keep its displayed pattern in step with
       // editing; replaying this normalised spelling has the same result as
       // replaying the literal backspace.

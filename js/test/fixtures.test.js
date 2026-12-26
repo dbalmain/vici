@@ -7,7 +7,7 @@ const all = cases();
 const expected = snapshot();
 
 test('the fixture file still holds every case', () => {
-  assert.equal(all.length, 707);
+  assert.equal(all.length, 801);
 });
 
 test('every case matches the Rust snapshot', () => {

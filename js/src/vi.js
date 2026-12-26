@@ -17,12 +17,14 @@
 
 import * as C from './command.js';
 import * as M from './motion.js';
+import { compile, PatternError } from './search.js';
+import { ExError, parseSubstitute, template } from './ex.js';
 import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
 import { Keymap, vim } from './keymap.js';
 import { reportedViKey } from './input-key.js';
 import { editsSince, noteCheckpoint } from './document.js';
-import { beginGroupAt, endGroupAt, holdsGroup, renderedLength, rowIndent, rowShift, surfaceOf, walkHistory } from './surface.js';
+import { applyHostBatch, beginGroupAt, endGroupAt, holdsGroup, prepareHostBatch, renderedLength, rowIndent, rowShift, surfaceOf, walkHistory } from './surface.js';
 import { PENDING, COMMAND, REJECTED, Pending } from './pending.js';
 import { recase, isSpace } from './unicode.js';
 /** @typedef {import('./surface.js').Surface} Surface */
@@ -188,6 +190,8 @@ export let viHandleKey;
  * @type {(vi: Vi, surface: Surface) => [number, number] | null}
  */
 export let viSelection;
+/** @type {(vi: Vi, surface: Surface, line: string) => import('./editor.js').Substituted | { error: string } | null} */
+export let viSubstitute;
 /** @type {(vi: Vi, surface: Surface) => number | null} */
 export let viUndoGroupId;
 /** @type {(vi: Vi, surface: Surface) => readonly import('./document.js').ReadonlyEdit[]} */
@@ -253,6 +257,7 @@ export class Vi {
   static {
     viDriver = (vi) => vi.#driver;
     viHandleKey = (vi, surface, key) => vi.#handleKey(surface, key);
+    viSubstitute = (vi, surface, line) => vi.#substituteLine(surface, line);
     viSelection = (vi, surface) => {
       const outer = vi.#surface;
       vi.#surface = surface;
@@ -787,14 +792,13 @@ export class Vi {
 
     switch (command.c) {
       case C.MOVE: {
-        const target = this.#resolveMark(command.motion);
-        if (target === null) {
+        const marked = this.#resolveMark(command.motion);
+        if (marked === null) {
           effects.push(BELL);
           break;
         }
-        // A submitted pattern becomes the last search even when it has no
-        // match; `n` then repeats that same failed search, as vi does.
-        this.#rememberSearch(target);
+        const target = this.#settleSearch(marked, effects);
+        if (target === null) break;
         const vertical = target.k === M.UP || target.k === M.DOWN;
         const column = vertical ? (this.#session?.column ?? null) : null;
         if (column !== null) this.#surface.sticky = column;
@@ -822,10 +826,12 @@ export class Vi {
       }
 
       case C.OPERATE: {
-        const target = command.target;
+        let target = command.target;
         if (target.t === C.T_MOTION) {
           if (target.motion.k === M.FIND) this.lastFind = target.motion;
-          this.#rememberSearch(target.motion);
+          const motion = this.#settleSearch(target.motion, effects);
+          if (motion === null) break;
+          target = { ...target, motion };
         }
         const span = this.#spanOf(command.operator, target, count);
         if (span === null) {
@@ -1039,7 +1045,12 @@ export class Vi {
       }
 
       case C.COMMAND_PROMPT:
-        effects.push({ type: 'prompt' });
+        if (C.isVisual(this.#mode)) {
+          this.#leaveVisual(true, effects);
+          effects.push({ type: 'prompt', text: "'<,'>" });
+        } else {
+          effects.push({ type: 'prompt', text: '' });
+        }
         break;
 
       case C.INSERT_TEXT: {
@@ -1255,12 +1266,143 @@ export class Vi {
   }
 
   /**
+   * Settle what a search looks for before anything runs: an empty pattern is
+   * the last one, and a new one becomes the last, even when nothing matches
+   * it. Any other motion passes through. Null, with the command refused so `.`
+   * does not keep it, when there is no last search or the pattern is not
+   * valid.
    * @param {import('./motion.js').Motion} motion
+   * @param {Effect[]} effects
+   * @returns {import('./motion.js').Motion | null}
    */
-  #rememberSearch(motion) {
-    if (motion.k === M.SEARCH) {
-      this.lastSearch = [/** @type {string} */ (motion.pattern), Boolean(motion.backward)];
+  #settleSearch(motion, effects) {
+    if (motion.k !== M.SEARCH) return motion;
+    let pattern = /** @type {string} */ (motion.pattern);
+    if (pattern === '') {
+      if (this.lastSearch === null) {
+        this.#refuse(effects);
+        return null;
+      }
+      pattern = this.lastSearch[0];
+    } else {
+      try {
+        compile(pattern);
+      } catch (error) {
+        if (!(error instanceof PatternError)) throw error;
+        effects.push({ type: 'invalidPattern', message: error.message });
+        this.#refuse(effects);
+        return null;
+      }
     }
+    this.lastSearch = [pattern, Boolean(motion.backward)];
+    return { ...motion, pattern };
+  }
+
+  // -- `:s` ------------------------------------------------------------
+
+  /**
+   * `Editor.substitute`, on the surface it pairs with this vi.
+   * @param {Surface} surface
+   * @param {string} line
+   * @returns {import('./editor.js').Substituted | { error: string } | null}
+   */
+  #substituteLine(surface, line) {
+    const outer = this.#enter(surface);
+    try {
+      const command = parseSubstitute(line);
+      return command === null ? null : this.#substitute(command);
+    } catch (error) {
+      if (error instanceof ExError || error instanceof PatternError) return { error: error.message };
+      throw error;
+    } finally {
+      this.#surface = outer;
+    }
+  }
+
+  /**
+   * @param {import('./ex.js').Substitute} command
+   * @returns {import('./editor.js').Substituted}
+   */
+  #substitute(command) {
+    if (this.#mode !== C.NORMAL || !this.pending.idle) throw new ExError('a substitution runs in normal mode');
+    const first = this.#addressRow(command.first);
+    const last = this.#addressRow(command.last);
+    if (last < first) throw new ExError('the range is backwards');
+    const pattern = command.pattern === '' ? this.lastSearch?.[0] : command.pattern;
+    if (pattern === undefined) throw new ExError('no previous search');
+    const regex = compile(pattern, command.ignoreCase);
+    const replacement = template(command.replacement, regex);
+    this.lastSearch = [pattern, this.lastSearch?.[1] ?? false];
+
+    /** @type {import('./surface.js').TextEdit[]} */
+    const edits = [];
+    let rows = 0;
+    for (let row = first; row <= last; row += 1) {
+      const start = this.#buffer.rowStart(row);
+      const text = this.#buffer.textIn(start, this.#buffer.rowContentEnd(row));
+      const before = edits.length;
+      let counted = 0;
+      let byte = start;
+      for (const match of text.matchAll(regex)) {
+        const from = byte + utf8Length(text.slice(counted, match.index));
+        byte = from + utf8Length(match[0]);
+        counted = match.index + match[0].length;
+        edits.push({ from, to: byte, text: replacement(match) });
+        if (!command.every) break;
+      }
+      if (edits.length > before) rows += 1;
+    }
+    if (edits.length === 0) throw new ExError(`no match: ${pattern}`);
+    return { effects: this.#applySubstitution(edits), count: edits.length, rows };
+  }
+
+  /**
+   * Apply `edits` as one undo step that leaves the caret on the last row
+   * changed. The caret is placed before the step closes, so redo returns there
+   * too.
+   * @param {import('./surface.js').TextEdit[]} edits
+   * @returns {Effect[]}
+   */
+  #applySubstitution(edits) {
+    const batch = prepareHostBatch(this.#surface, edits, {});
+    if (batch.changes.length === 0) return [];
+    const caret = this.#surface.cursor;
+    const group = beginGroupAt(this.#surface, caret, null);
+    try {
+      noteCheckpoint(this.#surface.doc, this.lastVisual);
+      // Before the edits, which then carry it like any other jump.
+      this.#surface.pushJump();
+      const { edits: applied } = applyHostBatch(this.#surface, batch, caret);
+      for (const edit of applied) this.#shiftPositions(edit);
+      this.#rememberEdits(applied);
+      // Applied last to first, so the first is the lowest in the text.
+      let end = applied[0].newEndByte;
+      for (const edit of applied.slice(1)) end = shift(edit, end);
+      this.#place(M.firstNonBlank(this.#buffer, this.#buffer.rowOf(end)));
+      return applied.map((edit) => ({ type: 'edit', edit }));
+    } finally {
+      endGroupAt(this.#surface, group, this.#surface.cursor, null);
+    }
+  }
+
+  /**
+   * @param {import('./ex.js').Address} address
+   * @returns {number}
+   */
+  #addressRow(address) {
+    const last = this.#buffer.rowCount - 1;
+    if (address === '.') return this.#cursorPoint().row;
+    if (address === '$') return last;
+    if (typeof address === 'number') {
+      if (address < 1 || address > last + 1) throw new ExError('the range is outside the text');
+      return address - 1;
+    }
+    // The remembered selection, not the marks: a linewise selection of the
+    // final row has `'<` on the line break before it.
+    if (this.lastVisual === null) throw new ExError('nothing has been selected');
+    const { anchor, cursor } = this.lastVisual;
+    const pick = address === "'<" ? Math.min : Math.max;
+    return Math.min(pick(anchor.row, cursor.row), last);
   }
 
   /**

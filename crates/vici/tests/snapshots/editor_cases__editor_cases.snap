@@ -10317,3 +10317,1334 @@ effects:
   edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
   mode Normal
   mode Visual(Char)
+
+== search-regex ==
+text: "foo a12 b45"
+cursor: 9 @ 0:9
+mode: Normal; selection: -
+register: char "3"
+history: undo=1 redo=0
+jumps: [0, 5]
+marks: [[:9, ]:8]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 9..10 -> 9; (0,9)..(0,10) -> (0,9)
+
+== search-regex-operator ==
+text: "12 baz"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "foo bar"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "d/[0-9]<CR>"; recording: -
+effects:
+  edit 0..7 -> 0; (0,0)..(0,7) -> (0,0)
+
+== search-does-not-overlap ==
+text: "aaa b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: [0, 1]
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== search-row-end ==
+text: "abc\nd"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char "e"
+history: undo=1 redo=0
+jumps: [0, 2]
+marks: [[:5, ]:4]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 5..6 -> 5; (1,1)..(1,2) -> (1,1)
+
+== search-row-end-operator ==
+text: ""
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "abc"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:0]
+pending: ""; last-change: "dn"; recording: -
+effects:
+  edit 0..3 -> 0; (0,0)..(0,3) -> (0,0)
+
+== search-row-end-operator-first ==
+text: ""
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "abc"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "d/$<CR>"; recording: -
+effects:
+  edit 0..3 -> 0; (0,0)..(0,3) -> (0,0)
+
+== search-row-start ==
+text: "abc\nde\n"
+cursor: 7 @ 2:0
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 4]
+marks: [[:7, ]:6]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 7..8 -> 7; (2,0)..(2,1) -> (2,0)
+
+== search-row-end-crlf ==
+text: "ab\r\nde\r\n"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char "c"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:2, ]:1]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+
+== search-escaped-uppercase ==
+text: "foo AR"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char "B"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:4, ]:3]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 4..5 -> 4; (0,4)..(0,5) -> (0,4)
+
+== search-empty-repeats-last ==
+text: "foo x foo x oo"
+cursor: 12 @ 0:12
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 6]
+marks: [[:12, ]:11]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 12..13 -> 12; (0,12)..(0,13) -> (0,12)
+
+== search-empty-other-direction ==
+text: "oo x foo x foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [13, 11]
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== search-empty-operator ==
+text: "a foo c"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char "foo b "
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:2, ]:1]
+pending: ""; last-change: "d/<CR>"; recording: -
+effects:
+  edit 2..8 -> 2; (0,2)..(0,8) -> (0,2)
+
+== search-empty-without-last ==
+text: "foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  bell
+
+== search-empty-dot ==
+text: "foo z foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "foo y "
+history: undo=2 redo=0
+jumps: [0]
+marks: [[:0, ]:0]
+pending: ""; last-change: "d/<CR>"; recording: -
+effects:
+  edit 0..6 -> 0; (0,0)..(0,6) -> (0,0)
+  edit 0..6 -> 0; (0,0)..(0,6) -> (0,0)
+
+== search-invalid ==
+text: "foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  invalid pattern
+  bell
+
+== search-invalid-keeps-last ==
+text: "x foo oo"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 2]
+marks: [[:6, ]:5]
+pending: ""; last-change: "x"; recording: -
+effects:
+  invalid pattern
+  bell
+  edit 6..7 -> 6; (0,6)..(0,7) -> (0,6)
+
+== search-invalid-operator-is-no-change ==
+text: "c foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "b"
+history: undo=2 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  invalid pattern
+  bell
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== search-invalid-change-stays-normal ==
+text: "bc foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  invalid pattern
+  bell
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== search-emoji-backspace ==
+text: "aa"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+
+== search-emoji-before ==
+text: "😀x 😀"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char "y"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:10, ]:6]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 10..11 -> 10; (0,10)..(0,11) -> (0,10)
+
+== substitute-first-on-row ==
+text: "b a\na a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 1 on 1 rows
+
+== substitute-every-on-row ==
+text: "b b\na a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 2..3 -> 3; (0,2)..(0,3) -> (0,3)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 2 on 1 rows
+
+== substitute-first-on-each-row ==
+text: "baa\nbaa"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..5 -> 5; (1,0)..(1,1) -> (1,1)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 2 on 2 rows
+
+== substitute-all ==
+text: "bbb\nbbb"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 6..7 -> 7; (1,2)..(1,3) -> (1,3)
+  edit 5..6 -> 6; (1,1)..(1,2) -> (1,2)
+  edit 4..5 -> 5; (1,0)..(1,1) -> (1,1)
+  edit 2..3 -> 3; (0,2)..(0,3) -> (0,3)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 6 on 2 rows
+
+== substitute-undo-redo ==
+text: "xyz\n  xyz"
+cursor: 6 @ 1:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:8]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 6..9 -> 9; (1,2)..(1,5) -> (1,5)
+  edit 0..3 -> 3; (0,0)..(0,3) -> (0,3)
+  substituted 2 on 2 rows
+  edit 0..3 -> 3; (0,0)..(0,3) -> (0,3)
+  edit 6..9 -> 9; (1,2)..(1,5) -> (1,5)
+  edit 6..9 -> 9; (1,2)..(1,5) -> (1,5)
+  edit 0..3 -> 3; (0,0)..(0,3) -> (0,3)
+
+== substitute-undo ==
+text: "x abc\n  abc"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: [2]
+marks: [[:2, ]:10]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 8..11 -> 11; (1,2)..(1,5) -> (1,5)
+  edit 2..5 -> 5; (0,2)..(0,5) -> (0,5)
+  substituted 2 on 2 rows
+  edit 2..5 -> 5; (0,2)..(0,5) -> (0,5)
+  edit 8..11 -> 11; (1,2)..(1,5) -> (1,5)
+
+== substitute-jump ==
+text: "ayc\nayc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0, 4]
+marks: [[:1, ]:5]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 5..6 -> 6; (1,1)..(1,2) -> (1,2)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  substituted 2 on 2 rows
+
+== substitute-jump-carried ==
+text: "xyzbc\nxyzbc"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [4, 6]
+marks: [[:0, ]:8]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..5 -> 7; (1,0)..(1,1) -> (1,3)
+  edit 0..1 -> 3; (0,0)..(0,1) -> (0,3)
+  substituted 2 on 2 rows
+
+== substitute-rows ==
+text: "a\nb\nb\na"
+cursor: 4 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:2, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..5 -> 5; (2,0)..(2,1) -> (2,1)
+  edit 2..3 -> 3; (1,0)..(1,1) -> (1,1)
+  substituted 2 on 2 rows
+
+== substitute-row ==
+text: "a\na\nb"
+cursor: 4 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:4, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..5 -> 5; (2,0)..(2,1) -> (2,1)
+  substituted 1 on 1 rows
+
+== substitute-to-last ==
+text: "a\nb\nb"
+cursor: 4 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [2]
+marks: [[:2, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..5 -> 5; (2,0)..(2,1) -> (2,1)
+  edit 2..3 -> 3; (1,0)..(1,1) -> (1,1)
+  substituted 2 on 2 rows
+
+== substitute-row-zero ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: the range is outside the text
+
+== substitute-row-past-end ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: the range is outside the text
+
+== substitute-row-huge ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: the range is outside the text
+
+== substitute-range-backwards ==
+text: "a\na"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: the range is backwards
+
+== substitute-visual ==
+text: "b\nb\na"
+cursor: 2 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [2]
+marks: [<:0, >:3, [:0, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  mode Normal
+  command prompt :'<,'>
+  edit 2..3 -> 3; (1,0)..(1,1) -> (1,1)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 2 on 2 rows
+
+== substitute-visual-last-row ==
+text: "a\nb"
+cursor: 2 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0, 2]
+marks: [<:1, >:2, [:2, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  mode Normal
+  command prompt :'<,'>
+  edit 2..3 -> 3; (1,0)..(1,1) -> (1,1)
+  substituted 1 on 1 rows
+
+== substitute-visual-empty-last-row ==
+text: "a\nb"
+cursor: 2 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0, 2]
+marks: [<:2, >:1, [:2, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  mode Normal
+  command prompt :'<,'>
+  edit 2..2 -> 3; (1,0)..(1,0) -> (1,1)
+  substituted 1 on 1 rows
+
+== substitute-visual-upwards ==
+text: "a\nb\nb"
+cursor: 4 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0, 2]
+marks: [<:2, >:4, [:2, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  mode Normal
+  command prompt :'<,'>
+  edit 4..5 -> 5; (2,0)..(2,1) -> (2,1)
+  edit 2..3 -> 3; (1,0)..(1,1) -> (1,1)
+  substituted 2 on 2 rows
+
+== substitute-visual-then-gv ==
+text: "xxbc\nxxbc"
+cursor: 6 @ 1:1
+mode: Visual(Char); selection: 1..7
+register: char ""
+history: undo=1 redo=0
+jumps: [7]
+marks: [<:2, >:7, [:0, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  mode Normal
+  command prompt :'<,'>
+  edit 4..5 -> 6; (1,0)..(1,1) -> (1,2)
+  edit 0..1 -> 2; (0,0)..(0,1) -> (0,2)
+  substituted 2 on 2 rows
+  mode Visual(Char)
+
+== substitute-visual-crlf ==
+text: "a\r\nb\r\n"
+cursor: 3 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [3]
+marks: [<:2, >:4, [:3, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Line)
+  mode Normal
+  command prompt :'<,'>
+  edit 3..4 -> 4; (1,0)..(1,1) -> (1,1)
+  substituted 1 on 1 rows
+
+== substitute-visual-cancelled ==
+text: "bc"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:0, [:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  mode Visual(Char)
+  mode Normal
+  command prompt :'<,'>
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== substitute-nothing-selected ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: nothing has been selected
+
+== substitute-last-search ==
+text: "foo x foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0, 4]
+marks: [[:4, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..7 -> 5; (0,4)..(0,7) -> (0,5)
+  substituted 1 on 1 rows
+
+== substitute-becomes-last-search ==
+text: "a c a "
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char "b"
+history: undo=2 redo=0
+jumps: [0, 0]
+marks: [[:6, ]:5]
+pending: ""; last-change: "x"; recording: -
+effects:
+  command prompt :
+  edit 2..3 -> 3; (0,2)..(0,3) -> (0,3)
+  substituted 1 on 1 rows
+  edit 6..7 -> 6; (0,6)..(0,7) -> (0,6)
+
+== substitute-keeps-search-direction ==
+text: "x c b "
+cursor: 5 @ 0:5
+mode: Normal; selection: -
+register: char "b"
+history: undo=2 redo=0
+jumps: [6, 6, 0]
+marks: [[:6, ]:5]
+pending: ""; last-change: "x"; recording: -
+effects:
+  command prompt :
+  edit 2..3 -> 3; (0,2)..(0,3) -> (0,3)
+  substituted 1 on 1 rows
+  edit 6..7 -> 6; (0,6)..(0,7) -> (0,6)
+
+== substitute-no-last-search ==
+text: "foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: no previous search
+
+== substitute-no-match ==
+text: "foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: no match: z
+
+== substitute-no-match-is-last-search ==
+text: "foo\n"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char "z"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:4, ]:3]
+pending: ""; last-change: "x"; recording: -
+effects:
+  command prompt :
+  error: no match: z
+  edit 4..5 -> 4; (1,0)..(1,1) -> (1,0)
+
+== substitute-error-keeps-last-search ==
+text: "foo ew"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char "n"
+history: undo=1 redo=0
+jumps: [0, 0]
+marks: [[:4, ]:3]
+pending: ""; last-change: "x"; recording: -
+effects:
+  command prompt :
+  error: no such group: 9
+  edit 4..5 -> 4; (0,4)..(0,5) -> (0,4)
+
+== substitute-ignore-case ==
+text: "x x"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..7 -> 5; (0,4)..(0,7) -> (0,5)
+  edit 0..3 -> 1; (0,0)..(0,3) -> (0,1)
+  substituted 2 on 1 rows
+
+== substitute-ignore-case-is-not-kept ==
+text: "xo OO"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char "F"
+history: undo=2 redo=0
+jumps: [0, 0]
+marks: [[:3, ]:2]
+pending: ""; last-change: "x"; recording: -
+effects:
+  command prompt :
+  edit 0..2 -> 1; (0,0)..(0,2) -> (0,1)
+  substituted 1 on 1 rows
+  edit 3..4 -> 3; (0,3)..(0,4) -> (0,3)
+
+== substitute-heed-case ==
+text: "Foo x"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:4, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..7 -> 5; (0,4)..(0,7) -> (0,5)
+  substituted 1 on 1 rows
+
+== substitute-smartcase ==
+text: "x x"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..7 -> 5; (0,4)..(0,7) -> (0,5)
+  edit 0..3 -> 1; (0,0)..(0,3) -> (0,1)
+  substituted 2 on 1 rows
+
+== substitute-groups ==
+text: "smith, john"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:10]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 0..10 -> 11; (0,0)..(0,10) -> (0,11)
+  substituted 1 on 1 rows
+
+== substitute-whole-match ==
+text: "[a] [b]"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 2..3 -> 5; (0,2)..(0,3) -> (0,5)
+  edit 0..1 -> 3; (0,0)..(0,1) -> (0,3)
+  substituted 2 on 1 rows
+
+== substitute-digit-then-text ==
+text: "axa2b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..1 -> 4; (0,1)..(0,1) -> (0,4)
+  substituted 1 on 1 rows
+
+== substitute-named-group ==
+text: "aab"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  substituted 1 on 1 rows
+
+== substitute-missing-group ==
+text: "ab"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: no such group: 2
+
+== substitute-missing-name ==
+text: "ab"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: no such group: b
+
+== substitute-missing-brace ==
+text: "ab"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: missing } in the replacement
+
+== substitute-absent-group ==
+text: "\na"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  substituted 2 on 2 rows
+
+== substitute-dollars ==
+text: "$1 $ $x"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 0..1 -> 7; (0,0)..(0,1) -> (0,7)
+  substituted 1 on 1 rows
+
+== substitute-ampersand ==
+text: "&&"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 0..1 -> 2; (0,0)..(0,1) -> (0,2)
+  substituted 1 on 1 rows
+
+== substitute-escapes ==
+text: "\\\t& /"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:4]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 0..1 -> 5; (0,0)..(0,1) -> (0,5)
+  substituted 1 on 1 rows
+
+== substitute-unsupported-escape ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: unsupported in a replacement: \u
+
+== substitute-trailing-backslash ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: the replacement ends in a backslash
+
+== substitute-new-row ==
+text: "a\nb\nc\nd"
+cursor: 4 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 3..4 -> 4; (0,3)..(0,4) -> (1,0)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (1,0)
+  substituted 2 on 1 rows
+
+== substitute-new-row-crlf ==
+text: "a\nb\r\nc"
+cursor: 2 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..2 -> 2; (0,1)..(0,2) -> (1,0)
+  substituted 1 on 1 rows
+
+== substitute-new-row-at-end ==
+text: "ax\n\nc"
+cursor: 3 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..2 -> 3; (0,1)..(0,2) -> (1,0)
+  substituted 1 on 1 rows
+
+== substitute-escaped-delimiter ==
+text: "a-b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  substituted 1 on 1 rows
+
+== substitute-hash-delimiter ==
+text: "/c#d/b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..2 -> 4; (0,1)..(0,2) -> (0,4)
+  substituted 1 on 1 rows
+
+== substitute-escaped-backslash ==
+text: "a-b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..3 -> 2; (0,1)..(0,3) -> (0,2)
+  substituted 1 on 1 rows
+
+== substitute-with-space ==
+text: "a c"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  substituted 1 on 1 rows
+
+== substitute-without-replacement ==
+text: "ac"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  substituted 1 on 1 rows
+
+== substitute-row-end ==
+text: "a!\nb!\n!"
+cursor: 6 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:1, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..4 -> 5; (2,0)..(2,0) -> (2,1)
+  edit 3..3 -> 4; (1,1)..(1,1) -> (1,2)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  substituted 3 on 3 rows
+
+== substitute-row-start ==
+text: "> a\n> \n> b"
+cursor: 7 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:8]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 3..3 -> 5; (2,0)..(2,0) -> (2,2)
+  edit 2..2 -> 4; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  substituted 3 on 3 rows
+
+== substitute-crlf ==
+text: "b\r\nb\r\n"
+cursor: 3 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 3..4 -> 4; (1,0)..(1,1) -> (1,1)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 2 on 2 rows
+
+== substitute-emoji ==
+text: "😀yy😀yy"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:4, ]:11]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 9..10 -> 11; (0,9)..(0,10) -> (0,11)
+  edit 4..5 -> 6; (0,4)..(0,5) -> (0,6)
+  substituted 2 on 1 rows
+
+== substitute-within-cluster ==
+text: "a\u{301}a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 3..4 -> 4; (0,3)..(0,4) -> (0,4)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 2 on 1 rows
+
+== substitute-same-text ==
+text: "\na\na"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "b"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  command prompt :
+  substituted 2 on 2 rows
+
+== substitute-same-text-keeps-redo ==
+text: "b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  command prompt :
+  substituted 1 on 1 rows
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== substitute-some-same-text ==
+text: "ab\nab\na"
+cursor: 3 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:3, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 3..4 -> 4; (1,0)..(1,1) -> (1,1)
+  substituted 3 on 3 rows
+
+== substitute-deletes ==
+text: "foo "
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [4]
+marks: [[:4, ]:3]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..7 -> 4; (0,4)..(0,7) -> (0,4)
+  substituted 1 on 1 rows
+
+== substitute-dot-repeats-before ==
+text: "bce\nbce"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=3 redo=0
+jumps: [0]
+marks: [[:4, ]:3]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  command prompt :
+  edit 7..8 -> 8; (1,3)..(1,4) -> (1,4)
+  edit 2..3 -> 3; (0,2)..(0,3) -> (0,3)
+  substituted 2 on 2 rows
+  edit 4..5 -> 4; (1,0)..(1,1) -> (1,0)
+
+== substitute-marks ==
+text: "xyzbc\nxyzbc"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [10, 6]
+marks: [a:4, b:10, [:0, ]:8]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 4..5 -> 7; (1,0)..(1,1) -> (1,3)
+  edit 0..1 -> 3; (0,0)..(0,1) -> (0,3)
+  substituted 2 on 2 rows
+
+== substitute-bad-flag ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  error: unsupported flag: c
+
+== substitute-invalid-pattern ==
+text: "a"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  invalid pattern
+
+== substitute-edited-line ==
+text: "xxx"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:2]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 2..3 -> 3; (0,2)..(0,3) -> (0,3)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 3 on 1 rows
+
+== substitute-cancelled ==
+text: "aa"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  command prompt :
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== substitute-prompt-erased ==
+text: "aa"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  command prompt :
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== substitute-not-a-command ==
+text: "aa"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  command prompt :
+  not a substitution
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== substitute-typed-not-run ==
+text: ":s/a/b/aaa"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:6, ]:6, ^:6]
+pending: ""; last-change: "i:s/a/b/<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  edit 2..2 -> 3; (0,2)..(0,2) -> (0,3)
+  edit 3..3 -> 4; (0,3)..(0,3) -> (0,4)
+  edit 4..4 -> 5; (0,4)..(0,4) -> (0,5)
+  edit 5..5 -> 6; (0,5)..(0,5) -> (0,6)
+  edit 6..6 -> 7; (0,6)..(0,6) -> (0,7)
+  mode Normal
+
+== substitute-searched-not-run ==
+text: "a s b"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ":"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:2, ]:1]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
