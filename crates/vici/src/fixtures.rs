@@ -445,7 +445,11 @@ pub fn render_effect(effect: &Effect) -> String {
         Effect::ModeChanged(mode) => format!("mode {mode:?}"),
         Effect::Scroll(scroll) => format!("scroll {scroll:?}"),
         Effect::CommandPrompt { text } => format!("command prompt :{text}"),
-        Effect::InvalidPattern(_) => "invalid pattern".to_owned(),
+        // Each engine words a syntax error its own way.
+        Effect::SearchFailed(message) if message.starts_with("invalid pattern") => {
+            "invalid pattern".to_owned()
+        }
+        Effect::SearchFailed(message) => message.clone(),
         Effect::Bell => "bell".to_owned(),
         Effect::RecordingStarted(register) => format!("recording @{register}"),
         Effect::RecordingStopped(register) => format!("recorded @{register}"),

@@ -148,6 +148,15 @@ export function keyText(k) {
 }
 
 /**
+ * The key that types `ch`, the other way from `keyText`.
+ * @param {string} ch
+ * @returns {Key}
+ */
+export function textKey(ch) {
+  return BARE[ch] ?? ch;
+}
+
+/**
  * The unmodified ASCII digit this key represents, or `-1`.
  * @param {Key} k
  * @returns {number}

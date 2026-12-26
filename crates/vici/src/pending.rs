@@ -57,12 +57,23 @@ pub struct Pending {
     scope: Option<ObjectScope>,
     awaiting: Option<AwaitChar>,
     search: Option<SearchInput>,
+    /// Patterns searched for, oldest first and each once, for `<Up>`. The one
+    /// field a reset keeps.
+    searches: Vec<String>,
 }
+
+/// How many patterns `<Up>` can reach.
+const MAX_SEARCHES: usize = 100;
 
 #[derive(Debug, Clone)]
 struct SearchInput {
     pattern: String,
     backward: bool,
+    /// Where the pattern begins in [`Pending::keys`].
+    start: usize,
+    /// While `<Up>` walks the patterns: what was typed first, and the index
+    /// shown.
+    recall: Option<(String, usize)>,
 }
 
 impl Pending {
@@ -96,7 +107,19 @@ impl Pending {
     }
 
     pub fn reset(&mut self) {
-        *self = Self::new();
+        *self = Self {
+            searches: core::mem::take(&mut self.searches),
+            ..Self::new()
+        };
+    }
+
+    /// Keep `pattern` as the newest that `<Up>` brings back.
+    pub(crate) fn remember_search(&mut self, pattern: &str) {
+        self.searches.retain(|old| old != pattern);
+        self.searches.push(pattern.to_owned());
+        if self.searches.len() > MAX_SEARCHES {
+            self.searches.remove(0);
+        }
     }
 
     /// Feed one key.
@@ -239,6 +262,8 @@ impl Pending {
                 self.search = Some(SearchInput {
                     pattern: String::new(),
                     backward,
+                    start: self.keys.len(),
+                    recall: None,
                 });
                 Resolution::Pending
             }
@@ -260,6 +285,7 @@ impl Pending {
                 let Some(search) = self.search.as_mut() else {
                     return self.reject();
                 };
+                search.recall = None;
                 if search.pattern.pop().is_none() {
                     self.cancel()
                 } else {
@@ -271,17 +297,48 @@ impl Pending {
                     Resolution::Pending
                 }
             }
+            KeyCode::Up if key.mods.is_empty() => self.recall_search(true),
+            KeyCode::Down if key.mods.is_empty() => self.recall_search(false),
             _ => match key.as_text() {
                 Some(ch) => {
                     let Some(search) = self.search.as_mut() else {
                         return self.reject();
                     };
+                    search.recall = None;
                     search.pattern.push(ch);
                     Resolution::Pending
                 }
                 None => self.reject(),
             },
         }
+    }
+
+    /// Show the next pattern that starts with what was typed before the first
+    /// `<Up>`, as Vim does. Past the newest is that text again.
+    fn recall_search(&mut self, older: bool) -> Resolution {
+        let Some(search) = self.search.as_mut() else {
+            return self.reject();
+        };
+        let (typed, at) = search
+            .recall
+            .take()
+            .unwrap_or_else(|| (search.pattern.clone(), self.searches.len()));
+        let fits = |i: &usize| self.searches[*i].starts_with(&typed);
+        let next = if older {
+            (0..at).rev().find(fits)
+        } else {
+            (at + 1..self.searches.len())
+                .find(fits)
+                .or(Some(self.searches.len()))
+        };
+        let at = next.unwrap_or(at);
+        search.pattern = self.searches.get(at).unwrap_or(&typed).clone();
+        search.recall = Some((typed, at));
+        // As for a backspace: `keys` holds the pattern's own spelling, so `.`
+        // looks for it again whatever has been searched for since.
+        self.keys.truncate(search.start);
+        self.keys.extend(search.pattern.chars().map(Key::char));
+        Resolution::Pending
     }
 
     fn resolve_await(&mut self, awaiting: AwaitChar, ch: char) -> Resolution {

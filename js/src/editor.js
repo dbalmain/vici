@@ -23,7 +23,7 @@ export { EditError } from './surface.js';
 /**
  * @typedef {{ type: 'edit', edit: Edit } | { type: 'mode', mode: number } |
  *   { type: 'scroll', scroll: number } | { type: 'prompt', text: string } | { type: 'bell' } |
- *   { type: 'invalidPattern', message: string } |
+ *   { type: 'searchFailed', message: string } |
  *   { type: 'recordingStarted', register: string } |
  *   { type: 'recordingStopped', register: string }} Effect
  */
@@ -335,6 +335,15 @@ export class Editor {
   /** Keys of a partially-typed command, for a `showcmd` indicator. @returns {Key[]} */
   pendingKeys() {
     return this.#vi.pendingKeys();
+  }
+
+  /**
+   * The `/` or `?` line being typed, for a host that shows it as it does its
+   * `:` line; null otherwise. `pendingKeys` holds its keys too.
+   * @returns {string | null}
+   */
+  pendingSearch() {
+    return this.#vi.pendingSearch();
   }
 
   // -- host operations -------------------------------------------------

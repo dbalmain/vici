@@ -175,7 +175,7 @@ impl App {
                         input: text.to_owned(),
                     });
                 }
-                Effect::InvalidPattern(message) => self.message = message,
+                Effect::SearchFailed(message) => self.message = message,
                 // An invalid pattern has said more than this would.
                 Effect::Bell if !self.message.is_empty() => {}
                 Effect::Bell => self.say("bell"),
@@ -522,7 +522,7 @@ impl App {
             Effect::ModeChanged(mode) => (format!("mode  {mode:?}"), Color::Blue),
             Effect::Scroll(scroll) => (format!("scroll {scroll:?}"), Color::Cyan),
             Effect::CommandPrompt { text } => (format!("command prompt :{text}"), Color::Yellow),
-            Effect::InvalidPattern(message) => (message.clone(), Color::Red),
+            Effect::SearchFailed(message) => (message.clone(), Color::Red),
             Effect::Bell => ("bell".to_owned(), Color::Red),
             Effect::RecordingStarted(reg) => (format!("recording @{reg}"), Color::Red),
             Effect::RecordingStopped(reg) => (format!("recorded  @{reg}"), Color::Red),

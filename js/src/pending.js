@@ -14,7 +14,7 @@
 import * as C from './command.js';
 import * as M from './motion.js';
 import { L_INSERT, L_OPERATOR, PREFIX, UNBOUND, layerOf } from './keymap.js';
-import { keyDigit, keyText } from './keys.js';
+import { keyDigit, keyText, textKey } from './keys.js';
 
 /** Resolutions. */
 export const PENDING = 0;
@@ -27,6 +27,16 @@ const MAX_COUNT = 999_999_999;
 
 /** @typedef {import('./keys.js').Key} Key */
 /** @typedef {{ r: number, command?: any, count?: number | null, keys?: Key[] }} Resolution */
+
+/** How many patterns `<Up>` can reach. */
+const MAX_SEARCHES = 100;
+
+/**
+ * A search being typed. `start` is where its pattern begins in `keys`;
+ * `recall`, while `<Up>` walks the patterns, is what was typed first and the
+ * index shown.
+ * @typedef {{ pattern: string, backward: boolean, start: number, recall: { typed: string, at: number } | null }} SearchInput
+ */
 
 const PENDING_RESULT = { r: PENDING };
 
@@ -46,8 +56,14 @@ export class Pending {
     this.scope = null;
     /** @type {any} */
     this.awaiting = null;
-    /** @type {{ pattern: string, backward: boolean } | null} */
+    /** @type {SearchInput | null} */
     this.search = null;
+    /**
+     * Patterns searched for, oldest first and each once, for `<Up>`. The one
+     * field a reset keeps.
+     * @type {string[]}
+     */
+    this.searches = [];
   }
 
   /** Nothing accumulated — the next key starts a fresh command. @returns {boolean} */
@@ -72,6 +88,14 @@ export class Pending {
     this.scope = null;
     this.awaiting = null;
     this.search = null;
+  }
+
+  /**
+   * Keep `pattern` as the newest that `<Up>` brings back.
+   * @param {string} pattern
+   */
+  rememberSearch(pattern) {
+    this.searches = [...this.searches.filter((old) => old !== pattern), pattern].slice(-MAX_SEARCHES);
   }
 
   /**
@@ -198,7 +222,7 @@ export class Pending {
         this.awaiting = binding;
         return PENDING_RESULT;
       default:
-        this.search = { pattern: '', backward: binding.backward };
+        this.search = { pattern: '', backward: binding.backward, start: this.keys.length, recall: null };
         return PENDING_RESULT;
     }
   }
@@ -208,13 +232,15 @@ export class Pending {
    * @returns {Resolution}
    */
   #feedSearch(key) {
-    const search = /** @type {{ pattern: string, backward: boolean }} */ (this.search);
+    const search = /** @type {SearchInput} */ (this.search);
     if (key === '<CR>') {
       this.search = null;
       return this.#finish(
         this.#withMotion({ k: M.SEARCH, pattern: search.pattern, backward: search.backward }),
       );
     }
+    if (key === '<Up>' || key === '<Down>') return this.#recallSearch(search, key === '<Up>' ? -1 : 1);
+    search.recall = null;
     if (key === '<BS>') {
       if (search.pattern === '') return this.#end(CANCELLED);
       search.pattern = Array.from(search.pattern).slice(0, -1).join('');
@@ -227,6 +253,29 @@ export class Pending {
     const text = keyText(key);
     if (text === null) return this.#end(REJECTED);
     search.pattern += text;
+    return PENDING_RESULT;
+  }
+
+  /**
+   * Show the next pattern that starts with what was typed before the first
+   * `<Up>`, as Vim does. Past the newest is that text again.
+   * @param {SearchInput} search
+   * @param {number} step
+   * @returns {Resolution}
+   */
+  #recallSearch(search, step) {
+    const { searches } = this;
+    const from = search.recall ?? { typed: search.pattern, at: searches.length };
+    let at = from.at + step;
+    while (at >= 0 && at < searches.length && !searches[at].startsWith(from.typed)) at += step;
+    if (at < 0) at = from.at;
+    at = Math.min(at, searches.length);
+    search.recall = { typed: from.typed, at };
+    search.pattern = searches[at] ?? from.typed;
+    // As for a backspace: `keys` holds the pattern's own spelling, so `.` looks
+    // for it again whatever has been searched for since.
+    this.keys.length = search.start;
+    for (const ch of search.pattern) this.keys.push(textKey(ch));
     return PENDING_RESULT;
   }
 

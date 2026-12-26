@@ -4981,6 +4981,7 @@ jumps: []
 marks: []
 pending: ""; last-change: ""; recording: -
 effects:
+  no match: Foo
   bell
 
 == search-wrap-forward ==
@@ -5015,6 +5016,7 @@ jumps: []
 marks: []
 pending: ""; last-change: ""; recording: -
 effects:
+  no match: absent
   bell
 
 == search-delete-exclusive ==
@@ -5127,6 +5129,7 @@ jumps: []
 marks: []
 pending: ""; last-change: ""; recording: -
 effects:
+  no previous search
   bell
 
 == search-cancel ==
@@ -5176,6 +5179,380 @@ pending: ""; last-change: ""; recording: -
 effects:
   recording @a
   recorded @a
+
+== star-next ==
+text: "foo bar foobar oo x"
+cursor: 15 @ 0:15
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:15, ]:14]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 15..16 -> 15; (0,15)..(0,16) -> (0,15)
+
+== star-inside-word-counted ==
+text: "foo a foo b oo c"
+cursor: 12 @ 0:12
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [1]
+marks: [[:12, ]:11]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 12..13 -> 12; (0,12)..(0,13) -> (0,12)
+
+== star-before-word ==
+text: "(foo) oo (foo"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:6, ]:5]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 6..7 -> 6; (0,6)..(0,7) -> (0,6)
+
+== star-only-one ==
+text: "a oo b"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [2]
+marks: [[:2, ]:1]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+
+== hash-inside-word ==
+text: "oo a foo b foo c"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [6]
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== hash-before-word ==
+text: "oo a  foo b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [4]
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== star-repeats ==
+text: "oo a foo b foo c foo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 5, 11, 5]
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== star-then-empty-search ==
+text: "foo a foo b oo c foo"
+cursor: 12 @ 0:12
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 6]
+marks: [[:12, ]:11]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 12..13 -> 12; (0,12)..(0,13) -> (0,12)
+
+== star-recalled ==
+text: "foo a oo b foo c foo"
+cursor: 6 @ 0:6
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 6, 4]
+marks: [[:6, ]:5]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 6..7 -> 6; (0,6)..(0,7) -> (0,6)
+
+== g-star-part ==
+text: "foo baroo foo"
+cursor: 7 @ 0:7
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:7, ]:6]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 7..8 -> 7; (0,7)..(0,8) -> (0,7)
+
+== g-hash-part ==
+text: "baroo foo"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [6]
+marks: [[:3, ]:2]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 3..4 -> 3; (0,3)..(0,4) -> (0,3)
+
+== star-punctuation ==
+text: "++  ++ b"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:3, ]:2]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 3..4 -> 3; (0,3)..(0,4) -> (0,3)
+
+== star-uppercase ==
+text: "Foo foo oo"
+cursor: 8 @ 0:8
+mode: Normal; selection: -
+register: char "F"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:8, ]:7]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 8..9 -> 8; (0,8)..(0,9) -> (0,8)
+
+== star-operator-dot ==
+text: "foo c"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "foo b "
+history: undo=2 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "d*"; recording: -
+effects:
+  edit 0..6 -> 0; (0,0)..(0,6) -> (0,0)
+  edit 0..6 -> 0; (0,0)..(0,6) -> (0,0)
+
+== hash-operator ==
+text: "oo b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "foo a f"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "d#"; recording: -
+effects:
+  edit 0..7 -> 0; (0,0)..(0,7) -> (0,0)
+
+== star-visual ==
+text: "oo b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "foo a f"
+history: undo=1 redo=0
+jumps: [0]
+marks: [<:0, >:0, [:0, ]:0]
+pending: ""; last-change: "v*d"; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..7 -> 0; (0,0)..(0,7) -> (0,0)
+  mode Normal
+
+== star-stays-on-row ==
+text: "foo  \n foo"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  no word at the cursor
+  bell
+
+== star-blank-row ==
+text: "foo\n\nfoo"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  no word at the cursor
+  bell
+
+== search-operator-missing ==
+text: "foo bar"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: "d/zzz<CR>"; recording: -
+effects:
+  no match: zzz
+  bell
+  no match: zzz
+  bell
+
+== search-up-recalls ==
+text: "x foo y bar z oo y bar"
+cursor: 14 @ 0:14
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 2, 8]
+marks: [[:14, ]:13]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 14..15 -> 14; (0,14)..(0,15) -> (0,14)
+
+== search-up-by-what-was-typed ==
+text: "x foo y bar z oo y bar"
+cursor: 14 @ 0:14
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 2, 8]
+marks: [[:14, ]:13]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 14..15 -> 14; (0,14)..(0,15) -> (0,14)
+
+== search-up-past-the-oldest ==
+text: "x foo y bar z oo y bar"
+cursor: 14 @ 0:14
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 2]
+marks: [[:14, ]:13]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 14..15 -> 14; (0,14)..(0,15) -> (0,14)
+
+== search-down-returns-what-was-typed ==
+text: "x foo y bar z az"
+cursor: 14 @ 0:14
+mode: Normal; selection: -
+register: char "b"
+history: undo=1 redo=0
+jumps: [0, 2, 8]
+marks: [[:14, ]:13]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 14..15 -> 14; (0,14)..(0,15) -> (0,14)
+
+== search-up-each-once ==
+text: "x foo y bar z foo y ar"
+cursor: 20 @ 0:20
+mode: Normal; selection: -
+register: char "b"
+history: undo=1 redo=0
+jumps: [0, 2, 8, 14]
+marks: [[:20, ]:19]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 20..21 -> 20; (0,20)..(0,21) -> (0,20)
+
+== search-up-across-directions ==
+text: "x foo y bar z oo y bar"
+cursor: 14 @ 0:14
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 2]
+marks: [[:14, ]:13]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 14..15 -> 14; (0,14)..(0,15) -> (0,14)
+
+== search-up-after-cancel ==
+text: "x foo y bar z oo"
+cursor: 14 @ 0:14
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0, 2]
+marks: [[:14, ]:13]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 14..15 -> 14; (0,14)..(0,15) -> (0,14)
+
+== search-up-invalid ==
+text: "x foo ( "
+cursor: 7 @ 0:7
+mode: Normal; selection: -
+register: char "y"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:8, ]:7]
+pending: ""; last-change: "x"; recording: -
+effects:
+  invalid pattern
+  bell
+  edit 8..9 -> 8; (0,8)..(0,9) -> (0,8)
+
+== search-up-operator-dot ==
+text: "<b e <b f"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "<b c> d "
+history: undo=2 redo=0
+jumps: [0, 0]
+marks: [[:0, ]:0]
+pending: ""; last-change: "d/<lt>b<CR>"; recording: -
+effects:
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  edit 0..8 -> 0; (0,0)..(0,8) -> (0,0)
+
+== search-up-in-macro ==
+text: "x foo y oo z oo"
+cursor: 13 @ 0:13
+mode: Normal; selection: -
+register: char "f"
+history: undo=2 redo=0
+jumps: [0, 2, 8]
+marks: [[:13, ]:12]
+pending: ""; last-change: "x"; recording: -
+effects:
+  recording @a
+  edit 8..9 -> 8; (0,8)..(0,9) -> (0,8)
+  recorded @a
+  edit 13..14 -> 13; (0,13)..(0,14) -> (0,13)
+
+== search-up-without-history ==
+text: "x oo y"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char "f"
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:2, ]:1]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
 
 == search-multibyte ==
 text: "x 日本 y 日本"
@@ -10472,6 +10849,7 @@ jumps: []
 marks: []
 pending: ""; last-change: ""; recording: -
 effects:
+  no previous search
   bell
 
 == search-empty-dot ==

@@ -365,9 +365,12 @@ impl Input for Vi {
     /// Everything vi knows about a document starts over: Normal mode, no
     /// pending keys, insert session, count, marks, remembered selection or
     /// undo group. What it keeps is configuration and text: the keymap, the
-    /// register, recorded macros and the last find and search.
+    /// register, recorded macros, the last find and search, and the patterns
+    /// searched for.
     fn attach(&mut self, _view: &mut HostView<'_>) {
+        self.pending.reset();
         *self = Vi {
+            pending: core::mem::take(&mut self.pending),
             register: core::mem::take(&mut self.register),
             macros: core::mem::take(&mut self.macros),
             last_find: self.last_find.take(),
@@ -711,7 +714,7 @@ impl<'a> Cx<'a> {
                     effects.push(Effect::Bell);
                     return effects;
                 };
-                let Some(target) = self.settle_search(target, &mut effects) else {
+                let Some((target, count)) = self.settle_search(target, count, &mut effects) else {
                     return effects;
                 };
                 let vertical = matches!(target, Motion::Up | Motion::Down);
@@ -759,20 +762,22 @@ impl<'a> Cx<'a> {
                             self.update_sticky(&target);
                         }
                     }
-                    None => effects.push(Effect::Bell),
+                    None => self.motion_failed(&target, &mut effects),
                 }
             }
 
             Command::Operate { operator, target } => {
                 self.remember_target_find(&target);
-                let target = match target {
-                    Target::Motion(motion) => match self.settle_search(motion, &mut effects) {
-                        Some(motion) => Target::Motion(motion),
-                        None => return effects,
-                    },
-                    target => target,
+                let (target, times) = match target {
+                    Target::Motion(motion) => {
+                        match self.settle_search(motion, count, &mut effects) {
+                            Some((motion, times)) => (Target::Motion(motion), times),
+                            None => return effects,
+                        }
+                    }
+                    target => (target, count),
                 };
-                match self.span_of(operator, target, count) {
+                match self.span_of(operator, target.clone(), times) {
                     Some(span) => {
                         let amount = if self.vi.mode.is_visual() {
                             count.unwrap_or(1)
@@ -781,7 +786,10 @@ impl<'a> Cx<'a> {
                         };
                         self.operate(operator, span, amount, &mut effects);
                     }
-                    None => effects.push(Effect::Bell),
+                    None => match &target {
+                        Target::Motion(motion) => self.motion_failed(motion, &mut effects),
+                        _ => effects.push(Effect::Bell),
+                    },
                 }
             }
 
@@ -1304,32 +1312,69 @@ impl<'a> Cx<'a> {
         }
     }
 
-    /// Settle what a search looks for before anything runs: an empty pattern
-    /// is the last one, and a new one becomes the last, even when nothing
-    /// matches it. Any other motion passes through. `None`, with the command
-    /// refused so `.` does not keep it, when there is no last search or the
-    /// pattern is not valid.
-    fn settle_search(&mut self, motion: Motion, effects: &mut Vec<Effect>) -> Option<Motion> {
-        let Motion::Search { pattern, backward } = motion else {
-            return Some(motion);
-        };
-        let pattern = if pattern.is_empty() {
-            self.vi.last_search.as_ref().map(|(last, _)| last.clone())
-        } else {
-            match search::compile(&pattern, None) {
-                Ok(_) => Some(pattern),
-                Err(message) => {
-                    effects.push(Effect::InvalidPattern(message));
-                    None
+    /// Settle what a search looks for, and the count it runs with, before
+    /// anything runs: an empty pattern is the last one, `*` looks for the word
+    /// at the cursor, and what is looked for becomes the last search, even when
+    /// nothing matches it. Any other motion passes through. `None`, with the
+    /// command refused so `.` does not keep it, when there is nothing to look
+    /// for or the pattern is not valid.
+    fn settle_search(
+        &mut self,
+        motion: Motion,
+        mut count: Option<usize>,
+        effects: &mut Vec<Effect>,
+    ) -> Option<(Motion, Option<usize>)> {
+        let settled = match motion {
+            Motion::Search { pattern, backward } if pattern.is_empty() => self
+                .vi
+                .last_search
+                .as_ref()
+                .map(|(last, _)| (last.clone(), backward))
+                .ok_or_else(|| "no previous search".to_owned()),
+            Motion::Search { pattern, backward } => {
+                self.vi.pending.remember_search(&pattern);
+                search::compile(&pattern, None).map(|_| (pattern, backward))
+            }
+            Motion::SearchWord { backward, whole } => {
+                let from = self.surface.cursor;
+                match motion::word_to_search(self.buffer(), from) {
+                    Some(word) => {
+                        // Looking from inside or before the word would find
+                        // that word first.
+                        if (backward && word.start < from) || (!backward && word.start > from) {
+                            count = Some(count.unwrap_or(1).saturating_add(1));
+                        }
+                        let pattern = search::literal(&self.buffer().text_in(word), whole);
+                        self.vi.pending.remember_search(&pattern);
+                        Ok((pattern, backward))
+                    }
+                    None => Err("no word at the cursor".to_owned()),
                 }
             }
+            other => return Some((other, count)),
         };
-        let Some(pattern) = pattern else {
-            self.refuse(effects);
-            return None;
-        };
-        self.vi.last_search = Some((pattern.clone(), backward));
-        Some(Motion::Search { pattern, backward })
+        match settled {
+            Ok((pattern, backward)) => {
+                self.vi.last_search = Some((pattern.clone(), backward));
+                Some((Motion::Search { pattern, backward }, count))
+            }
+            Err(message) => {
+                effects.push(Effect::SearchFailed(message));
+                self.refuse(effects);
+                None
+            }
+        }
+    }
+
+    /// Say why a search went nowhere. Any other motion only rings the bell.
+    fn motion_failed(&self, motion: &Motion, effects: &mut Vec<Effect>) {
+        if matches!(motion, Motion::Search { .. } | Motion::RepeatSearch { .. }) {
+            effects.push(Effect::SearchFailed(match &self.vi.last_search {
+                Some((pattern, _)) => format!("no match: {pattern}"),
+                None => "no previous search".to_owned(),
+            }));
+        }
+        effects.push(Effect::Bell);
     }
 
     // -- `:s` ------------------------------------------------------------
@@ -1351,6 +1396,7 @@ impl<'a> Cx<'a> {
                 last.as_ref().is_some_and(|(_, backward)| *backward),
             ),
         };
+        self.vi.pending.remember_search(&pattern);
         let regex = search::compile(&pattern, command.ignore_case)?;
         let template = Template::parse(&command.replacement, &regex)?;
         self.vi.last_search = Some((pattern.clone(), backward));

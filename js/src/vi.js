@@ -17,7 +17,7 @@
 
 import * as C from './command.js';
 import * as M from './motion.js';
-import { compile, PatternError } from './search.js';
+import { compile, literal, PatternError } from './search.js';
 import { ExError, parseSubstitute, template } from './ex.js';
 import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
@@ -198,7 +198,7 @@ export let viUndoGroupId;
 export let viInsertGroupEdits;
 
 /** Fields an installed vi keeps: configuration and text, never offsets. */
-const KEPT_ON_INSTALL = new Set(['keymap', 'register', 'macros', 'lastFind', 'lastSearch']);
+const KEPT_ON_INSTALL = new Set(['keymap', 'register', 'macros', 'lastFind', 'lastSearch', 'pending']);
 
 /**
  * vi's state, and what keys mean to it. Install it in an editor with
@@ -409,6 +409,12 @@ export class Vi {
     return this.pending.keys;
   }
 
+  /** The `/` or `?` line being typed, or null. @returns {string | null} */
+  pendingSearch() {
+    const { search } = this.pending;
+    return search === null ? null : `${search.backward ? '?' : '/'}${search.pattern}`;
+  }
+
   /** What a host shows of vi's state: the mode's name. @returns {{ name: string }} */
   status() {
     return { name: MODE_NAMES[this.#mode] };
@@ -464,9 +470,10 @@ export class Vi {
    * Everything vi knows about a document starts over: Normal mode, no
    * pending keys, insert session, count, marks, remembered selection or undo
    * group. It keeps configuration and text: the keymap, the register,
-   * recorded macros and the last find and search.
+   * recorded macros, the last find and search, and the patterns searched for.
    */
   #install() {
+    this.pending.reset();
     const fresh = new Vi(this.keymap);
     for (const [field, value] of Object.entries(fresh)) {
       if (!KEPT_ON_INSTALL.has(field)) /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (this))[field] = value;
@@ -797,14 +804,15 @@ export class Vi {
           effects.push(BELL);
           break;
         }
-        const target = this.#settleSearch(marked, effects);
-        if (target === null) break;
+        const settled = this.#settleSearch(marked, count, effects);
+        if (settled === null) break;
+        const target = settled.motion;
         const vertical = target.k === M.UP || target.k === M.DOWN;
         const column = vertical ? (this.#session?.column ?? null) : null;
         if (column !== null) this.#surface.sticky = column;
-        let landed = M.resolve(this.#buffer, this.#surface.cursor, target, count, this.#ctx(this.#bound()));
+        let landed = M.resolve(this.#buffer, this.#surface.cursor, target, settled.count, this.#ctx(this.#bound()));
         if (landed === null) {
-          effects.push(BELL);
+          this.#motionFailed(target, effects);
           break;
         }
         const before = this.#surface.cursor;
@@ -827,15 +835,18 @@ export class Vi {
 
       case C.OPERATE: {
         let target = command.target;
+        let times = count;
         if (target.t === C.T_MOTION) {
           if (target.motion.k === M.FIND) this.lastFind = target.motion;
-          const motion = this.#settleSearch(target.motion, effects);
-          if (motion === null) break;
-          target = { ...target, motion };
+          const settled = this.#settleSearch(target.motion, count, effects);
+          if (settled === null) break;
+          target = { ...target, motion: settled.motion };
+          times = settled.count;
         }
-        const span = this.#spanOf(command.operator, target, count);
+        const span = this.#spanOf(command.operator, target, times);
         if (span === null) {
-          effects.push(BELL);
+          if (target.t === C.T_MOTION) this.#motionFailed(target.motion, effects);
+          else effects.push(BELL);
           break;
         }
         this.#operate(command.operator, span, C.isVisual(this.#mode) ? repeat : 1, effects);
@@ -1270,36 +1281,58 @@ export class Vi {
   }
 
   /**
-   * Settle what a search looks for before anything runs: an empty pattern is
-   * the last one, and a new one becomes the last, even when nothing matches
-   * it. Any other motion passes through. Null, with the command refused so `.`
-   * does not keep it, when there is no last search or the pattern is not
-   * valid.
+   * Settle what a search looks for, and the count it runs with, before anything
+   * runs: an empty pattern is the last one, `*` looks for the word at the
+   * cursor, and what is looked for becomes the last search, even when nothing
+   * matches it. Any other motion passes through. Null, with the command refused
+   * so `.` does not keep it, when there is nothing to look for or the pattern
+   * is not valid.
+   * @param {import('./motion.js').Motion} motion
+   * @param {number | null} count
+   * @param {Effect[]} effects
+   * @returns {{ motion: import('./motion.js').Motion, count: number | null } | null}
+   */
+  #settleSearch(motion, count, effects) {
+    if (motion.k !== M.SEARCH && motion.k !== M.SEARCH_WORD) return { motion, count };
+    const backward = Boolean(motion.backward);
+    let pattern = motion.pattern ?? '';
+    try {
+      if (motion.k === M.SEARCH_WORD) {
+        const from = this.#surface.cursor;
+        const word = M.wordToSearch(this.#buffer, from);
+        if (word === null) throw new PatternError('no word at the cursor');
+        // Looking from inside or before the word would find that word first.
+        if (backward ? word[0] < from : word[0] > from) count = (count ?? 1) + 1;
+        pattern = literal(this.#buffer.textIn(...word), Boolean(motion.whole));
+        this.pending.rememberSearch(pattern);
+      } else if (pattern === '') {
+        if (this.lastSearch === null) throw new PatternError('no previous search');
+        pattern = this.lastSearch[0];
+      } else {
+        this.pending.rememberSearch(pattern);
+        compile(pattern);
+      }
+    } catch (error) {
+      if (!(error instanceof PatternError)) throw error;
+      effects.push({ type: 'searchFailed', message: error.message });
+      this.#refuse(effects);
+      return null;
+    }
+    this.lastSearch = [pattern, backward];
+    return { motion: { k: M.SEARCH, pattern, backward }, count };
+  }
+
+  /**
+   * Say why a search went nowhere. Any other motion only rings the bell.
    * @param {import('./motion.js').Motion} motion
    * @param {Effect[]} effects
-   * @returns {import('./motion.js').Motion | null}
    */
-  #settleSearch(motion, effects) {
-    if (motion.k !== M.SEARCH) return motion;
-    let pattern = /** @type {string} */ (motion.pattern);
-    if (pattern === '') {
-      if (this.lastSearch === null) {
-        this.#refuse(effects);
-        return null;
-      }
-      pattern = this.lastSearch[0];
-    } else {
-      try {
-        compile(pattern);
-      } catch (error) {
-        if (!(error instanceof PatternError)) throw error;
-        effects.push({ type: 'invalidPattern', message: error.message });
-        this.#refuse(effects);
-        return null;
-      }
+  #motionFailed(motion, effects) {
+    if (motion.k === M.SEARCH || motion.k === M.REPEAT_SEARCH) {
+      const last = this.lastSearch;
+      effects.push({ type: 'searchFailed', message: last === null ? 'no previous search' : `no match: ${last[0]}` });
     }
-    this.lastSearch = [pattern, Boolean(motion.backward)];
-    return { ...motion, pattern };
+    effects.push(BELL);
   }
 
   // -- `:s` ------------------------------------------------------------
@@ -1334,6 +1367,7 @@ export class Vi {
     if (last < first) throw new ExError('the range is backwards');
     const pattern = command.pattern === '' ? this.lastSearch?.[0] : command.pattern;
     if (pattern === undefined) throw new ExError('no previous search');
+    this.pending.rememberSearch(pattern);
     const regex = compile(pattern, command.ignoreCase);
     const replacement = template(command.replacement, regex);
     this.lastSearch = [pattern, this.lastSearch?.[1] ?? false];

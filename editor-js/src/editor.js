@@ -790,8 +790,9 @@ export class VimEditor {
     const vi = this.#plain === null;
     this.modeEl.textContent = vi ? (MODE_NAME.get(this.editor.mode) ?? "") : "";
     this.messageEl.textContent = this.message;
-    this.exEl.textContent = this.ex === null ? "" : `:${this.ex}`;
-    this.pendingEl.textContent = vi
+    const search = vi ? this.editor.pendingSearch() : null;
+    this.exEl.textContent = this.ex === null ? (search ?? "") : `:${this.ex}`;
+    this.pendingEl.textContent = vi && search === null
       ? this.editor.pendingKeys().map((k) => (k === " " ? "<Space>" : k)).join("")
       : "";
     const scrollTarget = vi ? this.cursorEl : this.cursorEl?.firstElementChild;
@@ -1308,7 +1309,7 @@ export class VimEditor {
       if (effect.type === "prompt") {
         this.ex = effect.text;
         this.#exRecall = null;
-      } else if (effect.type === "invalidPattern") {
+      } else if (effect.type === "searchFailed") {
         this.message = effect.message;
       } else if (effect.type === "edit") {
         this.#shiftDecorations(effect.edit);

@@ -519,11 +519,14 @@ test('installing a vi starts its document state over and keeps its configuration
   vi.marks.fill(3);
   vi.lastFind = /** @type {any} */ ({ kind: 0, ch: 'e', forward: true, before: false });
   const lastFind = vi.lastFind;
+  vi.pending.rememberSearch('def');
   const keymap = vi.keymap;
   const editor = Editor.withInput('abcdef', vi);
   assert.deepEqual([editor.mode, editor.mark('a'), editor.selection()], [NORMAL, null, null]);
   assert.equal(vi.keymap, keymap);
   assert.equal(vi.lastFind, lastFind);
+  for (const key of ['/', '<Up>', '<CR>']) editor.handleKey(key);
+  assert.equal(editor.cursor, 3);
 });
 
 // Astra round 4, #3: a host's group around an interpreter's, then the

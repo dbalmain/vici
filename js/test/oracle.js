@@ -216,8 +216,9 @@ function renderEffect(effect) {
       return `scroll ${SCROLLS[effect.scroll]}`;
     case 'prompt':
       return `command prompt :${effect.text}`;
-    case 'invalidPattern':
-      return 'invalid pattern';
+    case 'searchFailed':
+      // Each engine words a syntax error its own way.
+      return effect.message.startsWith('invalid pattern') ? 'invalid pattern' : effect.message;
     case 'recordingStarted':
       return `recording @${effect.register}`;
     case 'recordingStopped':

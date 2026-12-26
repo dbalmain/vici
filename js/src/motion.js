@@ -11,7 +11,7 @@
 // - **Characters** for word motions and delimiter scanning, which cross rows.
 //   These step UTF-8 lead bytes and never materialise a string.
 
-import { BLANK, PUNCT, classOf, isSpace, isBlank, graphemeStarts } from './unicode.js';
+import { BLANK, PUNCT, WORD, classOf, isSpace, isBlank, graphemeStarts } from './unicode.js';
 import { search } from './search.js';
 
 /** Motion kinds. Small integers so the reducer's switches stay dense. */
@@ -38,6 +38,8 @@ export const SCREEN_MIDDLE = 20;
 export const SCREEN_BOTTOM = 21;
 export const MARK = 22;
 export const TO_OFFSET = 23;
+/** `*` and its kin. It becomes a `SEARCH` when it runs. */
+export const SEARCH_WORD = 24;
 
 /** Text object kinds. */
 export const OBJ_WORD = 1;
@@ -54,7 +56,7 @@ export const STICKY_END = 0x7fffffff;
 
 /**
  * @typedef {{ k: number, big?: boolean, backward?: boolean, till?: boolean, target?: string,
- *   reverse?: boolean, pattern?: string, name?: string, exact?: boolean, offset?: number,
+ *   reverse?: boolean, whole?: boolean, pattern?: string, name?: string, exact?: boolean, offset?: number,
  *   linewise?: boolean }} Motion
  */
 /** @typedef {{ o: number, big?: boolean, open?: string, close?: string, quote?: string }} TextObject */
@@ -373,6 +375,23 @@ function paragraph(buf, from, backward, count, bound) {
     if (!blankRow(buf, row)) return edge();
   }
   return buf.rowStart(row);
+}
+
+/**
+ * The word `*` looks for: the one at `from`, else the next on its row, else the
+ * next run of punctuation there.
+ * @param {TextBuffer} buf
+ * @param {number} from
+ * @returns {[number, number] | null}
+ */
+export function wordToSearch(buf, from) {
+  const end = buf.rowContentEnd(buf.rowOf(from));
+  for (const wanted of [WORD, PUNCT]) {
+    let at = from;
+    while (at < end && classAt(buf, at, false) !== wanted) at = buf.nextChar(at);
+    if (at < end) return wordRun(buf, at, false);
+  }
+  return null;
 }
 
 /**

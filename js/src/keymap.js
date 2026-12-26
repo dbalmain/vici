@@ -199,6 +199,9 @@ export function vim() {
   map.bind(L_NORMAL, ',', move({ k: M.REPEAT_FIND, reverse: true }));
   map.bind(L_NORMAL, 'n', move({ k: M.REPEAT_SEARCH, reverse: false }));
   map.bind(L_NORMAL, 'N', move({ k: M.REPEAT_SEARCH, reverse: true }));
+  /** @type {[string, boolean, boolean][]} */
+  const lookups = [['*', false, true], ['#', true, true], ['g*', false, false], ['g#', true, false]];
+  for (const [spec, backward, whole] of lookups) map.bind(L_NORMAL, spec, move({ k: M.SEARCH_WORD, backward, whole }));
   map.bind(L_NORMAL, '/', { b: C.B_SEARCH, backward: false });
   map.bind(L_NORMAL, '?', { b: C.B_SEARCH, backward: true });
 

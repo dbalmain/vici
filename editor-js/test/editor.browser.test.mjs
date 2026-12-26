@@ -363,6 +363,7 @@ test("a :s line edits, reports and shifts like any other edit, and its errors sh
   assert.equal(await page("window.changes.length"), 2);
   assert.deepEqual(await page(`keys(...":s/zzz/x/", "<CR>"), state()`), ["one a1\ntwo a2\nthree\n", "no match: zzz", null, false]);
   assert.match(await page(`keys("/", "[", "<CR>"), editor.message`), /^invalid pattern: /);
+  assert.equal(await page(`keys(..."/zzz", "<CR>"), editor.message`), "no match: zzz");
   assert.equal(await page(`keys(...": 3 ", "<CR>"), editor.editor.cursorPoint().row`), 2);
   assert.equal(await page(`keys(...":set x", "<CR>"), editor.message`), "not an editor command: set x");
   // Highlights after a match move with it, and one the match overlaps goes.
@@ -371,6 +372,20 @@ test("a :s line edits, reports and shifts like any other edit, and its errors sh
     keys(...":1s/one/three/", "<CR>")`);
   assert.deepEqual(await page(`["hl-keyword", "hl-string", "vici-diag-error"].map((name) =>
     [...editor.code.querySelectorAll("." + name)].map((el) => el.textContent).join(""))`), ["", "a1", "a1"]);
+});
+
+test("a search is typed on the command line, with its own history", async () => {
+  await page(`
+    mount({ text: "one two one\\n" });
+    window.keys = (...keys) => keys.forEach((key) => editor.handle(key));
+    window.lines = () => ["ex", "pending"].map((name) => editor.host.querySelector(".vici-" + name).textContent);
+  `);
+  assert.deepEqual(await page(`keys("d"), lines()`), ["", "d"]);
+  assert.deepEqual(await page(`keys(..."/tw"), lines()`), ["/tw", ""]);
+  assert.deepEqual(await page(`keys("<Esc>"), lines()`), ["", ""]);
+  assert.deepEqual(await page(`keys(..."/two", "<CR>"), [...lines(), editor.editor.cursor]`), ["", "", 4]);
+  assert.deepEqual(await page(`keys("0", "*", "?", "<Up>", "<Up>"), [...lines(), editor.editor.cursor]`), ["?two", "", 8]);
+  assert.deepEqual(await page(`keys("<CR>"), [...lines(), editor.editor.cursor]`), ["", "", 4]);
 });
 
 test("Up and Down on the command line walk the lines that were run (as Vim, by what was typed)", async () => {

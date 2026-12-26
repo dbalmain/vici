@@ -227,6 +227,15 @@ impl Keymap {
         ] {
             map.bind_spec(Layer::Normal, spec, Move(motion));
         }
+        for (spec, backward, whole) in [
+            ("*", false, true),
+            ("#", true, true),
+            ("g*", false, false),
+            ("g#", true, false),
+        ] {
+            let motion = Motion::SearchWord { backward, whole };
+            map.bind_spec(Layer::Normal, spec, Move(motion));
+        }
         map.bind_spec(Layer::Normal, "/", Binding::Search { backward: false })
             .bind_spec(Layer::Normal, "?", Binding::Search { backward: true });
 

@@ -382,8 +382,8 @@ mode, selection — is queryable, so it is not duplicated into the stream:
   type: "prompt", text;
 } // `:`, with the text it opens with: "'<,'>" from a visual mode, else ""
 {
-  type: "invalidPattern", message;
-}
+  type: "searchFailed", message;
+} // for the user: "no match: foo"; a bell follows
 {
   type: "bell";
 }

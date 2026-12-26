@@ -373,6 +373,20 @@ fn paragraph(buf: &Buffer, from: usize, backward: bool, count: usize, bound: Bou
     buf.row_content_range(row).start
 }
 
+/// The word `*` looks for: the one at `from`, else the next on its row, else
+/// the next run of punctuation there.
+pub(crate) fn word_to_search(buf: &Buffer, from: usize) -> Option<Range<usize>> {
+    let end = buf.row_content_range(buf.byte_to_point(from).row).end;
+    let find = |wanted| {
+        let mut at = from;
+        while at < end && class_at(buf, at, false) != Some(wanted) {
+            at = advance_char(buf, at);
+        }
+        (at < end).then(|| word_run(buf, at, false))
+    };
+    find(Class::Word).or_else(|| find(Class::Punct))
+}
+
 /// The run of same-class characters containing `at`.
 fn word_run(buf: &Buffer, at: usize, big: bool) -> Range<usize> {
     let Some(current) = class_at(buf, at, big) else {
@@ -691,9 +705,10 @@ pub fn resolve(
         Motion::ScreenTop | Motion::ScreenMiddle | Motion::ScreenBottom => {
             screen_motion(buf, &motion, repeat, viewport)?
         }
-        // Marks belong to Editor's navigation state. It turns them into the
-        // concrete `ToOffset` vocabulary before this pure resolver is called.
-        Motion::Mark { .. } => return None,
+        // Marks and the last search belong to Editor's navigation state. It
+        // turns these into `ToOffset` and `Search` before this pure resolver is
+        // called.
+        Motion::Mark { .. } | Motion::SearchWord { .. } => return None,
         Motion::ToOffset { offset, linewise } => {
             let offset = clamp(buf, offset, bound);
             if linewise {

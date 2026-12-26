@@ -1602,6 +1602,126 @@ case search-in-macro
 text x foo y foo
 keys qa/foo<CR>q0@a
 ---
+case star-next
+text foo bar foobar foo x
+keys *x
+---
+case star-inside-word-counted
+text foo a foo b foo c
+keys l2*x
+---
+case star-before-word
+text (foo) foo (foo
+keys *x
+---
+case star-only-one
+text a foo b
+keys wl*x
+---
+case hash-inside-word
+text foo a foo b foo c
+keys wwl#x
+---
+case hash-before-word
+text foo a  foo b
+keys wl#x
+---
+case star-repeats
+text foo a foo b foo c foo
+keys *nNNx
+---
+case star-then-empty-search
+text foo a foo b foo c foo
+keys */<CR>x
+---
+case star-recalled
+text foo a foo b foo c foo
+keys */a<CR>/<Up><Up><CR>x
+---
+case g-star-part
+text foo barfoo foo
+keys g*x
+---
+case g-hash-part
+text barfoo foo
+keys wg#x
+---
+case star-punctuation
+text ++ a ++ b
+keys *x
+---
+case star-uppercase
+text Foo foo Foo
+keys *x
+---
+case star-operator-dot
+text foo a foo b foo c
+keys d*.
+---
+case hash-operator
+text foo a foo b
+keys wwld#
+---
+case star-visual
+text foo a foo b
+keys v*d
+---
+case star-stays-on-row
+text foo  \n foo
+keys e l*
+---
+case star-blank-row
+text foo\n\nfoo
+keys j*
+---
+case search-operator-missing
+text foo bar
+keys d/zzz<CR>.
+---
+case search-up-recalls
+text x foo y bar z foo y bar
+keys /foo<CR>/bar<CR>/<Up><Up><CR>x
+---
+case search-up-by-what-was-typed
+text x foo y bar z foo y bar
+keys /foo<CR>/bar<CR>/f<Up><CR>x
+---
+case search-up-past-the-oldest
+text x foo y bar z foo y bar
+keys /foo<CR>/<Up><Up><BS><CR>x
+---
+case search-down-returns-what-was-typed
+text x foo y bar z baz
+keys /foo<CR>/bar<CR>/ba<Up><Down>z<CR>x
+---
+case search-up-each-once
+text x foo y bar z foo y bar
+keys /foo<CR>/bar<CR>/foo<CR>/<Up><Up><CR>x
+---
+case search-up-across-directions
+text x foo y bar z foo y bar
+keys /foo<CR>?<Up><CR>x
+---
+case search-up-after-cancel
+text x foo y bar z foo
+keys /foo<CR>/ba<Esc>/<Up><CR>x
+---
+case search-up-invalid
+text x foo ( y
+keys /(<CR>/<Up><BS>y<CR>x
+---
+case search-up-operator-dot
+text a <b c> d <b e <b f
+keys /<lt>b<CR>/ e<CR>0d/<lt><Up><CR>.
+---
+case search-up-in-macro
+text x foo y foo z foo
+keys /foo<CR>qa/<Up><CR>xq@a
+---
+case search-up-without-history
+text x foo y
+keys /<Up>foo<CR>x
+---
 case search-multibyte
 text x 日本 y 日本
 keys /日本<CR>

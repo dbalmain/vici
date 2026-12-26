@@ -41,9 +41,10 @@ pub enum Effect {
     CommandPrompt {
         text: &'static str,
     },
-    /// A search was given a pattern that is not one; the message says why.
+    /// A search went nowhere: nothing matches, there is nothing to look for, or
+    /// the pattern is not one. The message is for the user.
     /// [`Self::Bell`] follows it.
-    InvalidPattern(String),
+    SearchFailed(String),
     /// Input was not a valid sequence.
     Bell,
     RecordingStarted(char),

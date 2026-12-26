@@ -107,7 +107,7 @@ const BUFFERS = [
 
 const MOTIONS = [
   'h', 'l', 'j', 'k', '0', '^', '$', 'w', 'W', 'b', 'B', 'e', 'E', '{', '}',
-  'G', 'gg', '%', 'H', 'M', 'L', ';', ',', 'n', 'N',
+  'G', 'gg', '%', 'H', 'M', 'L', ';', ',', 'n', 'N', '*', '#', 'g*', 'g#',
   'fa', 'Fa', 'ta', 'Ta', 'f,', 't"', 'f.', 't ', 'F ', 'T,',
   '`a', "'a", "''", '``', "'[", "']", "'^",
 ];
@@ -140,7 +140,7 @@ const VISUAL_ACTIONS = [
 
 const PENDING_SCRIPTS = [
   'd<Esc>w', 'd<C-[>w', 'c<Esc>', 'y<Esc>', 'g<Esc>l', 'f<Esc>', 't<Esc>', 'm<Esc>',
-  '/<Esc>', '/<C-[>', '/<BS>', '/a<BS><CR>', '/a<BS>b<CR>', '?<Esc>',
+  '/<Esc>', '/<C-[>', '/<BS>', '/a<BS><CR>', '/a<BS>b<CR>', '/<Up><CR>', '?<Up><Up><CR>', '/a<Up><Down><CR>', '/<Up><BS>', '?<Esc>',
   '2<Esc>l', 'd2<Esc>w', 'cs<Esc>', 'ds<Esc>', 'csx<Esc>',
   'r<Esc>', 'q<Esc>', '@<Esc>', "'<Esc>", '`<Esc>',
   'ysw)', 'csxy', 'd<lt>', 's', 'S', 'Y', 'gv',

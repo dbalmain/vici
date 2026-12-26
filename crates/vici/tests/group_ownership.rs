@@ -90,12 +90,13 @@ fn a_cloned_vi_mid_insert_finishes_its_session() {
 }
 
 /// Installing keeps configuration and text (the keymap, the register, the
-/// macros, the last find) and drops what describes the old document: marks,
+/// macros, the last find, the patterns searched for) and drops what describes the old document: marks,
 /// the remembered visual selection, the mode and any pending keys.
 #[test]
 fn installing_vi_keeps_configuration_and_drops_positions() {
     let mut a = Editor::from_text("one two three");
-    a.type_keys("qqxqwmayiwfe0vl<Esc>v2").unwrap();
+    a.type_keys("qqxqwmayiwfe0/three<CR>/one<CR>0vl<Esc>v2")
+        .unwrap();
     assert!(a.mode().is_visual());
     assert_eq!(a.mark('a'), Some(3));
     let mut b = Editor::with_input("abcdefgh one", a.input().clone());
@@ -111,6 +112,8 @@ fn installing_vi_keeps_configuration_and_drops_positions() {
     // The macro `x` survives.
     b.type_keys("0@q").unwrap();
     assert_eq!(b.buffer().to_string(), "bcdetwofgh one");
+    b.type_keys("/<Up><CR>").unwrap();
+    assert_eq!(b.cursor(), 11);
 }
 
 /// Wraps vi, and holds a group of its own from F1 to F2 around whatever vi

@@ -25,12 +25,27 @@ export class PatternError extends Error {}
 export function compile(pattern, ignoreCase = null) {
   const ignore = ignoreCase ?? !hasUppercase(pattern.replace(/\\./gsu, ''));
   try {
-    return new RegExp(pattern, ignore ? 'giu' : 'gu');
+    // `s`: a row may hold U+2028, which is no line break here.
+    return new RegExp(pattern, ignore ? 'gisu' : 'gsu');
   } catch (error) {
     // "Invalid regular expression: /(/giu: Unterminated group"
     const reason = String(/** @type {Error} */ (error).message).replace(/^.*: /su, '');
     throw new PatternError(`invalid pattern: ${reason}`);
   }
+}
+
+/**
+ * A pattern for `text` itself, and where `whole` only as a whole word.
+ * @param {string} text
+ * @param {boolean} whole
+ * @returns {string}
+ */
+export function literal(text, whole) {
+  const pattern = text.replace(/[\\^$.*+?()[\]{}|]/gu, '\\$&');
+  // `\b` knows only ASCII.
+  const start = whole && /^\w/u.test(text) ? '\\b' : '';
+  const end = whole && /\w$/u.test(text) ? '\\b' : '';
+  return start + pattern + end;
 }
 
 /** @type {{ buf: TextBuffer | null, stamp: number, pattern: string, bound: number, at: number[] }} */

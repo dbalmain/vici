@@ -83,6 +83,12 @@ pub enum Motion {
         pattern: String,
         backward: bool,
     },
+    /// `*` / `#`, and `g*` / `g#` where not `whole`: the word at the cursor, or
+    /// the next on its row. It becomes a [`Motion::Search`] when it runs.
+    SearchWord {
+        backward: bool,
+        whole: bool,
+    },
     /// `n` / `N`
     RepeatSearch {
         reverse: bool,

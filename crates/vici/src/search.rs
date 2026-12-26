@@ -28,6 +28,22 @@ pub(crate) fn compile(pattern: &str, ignore_case: Option<bool>) -> Result<Regex,
         })
 }
 
+/// A pattern for `text` itself, and where `whole` only as a whole word.
+pub(crate) fn literal(text: &str, whole: bool) -> String {
+    let mut pattern = String::new();
+    for ch in text.chars() {
+        if r"\^$.*+?()[]{}|".contains(ch) {
+            pattern.push('\\');
+        }
+        pattern.push(ch);
+    }
+    // JavaScript's `\b` knows only ASCII, and the two engines write one pattern.
+    let edge = |ch: Option<char>| ch.is_some_and(|ch| ch.is_ascii_alphanumeric() || ch == '_');
+    let bound = |edge| if whole && edge { r"\b" } else { "" };
+    let (start, end) = (edge(text.chars().next()), edge(text.chars().next_back()));
+    format!("{}{pattern}{}", bound(start), bound(end))
+}
+
 fn has_uppercase(pattern: &str) -> bool {
     let mut chars = pattern.chars();
     while let Some(ch) = chars.next() {
