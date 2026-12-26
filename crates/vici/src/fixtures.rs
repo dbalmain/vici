@@ -293,6 +293,8 @@ impl Host {
                 continue;
             };
             match key.code {
+                // With a modifier it is some other key, which this host has no use for.
+                _ if !key.mods.is_empty() => self.prompt = Some(line),
                 KeyCode::Enter => events.extend(render_substitution(editor.substitute(&line))),
                 KeyCode::Esc => {}
                 KeyCode::Backspace => {

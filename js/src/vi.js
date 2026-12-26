@@ -1144,7 +1144,11 @@ export class Vi {
     // The row above ends at its content end, not at `byte - 1`: a `\r\n`
     // terminator is two bytes and one grapheme.
     if (at > 0 && point.col === 0) return this.#buffer.rowContentEnd(point.row - 1);
-    return this.#step(at, LEFT, 1, M.PAST_END);
+    const left = this.#step(at, LEFT, 1, M.PAST_END);
+    // An edit can end inside a grapheme, as `s/e/a/` before a combining mark
+    // does. That grapheme is then the last one changed.
+    const right = this.#step(left, RIGHT, 1, M.PAST_END);
+    return right < at ? right : left;
   }
 
   /**
@@ -1336,24 +1340,32 @@ export class Vi {
 
     /** @type {import('./surface.js').TextEdit[]} */
     const edits = [];
+    let count = 0;
     let rows = 0;
     for (let row = first; row <= last; row += 1) {
       const start = this.#buffer.rowStart(row);
       const text = this.#buffer.textIn(start, this.#buffer.rowContentEnd(row));
       const before = edits.length;
       let counted = 0;
+      let replaced = '';
       let byte = start;
       for (const match of text.matchAll(regex)) {
-        const from = byte + utf8Length(text.slice(counted, match.index));
+        const kept = text.slice(counted, match.index);
+        const from = byte + utf8Length(kept);
+        const changed = replacement(match);
+        replaced += kept + changed;
         byte = from + utf8Length(match[0]);
         counted = match.index + match[0].length;
-        edits.push({ from, to: byte, text: replacement(match) });
+        edits.push({ from, to: byte, text: changed });
         if (!command.every) break;
       }
+      count += edits.length - before;
       if (edits.length > before) rows += 1;
+      // Edits can cancel out: `aaaa` with `aaa` and `a` both made `aa`.
+      if (replaced + text.slice(counted) === text) edits.length = before;
     }
-    if (edits.length === 0) throw new ExError(`no match: ${pattern}`);
-    return { effects: this.#applySubstitution(edits), count: edits.length, rows };
+    if (count === 0) throw new ExError(`no match: ${pattern}`);
+    return { effects: this.#applySubstitution(edits), count, rows };
   }
 
   /**

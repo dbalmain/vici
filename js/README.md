@@ -18,7 +18,7 @@ editor.text(); // 'SELECT id, name\nfrom users'
 
 This is a second implementation of the [Rust core](../README.md) in the same
 repository, not a binding to it. The Rust crate is the behavioural oracle: this
-engine passes all **803 vi** fixture cases, rendering the same state block
+engine passes all **807 vi** fixture cases, rendering the same state block
 character for character, and a differential fuzzer keeps it that way.
 
 ## Why not WASM
@@ -104,7 +104,7 @@ downloads. Same pipeline for both. See [reports/size.md](reports/size.md).
 
 Two mechanisms, both cheap to run.
 
-**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 803 vi cases
+**The fixture oracle.** `crates/vici/tests/fixtures/editor.vici` holds 807 vi cases
 and `tests/snapshots/` holds the state each one produces. `pnpm test` runs every
 case through this engine and compares the rendered block — text, cursor, mode,
 selection, register, history depth, jumps, marks, pending keys, last change,
@@ -431,9 +431,9 @@ are where to look first if one turns up.
 
 `RegExp` backtracks, so some patterns take time that is exponential in the text:
 `(a+)+b` on a row of thirty `a`s takes seconds, and longer rows never finish.
-It runs on the page's own thread, and nothing can interrupt it. Patterns whose
-repeats are not nested or overlapping are safe, and the Rust crate, whose regexes
-take linear time, is not affected.
+It runs on the page's own thread, and nothing can interrupt it. Nested and
+overlapping repeats are the usual cause. The Rust crate's regexes never
+backtrack, so there the worst is time quadratic in one row's length.
 
 This is accepted for now. If it bites, the fix is to run the regexes in a worker,
 which can be killed after a time limit, and to report an error.

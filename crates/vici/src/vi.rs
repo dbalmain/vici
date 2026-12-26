@@ -1164,7 +1164,11 @@ impl<'a> Cx<'a> {
             // byte would land between them.
             self.buffer().row_content_range(point.row - 1).end
         } else {
-            self.step(byte, Motion::Left, 1, Bound::PastEnd)
+            let left = self.step(byte, Motion::Left, 1, Bound::PastEnd);
+            // An edit can end inside a grapheme, as `s/e/a/` before a combining
+            // mark does. That grapheme is then the last one changed.
+            let right = self.step(left, Motion::Right, 1, Bound::PastEnd);
+            if right < byte { right } else { left }
         }
     }
 
@@ -1351,22 +1355,33 @@ impl<'a> Cx<'a> {
         let template = Template::parse(&command.replacement, &regex)?;
         self.vi.last_search = Some((pattern.clone(), backward));
 
-        let (mut edits, mut rows) = (Vec::new(), 0);
+        let (mut edits, mut count, mut rows) = (Vec::new(), 0, 0);
         for row in first..=last {
             let range = self.buffer().row_content_range(row);
             let text = self.buffer().text_in(range.clone());
             let before = edits.len();
+            let (mut replaced, mut copied) = (String::new(), 0);
             let limit = if command.every { usize::MAX } else { 1 };
             for found in regex.captures_iter(&text).take(limit) {
                 let whole = found.get_match();
+                let new = template.expand(&found);
+                replaced.push_str(&text[copied..whole.start()]);
+                replaced.push_str(&new);
+                copied = whole.end();
                 edits.push(TextEdit::new(
                     range.start + whole.start()..range.start + whole.end(),
-                    template.expand(&found),
+                    new,
                 ));
             }
+            count += edits.len() - before;
             rows += usize::from(edits.len() > before);
+            replaced.push_str(&text[copied..]);
+            // Edits can cancel out: `aaaa` with `aaa` and `a` both made `aa`.
+            if replaced == text {
+                edits.truncate(before);
+            }
         }
-        if edits.is_empty() {
+        if count == 0 {
             return Err(format!("no match: {pattern}"));
         }
         let batch = self
@@ -1376,7 +1391,7 @@ impl<'a> Cx<'a> {
         let effects = self.apply_substitution(&batch);
         Ok(Substituted {
             effects,
-            count: edits.len(),
+            count,
             rows,
         })
     }

@@ -513,7 +513,7 @@ export class Editor {
    * @returns {Substituted | { error: string } | null}
    */
   substitute(line) {
-    return viSubstitute(this.#vi, this.#surface, line);
+    return viSubstitute(this.#vi, this.#surface, checkedText(line));
   }
 
   /**

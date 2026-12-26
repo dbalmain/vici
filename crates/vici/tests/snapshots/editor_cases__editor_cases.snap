@@ -11487,6 +11487,64 @@ effects:
   command prompt :
   substituted 2 on 2 rows
 
+== substitute-cancelling-edits-keep-redo ==
+text: "aaa"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char "a"
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  command prompt :
+  substituted 2 on 1 rows
+  edit 1..2 -> 1; (0,1)..(0,2) -> (0,1)
+
+== substitute-cancelling-edits-beside-a-change ==
+text: "aaaa\naa"
+cursor: 5 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:6, ]:6]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 6..6 -> 7; (1,1)..(1,1) -> (1,2)
+  substituted 3 on 2 rows
+
+== substitute-ends-within-cluster ==
+text: "xa\u{301}y"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0, 0]
+marks: [[:1, ]:1]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  substituted 1 on 1 rows
+
+== substitute-modified-prompt-keys ==
+text: "b"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: [0]
+marks: [[:0, ]:0]
+pending: ""; last-change: ""; recording: -
+effects:
+  command prompt :
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 1 on 1 rows
+
 == substitute-same-text-keeps-redo ==
 text: "b"
 cursor: 0 @ 0:0

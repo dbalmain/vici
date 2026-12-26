@@ -1482,6 +1482,8 @@ test('patterns are JavaScript regexes, whose own syntax the Rust engine may not 
   const outcome = new Editor('a').substitute('s/[/x/');
   assert.ok(outcome !== null && 'error' in outcome);
   assert.match(outcome.error, /^invalid pattern: [^/]+$/);
+  const boxed = /** @type {any} */ (new String('s/a/b/'));
+  assert.throws(() => new Editor('a').substitute(boxed), TypeError);
 });
 
 test('a substitution needs an idle normal mode, and says so', () => {

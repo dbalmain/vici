@@ -37,7 +37,16 @@ no regex dependency", and "`:` belongs wholly to the host".
   marks. A linewise selection of the final row sets `'<` on the line break before
   it, which is on the wrong row.
 - **A `:s` that changes nothing leaves no trace**: no undo step, jump or caret
-  move, and redo survives.
+  move, and redo survives. That is judged by row, since edits can cancel out.
+
+## Dropped from the plan
+
+- **Refusing `\n` in a pattern.** It is valid and never matches, since a match
+  stays within its row. The refusal needed a scan of the pattern's own syntax.
+- **Smart case ignoring the `P` of `(?P<name>...)`.** So that spelling heeds
+  case. `(?<name>...)` has no capital and means the same.
+- **Caching the compiled pattern.** Compiling once per search costs little beside
+  searching.
 
 ## Left out
 
