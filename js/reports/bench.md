@@ -42,8 +42,8 @@ A fresh process importing the module and constructing one editor: **10 ms** p50 
 | `macro` | vici.js | per-key | 386 µs | 406 µs | 391 µs | 400 |
 | `macro` | index.ts | bulk | 815 µs | 1.24 ms | 882 µs | 340 |
 | `macro` | index.ts | per-key | 807 µs | 830 µs | 822 µs | 365 |
-| `search` | vici.js | bulk | 382 µs | 442 µs | 391 µs | 247 |
-| `search` | vici.js | per-key | 376 µs | 384 µs | 377 µs | 260 |
+| `search` | vici.js | bulk | 629 µs | 686 µs | 677 µs | 225 |
+| `search` | vici.js | per-key | 601 µs | 634 µs | 621 µs | 236 |
 | `search` | index.ts | bulk | 1.15 ms | 1.47 ms | 1.23 ms | 177 |
 | `search` | index.ts | per-key | 1.14 ms | 1.17 ms | 1.14 ms | 187 |
 | `operator-all` | vici.js | bulk | 28 µs | 54 µs | 38 µs | 373 |
