@@ -125,7 +125,7 @@ counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
 and the read-only `host`, `view` and `language`. Its options are in the
 declarations: `text`, `input`, `language`, `indent`, `lineComment`, `format` (what `:w`
 and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
-`leader` and `extensionEscapeFallback`.
+`leader`, `yankToClipboard` and `extensionEscapeFallback`.
 
 `message` is the status line's one message: set it and call `render()` to show
 it; the next key clears it. `composing` is true while an IME composition is open
@@ -248,6 +248,16 @@ continued comment marker. Drop is refused, and so is cut in vi.
 Ctrl+V is left to the browser, which answers with its paste event, unless vici
 has a binding for `<C-v>` in the current mode. While a command is half typed,
 Ctrl+V is ignored and that command stays.
+
+### Copy
+
+A yank (`yy`, `yiw`, `y` in visual mode) also goes to the system clipboard,
+unless `yankToClipboard` is false. A delete or a change doesn't, so `dd` can't
+replace what the user copied elsewhere. `p` puts vici's own register; Ctrl+V
+pastes the clipboard.
+
+Ctrl+C copies the visual selection, or text selected with the mouse, and leaves
+the mode alone. In insert mode it leaves insert mode, as in Vim.
 
 ### The command line
 

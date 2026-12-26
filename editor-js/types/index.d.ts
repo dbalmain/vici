@@ -96,6 +96,8 @@ export interface VimEditorOptions {
   highlight?: (text: string) => Span[] | null | Promise<Span[] | null>;
   /** The leader key. Default `\`. */
   leader?: string;
+  /** A yank (`yy`, visual `y`) also goes to the system clipboard; a delete doesn't. Default true. */
+  yankToClipboard?: boolean;
   /** Recover from a keyboard extension (Vimium) that blurs the editor on Escape. Default false. */
   extensionEscapeFallback?: boolean;
 }

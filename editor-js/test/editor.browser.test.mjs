@@ -1874,6 +1874,87 @@ test("Ctrl+V pastes the real clipboard in insert, replace and normal mode, and n
   }
 });
 
+/** What the system clipboard holds, read by pasting it into a textarea. */
+async function clipboardText() {
+  await page(`window.area = document.createElement("textarea"); document.body.append(area); area.focus()`);
+  await ctrlV();
+  const text = await page("area.value");
+  await page("area.remove(); editor.focus()");
+  return text;
+}
+
+async function typeKeys(text) {
+  for (const k of text) {
+    const code = k === "$" ? "Digit4" : `Key${k.toUpperCase()}`;
+    await key(k, code, k === "$" ? 52 : k.toUpperCase().charCodeAt(0), k, /[A-Z$]/.test(k) ? 8 : 0);
+  }
+}
+
+const YANKS = [
+  ["yy", "one two\n"],
+  ["yiw", "one"],
+  ["y$", "one two"],
+  ["vly", "on"],
+  ["jVy", "three\n"],
+  ["yydd", "one two\n"],
+];
+
+test("a yank reaches the system clipboard and a delete doesn't", async () => {
+  for (const [keys, expected] of YANKS) {
+    await page(`mount({ text: "one two\\nthree" }); editor.focus()`);
+    await typeKeys(keys);
+    assert.equal(await clipboardText(), expected, keys);
+  }
+  await typeKeys("dw");
+  assert.equal(await clipboardText(), "one two\n", "a delete leaves the clipboard");
+  // Deleting the only, empty line fills the register too, and is no yank.
+  await page(`mount({ text: "" }); editor.focus()`);
+  await typeKeys("dd");
+  assert.equal(await clipboardText(), "one two\n", "dd on nothing");
+  await page(`mount({ text: "other", yankToClipboard: false }); editor.focus()`);
+  await typeKeys("yy");
+  assert.equal(await clipboardText(), "one two\n", "the option is off");
+});
+
+test("a yank falls back to navigator.clipboard where the copy command is refused", async () => {
+  await page(`mount({ text: "one two" }); editor.focus(); window.copied = [];
+    document.execCommand = () => false;
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: (text) => { copied.push(text); return Promise.reject(new Error("refused")); } },
+      configurable: true,
+    })`);
+  try {
+    await typeKeys("yw");
+    assert.deepEqual(await page("copied"), ["one "]);
+    assert.equal(await page("editor.editor.register.text"), "one ");
+  } finally {
+    await page("delete document.execCommand; delete navigator.clipboard");
+  }
+});
+
+test("Ctrl+C copies the visual selection or the mouse's, and stays in the mode", async () => {
+  const ctrlC = async () => {
+    const event = { key: "c", code: "KeyC", windowsVirtualKeyCode: 67, modifiers: 2 };
+    await command("Input.dispatchKeyEvent", { ...event, type: "keyDown", commands: ["copy"] });
+    await command("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
+  };
+  for (const [keys, mode, expected] of [
+    ["vl", "visual", "on"],
+    ["jV", "visual-line", "three\n"],
+  ]) {
+    await page(`mount({ text: "one two\\nthree" }); editor.focus()`);
+    await typeKeys(keys);
+    await ctrlC();
+    assert.equal(await page("editor.mode"), mode);
+    assert.equal(await clipboardText(), expected, keys);
+  }
+  await page(`mount({ text: "one two\\nthree" }); editor.focus();
+    getSelection().selectAllChildren(editor.code)`);
+  await ctrlC();
+  assert.equal(await clipboardText(), "one two\nthree");
+  assert.equal(await page("editor.mode"), "normal");
+});
+
 test("a menu paste mid-command is ignored rather than landing under the pending keys", async () => {
   for (const keys of [["\\"], ["/", "b"], ["d"]]) {
     await page(`mount({ text: "abcd" }); editor.focus(); for (const k of ${JSON.stringify(keys)}) editor.handle(k)`);

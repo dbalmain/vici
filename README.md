@@ -281,7 +281,8 @@ but not the line, which the host has.
   offsets such as `.+3`.
 - **Patterns across rows.** No match includes a line break.
 - **Named registers.** One unnamed register, deliberately. This is a core for
-  self-contained single-buffer editing, not a vi clone.
+  self-contained single-buffer editing, not a vi clone. The browser editor copies
+  each yank to the system clipboard.
 - **Visual block** and the normal-mode `s S` shortcuts.
 - **Yank-surround.** `ys` is not built yet; surround currently covers only `cs`,
   `ds`, and visual `S`.

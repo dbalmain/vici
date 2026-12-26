@@ -148,6 +148,8 @@ export class VimEditor {
   // to where they started. Completion uses it to order reentrant work.
   #plainCompletionState = null;
   #plainEditReport = null;
+  /** What `#copyOut` is copying, for the `copy` event it causes. */
+  #copying = null;
   /** The mode last reported to `onModeChange` hooks (a vici constant). */
   #reportedMode = NORMAL;
   /** Mode reports not yet delivered to every hook; [0] is being delivered. */
@@ -223,10 +225,11 @@ export class VimEditor {
    * @param {Array<{start: number, end: number, severity?: number, message?: string}>} [options.diagnostics] initial diagnostics (UTF-8 byte offsets)
    * @param {(text: string) => Promise<Array<{start: number, end: number, scope: string}>|null>|Array<{start: number, end: number, scope: string}>|null} [options.highlight] optional host hook supplying highlight spans instead of a built-in parser
    * @param {string} [options.leader]
+   * @param {boolean} [options.yankToClipboard=true] a yank also goes to the system clipboard
    * @param {boolean} [options.extensionEscapeFallback=false] handle a keyboard extension's Escape blur
    */
   constructor(host, options = {}) {
-    this.options = { indent: 4, lineComment: null, leader: "\\", ...options };
+    this.options = { indent: 4, lineComment: null, leader: "\\", yankToClipboard: true, ...options };
     this.#plain = options.input ?? null;
     this.editor = this.#plain === null
       ? new Editor(options.text ?? "")
@@ -326,7 +329,7 @@ export class VimEditor {
    * vici in insert, replace and normal modes while still preventing native
    * DOM mutation. The browser draws live IME preedit and the editor redraws
    * from the buffer when it ends or after a noncancelable edit. Vi copies
-   * the native selection. Plain copies the buffer selection and handles cut,
+   * the visual selection, or else the native one. Plain copies the buffer selection and handles cut,
    * and leaves a copy or cut with nothing selected to the browser.
    */
   guardEditable() {
@@ -380,6 +383,15 @@ export class VimEditor {
     view.addEventListener("paste", (event) => this.#onPaste(event));
     if (plain === null) {
       view.addEventListener("cut", refuse);
+      view.addEventListener("beforecopy", (event) => {
+        if (this.#copyText() !== null) refuse(event);
+      });
+      view.addEventListener("copy", (event) => {
+        const text = this.#copyText();
+        if (text === null || event.clipboardData === null) return;
+        event.preventDefault();
+        event.clipboardData.setData("text/plain", text);
+      });
     } else {
       // Chromium asks whether a page handles these commands when it builds
       // its editing menu. The collapsed native caret alone disables both.
@@ -1216,8 +1228,46 @@ export class VimEditor {
       }
       return;
     }
+    if (key === "<C-c>" && this.#copies()) return;
     event.preventDefault();
     this.handle(key);
+  }
+
+  /**
+   * Whether Ctrl+C is the browser's to copy with: something is selected, by vi
+   * or by the mouse, no command is half typed, and vici has no use for the key.
+   */
+  #copies() {
+    if (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0) return false;
+    if (this.#hasBinding("<C-c>")) return false;
+    return this.#copyText() !== null || this.view.ownerDocument.getSelection()?.isCollapsed === false;
+  }
+
+  /** What a browser copy takes from vi: a yank on its way out, or the visual selection. */
+  #copyText() {
+    if (this.#copying !== null) return this.#copying;
+    const selection = this.#visualSelection();
+    if (selection === null) return null;
+    const text = this.editor.buffer.textIn(...selection);
+    return this.editor.mode === VISUAL_LINE && !text.endsWith("\n") ? `${text}\n` : text;
+  }
+
+  /**
+   * Put yanked text on the system clipboard. The copy command comes first: it
+   * is done when the key is, and works on a page served over plain http, which
+   * has no `navigator.clipboard`. A refusal by both is not reported, as the
+   * register has the text either way.
+   */
+  #copyOut(text) {
+    const doc = this.view.ownerDocument;
+    this.#copying = text;
+    let copied = false;
+    try {
+      copied = doc.execCommand("copy");
+    } finally {
+      this.#copying = null;
+    }
+    if (!copied) doc.defaultView?.navigator.clipboard?.writeText(text).catch(() => {});
   }
 
   #plainLineHeight() {
@@ -1303,6 +1353,7 @@ export class VimEditor {
     this.applySyntax();
     const beforeText = this.#batchDepth > 0 ? null : this.editor.text();
     const wasInsert = this.editor.mode === INSERT;
+    const { register } = this.editor;
     const effects = this.editor.handleKey(key);
     const edits = [];
     for (const effect of effects) {
@@ -1315,6 +1366,12 @@ export class VimEditor {
         this.#shiftDecorations(effect.edit);
         edits.push(effect.edit);
       }
+    }
+    // A yank fills the register and edits nothing. What a delete or a change
+    // puts there stays out of the clipboard, so it can't replace what the user
+    // copied from elsewhere to paste here.
+    if (this.options.yankToClipboard && this.editor.register !== register && edits.length === 0) {
+      this.#copyOut(this.editor.register.text);
     }
     if (autoIndent && (wasInsert || this.editor.mode === INSERT)) {
       // The core applied all the key's edits before returning. The host's
