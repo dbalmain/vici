@@ -5,54 +5,41 @@ Status: proposed, awaiting review. No code is written.
 ## Why
 
 There is no search and replace. `/` finds literal text and `:` only opens the
-host's prompt. The request: `:s` and regexes in both `:s` and `/` together,
-Rust's regex syntax if that is simpler, and one shared last search, so that
-`:s//new/` replaces whatever was last searched for. Both engines (the crate and
-the JS port) must behave the same.
+host's prompt. The request: `:s` and regexes in both `:s` and `/` together, and
+one shared last search, so that `:s//new/` replaces whatever was last searched
+for. Each engine takes the simplest path: `regex` in the crate, `RegExp` in the
+JS port. **Differences in what a pattern means are accepted** (decided by the
+owner after a first draft proposed a matching engine for JS). Everything around
+the pattern (ranges, flags, replacement, caret, undo) stays the same in both.
 
 This overturns two recorded choices: "search is literal, with deliberately no
 regex dependency", and "`:` belongs wholly to the host".
 
 ## 1. Patterns
 
-**Syntax is the Rust `regex` crate's.** The crate uses `regex` itself.
+- Rust: `regex::Regex`, on each row's text.
+- JS: `new RegExp(pattern, 'gu')`, plus `i`, on each row's text. No translation
+  and no checks of our own: what `RegExp` refuses is an invalid pattern.
 
-**JS gets a small engine of its own, not a translation to `RegExp`.** `RegExp`
-differs from `regex` in ways a translator can only refuse:
-
-- it backtracks, so `(a+)+b` can hang the tab;
-- it clears a group at each repeat: `(?:(a)|b)*` on `ab` leaves group 1 unset,
-  where Rust keeps `a`;
-- it treats a repeat of something empty differently, as in `(|a)*`;
-- it has no `(?P<n>…)`, `\<`, `\z`, `[[:alpha:]]` or, in older browsers, `(?i:…)`.
-
-So: a parser (needed for a translator anyway) to a tree, compiled to a Pike VM:
-char, class, split, save, assert, match, with leftmost-first thread priority.
-Time is linear in the row for a given pattern. A single character class is still
-tested by a `RegExp` with the `v` flag (memoised for ASCII), so the Unicode
-tables are the browser's. Estimate: 400 to 500 lines, against about 250 for a
-translator that refuses the cases above.
-
-JS refuses, with a message, what it does not read: class set operations
-(`&&`, `--`, `~~`), the `x`, `U`, `R`, `u` flags, and an expanded program past
-a size limit. Rust accepts those. Everything JS accepts must match as Rust does.
+Known differences, to be documented and not worked around: JS has lookaround
+and backreferences, and can take exponential time on a pattern like `(a+)+b`;
+`\d`, `\w` and `\b` are ASCII in JS and Unicode in Rust; Rust has `(?P<n>...)`,
+`\<` and `[[:alpha:]]`; the two step past empty matches differently, so
+`s/x*/-/g` may differ; error wording.
 
 **A pattern matches within one row**, never across the row's `\n` or `\r\n`.
 Each row's content is a separate haystack. `^` and `$` are then the haystack's
 ends, `.` matches anything in the row, and `[^"]*` cannot run on to later rows
-(Vim agrees on that). It removes every line-ending difference between the two
-engines. What it costs: `:%s/,\n/, /` cannot join rows. `\n` in a pattern is
+(Vim agrees on that). Neither engine then needs multi-line or CRLF modes. What it costs: `:%s/,\n/, /` cannot join rows. `\n` in a pattern is
 refused with a message in both engines, not silently unmatched.
 
-**Matches in a row are found left to right without overlap**, as
-`Regex::find_iter` does, including its rule that an empty match touching the
-previous match is skipped. `/aa` in `aaaa` therefore stops twice, not three
-times as today; Vim's default (`c` in `cpoptions`) agrees.
+**Matches in a row are found left to right without overlap**, by `find_iter`
+and by `matchAll`. `/aa` in `aaaa` therefore stops twice, not three times as
+today; Vim's default (`c` in `cpoptions`) agrees.
 
 **Smartcase stays**: an uppercase letter in the pattern makes it
 case-sensitive. A letter straight after a backslash does not count (`\S`), nor
-does the `P` of `(?P<`. Ignoring case is Rust's simple folding, so `ß` no longer
-gets the full folding it gets today. An inline `(?i)` or `(?-i)` overrides.
+does the `P` of `(?P<`. The same short scan refuses `\n`.
 
 ## 2. `/`, `?`, `n`, `N`
 
@@ -138,29 +125,28 @@ core as `/` does would fix it and is a separate change.
 
 ## 5. Tests
 
-- **Patterns**: a shared table (pattern, row, every span with its groups, or
-  "refused"), generated from the Rust side and read by both suites.
 - **Editor**: `editor.vici` cases. The fixture runner and `vici-oracle` act as
   host, reading `:…<CR>` in `keys` as an ex line, so `:s` cases look like every
   other.
-- **Fuzz**: random patterns from the accepted grammar over random rows, JS
-  against the oracle, spans and groups; and `:s` lines with ranges in the
-  existing script fuzzer, compared on text, caret, undo and redo.
-- **Time**: `(a+)+b` over a long row of `a`s in JS; `:%s` with a match on each
-  of 10,000 rows; a literal search no more than twice today's time. If it is
-  slower, the existing byte scan stays as a fast path for plain patterns.
+- **Fuzz**: `/` and `:s` lines in the existing script fuzzer, compared on text,
+  caret, undo and redo, using only patterns both engines read alike: ASCII
+  literals, `.`, bracket classes, groups, `^`, `$`, and repeats of one non-empty
+  item.
+- **Time**: `:%s` with a match on each of 10,000 rows; a literal search no more
+  than twice today's time. If it is slower, the existing byte scan stays as a
+  fast path for plain patterns.
 
 ## 6. Order
 
-1. Pattern reader and matcher in both engines, with the table and fuzz.
-2. `/ ? n N` on it, the empty pattern, the invalid-pattern effect.
-3. `:s` and the prompt's starting text, in both.
-4. Hosts, README, `js/README.md`, `FEATURES.txt` (unticked), `ROADMAP.md`,
+1. `/ ? n N` on `regex` and `RegExp`, the empty pattern, the invalid-pattern effect.
+2. `:s` and the prompt's starting text, in both.
+3. Hosts, README, `js/README.md`, `FEATURES.txt` (unticked), `ROADMAP.md`,
    architecture log.
 
 ## Questions for the reviewer
 
-1. Is the Pike VM the right call for JS, against a translator to `RegExp`?
-2. Is matching within one row the right limit for a first version?
-3. Is `substitute(line)` the right seam, or should the core own the ex line?
-4. Which rule here will the two engines most likely disagree on?
+1. Is matching within one row the right limit for a first version?
+2. Is `substitute(line)` the right seam, or should the core own the ex line?
+3. What here can still be dropped or made simpler?
+4. Outside the pattern itself, which rule will the two engines most likely
+   disagree on?
