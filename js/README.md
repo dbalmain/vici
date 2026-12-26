@@ -432,8 +432,8 @@ are where to look first if one turns up.
 `RegExp` backtracks, so some patterns take time that is exponential in the text:
 `(a+)+b` on a row of thirty `a`s takes seconds, and longer rows never finish.
 It runs on the page's own thread, and nothing can interrupt it. Nested and
-overlapping repeats are the usual cause. The Rust crate's regexes never
-backtrack, so there the worst is time quadratic in one row's length.
+overlapping repeats are the usual cause. The Rust crate bounds its
+backtracking, so there the worst is time quadratic in one row's length.
 
 This is accepted for now. If it bites, the fix is to run the regexes in a worker,
 which can be killed after a time limit, and to report an error.

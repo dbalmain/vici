@@ -186,3 +186,26 @@ entry what they show.
   change for JS: make the remaining public writable state private. Recorded
   in `ROADMAP.md` ("Bigger, later"). The language-service proposal from the
   move stands.
+
+## 2026-12-26: regex search and `:s`
+
+- **Range:** 95522f6..fd5d64a, plus this entry. The plan was reviewed by Astra;
+  the code by a two-round Gemini detail series and a two-round Astra design
+  series.
+- **What changed:** `/` and `?` take regular expressions, each engine using its
+  own language's. `Editor.substitute(line)` runs a `:s` line that the host's
+  prompt collected, and `:s//x/` uses the last search.
+- **Friction:** little. The two regex dialects differ, so the shared fixtures and
+  the fuzzer had to keep to patterns both read alike. Both fixture runners had
+  to act as a prompt, and disagreed about keys with a modifier until a review
+  noticed. Edits that are each a change but cancel out together were missed at
+  first: a batch drops an identical edit, but does not compare whole rows.
+- **Would another design have made it easier?** No. The existing edit batch,
+  checkpoints and jump list did the hard part. Moving the prompt into the engine
+  would remove some duplicated key handling and let macros hold a `:s`, but
+  would bring prompt state and host commands into the core. An abstraction over
+  the matchers has no second user.
+- **Earlier entries on the same part:** the interpreter split (2026-12-21), whose
+  rule that text from a host is checked at the façade `substitute` first missed.
+- **Verdict:** no action. Watch the prompt boundary if `:s` inside macros, or
+  more ex commands, are wanted.
