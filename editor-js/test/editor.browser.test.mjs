@@ -373,6 +373,26 @@ test("a :s line edits, reports and shifts like any other edit, and its errors sh
     [...editor.code.querySelectorAll("." + name)].map((el) => el.textContent).join(""))`), ["", "a1", "a1"]);
 });
 
+test("Up and Down on the command line walk the lines that were run (as Vim, by what was typed)", async () => {
+  await page(`mount({ text: "one\\ntwo\\nthree\\n" }); editor.focus();
+    window.keys = (...keys) => keys.forEach((key) => editor.handle(key));
+    window.walk = (...keys) => keys.map((key) => (editor.handle(key), editor.ex));`);
+  assert.deepEqual(await page(`keys(":"), walk("<Up>", "<Down>", "<Esc>")`), ["", "", null]);
+  await page(`keys(...":s/one/1/", "<CR>", ...":3", "<CR>", ...":s/three/3/", "<CR>", ...":nope", "<Esc>", ...": ", "<CR>")`);
+  // Up stops at the oldest, and Down past the newest gives the typed text back.
+  assert.deepEqual(await page(`keys(":"), walk("<Up>", "<Up>", "<Up>", "<Up>", "<Down>", "<Down>", "<Down>", "<Down>")`),
+    ["s/three/3/", "3", "s/one/1/", "s/one/1/", "3", "s/three/3/", "", ""]);
+  assert.deepEqual(await page(`walk("s", "<Up>", "<Up>", "<Down>", "<Down>")`), ["s", "s/three/3/", "s/one/1/", "s/three/3/", "s"]);
+  // An edited line is new text to match, and a line run again is the newest.
+  assert.deepEqual(await page(`walk("<Up>", "<Up>", "<BS>", "<Up>")`), ["s/three/3/", "s/one/1/", "s/one/1", "s/one/1/"]);
+  await page(`keys("<CR>")`);
+  assert.deepEqual(await page(`keys(":"), walk("<Up>", "<Up>", "<Up>", "<Up>", "<Esc>")`), ["s/one/1/", "s/three/3/", "3", "3", null]);
+  await key(":", "Semicolon", 186, ":", 8);
+  await key("ArrowUp", "ArrowUp", 38);
+  assert.equal(await page("editor.exEl.textContent"), ":s/one/1/");
+  await page(`keys("<Esc>")`);
+});
+
 test("Backspace on the command line deletes a whole character outside the BMP", async () => {
   await page("editor.focus()");
   await key(":", "Semicolon", 186, ":", 8);

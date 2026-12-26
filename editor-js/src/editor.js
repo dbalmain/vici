@@ -78,6 +78,8 @@ function normalizeRanges(list) {
 
 const lastPointerDown = new WeakMap();
 const PLAIN_IDLE_MS = 500;
+/** How many ex lines `<Up>` can bring back. */
+const EX_LINES = 100;
 const PLAIN_NATIVE_EDIT = Object.freeze({
   __proto__: null,
   deleteContentBackward: "deleteBack",
@@ -129,6 +131,10 @@ export class VimEditor {
   #spans = [];
   #diagnostics = [];
   #hooks = new Set();
+  /** Ex lines that were run, oldest first, each once. */
+  #exLines = [];
+  /** While `<Up>` walks them: what was typed first, and the index shown. */
+  #exRecall = null;
   #plainCompletionKeys = new Set();
   #plainCompletionInvalidators = new Set();
   #highlightGen = 0;
@@ -1301,6 +1307,7 @@ export class VimEditor {
     for (const effect of effects) {
       if (effect.type === "prompt") {
         this.ex = effect.text;
+        this.#exRecall = null;
       } else if (effect.type === "invalidPattern") {
         this.message = effect.message;
       } else if (effect.type === "edit") {
@@ -1449,11 +1456,19 @@ export class VimEditor {
   // -- the ex line -----------------------------------------------------
 
   exKey(key) {
+    if (key === "<Up>" || key === "<Down>") {
+      this.#recallEx(key === "<Up>" ? -1 : 1);
+      return this.render();
+    }
+    this.#exRecall = null;
     if (isEscape(key)) {
       this.ex = null;
     } else if (key === "<CR>") {
       const line = this.ex;
       this.ex = null;
+      if (line.trim() !== "") {
+        this.#exLines = [...this.#exLines.filter((old) => old !== line), line].slice(-EX_LINES);
+      }
       this.runEx(line);
     } else if (key === "<BS>") {
       // By code point: a printable key outside the BMP appends two UTF-16
@@ -1464,6 +1479,20 @@ export class VimEditor {
       this.ex += keyText(key) ?? "";
     }
     this.render();
+  }
+
+  /**
+   * Show the next line of the history that starts with what was typed before
+   * the first `<Up>`, as Vim does. Past the newest is that text again.
+   */
+  #recallEx(step) {
+    const lines = this.#exLines;
+    const typed = this.#exRecall?.typed ?? this.ex;
+    let at = (this.#exRecall?.at ?? lines.length) + step;
+    while (at >= 0 && at < lines.length && !lines[at].startsWith(typed)) at += step;
+    if (at < 0 || at > lines.length) return;
+    this.#exRecall = { typed, at };
+    this.ex = lines[at] ?? typed;
   }
 
   /**

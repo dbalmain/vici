@@ -249,6 +249,13 @@ Ctrl+V is left to the browser, which answers with its paste event, unless vici
 has a binding for `<C-v>` in the current mode. While a command is half typed,
 Ctrl+V is ignored and that command stays.
 
+### The ex line
+
+`:` opens a line below the text. Up and Down bring back lines run earlier in
+this editor, the last 100, each once. As in Vim, text typed before the first Up
+picks only the lines that start with it. The history isn't stored: a new editor
+starts with none.
+
 ### The completion popup
 
 In Plain, typing at a collapsed caret outside IME preedit can open the popup.
