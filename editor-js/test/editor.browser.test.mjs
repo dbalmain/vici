@@ -5351,6 +5351,11 @@ test("onDiagnosticClick gives the bytes underlined, and leaves out the space of 
   assert.deepEqual(await page("clicks"), [[4, 7]]);
   await click(".vici-status");
   assert.equal(await page("clicks.length"), 1);
+  // Insert mode's caret at the end of an earlier line is blank too.
+  await page(`editor.jumpTo(1); editor.handle("a")`);
+  assert.equal(await page("editor.cursorEl.textContent"), " ");
+  await click(".vici-diag-warning");
+  assert.deepEqual(await page("clicks[1]"), [4, 7]);
 });
 
 test("newLine says what a line opened by o, O and <CR> starts with", async () => {
