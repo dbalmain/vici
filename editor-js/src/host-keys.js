@@ -75,9 +75,10 @@ export class HostKeys {
     if (path.length > 0 && core.keymap.walk(layerOf(core.mode), path) !== PREFIX) this.#cancel();
   }
 
-  /** Run the bindings vici reported, unless one before it removed it. */
+  /** Run the bindings vici reported, unless one before it removed it or destroyed the editor. */
   run(effects) {
     for (const { id, count } of effects) {
+      if (this.#owner.destroyed) return;
       this.#bindings.find((binding) => binding.id === id)?.run(this.#owner, { count });
     }
   }

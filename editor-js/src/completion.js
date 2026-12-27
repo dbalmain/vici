@@ -49,8 +49,8 @@ const MOVES_AWAY = new Set(["<Left>", "<Right>", "<Home>", "<End>"]);
  *   * `<C-e>` dismisses the popup, or the request about to open one, without
  *     leaving insert mode. It stays closed until the next edit.
  *   * While an answer for the current buffer is awaited, `<Tab>` / `<C-y>` ask
- *     for it at once and accept its first item when it lands. Any other input
- *     takes that back. A second `<Tab>` is a literal tab; a second `<C-y>`
+ *     for it at once and accept, when it lands, the item that the keys before
+ *     them picked, or its first. Any other input takes that back. A second `<Tab>` is a literal tab; a second `<C-y>`
  *     cancels the wait and types nothing.
  *   * With `filter: false` the open list stays up, marked stale, until the
  *     server has answered for the new text. A stale item is never accepted.
@@ -85,7 +85,7 @@ export function attachCompletion(editor, options) {
  * @property {"first"|"last"|null} pick the item to select
  * @property {number[]} steps made with the arrows while the answer was still out
  * @property {boolean} sent
- * @property {boolean} accepts take the first item as soon as it comes
+ * @property {boolean} accepts take the item picked, or the first, as soon as it comes
  * @property {boolean} isTab a Tab asked, so with no items it is a literal tab
  */
 
@@ -424,7 +424,7 @@ class Completion {
     }
   }
 
-  /** Tab or `<C-y>` before the answer: it is sent for now and its first item accepted. */
+  /** Tab or `<C-y>` before the answer: it is sent for now, and the item picked or its first accepted. */
   #acceptAwaited(key) {
     const asked = /** @type {Asked} */ (this.#pending);
     if (asked.accepts) {

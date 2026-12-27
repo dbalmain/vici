@@ -66,25 +66,18 @@ import { ViView } from "./vi-view.js";
  * @property {(keys: string, binding: object) => () => void} bind
  * @property {() => object[]} keysAfter
  * @property {(extra: readonly object[]) => [title: string, groups: object[]]} keyList
- * @property {(text: string) => boolean} type text the browser committed; whether it was taken
+ * @property {(text: string) => boolean} type text the browser committed; whether anything changed
  * @property {(text: string) => void} compose a finished composition's text
- * @property {(text: string) => boolean} takesPaste
- * @property {(text: string) => void} paste
+ * @property {boolean} takesPaste whether a paste would go anywhere now
+ * @property {(text: string) => void} paste a clipboard's text, empty when it has none
  * @property {(event: InputEvent) => (() => void)|null} correction what a spelling correction does
- * @property {(inputType: string) => void} runNative one of the browser's editing commands
- * @property {() => boolean} takeNativeSelection make a selection of the browser's the editor's
- * @property {() => void} endDrag
- * @property {() => void} forgetPress drop a press made during a composition
+ * @property {(inputType: string) => boolean} runNative one of the browser's editing commands; whether it is one
  * @property {() => void} afterPreedit a composition's preedit is off the screen
- * @property {(edits: readonly object[], options?: object) => object[]} applyEdits
+ * @property {(edits: readonly object[], options?: object) => object[]} applyEdits make, and report, a host's edits
+ * @property {(text: string) => void} setText
+ * @property {(offset: number) => void} jumpTo
  * @property {(start: number, end: number) => void} select
- * @property {() => void} restarted hooks have been told that the whole buffer was replaced
- * @property {() => object|null} position
- * @property {(from: object|null) => void} moved the caret may have left the position `from`
- * @property {(origin: string) => void} edited
- * @property {() => void} invalidate
- * @property {(edits: object[], before: string|null, origin: string, from: object|null) => void} after
- *   report edits made from the position `from`
+ * @property {(origin: string) => void} edited an edit was made, to report now or later
  * @property {(context: object, run: () => void) => void} reporting `run` tells the hooks of an edit
  * @property {() => object} completionInput
  */
@@ -325,12 +318,7 @@ export class VimEditor {
    * @param {{ cursorAfter?: number, joinInsert?: boolean }} [options]
    */
   applyEdits(edits, options = undefined) {
-    const before = this.text();
-    const position = this.#input.position();
-    const applied = this.#input.applyEdits(edits, options);
-    for (const edit of applied) this.#shiftDecorations(edit);
-    this.#input.after(applied, before, "host", position);
-    return applied;
+    return this.#input.applyEdits(edits, options);
   }
 
   /**
@@ -456,10 +444,11 @@ export class VimEditor {
 
   /**
    * The hooks to tell of something: those there are now, less any that one
-   * before it has taken off by its turn.
+   * before it has taken off by its turn, and none once one has destroyed the
+   * editor.
    */
   *#hooked() {
-    for (const hook of [...this.#hooks]) if (this.#hooks.has(hook)) yield hook;
+    for (const hook of [...this.#hooks]) if (!this.destroyed && this.#hooks.has(hook)) yield hook;
   }
 
   /** Supply external highlight spans (`{ start, end, scope }` in UTF-8 byte offsets). */
@@ -546,6 +535,7 @@ export class VimEditor {
 
   /** Tell the host about `edits`, or about a whole new text when null. */
   #reportEdit(edits, origin) {
+    if (this.destroyed) return;
     const text = this.editor.text();
     const undoGroupId = edits === null ? null : this.editor.undoGroupId;
     const context = Object.freeze({ origin, undoGroupId });
@@ -581,11 +571,12 @@ export class VimEditor {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
-    for (const hook of this.#hooked()) {
-      this.#hooks.delete(hook);
-      hook.onDestroy?.(this);
+    for (const hook of [...this.#hooks]) {
+      // An earlier one may have taken it off.
+      if (this.#hooks.delete(hook)) hook.onDestroy?.(this);
     }
     this.#input.destroy();
+    this.#keyPanel?.close();
     this.host.replaceChildren();
     this.host.classList.remove("vici");
   }
@@ -598,11 +589,7 @@ export class VimEditor {
   setText(text) {
     this.#spans = [];
     this.#diagnostics = [];
-    this.editor.setText(text);
-    this.#input.invalidate();
-    this.#reports.restart();
-    this.#reportEdit(null, "host");
-    this.#input.restarted();
+    this.#input.setText(text);
     this.message = "";
     this.render();
   }
@@ -646,9 +633,7 @@ export class VimEditor {
    * call: this does not take it.
    */
   jumpTo(offset) {
-    const position = this.#input.position();
-    this.editor.jumpTo(offset);
-    this.#input.moved(position);
+    this.#input.jumpTo(offset);
     this.render();
   }
 

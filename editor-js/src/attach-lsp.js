@@ -75,13 +75,14 @@ function attachFormatting(editor, client, uri, { onInsertLeave }) {
  * Convenience glue: connect an `LspClient` to a `VimEditor` with completion,
  * diagnostics, semantic-tokens highlighting, formatting and quick fixes, each
  * where the server offers it. Resolves to null, with nothing attached, when the
- * editor was destroyed while the server started.
+ * editor is destroyed by the time the server is ready.
  *
  * @param {import('./editor.js').VimEditor} editor
  * @param {import('./lsp-client.js').LspClient} client
  * @param {import('../types/index.d.ts').AttachLspOptions} [options]
  */
 export async function attachLsp(editor, client, options = {}) {
+  if (editor.destroyed) return null;
   const uri = options.uri ?? "file:///buffer";
   // What takes each part away again. The last attached goes first.
   const parts = [];
@@ -159,6 +160,7 @@ export async function attachLsp(editor, client, options = {}) {
     }
 
     await tokens.refresh();
+    if (gone) return null;
     return { completion, diagnostics, refreshTokens: tokens.refresh, destroy };
   } catch (error) {
     destroy();

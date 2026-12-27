@@ -45,6 +45,7 @@ export class Formatting {
     const failed = write ? "not written" : "not formatted";
     const request = this.#requests.start();
     if (!quiet) this.#say("formatting…");
+    if (!request.newest()) return;
     let edits;
     let note;
     try {

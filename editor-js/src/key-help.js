@@ -196,6 +196,10 @@ export class KeyPanel {
     return this.#dialog.open;
   }
 
+  close() {
+    this.#dialog.close();
+  }
+
   /** @param {string} title @param {ReturnType<typeof gather>} groups */
   show(title, groups) {
     this.#title.textContent = title;

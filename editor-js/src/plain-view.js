@@ -108,12 +108,12 @@ export class PlainView {
   // -- typing ----------------------------------------------------------
 
   /** Run a Plain operation: `performPlain`, or a key it claims. */
-  run(run, origin = "host") {
+  #run(run, origin = "host") {
     const owner = this.#owner;
     owner.message = "";
     owner.applySyntax();
     const before = this.#reports.before();
-    const position = this.position();
+    const position = this.#position();
     const edits = [];
     for (const effect of run()) {
       if (effect.type === "edit") {
@@ -127,7 +127,7 @@ export class PlainView {
       }
     }
     this.#watchIdle(edits.length > 0);
-    this.after(edits, before, origin, position);
+    this.#report(edits, before, origin, position);
   }
 
   /** End the undo group typing has open once it stops for a while. */
@@ -147,18 +147,19 @@ export class PlainView {
   }
 
   /** Report what an operation did: edits, or only a move from `position`. */
-  after(edits, before, origin, position) {
-    if (edits.length === 0) this.moved(position);
+  #report(edits, before, origin, position) {
+    if (edits.length === 0) this.#moved(position);
     else this.#reports.after(edits, before, origin);
   }
 
   #perform(op, origin) {
-    this.run(() => this.#core.performPlain(op), origin);
+    this.#run(() => this.#core.performPlain(op), origin);
   }
 
-  /** Type `text`. Returns whether there was any. */
+  /** Type `text` over a selection of the browser's or its own. */
   type(text) {
-    if (!text) return false;
+    const selected = this.#takeNativeSelection();
+    if (!text) return selected;
     this.#perform({ op: "insertText", text: unixLines(text) }, "typed");
     return true;
   }
@@ -167,14 +168,14 @@ export class PlainView {
     this.#commit(text, "typed");
   }
 
-  /** An empty clipboard has no edit, but a paste still ends typing. */
-  takesPaste(text) {
-    if (text === "") this.#breakGroup();
-    return text !== "";
-  }
+  takesPaste = true;
 
   paste(text) {
-    this.takeNativeSelection();
+    // Without text there is no edit, but a paste still ends typing.
+    if (text === "") return this.#breakGroup();
+    // It took the place of a composition, and of a press made during one.
+    this.#preeditPress = null;
+    this.#takeNativeSelection();
     this.#commit(text, "host");
   }
 
@@ -191,16 +192,16 @@ export class PlainView {
   /** Run one of the browser's own editing commands, from its `inputType`. */
   runNative(inputType) {
     const op = NATIVE_EDIT[inputType];
-    if (op === undefined) return;
-    this.takeNativeSelection();
+    if (op === undefined) return false;
+    this.#takeNativeSelection();
     this.#perform({ op }, op === "undo" || op === "redo" ? "host" : "typed");
-    this.#owner.render();
+    return true;
   }
 
   onKeyDown(event) {
     const input = plainInputKeyOf(event);
     if (input === null) return;
-    const selected = this.takeNativeSelection();
+    const selected = this.#takeNativeSelection();
     for (const handle of this.#completionKeys) {
       if (handle(input)) {
         event.preventDefault();
@@ -215,7 +216,7 @@ export class PlainView {
     if (input.key === "PageUp" || input.key === "PageDown") this.#measureViewport();
     const typing = input.key === "Enter" || input.key === "Backspace" || input.key === "Delete"
       || (!input.ctrl && !input.meta && [...input.key].length === 1);
-    this.run(() => this.#core.handleInput(input), typing ? "typed" : "host");
+    this.#run(() => this.#core.handleInput(input), typing ? "typed" : "host");
     this.#owner.render();
   }
 
@@ -240,7 +241,7 @@ export class PlainView {
   #onNativeSelection = () => {
     // A view taken out of the page is not told that it lost the focus.
     if (!this.#owner.view.isConnected) this.#ignoreNativeSelection();
-    else if (this.takeNativeSelection()) this.#owner.render();
+    else if (this.#takeNativeSelection()) this.#owner.render();
   };
 
   #ignoreNativeSelection() {
@@ -257,9 +258,10 @@ export class PlainView {
     });
     view.addEventListener("blur", () => {
       this.#ignoreNativeSelection();
-      this.endDrag();
+      this.#endDrag?.();
       this.#preeditPress = null;
     });
+    view.addEventListener("compositionstart", () => this.#endDrag?.());
     this.#attachClipboard();
   }
 
@@ -309,7 +311,7 @@ export class PlainView {
    * A browser command such as Select All can create a native range between
    * redraws. Take its direction from the DOM and give ownership back to Plain.
    */
-  takeNativeSelection() {
+  #takeNativeSelection() {
     const range = this.#nativeRange();
     if (range === null) return false;
     this.select(...range);
@@ -360,7 +362,7 @@ export class PlainView {
       return true;
     };
     view.addEventListener("copy", (event) => {
-      const selected = this.takeNativeSelection();
+      const selected = this.#takeNativeSelection();
       copy(event);
       if (selected) owner.render();
     });
@@ -369,7 +371,7 @@ export class PlainView {
         event.preventDefault();
         return;
       }
-      const selected = this.takeNativeSelection();
+      const selected = this.#takeNativeSelection();
       if (this.#core.plainSelection() === null) {
         this.#breakGroup();
         if (selected) owner.render();
@@ -391,14 +393,6 @@ export class PlainView {
     const press = this.#preeditPress;
     this.#preeditPress = null;
     if (press !== null && isFocused(this.#owner.view)) this.#selectPoint(press.x, press.y, press.extend);
-  }
-
-  forgetPress() {
-    this.#preeditPress = null;
-  }
-
-  endDrag() {
-    this.#endDrag?.();
   }
 
   /**
@@ -459,12 +453,29 @@ export class PlainView {
     return anchor;
   }
 
+  // -- edits and moves by the host ---------------------------------------
+
   /** Core's range mapping carries both of the selection's endpoints. */
   applyEdits(edits, options) {
-    return this.#core.applyEdits(edits, options).map(({ edit }) => edit);
+    const before = this.#reports.before();
+    const position = this.#position();
+    const applied = this.#core.applyEdits(edits, options).map(({ edit }) => edit);
+    for (const edit of applied) this.#shift(edit);
+    this.#report(applied, before, "host", position);
+    return applied;
   }
 
-  restarted() {}
+  setText(text) {
+    this.#core.setText(text);
+    this.#invalidate();
+    this.#reports.replaced();
+  }
+
+  jumpTo(offset) {
+    const position = this.#position();
+    this.#core.jumpTo(offset);
+    this.#moved(position);
+  }
 
   select(anchor, cursor) {
     this.#perform({ op: "select", anchor, cursor });
@@ -487,30 +498,30 @@ export class PlainView {
   // -- what completion asks --------------------------------------------
 
   /** Where the caret and the selection's fixed end are. */
-  position() {
+  #position() {
     const { cursor, surface } = this.#core;
     return { cursor, anchor: surface.anchor };
   }
 
   #movedFrom({ cursor, anchor }) {
-    const now = this.position();
+    const now = this.#position();
     return cursor !== now.cursor || anchor !== now.anchor;
   }
 
   /** The caret may have moved from `position` without an edit. */
-  moved(position) {
+  #moved(position) {
     if (!this.#movedFrom(position)) return;
-    this.invalidate();
+    this.#invalidate();
     this.#reports.moved();
   }
 
   /** The text was edited by `origin`. */
   edited(origin) {
     if (origin === "typed") this.#state = null;
-    else this.invalidate();
+    else this.#invalidate();
   }
 
-  invalidate() {
+  #invalidate() {
     this.#state = null;
     // Cancel at the mutation. A batch can restore the original buffer and
     // skip onEdit, and a caller can try to accept before the next redraw.
@@ -518,7 +529,7 @@ export class PlainView {
   }
 
   #currentState() {
-    if (this.#state === null || this.#movedFrom(this.#state)) this.#state = this.position();
+    if (this.#state === null || this.#movedFrom(this.#state)) this.#state = this.#position();
     return this.#state;
   }
 

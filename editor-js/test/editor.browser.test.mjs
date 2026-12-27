@@ -5292,7 +5292,6 @@ test("destroy takes away the editor and everything attached to it", async () => 
 
 test("an editor destroyed by its host's own code tells and asks nothing more", async () => {
   await page(`window.told = [];
-    window.later = (ms = 20) => new Promise((done) => setTimeout(done, ms));
     // The first to hear of \`what\` destroys the editor; the second must not hear of it.
     window.endOn = (what) => {
       editor.addHook({ [what]: () => { told.push(what); editor.destroy(); } });
@@ -5321,7 +5320,69 @@ test("an editor destroyed by its host's own code tells and asks nothing more", a
     editor.addHook({ onModeChange: () => off() });
     off = editor.addHook({ onModeChange: () => told.push("off") });
     editor.handle("i")`), []);
+  // The same while the editor goes, and nothing that one does then is told to the rest.
+  assert.deepEqual(await told(`mount(); let off = () => {};
+    editor.addHook({ onDestroy: () => off() });
+    off = editor.addHook({ onDestroy: () => told.push("off") });
+    editor.destroy()`), []);
+  assert.deepEqual(await told(`mount({ ${onChange} });
+    const off = editor.bind(",n", { modes: ["visual"], does: "n", group: "G", run() {} });
+    editor.handle("v"); editor.handle(",");
+    editor.addHook({ onDestroy: () => { off(); editor.setText("two"); } });
+    editor.addHook({ onModeChange: () => told.push("mode"), onEdit: () => told.push("edit") });
+    editor.destroy()`), []);
+  // A key, a draw and a host's binding, once it has gone.
+  assert.deepEqual(await told(`mount({ ${onChange} }); for (const key of ":s/alpha/x/") editor.handle(key);
+    editor.destroy(); editor.handle("<CR>"); told.push(editor.text())`), ["alpha bravo\ncharlie delta"]);
+  assert.deepEqual(await told(`mount(); const { code } = editor; editor.destroy(); code.textContent = "left"; editor.render(); told.push(code.textContent)`), ["left"]);
+  assert.deepEqual(await told(`mount(); editor.bind("K", { does: "k", group: "G", run: () => told.push("K") });
+    editor.addHook({ onRender: () => editor.destroy() }); editor.handle("K")`), []);
+  assert.deepEqual(await told(`mount({ text: "one", format: () => { told.push("format"); return "two"; } });
+    editor.addHook({ onRender: () => editor.destroy() }); editor.runFormat()`), []);
+  assert.deepEqual(await told(`mount({ newLine: () => { editor.destroy(); return ""; }, ${onChange} }); editor.handle("o")`), []);
+  assert.deepEqual(await told(`mount(); editor.showKeys(); editor.destroy(); told.push(editor.showsKeys)`), [false]);
+  // Diagnostics already taken away have nothing more to clear.
+  assert.deepEqual(await told(`mount(); const marks = window.modules.index.attachDiagnostics(editor);
+    marks.destroy(); editor.setDiagnostics([{ start: 0, end: 1 }]); marks.destroy(); told.push(editor.getDiagnostics().length)`), [1]);
   await page("mount()");
+});
+
+test("attachLsp gives null for an editor that is gone before it is done", async () => {
+  assert.deepEqual(await page(`(async () => {
+    const { attachLsp, LspClient } = window.modules.index;
+    const sent = [];
+    const client = new LspClient(new MessageChannel().port1);
+    client.initialize = async () => {};
+    client.didOpen = () => sent.push("open");
+    client.didClose = () => sent.push("close");
+    Object.defineProperty(client, "capabilities", { value: { semanticTokensProvider: { full: true } } });
+    let answer;
+    client.semanticTokensFull = () => new Promise((done) => { answer = done; });
+    mount({ text: "one" });
+    const attaching = attachLsp(editor, client);
+    await later();
+    editor.destroy();
+    answer(null);
+    const during = await attaching;
+    const after = await attachLsp(editor, client);
+    const left = editor.host.childNodes.length;
+    client.dispose();
+    mount();
+    return { sent, during, after, left };
+  })()`), { sent: ["open", "close"], during: null, after: null, left: 0 });
+});
+
+test("<C-y> before the answer accepts the item that <C-p> picked", async () => {
+  assert.equal(await page(`(async () => {
+    mount({ text: "" });
+    window.modules.index.attachCompletion(editor, { debounceMs: 0, minPrefix: 9,
+      complete: () => later(5).then(() => ["alpha", "arrow"].map((label) => ({ label }))) });
+    for (const key of ["i", "a", "<C-p>", "<C-y>"]) editor.handle(key);
+    await later(40);
+    const text = editor.text();
+    mount();
+    return text;
+  })()`), "arrow");
 });
 
 test("destroy ends what Plain and markdown have under way", async () => {
@@ -5336,15 +5397,14 @@ test("destroy ends what Plain and markdown have under way", async () => {
   assert.equal(await page("listeners.size"), 0);
   await page("delete document.addEventListener; delete document.removeEventListener");
   assert.equal(await page(`(async () => {
-    mount({ markdown: true, text: "# one" });
-    const { code } = editor;
+    mount({ markdown: true, text: "# one\\n" });
     await new Promise((done) => setTimeout(done, 200));
     editor.handle("x");
     editor.destroy();
-    const drawn = code.innerHTML;
     await new Promise((done) => setTimeout(done, 250));
-    return code.innerHTML === drawn;
-  })()`), true);
+    // Parsed again, " one" would be a paragraph.
+    return editor.blocks[0].type;
+  })()`), "atx_heading");
   await page("mount()");
 });
 

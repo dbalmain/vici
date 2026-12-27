@@ -42,15 +42,13 @@ export class NativeEdits {
     view.addEventListener("paste", (event) => this.#paste(event));
     view.addEventListener("drop", (event) => event.preventDefault());
     view.addEventListener("compositionstart", () => {
-      this.#input.endDrag();
       this.composing = true;
       this.#committed = false;
     });
     view.addEventListener("compositionend", (event) => {
-      this.composing = false;
-      if (!this.#committed) this.#input.compose(event.data);
+      const text = this.#committed ? null : event.data;
       this.#committed = false;
-      this.#redraw();
+      this.#endPreedit(text);
     });
   }
 
@@ -65,14 +63,15 @@ export class NativeEdits {
    */
   dropAbandoned(event) {
     if (!this.composing || event.isComposing || event.keyCode === 229) return;
-    this.composing = false;
     this.#committed = false;
-    this.#redraw();
+    this.#endPreedit(null);
   }
 
-  /** Redraw over what is left of a composition's preedit. */
-  #redraw() {
+  /** Put in a composition's `text`, unless that is null, and redraw over what is left of its preedit. */
+  #endPreedit(text) {
+    this.composing = false;
     this.#owner.forgetView();
+    if (text !== null) this.#input.compose(text);
     this.#owner.render();
     // Hit-test the redrawn buffer once the browser's preedit is gone.
     this.#input.afterPreedit();
@@ -94,7 +93,7 @@ export class NativeEdits {
     }
     if (!event.cancelable || event.isComposing) return;
     if (inputType !== "insertText") {
-      if (!this.composing) this.#input.runNative(inputType);
+      if (!this.composing && this.#input.runNative(inputType)) this.#owner.render();
       return;
     }
     // Chromium can end a composition with a plain insertText and no
@@ -104,14 +103,11 @@ export class NativeEdits {
     // Redraw even when the mode refuses the text (normal mode): the
     // browser's preedit is still on screen and only a redraw removes it.
     if (this.composing) {
-      this.composing = false;
       this.#committed = true;
-      this.#input.compose(event.data);
-      this.#redraw();
+      this.#endPreedit(event.data);
       return;
     }
-    const selected = this.#input.takeNativeSelection();
-    if (this.#input.type(event.data) || selected) this.#owner.render();
+    if (this.#input.type(event.data)) this.#owner.render();
   }
 
   #afterInput(event) {
@@ -127,14 +123,17 @@ export class NativeEdits {
   #paste(event) {
     event.preventDefault();
     const text = event.clipboardData?.getData("text/plain") ?? "";
-    if (!this.#input.takesPaste(text)) return;
+    if (!this.#input.takesPaste) return;
+    if (text === "") {
+      this.#input.paste(text);
+      return;
+    }
     if (this.composing) {
       // The paste replaces the preedit, which the redraw below takes off the
       // screen. Marked committed, so that a compositionend still to come
       // cannot add it after the pasted text.
       this.composing = false;
       this.#committed = true;
-      this.#input.forgetPress();
       this.#owner.forgetView();
     }
     this.#owner.message = "";

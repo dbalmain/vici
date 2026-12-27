@@ -340,7 +340,8 @@ whether vi has a use for `<Esc>`.
 `editor.destroy()` empties the host element and ends whatever was attached to
 the editor: completion, diagnostics, a language server's document, a formatter
 still at work. Call it before making another editor in its place. Your own
-additions can end with it through an `onDestroy` hook.
+additions can end with it through an `onDestroy` hook. `attachLsp` resolves to
+null when the editor is destroyed before the server is ready.
 
 ### Drawing the text your own way
 
@@ -403,7 +404,8 @@ undo step of its own. For explicit suggestions, hosts can bind Ctrl+Space on
 In vi Insert mode, while an answer for the current text is awaited:
 
 - typing never waits for it;
-- `<Tab>` or `<C-y>` asks at once and accepts the first item when it lands. Any
+- `<Tab>` or `<C-y>` asks at once and accepts, when it lands, the item you had
+  picked (`<C-p>` picks the last) or else the first. Any
   other input takes that back: a key, a click, a paste, a cursor move, blur or
   `setText`. A second `<Tab>` stops waiting and is a literal tab; a second
   `<C-y>` stops waiting and types nothing. A server that never answers cannot

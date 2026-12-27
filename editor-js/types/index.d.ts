@@ -546,8 +546,9 @@ export function attachDiagnostics(editor: VimEditor): DiagnosticsHandle;
  * Wire the editor to a server. What the server can do decides what it gets:
  * completion, diagnostics, semantic tokens, `:w` when the host has no `format`,
  * and quick fixes. `gra`, or a click on an underline, applies the fix that the
- * server prefers there, else its first, as one undo step. Resolves to null when
- * the editor was destroyed while the server started, with nothing attached.
+ * server prefers there, else its first, as one undo step. Resolves to null,
+ * with nothing attached, when the editor is destroyed by the time the server is
+ * ready.
  */
 export function attachLsp(editor: VimEditor, client: LspClient, options?: AttachLspOptions): Promise<LspBinding | null>;
 

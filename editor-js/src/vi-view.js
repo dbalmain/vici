@@ -123,9 +123,7 @@ export class ViView {
     // must not see an unbound <C-v>, which would cancel the command.
     if ((event.metaKey || event.altKey) && (key.length === 1 || key === "<lt>")) return;
     if (key === "<C-v>" && !event.metaKey && !event.altKey && !this.#hasBinding(key)) {
-      if (this.#ex !== null || this.#core.pendingKeys().length > 0) {
-        event.preventDefault();
-      }
+      if (this.#isWaiting) event.preventDefault();
       return;
     }
     if (key === "<C-c>" && this.#copies()) return;
@@ -138,8 +136,7 @@ export class ViView {
    * or by the mouse, no command is half typed, and vici has no use for the key.
    */
   #copies() {
-    if (this.#ex !== null || this.#core.pendingKeys().length > 0) return false;
-    if (this.#hasBinding("<C-c>")) return false;
+    if (this.#isWaiting || this.#hasBinding("<C-c>")) return false;
     return this.#clipboard?.copies ?? false;
   }
 
@@ -328,9 +325,9 @@ export class ViView {
    * half typed: `/` patterns live in pending keys, and text landing in the
    * buffer under them is not what the user was typing at.
    */
-  takesPaste(text) {
+  get takesPaste() {
     const { mode } = this.#core;
-    return text !== "" && !this.#isWaiting && (mode === INSERT || mode === REPLACE || mode === NORMAL);
+    return !this.#isWaiting && (mode === INSERT || mode === REPLACE || mode === NORMAL);
   }
 
   /**
@@ -346,6 +343,7 @@ export class ViView {
    * mode does not change.
    */
   paste(text) {
+    if (text === "") return;
     if (this.#core.mode !== NORMAL) {
       this.type(text);
       return;
@@ -358,12 +356,9 @@ export class ViView {
   correction() {
     return null;
   }
-  runNative() {}
-  takeNativeSelection() {
+  runNative() {
     return false;
   }
-  endDrag() {}
-  forgetPress() {}
   afterPreedit() {}
 
   // -- edits and moves by the host ---------------------------------------
@@ -377,6 +372,7 @@ export class ViView {
    * the caret keeps its row and column instead.
    */
   applyEdits(edits, options) {
+    const before = this.#reports.before();
     const core = this.#core;
     const split = (options?.cursorAfter ?? null) === null
       ? splitAroundCaret(edits, core.cursor, (from, to) => core.buffer.textIn(from, to), core.buffer.length)
@@ -389,7 +385,14 @@ export class ViView {
       const row = Math.min(point.row, buffer.rowCount - 1);
       core.jumpTo(Math.min(buffer.rowStart(row) + point.col, buffer.rowContentEnd(row)));
     }
-    return effects.map(({ edit }) => edit);
+    const applied = effects.map(({ edit }) => edit);
+    for (const edit of applied) this.#shift(edit);
+    this.#reports.after(applied, before, "host");
+    return applied;
+  }
+
+  jumpTo(offset) {
+    this.#core.jumpTo(offset);
   }
 
   select(start, end) {
@@ -398,23 +401,16 @@ export class ViView {
     this.#modes.report(this.#core.mode);
   }
 
-  /** The host replaced the whole buffer, which leaves vici in normal mode. */
-  restarted() {
+  /** A whole new text leaves vici in normal mode, which hooks hear of after the text. */
+  setText(text) {
+    this.#core.setText(text);
+    this.#reports.replaced();
     this.#exLine.close();
     this.#modes.report(this.#core.mode);
   }
 
-  // Plain's, for the caret and the selection's fixed end. vi tells nobody.
-  position() {
-    return null;
-  }
-  moved() {}
+  // Plain's, for a completion popup that must know its answer still fits.
   edited() {}
-  invalidate() {}
-
-  after(edits, before, origin) {
-    this.#reports.after(edits, before, origin);
-  }
 
   reporting(_context, run) {
     run();

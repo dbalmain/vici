@@ -22,7 +22,7 @@ export class EditReports {
    * @param {object} owner
    * @param {() => string} owner.text the buffer's text
    * @param {(origin: string) => void} owner.edited an edit was made, to report now or later
-   * @param {(edits: object[], origin: string) => void} owner.report tell the host
+   * @param {(edits: object[]|null, origin: string) => void} owner.report tell the host; null for a whole new text
    */
   constructor({ text, edited, report }) {
     this.#text = text;
@@ -75,7 +75,7 @@ export class EditReports {
     try {
       return run();
     } finally {
-      // `restart` may have put another in the first one's place.
+      // `replaced` may have put another in the first one's place.
       const { before, edits, origin } = /** @type {Batch} */ (this.#batch);
       this.#batch = null;
       if (origin !== null && this.#text() !== before) this.#report(edits, origin);
@@ -87,8 +87,12 @@ export class EditReports {
     if (this.#batch !== null && this.#batch.origin !== null) this.#batch.origin = "host";
   }
 
-  /** The buffer was replaced, so an open batch's edits so far are about a text that is gone. */
-  restart() {
+  /**
+   * Report that the whole buffer was replaced. An open batch's edits so far are
+   * about a text that is gone.
+   */
+  replaced() {
     if (this.#batch !== null) this.#batch = { before: this.#text(), edits: [], origin: null };
+    this.#report(null, "host");
   }
 }

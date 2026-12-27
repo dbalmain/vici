@@ -14,7 +14,7 @@
 //   order, parsed from the runtime function's own source);
 // - a hook, option or mode renamed on one side only, such as `onModeChange`
 //   becoming `onModeChanged` (these cross the boundary as strings, so the
-//   runtime side is read from `editor.js`'s source and `MODE_KEY`).
+//   runtime side is read from the editor's sources and `MODE_KEY`).
 // Instance fields of `VimEditor` and the attach handles need a DOM; the
 // browser suite checks those against a live editor with the same
 // `declared()`. Return types are held by `test/types/consumer.ts`, which
@@ -31,7 +31,11 @@ import { MODE_KEY } from "../src/modes.js";
 import { declared, paramNames } from "./declared.mjs";
 
 const { values, members, arity, params, unions } = declared();
-const editorSource = readFileSync(new URL("../src/editor.js", import.meta.url), "utf8");
+// Without comments, which name options and hooks that the code may not read.
+const editorSource = ["editor", "vi-view", "format"]
+  .map((name) => readFileSync(new URL(`../src/${name}.js`, import.meta.url), "utf8"))
+  .join("\n")
+  .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
 const runtimeFunction = (key) => {
   const [owner, method] = key.split("#");
   return method ? runtime[owner].prototype[method] : runtime[owner];
@@ -70,11 +74,11 @@ test("every declared function, constructor and method names its parameters in th
   assert.deepEqual(runtimeParams, params);
 });
 
-test("the hooks editor.js calls are the VimEditorHook members", () => {
+test("the hooks the editor calls are the VimEditorHook members", () => {
   assert.deepEqual(matches(/\bhook\.(on[A-Za-z]+)\?\.\(/g), [...members.VimEditorHook].sort());
 });
 
-test("the options editor.js reads are the VimEditorOptions keys", () => {
+test("the options the editor reads are the VimEditorOptions keys", () => {
   assert.deepEqual(matches(/\boptions\.([A-Za-z]+)/g), [...members.VimEditorOptions].sort());
 });
 
