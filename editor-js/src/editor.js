@@ -283,7 +283,8 @@ export class VimEditor {
   /** Push the cursor's shift width into vici, for `>>` and `<<`, and its comment marker, for `gc`. */
   applySyntax() {
     const { indent, lineComment } = this.syntax();
-    this.editor.setLineComment(lineComment || null);
+    // vici writes the space after a marker itself, so `# ` means `#`.
+    this.editor.setLineComment(lineComment?.trim() || null);
     if (indent === this.shiftWidth) return;
     this.shiftWidth = indent;
     this.editor.setIndent({ shiftWidth: indent, tabWidth: 8, useTabs: false });
@@ -631,10 +632,15 @@ export class VimEditor {
     }
   }
 
+  /** Whether `gc` has a marker to write where the cursor is. */
+  #comments() {
+    return Boolean(this.syntax().lineComment);
+  }
+
   /** What can follow the keys half typed, for a host that labels its buttons. */
   keysAfter() {
     if (this.#plain !== null || this.ex !== null) return [];
-    return continuations(this.editor.keymap, this.#layer(), this.editor.pendingPath());
+    return continuations(this.editor.keymap, this.#layer(), this.editor.pendingPath(), this.#comments());
   }
 
   /** Whether vi has a use for `<Esc>`, so a page should leave it alone. */
@@ -659,7 +665,7 @@ export class VimEditor {
       layer,
       kind,
       recording: this.editor.recording !== null,
-      comments: Boolean(this.syntax().lineComment),
+      comments: this.#comments(),
       formats: Boolean(this.options.format),
       formatId: this.#formatId,
       extra,

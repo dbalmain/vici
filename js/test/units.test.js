@@ -1565,3 +1565,17 @@ test('a line-comment marker that is empty or holds space is refused', () => {
   editor.setLineComment(null);
   assert.equal(editor.lineComment, null);
 });
+
+test('commenting is limited by what it writes, and uncommenting is not', () => {
+  const marker = '#'.repeat(6 * 2 ** 20);
+  const editor = new Editor('a\nb\nc');
+  editor.setLineComment(marker);
+  editor.typeKeys('VGgc');
+  assert.equal(editor.text(), 'a\nb\nc');
+  assert.equal(editor.mode, VISUAL_LINE);
+
+  const commented = new Editor(['a', 'b', 'c'].map((row) => `${marker} ${row}`).join('\n'));
+  commented.setLineComment(marker);
+  commented.typeKeys('gcG');
+  assert.equal(commented.text(), 'a\nb\nc');
+});

@@ -1709,7 +1709,7 @@ export class Vi {
       return;
     }
     const comment = operator === C.COMMENT ? this.#commentToggle(span.a, span.b) : null;
-    if (comment !== null && !this.#mayRepeat(byteLength(comment.text), comment.ranges.length)) {
+    if (comment !== null && !this.#mayRepeat(utf8Length(comment.text), comment.ranges.length)) {
       this.#refuse(effects);
       return;
     }
@@ -1806,7 +1806,7 @@ export class Vi {
       if (body === '') continue;
       // The marker's length and the space after it, or zero without one.
       const commented = body.startsWith(marker)
-        ? byteLength(marker) + Number(body.startsWith(' ', marker.length))
+        ? utf8Length(marker) + Number(body.startsWith(' ', marker.length))
         : 0;
       found.push({ start, indent: text.length - body.length, commented });
     }

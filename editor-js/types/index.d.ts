@@ -76,7 +76,7 @@ export interface VimEditorOptions {
   language?: string | null;
   /** Indent width for `>>`, `<<` and autoindent. Default 4. */
   indent?: number;
-  /** Line-comment marker (`#`, `//`): what `gc` writes, and what `<CR>`, `o` and `O` continue. Null for none. */
+  /** Line-comment marker (`#`, `//`; no whitespace inside it): what `gc` writes, and what `<CR>`, `o` and `O` continue. Null for none. */
   lineComment?: string | null;
   /** Whether a new line after a comment starts with the marker too. Default true. */
   continueComments?: boolean;

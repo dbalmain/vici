@@ -769,8 +769,30 @@ mod tests {
             assert_eq!(error.marker, marker);
             assert_eq!(editor.line_comment(), Some("#"), "{marker:?}");
         }
+        let mut copy = editor.clone();
         editor.set_line_comment(None).expect("no marker");
         assert_eq!(editor.line_comment(), None);
+        copy.type_keys("gcc").expect("valid");
+        assert_eq!(copy.buffer().to_string(), "# one", "a clone keeps its own");
+    }
+
+    #[test]
+    fn commenting_is_limited_by_what_it_writes_and_uncommenting_is_not() {
+        let marker = "#".repeat(6 << 20);
+        let mut editor = Editor::from_text("a\nb\nc");
+        editor.set_line_comment(Some(&marker)).expect("a marker");
+        let effects = editor.type_keys("VGgc").expect("valid");
+        assert!(effects.contains(&Effect::Bell));
+        assert_eq!(editor.buffer().to_string(), "a\nb\nc");
+        assert_eq!(editor.mode(), Mode::Visual(VisualKind::Line));
+
+        let commented = ["a", "b", "c"]
+            .map(|row| format!("{marker} {row}"))
+            .join("\n");
+        let mut editor = Editor::from_text(&commented);
+        editor.set_line_comment(Some(&marker)).expect("a marker");
+        editor.type_keys("gcG").expect("valid");
+        assert_eq!(editor.buffer().to_string(), "a\nb\nc");
     }
 
     /// Re-rendering a row's indentation expands its tabs, so a left shift can

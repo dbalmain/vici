@@ -109,7 +109,7 @@ keys are half typed.
 
 Normal, insert, replace and visual (character and line) modes. Motions
 `h j k l 0 ^ $ w W b B e E f F t T ; , / ? n N G gg H M L % { }`. Operators
-`d c y > < gc` over motions, doubled (`dd`, `>>`, `<<`), and text objects
+`d c y > < gc` over motions, doubled (`dd`, `>>`, `<<`, `gcc`), and text objects
 `iw aw i( a( i" a" ip` and friends. Counts, including the multiplication in
 `2d3w`. `x X r ~ J p P`, all six insert entries with their counts, undo, redo,
 dot-repeat and macros — with `J` in visual mode joining every selected row onto
@@ -117,7 +117,7 @@ one. Surround supports `cs{from}{to}`, `ds{delim}`, and visual `S{delim}` with
 nvim-surround's spacing convention.
 
 A count stops at 999,999,999, as in vim, and one keystroke repeats at most
-16 MiB of text or about 131,000 replayed keys. A `p`, `r`, `>`, `.` or macro that
+16 MiB of text or about 131,000 replayed keys. A `p`, `r`, `>`, `gc`, `.` or macro that
 would go past that does nothing and rings the bell: the caret, the selection and
 what `.` repeats stay as they were. An insert keeps its text once. One `p` typed
 without a count is not limited, and `>` counts what it gives to all its rows.
@@ -128,6 +128,11 @@ display width reaches the core, and it arrives as a parameter rather than as
 ownership of layout. A host that expands tabs on screen must hand over the same
 tab width it renders with, or `<<` removes something other than what you can
 see.
+
+`gc` comments rows, or uncomments them when all are comments. The host says what
+starts a line comment with `set_line_comment`, as `#` or `//`: something with no
+whitespace, since vici writes the space after it. Until it does, `gc` rings the
+bell.
 
 The host also reports a `Viewport`: its first displayed buffer row and height.
 That is a fact about the host's window, not layout the core owns. Supplying it

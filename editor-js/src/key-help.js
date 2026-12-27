@@ -46,18 +46,19 @@ const isNamed = (path) => Number(path[0].length > 1);
 
 /**
  * What the keymap says works in `layer`. The editor grows with its text and
- * doesn't scroll, so vi's keys for the screen do nothing here.
+ * doesn't scroll, so vi's keys for the screen do nothing here; nor does `gc`
+ * without a comment marker to write.
  */
-const helped = (keymap, layer) =>
+const helped = (keymap, layer, comments) =>
   keymap
     .entries(layer)
     .map(({ keys: path, binding }) => ({ path, binding, ...bindingHelp(binding) }))
-    .filter(({ binding, group }) => binding.b === B_HOST || group !== "Screen");
+    .filter(({ binding, group }) => binding.b === B_HOST || group !== "Screen")
+    .filter(({ binding }) => comments || binding.operator !== COMMENT);
 
 function boundRows(keymap, layer, { comments, without }) {
-  return helped(keymap, layer)
+  return helped(keymap, layer, comments)
     .filter(({ binding }) => binding.b !== B_HOST || binding.id !== without)
-    .filter(({ binding }) => comments || binding.operator !== COMMENT)
     .sort((a, b) => rank(a.binding) - rank(b.binding) || isNamed(a.path) - isNamed(b.path))
     .map(({ path, binding, does, group }) => ({
       // `f` waits for a character, which its words call `…`.
@@ -111,8 +112,9 @@ export function keyGroups({ keymap, layer, kind, recording, comments, formats, f
     const found = keymap.walk(layer, [key], 0);
     return typeof found === "object" && found.b !== B_HOST;
   };
-  // A host may have taken `gc` for itself, which leaves no `gcc`.
-  const doublesComment = comments && keymap.walk(layer, ["g", "c"], 0).operator === COMMENT;
+  // A host may have taken `gc` or `c` for itself, which leaves no `gcc`.
+  const comment = keymap.walk(layer, ["g", "c"], 0);
+  const doublesComment = comments && typeof comment === "object" && comment.operator === COMMENT && isVis("c");
   const typed = [
     ...NORMAL_ROWS,
     ...(formats ? [{ label: ":w", does: "format the text and save it", group: "Commands" }] : []),
@@ -151,9 +153,9 @@ export function gather(rows, order) {
 }
 
 /** The keys that `keymap` finds after `path`, for `VimEditor#keysAfter`. */
-export function continuations(keymap, layer, path) {
+export function continuations(keymap, layer, path, comments) {
   if (path.length === 0) return [];
-  return helped(keymap, layer)
+  return helped(keymap, layer, comments)
     .filter(({ path: whole }) => whole.length > path.length && path.every((key, i) => key === whole[i]))
     .map(({ path: whole, does, group }) => ({ keys: render(whole.slice(path.length)), does, group }));
 }

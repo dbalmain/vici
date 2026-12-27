@@ -559,6 +559,7 @@ mod tests {
             ("yy", Operator::Yank),
             (">>", Operator::ShiftRight),
             ("<lt><lt>", Operator::ShiftLeft),
+            ("gcc", Operator::Comment),
         ] {
             assert_eq!(
                 command(spec),

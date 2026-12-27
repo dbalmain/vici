@@ -12729,3 +12729,56 @@ effects:
   bell
   mode Normal
   edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== delete-then-comment-is-refused ==
+text: "ne two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "o"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  bell
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== comment-astral-marker ==
+text: "💬 one\n💬 💬 two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=3 redo=0
+jumps: []
+marks: [[:0, ]:13]
+pending: ""; last-change: "gcG"; recording: -
+effects:
+  edit 4..4 -> 9; (1,0)..(1,0) -> (1,5)
+  edit 0..0 -> 5; (0,0)..(0,0) -> (0,5)
+  edit 0..5 -> 0; (0,0)..(0,5) -> (0,0)
+  edit 4..4 -> 9; (1,0)..(1,0) -> (1,5)
+  edit 0..0 -> 5; (0,0)..(0,0) -> (0,5)
+
+== comment-empty-buffer-rings ==
+text: ""
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: "gcc"; recording: -
+effects:
+  bell
+
+== comment-last-empty-row-rings ==
+text: "one\n"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: [0]
+marks: []
+pending: ""; last-change: "gcc"; recording: -
+effects:
+  bell
