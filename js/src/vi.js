@@ -999,8 +999,10 @@ export class Vi {
           // then `viw.` surrounds the second word too. A change with no
           // selection behind it has no edit to lift out of it, and replaying
           // the whole of `dw` here would leave a stray motion after the
-          // operator.
-          if (this.lastChangeEdit === 0 || this.lastChangeEdit >= script.length) {
+          // operator. One made on a selection that no keys shaped, as after
+          // `gv`, is all edit.
+          const edits = this.lastChangeEdit > 0 || this.lastChangeShape !== null;
+          if (!edits || this.lastChangeEdit >= script.length) {
             effects.push(BELL);
           } else {
             // The selection is spent by the first application, so a count
@@ -1369,9 +1371,12 @@ export class Vi {
       const before = this.#mode;
       this.#endForHost();
       this.#surface.pushJump();
-      const from = M.clamp(this.#buffer, Math.min(start, end), M.PAST_END);
-      const to = Math.min(Math.max(start, end), this.#buffer.length);
-      if (to > from) {
+      const { length } = this.#buffer;
+      const [low, to] = [Math.min(start, end, length), Math.min(Math.max(start, end), length)];
+      // Compared before `low` moves back to a character: an empty range inside
+      // one selects nothing.
+      if (low < to) {
+        const from = M.clamp(this.#buffer, low, M.PAST_END);
         const last = Math.max(from, this.#previousGrapheme(to));
         const [anchor, caret] = start <= end ? [from, last] : [last, from];
         this.#mode = C.VISUAL;
@@ -1380,7 +1385,7 @@ export class Vi {
         this.visualOrigin = VISUAL_RESELECTED;
         this.visualKeys = [];
       } else {
-        this.#place(from);
+        this.#place(low);
       }
       return this.#mode === before ? [] : [{ type: 'mode', mode: this.#mode }];
     } finally {

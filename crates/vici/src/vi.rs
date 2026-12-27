@@ -979,7 +979,13 @@ impl<'a> Cx<'a> {
                         // A change with no selection behind it has no edit to
                         // lift out of it, and replaying the whole of `dw` here
                         // would leave a stray motion after the operator.
-                        Some(edit) if self.vi.last_change_edit > 0 => {
+                        // One made on a selection that no keys shaped, as after
+                        // `gv`, is all edit.
+                        Some(edit)
+                            if !edit.is_empty()
+                                && (self.vi.last_change_edit > 0
+                                    || self.vi.last_change_shape.is_some()) =>
+                        {
                             // The selection is spent by the first application, so
                             // a count could only repeat the tail in normal mode
                             // afterwards — not what asking for it means.
@@ -1537,13 +1543,17 @@ impl<'a> Cx<'a> {
         self.note_caret();
     }
 
-    /// The caret was placed: `start..cursor` must stay a range.
+    /// `Editor::select`, on the surface it pairs with this vi.
     fn select(&mut self, start: usize, end: usize) {
         self.end_for_host();
         self.surface.push_jump();
-        let from = motion::clamp(self.buffer(), start.min(end), Bound::PastEnd);
-        let to = start.max(end).min(self.buffer().len_bytes());
-        if to > from {
+        let len = self.buffer().len_bytes();
+        let (low, high) = (start.min(end).min(len), start.max(end).min(len));
+        // Compared before `low` moves back to a character: an empty range
+        // inside one selects nothing.
+        if low < high {
+            let from = motion::clamp(self.buffer(), low, Bound::PastEnd);
+            let to = high;
             let last = self.previous_grapheme(to).max(from);
             let (anchor, caret) = if start <= end {
                 (from, last)
@@ -1557,7 +1567,7 @@ impl<'a> Cx<'a> {
             self.vi.visual_origin = VisualOrigin::Reselected;
             self.vi.visual_keys.clear();
         } else {
-            self.place_cursor(from);
+            self.place_cursor(low);
         }
     }
 
@@ -1573,6 +1583,7 @@ impl<'a> Cx<'a> {
         self.note_change(&Command::EnterNormal, &[], None);
     }
 
+    /// The caret was placed: `start..cursor` must stay a range.
     fn note_caret(&mut self) {
         if let Some(session) = &mut self.vi.session {
             session.start = session.start.min(self.surface.cursor);

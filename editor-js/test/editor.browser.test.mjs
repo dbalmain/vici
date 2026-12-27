@@ -5343,16 +5343,63 @@ test("PageKeys answers a page's keys outside the editor and in it, and says what
     await press("g", "?");
     assert.doesNotMatch(await listed(), /ge\s*editor/);
     await panel("dialog.close()");
+    // Outside, the editor's mode doesn't matter: every key works there.
+    await page("editor.focus()");
+    await press("i");
+    await page("document.activeElement.blur()");
+    await press("g", "?");
+    assert.match(await listed(), /gn\s*next.*ge\s*editor/);
+    await panel("dialog.close()");
+    await page("editor.focus()");
+    await press("<Esc>");
 
     // The next editor takes over, and the last one's redraws say nothing.
     await page(`window.old = editor; old.focus(); old.handle("g"); mount({ text: "two" }); pageKeys.attach(editor); nexts = []; old.render(); document.activeElement.blur()`);
     assert.deepEqual(await page("nexts"), []);
     assert.deepEqual((await after("g", "n"))[0], ran("next"));
+    // Plain has no such keys inside it, so the list shows them all.
+    await page(`mount({ text: "two", input: new window.modules.vici.Plain() }); pageKeys.attach(editor, { "g.": binding("own") }); editor.focus()`);
+    assert.deepEqual(await after("g", "n"), [[], [], ["g", "n"]]);
+    await page("document.activeElement.blur()");
+    assert.deepEqual((await after("g", "n"))[0], ran("next"));
+    await press("g", "?");
+    assert.match(await listed(), /gn\s*next.*ge\s*editor/);
+    await panel("dialog.close()");
+
+    await page(`mount({ text: "two" }); pageKeys.attach(editor); editor.focus()`);
+    assert.deepEqual((await after("g"))[1], ["? n xy"]);
     await page("pageKeys.destroy()");
+    assert.deepEqual(await page("[nexts.at(-1), editor.keysAfter().some(({ does }) => does === 'next')]"), ["", false], "it takes its keys away");
+    await page("document.activeElement.blur()");
     assert.deepEqual((await after("g", "n"))[0], []);
   } finally {
     await page("pageKeys.destroy(); document.querySelector('#box').remove()");
   }
+});
+
+test("PageKeys reads keys as vi does, and leaves vi's own in other modes alone", async () => {
+  await page(`window.ran = []; window.nexts = [];
+    const binding = (name) => ({ does: name, run: () => ran.push(name) });
+    window.pageKeys = new window.modules.index.PageKeys({ group: "Shop", onNext: (next) => nexts.push(next.join(" ")),
+      keys: { "<Space>n": binding("space"), "<C-Space>": binding("ctrl"), "<Tab>": binding("tab"), gg: binding("top") } });
+    mount({ text: "one\\ntwo" }); pageKeys.attach(editor); document.activeElement.blur();
+    const send = (key, more) => window.dispatchEvent(new KeyboardEvent("keydown", { key, ...more }));
+    send(" "); send("n"); send(" ", { ctrlKey: true }); send("i", { ctrlKey: true })`);
+  try {
+    assert.deepEqual(await page("[ran, nexts]"), [["space", "ctrl", "tab"], ["n", ""]]);
+    await page(`nexts = []; for (const key of ["v", "g"]) editor.handle(key)`);
+    assert.deepEqual(await page("nexts"), []);
+  } finally {
+    await page("pageKeys.destroy()");
+  }
+});
+
+test("a click on an empty line's mark gives an empty range, inside a longer diagnostic too", async () => {
+  await loadSheet();
+  await page(`window.clicked = []; mount({ text: "a\\n\\nb" }); editor.addHook({ onDiagnosticClick: (range) => clicked.push(range) });
+    editor.setDiagnostics([{ start: 0, end: 4, severity: 2, message: "long" }, { start: 2, end: 2, severity: 1, message: "empty" }])`);
+  await click(".vici-diag-mark");
+  assert.deepEqual(await page("clicked"), [{ start: 2, end: 2 }]);
 });
 
 test("a new line continues a comment, unless the host says not to", async () => {
@@ -5479,6 +5526,19 @@ test("a format that fails, is refused or is asked for again leaves the text and 
     assert.deepEqual([text, wrote], ["one", []], answer);
     assert.match(said, message);
   }
+  // One that nobody typed a command for says nothing when it is no longer wanted.
+  assert.equal((await after(`editor.runFormat({ quiet: true }); waiting[0].reject(new Error("no server"))`))[1], "not formatted: no server");
+  for (const quiet of [
+    "editor.format = null; editor.runFormat({ quiet: true })",
+    "editor.runFormat({ quiet: true }); editor.format = null; waiting[0].reject(new Error('gone'))",
+    "editor.runFormat({ quiet: true }); editor.handle('i'); waiting[0].reject(new Error('gone')); await settle(); editor.handle('<Esc>')",
+  ]) assert.equal((await after(`editor.message = ""; const { format } = editor; ${quiet}; await settle(); editor.format = format`))[1], "", quiet);
+  // A hook of the host's own that throws is the host's to hear of.
+  assert.deepEqual(await page(`(async () => { waiting = [];
+    const remove = editor.addHook({ onEdit: () => { throw new Error("hook"); } });
+    const asked = editor.runFormat(); waiting[0].resolve("ones");
+    const thrown = await asked.catch((error) => error.message); remove(); editor.setText("one");
+    return [thrown, document.querySelector(".vici-message").textContent]; })()`), ["hook", ""]);
   // Asked twice, it writes once, whichever answer comes first.
   assert.deepEqual(await after(`${ask}; ${ask}; waiting[1].resolve("two"); await settle(); waiting[0].resolve("three")`),
     ["two", "written", ["two"]]);
@@ -5529,7 +5589,9 @@ test("a fix the server gets wrong says so, and one after destroy is dropped", as
     // A client that refuses the document leaves nothing attached.
     client.didOpen = () => { throw new Error("closed"); };
     await window.modules.index.attachLsp(editor, client, { uri }).catch((error) => out.push(error.message));
-    out.push(editor.format, editor.keysAfter().length);
+    editor.handle("g");
+    out.push(editor.format, editor.keysAfter().filter(({ keys }) => keys === "ra").length);
+    out.push(editor.host.querySelectorAll(".vici-diag-bar, .vici-completion").length);
     return out;
   `));
   const [refused, overlap, none, fixed, ...rest] = result;
@@ -5537,7 +5599,7 @@ test("a fix the server gets wrong says so, and one after destroy is dropped", as
   assert.deepEqual(overlap[0], "bad");
   assert.match(overlap[1], /^not fixed: .*overlap/);
   assert.deepEqual([none, fixed], [["bad", "no fix here"], ["sid", ""]]);
-  assert.deepEqual(rest, [["sid", ""], "sid", "closed", null, 0]);
+  assert.deepEqual(rest, [["sid", ""], "sid", "closed", null, 0, 0]);
 });
 
 test("a click on any part of an underline reports all of it, in vi and in Plain", async () => {

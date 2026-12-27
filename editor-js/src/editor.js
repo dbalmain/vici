@@ -230,7 +230,10 @@ export class VimEditor {
     const under = event.target.closest?.(DIAG_SELECTOR)
       ?? this.view.getRootNode().elementFromPoint(event.clientX, event.clientY)?.closest(DIAG_SELECTOR);
     if (!under || !this.code.contains(under)) return;
-    const range = drawnDiagnosticAt(this.editor.text(), this.#diagnostics, byteAtDomPoint(this, under, 0));
+    const at = byteAtDomPoint(this, under, 0);
+    const range = under.classList.contains("vici-diag-mark")
+      ? { start: at, end: at }
+      : drawnDiagnosticAt(this.editor.text(), this.#diagnostics, at);
     for (const hook of [...this.#hooks]) hook.onDiagnosticClick?.(range, this);
   }
 
@@ -953,7 +956,10 @@ export class VimEditor {
    */
   async runFormat({ write = false, quiet = false } = {}) {
     const { format } = this;
-    if (format === null) return this.#say("no formatter attached");
+    if (format === null) {
+      if (!quiet) this.#say("no formatter attached");
+      return;
+    }
     const failed = write ? "not written" : "not formatted";
     const request = this.#formats.start();
     if (!quiet) this.#say("formatting…");
@@ -965,7 +971,8 @@ export class VimEditor {
       edits = answer.edits ?? editsBetween(request.text, answer.text);
       note = answer.message;
     } catch (error) {
-      if (request.newest()) this.#say(`${failed}: ${error?.message ?? error}`);
+      const wanted = quiet ? request.current() && this.format === format : request.newest();
+      if (wanted) this.#say(`${failed}: ${error?.message ?? error}`);
       return;
     }
     if (!request.newest()) return;

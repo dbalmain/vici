@@ -919,6 +919,11 @@ test('a host selects from any mode', () => {
   }
   const empty = new Editor('');
   assert.deepEqual([empty.select(0, 5), empty.mode], [[], NORMAL]);
+  // An empty range inside a character, a grapheme or a CRLF selects nothing.
+  for (const [text, at, caret] of [['é', 1, 0], ['e\u0301', 1, 0], ['a\r\nb', 2, 0], ['a\r', 5, 0]]) {
+    const inside = new Editor(text);
+    assert.deepEqual([inside.select(at, at), inside.mode, inside.cursor], [[], NORMAL, caret], JSON.stringify(text));
+  }
   assert.throws(() => empty.select(-1, 0), TypeError);
   assert.throws(() => Editor.plain('a').select(0, 1), TypeError);
 });
@@ -943,6 +948,21 @@ test('a host selection leaves keys, macros and `.` alone', () => {
   typed.select(0, 0);
   typed.typeKeys('$.');
   assert.deepEqual([typed.text(), typed.mode], ['xxxxa', NORMAL]);
+});
+
+test('dot repeats an edit made on a selection no keys shaped', () => {
+  for (const shaped of ['', '<Esc>gv']) {
+    const editor = new Editor('one two three');
+    editor.select(0, 3);
+    editor.typeKeys(`${shaped}d`);
+    editor.select(1, 4);
+    assert.equal(editor.typeKeys('.').length, 2);
+    assert.equal(editor.text(), '  three', shaped);
+  }
+  const jumped = new Editor('one two three');
+  jumped.select(4, 7);
+  jumped.typeKeys('<Esc><C-o>');
+  assert.equal(jumped.cursor, 0);
 });
 
 test('replaying the edits of a counted insert rebuilds the buffer', () => {

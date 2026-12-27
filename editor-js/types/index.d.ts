@@ -498,6 +498,9 @@ export interface PageBinding extends Omit<KeyBinding, "group" | "run"> {
   run(editor: VimEditor | null, context: { readonly count: number | null }): void;
 }
 
+/** A key that only one editor has, for `PageKeys#attach`. */
+export type OwnBinding = Omit<KeyBinding, "group"> & Pick<PageBinding, "group">;
+
 export interface PageKeysOptions {
   /** By their keys, in vici's spelling: `{ "gn": { does: "next page", run } }`. */
   keys: Readonly<Record<string, PageBinding>>;
@@ -530,7 +533,7 @@ export class PageKeys {
    * Bind the keys in `editor` too, and `own`, which work only there. A page
    * that makes its editor again attaches each in turn.
    */
-  attach(editor: VimEditor, own?: Readonly<Record<string, PageBinding>>): void;
+  attach(editor: VimEditor, own?: Readonly<Record<string, OwnBinding>>): void;
   /** Open the attached editor's list of keys, with this page's in it. */
   list(): void;
   /** Stop reading keys outside the editor. What `attach` bound stays. */

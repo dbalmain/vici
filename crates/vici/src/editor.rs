@@ -1044,6 +1044,18 @@ mod tests {
             assert_eq!(effects, Vec::from_iter(reported), "{before} {start} {end}");
             assert!(editor.pending_keys().is_empty());
         }
+        // An empty range inside a character, a grapheme or a CRLF selects nothing.
+        for (text, at, caret) in [
+            ("é", 1, 0),
+            ("e\u{301}", 1, 0),
+            ("a\r\nb", 2, 0),
+            ("a\r", 5, 0),
+        ] {
+            let mut editor = Editor::from_text(text);
+            assert!(editor.select(at, at).is_empty(), "{text:?}");
+            assert_eq!(editor.mode(), Mode::Normal, "{text:?}");
+            assert_eq!(editor.cursor(), caret, "{text:?}");
+        }
         let mut empty = Editor::from_text("");
         assert!(empty.select(0, 5).is_empty());
         assert_eq!(empty.mode(), Mode::Normal);
@@ -1071,6 +1083,23 @@ mod tests {
         typed.type_keys("$.").expect("valid keys");
         assert_eq!(typed.buffer().to_string(), "xxxxa");
         assert_eq!(typed.mode(), Mode::Normal);
+    }
+
+    #[test]
+    fn dot_repeats_an_edit_made_on_a_selection_no_keys_shaped() {
+        for shaped in ["", "<Esc>gv"] {
+            let mut editor = Editor::from_text("one two three");
+            editor.select(0, 3);
+            editor.type_keys(shaped).expect("valid keys");
+            editor.type_keys("d").expect("valid keys");
+            editor.select(1, 4);
+            assert_eq!(editor.type_keys(".").expect("valid keys").len(), 2);
+            assert_eq!(editor.buffer().to_string(), "  three", "{shaped}");
+        }
+        let mut jumped = Editor::from_text("one two three");
+        jumped.select(4, 7);
+        jumped.type_keys("<Esc><C-o>").expect("valid keys");
+        assert_eq!(jumped.cursor(), 0);
     }
 
     #[test]

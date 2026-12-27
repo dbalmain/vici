@@ -115,6 +115,7 @@ counts them. JavaScript string indexes and LSP positions are UTF-16;
 | `byteOffsetToIndex`, `indexToByteOffset`, `byteOffsetToPosition`, `positionToByteOffset`, `rangeToByteSpan` | Coordinate conversion                                                                   |
 | `textEditsToByteEdits(text, edits)`                                                                         | LSP `TextEdit`s as `applyEdits` edits                                                   |
 | `decodeSemanticTokens`, `diagnosticsToByteSpans`                                                            | LSP payloads to the editor's spans                                                      |
+| `PageKeys`                                                                                                  | Keys that work across a page as well as in its editor                                   |
 | `highlightRuns(text, spans)`                                                                                | Text cut into runs with the editor's `.hl-*` classes, for a page's own code blocks      |
 | `DEFAULT_TOKEN_TYPES`, `DEFAULT_TOKEN_MODIFIERS`, `DEFAULT_SEMANTIC_SCOPES`                                 | The client's semantic-token legend and scope map                                        |
 

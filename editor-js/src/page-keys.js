@@ -1,15 +1,18 @@
 // A host's keys that work across its page as well as in its editor: read from
 // the window outside the editor, and bound in vi's keymap inside it.
 
-import { keys as parseKeys } from "@dbalmain/vici";
+import { coreKey, keys as parseKeys } from "@dbalmain/vici";
 import { isFocused } from "./dom-text.js";
-import { isEscape, keyOf } from "./host.js";
+import { inputKeyOf } from "./host.js";
 
 /** Whether keys typed at `target` are text, or choose something. */
 function takesText(target) {
   if (!(target instanceof Element)) return false;
   return target.isContentEditable || target.closest("input, select, textarea, [role=textbox]") !== null;
 }
+
+/** Whether `binding` works in the editor's `mode`. */
+const worksIn = ({ modes = ["normal"] }, mode) => modes.includes(mode === "visual-line" ? "visual" : mode);
 
 /** Those of `bindings` whose keys start with `path`. */
 const starting = (bindings, path) =>
@@ -29,6 +32,8 @@ export class PageKeys {
   #next = { page: [], editor: [] };
   #told = "";
   #listeners = new AbortController();
+  /** Takes the keys out of the editor again. */
+  #detach = () => {};
 
   constructor(options) {
     this.#options = options;
@@ -47,29 +52,32 @@ export class PageKeys {
 
   /** Bind the keys in `editor` too, in place of the one before, and `own`, which work only there. */
   attach(editor, own = {}) {
+    this.#detach();
     this.#editor = editor;
-    this.#tell("editor", []);
-    if (editor.mode === "plain") return;
+    const parts = [editor.addHook({
+      onRender: () => this.#tell("editor", next()),
+      onDestroy: () => this.#detach(),
+    })];
+    this.#detach = () => {
+      for (const end of parts.splice(0)) end();
+      this.#editor = null;
+      this.#tell("editor", []);
+    };
     const bindings = [...this.#bindings.filter(({ where }) => where !== "page"), ...this.#parse(own)];
-    for (const { keys, does, group, modes, run } of bindings) editor.bind(keys, { does, group, modes, run });
     const next = () => {
       const path = editor.editor.pendingPath();
-      const ours = new Set(rests(starting(bindings, path), path.length));
+      const ours = new Set(rests(starting(bindings, path).filter((each) => worksIn(each, editor.mode)), path.length));
       return path.length === 0 ? [] : editor.keysAfter().map(({ keys }) => keys).filter((keys) => ours.has(keys));
     };
-    editor.view.addEventListener("focusout", () => {
+    if (editor.mode === "plain") return;
+    for (const { keys, does, group, modes, run } of bindings) {
+      parts.push(editor.bind(keys, { does, group, modes, run }));
+    }
+    const onFocusOut = () => {
       if (next().length > 0) editor.handle("<Esc>");
-    });
-    editor.addHook({
-      onRender: () => {
-        if (editor === this.#editor) this.#tell("editor", next());
-      },
-      onDestroy: () => {
-        if (editor !== this.#editor) return;
-        this.#editor = null;
-        this.#tell("editor", []);
-      },
-    });
+    };
+    editor.view.addEventListener("focusout", onFocusOut);
+    parts.push(() => editor.view.removeEventListener("focusout", onFocusOut));
   }
 
   /**
@@ -80,26 +88,31 @@ export class PageKeys {
     const editor = this.#editor;
     if (editor === null) return;
     const { group, rows = [] } = this.#options;
-    const unbound = this.#bindings.filter(({ where }) => editor.mode === "plain" || (where === "page" && !isFocused(editor.view)));
+    const inside = isFocused(editor.view);
+    const unbound = this.#bindings.filter((binding) =>
+      editor.mode === "plain" || (!inside && (binding.where === "page" || !worksIn(binding, editor.mode))));
     editor.showKeys([...unbound, ...rows].map((row) => ({ keys: row.keys, does: row.does, group: row.group ?? group })));
   }
 
   destroy() {
     this.#listeners.abort();
+    this.#detach();
     this.#wait([]);
   }
 
   #onKeyDown(event) {
-    const key = keyOf(event);
+    // In the spelling that the bindings' own keys are parsed to.
+    const input = inputKeyOf(event);
+    const key = input && coreKey(input);
     // A modifier on its own may be on the way to the next key.
     if (key === null) return;
     const { active = () => true, before } = this.#options;
     const [target] = event.composedPath();
-    if (event.isComposing || event.metaKey || event.altKey || this.#editor?.showsKeys || takesText(target) || !active()) {
+    if (event.metaKey || event.altKey || this.#editor?.showsKeys || takesText(target) || !active()) {
       this.#wait([]);
       return;
     }
-    const dropped = this.#path.length > 0 && isEscape(key);
+    const dropped = this.#path.length > 0 && key === "<Esc>";
     let path = [...this.#path, key];
     // Keys that lead nowhere are forgotten, and the last may start again.
     if (starting(this.#bindings, path).length === 0) path = [key];

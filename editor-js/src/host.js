@@ -286,7 +286,7 @@ export function displayDiagnostics(bytes, diagnostics) {
 
 /**
  * The bytes the diagnostic drawn at byte `at` is drawn over: the most severe
- * one's, or the shortest of those. An empty range marks an empty line.
+ * one's, or the shortest of those.
  */
 export function drawnDiagnosticAt(text, diagnostics, at) {
   const [range] = displayDiagnostics(encoder.encode(text), diagnostics)
