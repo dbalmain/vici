@@ -27,7 +27,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as runtime from "../src/index.js";
-import { MODE_KEY } from "../src/editor.js";
+import { MODE_KEY } from "../src/modes.js";
 import { declared, paramNames } from "./declared.mjs";
 
 const { values, members, arity, params, unions } = declared();
