@@ -659,7 +659,7 @@ export class MarkdownEditor extends VimEditor {
    */
   handle(key) {
     const stepping = key === "<Tab>" || key === "<S-Tab>";
-    if (stepping && this.ex === null && !this.leaderPending && this.mode === "normal") {
+    if (stepping && this.ex === null && this.editor.pendingKeys().length === 0 && this.mode === "normal") {
       this.message = "";
       if (this.moveCell(key === "<Tab>" ? 1 : -1)) return this.render();
     }

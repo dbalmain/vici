@@ -228,7 +228,7 @@ test("Shift+Comma types a literal less-than key in insert mode", async () => {
 test("Shift+Comma arms a custom less-than leader", async () => {
   await page(`mount({ leader: "<" }); editor.focus()`);
   await key("<", "Comma", 188, "<", 8);
-  assert.equal(await page("editor.leaderPending"), true);
+  assert.deepEqual(await page("editor.keysAfter().map((next) => next.keys)"), ["F"]);
   await assertState("editor", "normal", initial);
 });
 
@@ -352,7 +352,7 @@ test("a :s line edits, reports and shifts like any other edit, and its errors sh
     window.changes = [];
     mount({ text: "one a1\\ntwo a2\\nthree\\n", lineComment: "#", onChange: (text) => window.changes.push(text) });
     window.keys = (...keys) => keys.forEach((key) => editor.handle(key));
-    window.state = () => [editor.text(), editor.message, editor.ex, editor.leaderPending];
+    window.state = () => [editor.text(), editor.message, editor.ex, editor.keysAfter().length > 0];
   `);
   // The leader is `\`, which is also how a pattern spells a digit.
   assert.deepEqual(await page(String.raw`keys("/", "\\", "d", "<CR>"), [...state(), editor.editor.cursor]`), ["one a1\ntwo a2\nthree\n", "", null, false, 5]);
@@ -1976,17 +1976,17 @@ test("Ctrl+V during a half-typed command leaves the command alone", async () => 
 
   const cases = [
     { keys: ["d"], pending: ["d"], leader: false },
-    { keys: ["\\"], pending: [], leader: true },
+    { keys: ["\\"], pending: ["\\"], leader: true },
     { keys: ["/", "q"], pending: ["/", "q"], leader: false },
   ];
   for (const { keys, pending, leader } of cases) {
     await page(`mount({ text: "ab\\ncd" }); editor.focus(); for (const k of ${JSON.stringify(keys)}) editor.handle(k)`);
     assert.deepEqual(await page("editor.editor.pendingKeys()"), pending, `before ${keys.join("")}`);
-    assert.equal(await page("editor.leaderPending"), leader, `before ${keys.join("")}`);
+    assert.equal(await page("editor.keysAfter().length > 0"), leader, `before ${keys.join("")}`);
     await ctrlV();
     assert.equal(await page("editor.text()"), "ab\ncd", keys.join(""));
     assert.deepEqual(await page("editor.editor.pendingKeys()"), pending, `after ${keys.join("")}`);
-    assert.equal(await page("editor.leaderPending"), leader, `after ${keys.join("")}`);
+    assert.equal(await page("editor.keysAfter().length > 0"), leader, `after ${keys.join("")}`);
   }
 });
 
@@ -4337,9 +4337,9 @@ test("Ctrl-[ is Escape to the host: it closes the list, cancels a pending reques
   await ctrlBracket();
   assert.equal(await page("editor.ex"), null);
   await key("\\", "Backslash", 220, "\\");
-  assert.equal(await page("editor.leaderPending"), true);
+  assert.deepEqual(await page("editor.keysAfter().map((next) => next.keys)"), ["F"]);
   await ctrlBracket();
-  assert.deepEqual(await page("[editor.leaderPending, editor.message]"), [false, ""]);
+  assert.deepEqual(await page("[editor.keysAfter().length > 0, editor.message]"), [false, ""]);
 });
 
 test("Ctrl-E cancels debounced and in-flight completion requests, stays closed until next edit, and passes through when idle (B4)", async () => {
@@ -5012,4 +5012,148 @@ test("completion contract: Plain LSP completes without firing format-on-insert-l
   await key("Tab", "Tab", 9);
   await key("Escape", "Escape", 27);
   assert.deepEqual(await page("events"), [["open", ""], ["change", "s"], ["change", "status"]]);
+});
+
+const typed = (...names) => page(`${JSON.stringify(names)}.forEach((name) => editor.handle(name))`);
+const panel = (expression) => page(`(() => { const dialog = document.querySelector(".vici-keys"); return ${expression}; })()`);
+
+test("a host's key runs once its edit is reported and drawn, with the count", async () => {
+  await page(`window.seen = [];
+    mount({ text: "one two", onChange: (text) => seen.push(["change", text]) });
+    editor.bind("gra", { does: "fix", group: "Code", run: (given, { count }) => {
+      seen.push(["run", given === editor, count, editor.text(), editor.code.textContent.trim()]);
+    } });`);
+  await typed(..."gra");
+  await typed(..."3gra");
+  assert.deepEqual(await page("seen"), [["run", true, null, "one two", "one two"], ["run", true, 3, "one two", "one two"]]);
+  // A macro reports its keys together, so each run sees where it ended.
+  await typed(..."qaxgraq");
+  await page("seen.length = 0");
+  await typed(..."2@a");
+  assert.deepEqual(await page("seen"), [["change", " two"], ["run", true, null, " two", "two"], ["run", true, null, " two", "two"]]);
+});
+
+test("bindings come off in any order and give back what they replaced", async () => {
+  await page(`window.seen = [];
+    mount({ text: "one two" });
+    window.on = (keys, name, modes) => editor.bind(keys, { does: name, group: "Code", modes, run: () => seen.push(name) });
+    window.first = on("x", "first");
+    window.second = on("x", "second");
+    first(); first();`);
+  await typed("x");
+  assert.deepEqual(await page("[seen, editor.text()]"), [["second"], "one two"]);
+  await page("second()");
+  await typed("x");
+  assert.deepEqual(await page("[seen, editor.text()]"), [["second"], "ne two"]);
+  // One that takes itself off isn't run again by the rest of the macro.
+  await page(`seen.length = 0; window.once = editor.bind("gz", { does: "once", group: "Code", run: () => { once(); seen.push("once"); } })`);
+  await page(`window.off = on("gz", "recorded")`);
+  await typed(..."qagzq");
+  await page("off(); seen.length = 0");
+  await typed(..."2@a");
+  assert.deepEqual(await page("seen"), ["once"]);
+  await typed("v", "g", "r", "a");
+  assert.equal(await page("editor.mode"), "visual");
+});
+
+test("a binding that is refused leaves the keys as they were", async () => {
+  await page(`mount({ text: "one two" }); window.refusal = (keys, binding) => {
+    try { editor.bind(keys, { does: "d", group: "g", run() {}, ...binding }); return null; } catch (error) { return error.message; }
+  }`);
+  assert.match(await page(`refusal("", {})`), /empty/);
+  assert.match(await page(`refusal("<nope>", {})`), /nope/);
+  assert.match(await page(`refusal("Q", { modes: ["insert"] })`), /insert/);
+  assert.match(await page(`refusal("Q", { does: undefined })`), /does/);
+  assert.match(await page(`refusal("Q", { run: 1 })`), /run/);
+  await typed("x");
+  assert.equal(await page("editor.text()"), "ne two");
+  await mountPlain("");
+  assert.match(await page(`refusal("Q", {})`), /Plain/);
+  assert.deepEqual(await page("[editor.keysAfter(), editor.needsEscape]"), [[], false]);
+});
+
+test("keysAfter lists what can follow, and needsEscape says when vi wants the key", async () => {
+  await page(`mount({ text: "one two" }); editor.bind("gra", { does: "fix it", group: "Code", run() {} })`);
+  const after = () => page("editor.keysAfter()");
+  assert.deepEqual([await after(), await page("editor.needsEscape")], [[], false]);
+  await typed("2", "g");
+  assert.ok((await after()).some((next) => next.keys === "ra" && next.does === "fix it" && next.group === "Code"));
+  assert.ok((await after()).some((next) => next.keys === "g"));
+  await typed("r");
+  assert.deepEqual(await after(), [{ keys: "a", does: "fix it", group: "Code" }]);
+  assert.equal(await page("editor.needsEscape"), true);
+  await typed("<Esc>");
+  for (const keys of [["2"], ["d"], ["d", "g"], ["/", "g"], [":"], ["v"], ["i"]]) {
+    await typed(...keys);
+    assert.deepEqual([await after(), await page("editor.needsEscape")], [[], true], keys.join(""));
+    await typed("<Esc>");
+    if (keys[0] === "d") assert.equal(await page("editor.needsEscape"), false);
+  }
+});
+
+test("g? lists the mode's keys, and closes back to the editor", async () => {
+  await loadSheet();
+  await page(`mount({ text: "one two", format: (text) => text }); editor.focus();
+    editor.bind("gra", { does: "fix <b>it</b>", group: "Code", run() {} })`);
+  const typeHelp = async () => {
+    await key("g", "KeyG", 71, "g");
+    await key("Shift", "ShiftLeft", 16, undefined, 8);
+    await key("?", "Slash", 191, "?", 8);
+  };
+  await typeHelp();
+  assert.equal(await panel("dialog.open"), true);
+  assert.equal(await panel("dialog.querySelector('h2').textContent"), "Keys in normal mode");
+  assert.equal(await panel("dialog.querySelector('h3').textContent"), "Code", "the host's group is first");
+  assert.equal(await panel("dialog.querySelector('dd').textContent"), "fix <b>it</b>");
+  assert.equal(await panel("dialog.querySelectorAll('b').length"), 0);
+  const row = (does) => panel(`[...[...dialog.querySelectorAll("dl > div")].find((row) =>
+    row.lastChild.textContent === ${JSON.stringify(does)})?.querySelectorAll("kbd") ?? []].map((kbd) => kbd.textContent)`);
+  assert.deepEqual(await row("left"), ["h", "←"]);
+  assert.deepEqual(await row("half a page down"), ["Ctrl-d"]);
+  assert.deepEqual(await row("format the text"), ["\\F"]);
+  assert.deepEqual(await row("show these keys"), ["g?"]);
+  assert.deepEqual(await row("format the text and save it"), [":w"]);
+  // Scrolling, by vi's keys.
+  const top = () => panel("dialog.querySelector('.vici-keys-body').scrollTop");
+  await key("j", "KeyJ", 74, "j");
+  assert.equal(await top(), 40);
+  await key("d", "KeyD", 68, undefined, 2);
+  assert.ok((await top()) > 40);
+  await key("k", "KeyK", 75, "k");
+  await key("u", "KeyU", 85, undefined, 2);
+  assert.equal(await top(), 0);
+  await typeHelp();
+  assert.equal(await panel("dialog.open"), false);
+  await assertState("editor", "normal", "one two");
+  for (const close of [() => key("q", "KeyQ", 81, "q"), () => key("Escape", "Escape", 27), () => click(".vici-keys-close")]) {
+    await typeHelp();
+    assert.equal(await panel("dialog.open"), true);
+    await close();
+    assert.equal(await panel("dialog.open"), false);
+    await assertState("editor", "normal", "one two");
+  }
+  await typeHelp();
+  await command("Input.dispatchMouseEvent", { type: "mousePressed", x: 2, y: 2, button: "left", clickCount: 1 });
+  await command("Input.dispatchMouseEvent", { type: "mouseReleased", x: 2, y: 2, button: "left", clickCount: 1 });
+  assert.equal(await panel("dialog.open"), false);
+});
+
+test("the key list follows the mode, takes a host's rows, and redraws while open", async () => {
+  await page(`mount({ text: "one two" }); editor.focus()`);
+  await typed("v", "l", "g", "?");
+  assert.equal(await panel("dialog.querySelector('h2').textContent"), "Keys in visual mode");
+  assert.equal(await panel("dialog.textContent.includes('select characters')"), true);
+  assert.equal(await panel("dialog.textContent.includes('fix')"), false);
+  await page(`editor.showKeys([{ keys: "<C-CR>", does: "next lesson", group: "Lessons" }])`);
+  assert.deepEqual(await panel("[dialog.open, dialog.querySelector('h3').textContent, dialog.querySelector('kbd').textContent]"), [true, "Lessons", "Ctrl-Enter"]);
+  await panel("dialog.close()");
+  await assertState("editor", "visual", "one two");
+  await typed("<Esc>", "i");
+  await page("editor.showKeys()");
+  assert.equal(await panel("dialog.querySelector('h2').textContent"), "Keys in insert mode");
+  await panel("dialog.close()");
+  // A host can answer g? itself.
+  await page(`editor.handle("<Esc>"); window.asked = 0; editor.bind("g?", { does: "show all keys", group: "Commands", run: () => { asked += 1; } })`);
+  await typed("g", "?");
+  assert.deepEqual([await page("asked"), await panel("dialog.open")], [1, false]);
 });

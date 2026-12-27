@@ -9,9 +9,9 @@
 //
 //   * `:` emits `{ type: 'prompt' }` and stops -- the line is the host's to
 //     collect, so `:w` is ours to define. `:s` is vici's, handed back to it.
-//   * Bindings are plain data with no closures, so `<leader>F` cannot be a
-//     vici binding that calls our formatter. The host intercepts the sequence
-//     before `handleKey` sees it.
+//   * A binding of the host's own is plain data: vici hands back its id. `bind`
+//     keeps the function that goes with each, and runs it once the key is
+//     dealt with. `<leader>F` and `g?` are bound this way.
 //   * `setIndent` drives `>>` and `<<` only. Autoindent and autocomment on
 //     `<CR>`, `o` and `O` do not exist in vici, and are written here from the
 //     language's indent width and comment marker.
@@ -23,8 +23,9 @@
 
 import { EditError, Editor, PAGE_DOWN, PAGE_UP, Plain, editsBetween, keys, keyText } from "@dbalmain/vici";
 import { splitAroundCaret } from "./caret-edits.js";
+import { KeyPanel, continuations, extraRows, gather, hostGroups, keyGroups } from "./key-help.js";
 import { applyViCompletion } from "./vi-completion.js";
-import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT } from "@dbalmain/vici";
+import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT, B_HOST, vim } from "@dbalmain/vici";
 import {
   keyOf,
   plainInputKeyOf,
@@ -131,6 +132,16 @@ export class VimEditor {
   #spans = [];
   #diagnostics = [];
   #hooks = new Set();
+  /**
+   * What `bind` holds, in the order it was bound: `ours` are the editor's own.
+   * @type {{ id: string, keys: string, layers: number[], does: string, group: string, run: Function, ours: boolean }[]}
+   */
+  #bindings = [];
+  #bindingCount = 0;
+  /** vici's `host` effects whose bindings haven't run yet. */
+  #toRun = [];
+  /** @type {KeyPanel|null} */
+  #keyPanel = null;
   /** Ex lines that were run, oldest first, each once. */
   #exLines = [];
   /** While `<Up>` walks them: what was typed first, and the index shown. */
@@ -242,12 +253,11 @@ export class VimEditor {
     this.applySyntax();
     /** Non-null while the ex line is open; holds what has been typed after the `:`. */
     this.ex = null;
-    /** True while a leader sequence is half-typed. */
-    this.leaderPending = false;
     /** True while `#feed` is replaying keys, so autoindent cannot recurse. */
     this.replaying = false;
     this.composing = false;
     this.message = "";
+    if (this.#plain === null) this.#bindOwn();
     this.build(host);
     this.render();
     this.#refreshHighlight();
@@ -502,15 +512,15 @@ export class VimEditor {
    * which inserts before the last character. An empty line has nothing to sit
    * past, so the first paste still clamps and the second then appends. The
    * mode does not change. Nothing is pasted in visual mode, on the ex line, or
-   * while a command is half typed: `/` patterns and leader sequences live in
-   * pending keys, and text landing in the buffer under them is not what the
+   * while a command is half typed: `/` patterns live in pending keys, and
+   * text landing in the buffer under them is not what the
    * user was typing at. An empty or non-text (e.g. image) clipboard does
    * nothing.
    */
   #onPaste(event) {
     event.preventDefault();
     const plain = this.#plain;
-    if (plain === null && (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0)) return;
+    if (plain === null && (this.ex !== null || this.editor.pendingKeys().length > 0)) return;
     const raw = event.clipboardData?.getData("text/plain");
     if (!raw) {
       // An empty clipboard has no edit, but a Plain paste still ends typing.
@@ -542,11 +552,111 @@ export class VimEditor {
     this.render();
   }
 
+  /** The keymap layer the current mode reads. */
+  #layer() {
+    const mode = this.editor.mode;
+    return mode === NORMAL ? L_NORMAL : mode === VISUAL || mode === VISUAL_LINE ? L_VISUAL : L_INSERT;
+  }
+
   /** Whether vici's keymap binds `key` in the current mode's layer. */
   #hasBinding(key) {
+    return Boolean(this.editor.keymap.walk(this.#layer(), [key], 0));
+  }
+
+  // -- the host's own keys ---------------------------------------------
+
+  /** The editor's own, bound as a host's are, so that a host can replace them. */
+  #bindOwn() {
+    const { leader } = this.options;
+    this.bind(`${leader === "<" ? "<lt>" : leader}F`, {
+      does: "format the text",
+      group: "Commands",
+      run: () => this.runFormat(),
+    });
+    this.bind("g?", {
+      modes: ["normal", "visual"],
+      does: "show these keys",
+      group: "Commands",
+      run: () => this.showKeys(),
+    });
+    for (const binding of this.#bindings) binding.ours = true;
+  }
+
+  /**
+   * Run `run` when `keys`, in vici's spelling, are typed. A binding replaces
+   * whatever had its keys, and returns a function that puts that back.
+   */
+  bind(keys, binding) {
+    if (this.#plain !== null) throw new TypeError("Plain input has no keymap to bind keys in");
+    const { modes = ["normal"], does, group, run } = binding;
+    const layers = modes.map((mode) => ({ normal: L_NORMAL, visual: L_VISUAL })[mode]);
+    if (layers.length === 0 || layers.includes(undefined)) {
+      throw new TypeError(`keys are bound in "normal" and "visual" modes, not ${JSON.stringify(modes)}`);
+    }
+    if (typeof run !== "function") throw new TypeError("a binding needs a `run` function");
+    this.#bindingCount += 1;
+    const added = { id: `host-${this.#bindingCount}`, keys, layers, does, group, run, ours: false };
+    // Built first: keys or words that are refused leave the editor as it was.
+    this.#useBindings([...this.#bindings, added]);
+    return () => {
+      if (this.#bindings.includes(added)) this.#useBindings(this.#bindings.filter((other) => other !== added));
+    };
+  }
+
+  /** Make vi's own keys plus `bindings`, in order, the keymap. */
+  #useBindings(bindings) {
+    const keymap = vim();
+    for (const { id, keys: spec, layers, does, group } of bindings) {
+      for (const layer of layers) keymap.bind(layer, spec, { b: B_HOST, id, does, group });
+    }
+    const current = this.editor.keymap;
+    current.layers = keymap.layers;
+    current.objects = keymap.objects;
+    this.#bindings = bindings;
+  }
+
+  /** Run the bindings vici reported, unless one before it removed it. */
+  #runBindings() {
+    const effects = this.#toRun;
+    this.#toRun = [];
+    for (const { id, count } of effects) {
+      this.#bindings.find((binding) => binding.id === id)?.run(this, { count });
+    }
+  }
+
+  /** What can follow the keys half typed, for a host that labels its buttons. */
+  keysAfter() {
+    if (this.#plain !== null || this.ex !== null) return [];
+    return continuations(this.editor.keymap, this.#layer(), this.editor.pendingPath());
+  }
+
+  /** Whether vi has a use for `<Esc>`, so a page should leave it alone. */
+  get needsEscape() {
+    if (this.#plain !== null) return false;
+    return this.ex !== null || this.editor.mode !== NORMAL || this.editor.pendingKeys().length > 0;
+  }
+
+  /** Open the list of keys, with a host's `extra` rows, or draw it again. */
+  showKeys(extra = []) {
+    this.#keyPanel ??= new KeyPanel(this.host);
+    if (this.#plain !== null) {
+      this.#keyPanel.show("Keys", gather(extraRows(extra), []));
+      return;
+    }
     const mode = this.editor.mode;
-    const layer = mode === NORMAL ? L_NORMAL : mode === VISUAL || mode === VISUAL_LINE ? L_VISUAL : L_INSERT;
-    return Boolean(this.editor.keymap.walk(layer, [key], 0));
+    const layer = this.#layer();
+    const kind = mode === NORMAL ? "normal" : layer === L_VISUAL ? "visual" : "insert";
+    const { keymap } = this.editor;
+    const hosts = this.#bindings.filter((binding) => !binding.ours).map((binding) => binding.id);
+    this.#keyPanel.show(`Keys in ${mode === REPLACE ? "replace" : kind} mode`, keyGroups({
+      keymap,
+      layer,
+      kind,
+      recording: this.editor.recording !== null,
+      formats: Boolean(this.options.format),
+      first: hostGroups(keymap, layer, hosts),
+      extra,
+    }));
   }
 
   /**
@@ -1223,7 +1333,7 @@ export class VimEditor {
     // must not see an unbound <C-v>, which would cancel the command.
     if ((event.metaKey || event.altKey) && (key.length === 1 || key === "<lt>")) return;
     if (key === "<C-v>" && !event.metaKey && !event.altKey && !this.#hasBinding(key)) {
-      if (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0) {
+      if (this.ex !== null || this.editor.pendingKeys().length > 0) {
         event.preventDefault();
       }
       return;
@@ -1238,7 +1348,7 @@ export class VimEditor {
    * or by the mouse, no command is half typed, and vici has no use for the key.
    */
   #copies() {
-    if (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0) return false;
+    if (this.ex !== null || this.editor.pendingKeys().length > 0) return false;
     if (this.#hasBinding("<C-c>")) return false;
     return this.#copyText() !== null || this.view.ownerDocument.getSelection()?.isCollapsed === false;
   }
@@ -1329,24 +1439,19 @@ export class VimEditor {
     if (this.#plain !== null) return;
     this.message = "";
     if (this.ex !== null) return this.exKey(key);
-    if (this.leaderPending) return this.leaderKey(key);
     for (const hook of this.#hooks) {
       if (hook.onKey?.(key, this) === true) return;
     }
-    // Not in the middle of a command: `\` is part of the pattern in `/\d`.
-    if (
-      this.editor.mode === NORMAL &&
-      this.editor.pendingKeys().length === 0 &&
-      (key === this.options.leader || keyText(key) === this.options.leader)
-    ) {
-      this.leaderPending = true;
-      return this.render();
-    }
     this.dispatch(key);
     this.render();
+    // Last, with the edit reported and drawn: it may edit, or take the focus.
+    this.#runBindings();
   }
 
-  /** `handleKey` plus the host-side behaviours its effects imply. */
+  /**
+   * `handleKey` plus the host-side behaviours its effects imply. The host's own
+   * bindings wait in `#toRun` for `handle`.
+   */
   dispatch(key, { autoIndent = true } = {}) {
     // Before the key, not after: `>>` shifts by the width in force where the
     // cursor already is, the same way it would in a file of that language.
@@ -1357,7 +1462,9 @@ export class VimEditor {
     const effects = this.editor.handleKey(key);
     const edits = [];
     for (const effect of effects) {
-      if (effect.type === "prompt") {
+      if (effect.type === "host") {
+        this.#toRun.push(effect);
+      } else if (effect.type === "prompt") {
         this.ex = effect.text;
         this.#exRecall = null;
       } else if (effect.type === "searchFailed") {
@@ -1499,16 +1606,6 @@ export class VimEditor {
     } finally {
       this.replaying = false;
     }
-  }
-
-  leaderKey(key) {
-    this.leaderPending = false;
-    if (key === "F") {
-      this.runFormat();
-    } else if (!isEscape(key)) {
-      this.message = `no mapping for ${this.options.leader}${keyText(key) ?? key}`;
-    }
-    this.render();
   }
 
   // -- the ex line -----------------------------------------------------

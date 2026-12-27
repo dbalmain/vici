@@ -121,7 +121,8 @@ counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
 
 `VimEditor` members: `text()`, `setText(text)`, `cursor`, `mode`, `message`,
 `composing`, `jumpTo(offset)`, `applyEdits(edits, options)`, `handle(key)`,
-`focus()`, `blur()`, `render()`, `addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
+`focus()`, `blur()`, `render()`, `bind(keys, binding)`, `keysAfter()`,
+`needsEscape`, `showKeys(extra)`, `addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
 and the read-only `host`, `view` and `language`. Its options are in the
 declarations: `text`, `input`, `language`, `indent`, `lineComment`, `format` (what `:w`
 and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
@@ -227,6 +228,33 @@ if (editor.text() === text) {
 }
 ```
 
+### Your own keys
+
+```js
+const remove = editor.bind("gra", {
+  does: "apply the quick fix",
+  group: "Code",
+  run: (editor, { count }) => applyFix(editor),
+});
+```
+
+A key bound this way is part of vi: it takes a count, shares `g` with `gg`, is
+refused after an operator, and is recorded in a macro. `.` doesn't repeat it.
+`run` is called once the key is dealt with, so it may edit or move the focus. A
+macro runs all its keys before the first `run`. `modes` is `["normal"]` unless
+you add `"visual"`; visual mode doesn't inherit the binding. Calling `remove`
+gives back whatever had the keys. The `leader` option's `F` is bound this way,
+so your own keys can start with the leader too.
+
+`g?` lists the keys that work in the current mode, yours first. For a button, or
+to add keys your page answers outside the editor, call
+`editor.showKeys([{ keys: "<C-CR>", does: "run the query", group: "Page" }])`.
+To add them to `g?` itself, bind `g?` to that call.
+
+`editor.keysAfter()` says what can follow a half-typed `g`, so that a page can
+label its buttons; read it in an `onRender` hook. `editor.needsEscape` says
+whether vi has a use for `<Esc>`.
+
 ### Paste
 
 The clipboard's `text/plain` goes through vici; the browser never edits the
@@ -242,8 +270,8 @@ continued comment marker. Drop is refused, and so is cut in vi.
   character. An empty line has no character to sit past, so the first paste
   lands at the caret and the next one appends. The mode does not change, so
   `formatOnInsertLeave` does not run, and `.` still repeats the last vi edit.
-- **Visual mode, the ex line, or a half-typed command** (`d`, `/pattern`, the
-  leader): ignored.
+- **Visual mode, the ex line, or a half-typed command** (`d`, `/pattern`):
+  ignored.
 
 Ctrl+V is left to the browser, which answers with its paste event, unless vici
 has a binding for `<C-v>` in the current mode. While a command is half typed,

@@ -28,6 +28,7 @@ import {
   type Edit,
   type EditContext,
   type FormatResult,
+  type KeyRow,
   type LspBinding,
   type LspDiagnostic,
   type Mode,
@@ -65,6 +66,18 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     },
   };
   const unhook: () => void = editor.addHook(hook);
+  const remove: () => void = editor.bind("gra", {
+    does: "apply the quick fix",
+    group: "Code",
+    modes: ["normal", "visual"],
+    run: (given: VimEditor, { count }: { readonly count: number | null }) => void [given.cursor, count],
+  });
+  // @ts-expect-error -- insert mode has no bindings of the host's
+  editor.bind("gra", { does: "fix", group: "Code", modes: ["insert"], run() {} });
+  const next: KeyRow[] = editor.keysAfter();
+  const escape: boolean = editor.needsEscape;
+  editor.showKeys([...next, { keys: "<C-CR>", does: "run the query", group: "Page" }]);
+  void [remove, escape];
   const offset: number = positionToByteOffset(editor.text(), { line: 0, character: 2 });
   editor.jumpTo(offset);
   const mode: Mode = editor.mode;

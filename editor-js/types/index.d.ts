@@ -102,6 +102,29 @@ export interface VimEditorOptions {
   extensionEscapeFallback?: boolean;
 }
 
+/** One of the host's own keys, for `VimEditor#bind`. */
+export interface KeyBinding {
+  /** What it does, as a short phrase, for the list `g?` shows. */
+  does: string;
+  /** The heading to list it under. A host's headings come first. */
+  group: string;
+  /** Default `["normal"]`. Visual mode doesn't inherit a binding of normal's. */
+  modes?: readonly ("normal" | "visual")[];
+  /**
+   * Called once the key is dealt with: its edit is reported and drawn, so this
+   * may edit, move the focus or replace the text. A macro runs all its keys
+   * first. `count` is the number typed before the keys, or null.
+   */
+  run(editor: VimEditor, context: { readonly count: number | null }): void;
+}
+
+/** Keys and what they do. `keys` is in vici's spelling (`"g?"`, `"<C-CR>"`). */
+export interface KeyRow {
+  keys: string;
+  does: string;
+  group: string;
+}
+
 /**
  * An extension hook. Register with `VimEditor#addHook`; every member is optional.
  */
@@ -177,6 +200,28 @@ export class VimEditor {
   blur(): void;
   /** Redraw from the buffer. Deferred while `composing`. */
   render(): void;
+  /**
+   * Run a function of the host's when `keys`, in vici's spelling, are typed. It
+   * replaces whatever had those keys. Returns a function that takes it off
+   * again. `.` never repeats it. Throws for keys that don't parse, and with
+   * Plain input.
+   */
+  bind(keys: string, binding: KeyBinding): () => void;
+  /**
+   * What can follow the keys half typed, each `keys` being the part still to
+   * type. Empty when nothing is, while an operator waits, and with Plain input.
+   */
+  keysAfter(): KeyRow[];
+  /**
+   * Whether vi has a use for `<Esc>`: outside normal mode, or with a count, a
+   * command, a search or a `:` line half typed.
+   */
+  readonly needsEscape: boolean;
+  /**
+   * Open the list of the mode's keys, as `g?` does, or draw it again. `extra`
+   * adds rows for keys the page answers outside the editor.
+   */
+  showKeys(extra?: readonly KeyRow[]): void;
   /** Register an extension hook. Returns an unsubscribe function. */
   addHook(hook: VimEditorHook): () => void;
   /** Replace the highlight spans. */
