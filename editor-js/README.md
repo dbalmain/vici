@@ -92,9 +92,6 @@ selected leave the clipboard alone. Native text corrections are one undo
 step. Double- and triple-click selection, drag autoscroll and drag-and-drop
 are not supported.
 
-When running the editor's type checks in a checkout, first run
-`pnpm --dir js run types` to generate vici's declarations.
-
 ## The public API
 
 [`types/index.d.ts`](types/index.d.ts) is the contract (D53). It is written by

@@ -150,7 +150,7 @@ pnpm install       # once, at the repo root: the JS packages are one pnpm worksp
 pnpm test          # vi and Plain oracle cases, diff pairs, layer tests and a TypeScript caller
                    # type-checked against the emitted declarations; no dependencies at runtime
 pnpm run check     # typecheck the JSDoc types
-pnpm run types     # emit types/*.d.ts
+pnpm run types     # rewrite types/*.d.ts, which are committed
 pnpm run bench     # speed, to stdout
 pnpm run size      # bundle size, to stdout
 pnpm run fuzz      # Rust vs JS differential fuzz (needs cargo)

@@ -1,7 +1,10 @@
-// The published declarations are emitted from the JSDoc (`pnpm run types`,
-// run by `prepack`), so a JSDoc block that slips away from what it documents
-// changes the published API without failing `check`. This test emits them to
-// a temporary directory and type-checks a TypeScript consumer against them.
+// The declarations are emitted from the JSDoc (`pnpm run types`) and committed,
+// so that a project installing this package from git gets them too. The first
+// test fails when they are out of date.
+//
+// A JSDoc block that slips away from what it documents changes the published
+// API without failing `check`, so the other tests type-check a TypeScript
+// consumer against freshly emitted declarations.
 //
 // Discriminating case: `new Editor(text, keymap)`. A field declared between
 // the constructor's JSDoc and the constructor once left it undocumented, and
@@ -12,7 +15,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -102,30 +105,49 @@ const TSCONFIG = {
   files: ['consumer.ts'],
 };
 
-/**
- * Emit the declarations and type-check `consumer` against them.
- * @param {string} consumer
- */
-function typeCheck(consumer) {
-  const tsc = fileURLToPath(new URL('../node_modules/typescript/bin/tsc', import.meta.url));
-  const project = fileURLToPath(new URL('../jsconfig.json', import.meta.url));
-  const dir = mkdtempSync(join(tmpdir(), 'vici-types-'));
-  const run = (/** @type {string[]} */ args) => {
-    try {
-      execFileSync(process.execPath, [tsc, ...args], { encoding: 'utf8', stdio: 'pipe' });
-    } catch (/** @type {any} */ error) {
-      assert.fail(`tsc ${args.join(' ')} failed:\n${error.stdout}${error.stderr}`);
-    }
-  };
+const inPackage = (/** @type {string} */ path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+
+/** @param {string[]} args */
+function tsc(args) {
   try {
-    run(['-p', project, '--outDir', join(dir, 'types')]);
-    writeFileSync(join(dir, 'consumer.ts'), consumer);
-    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(TSCONFIG));
-    run(['-p', join(dir, 'tsconfig.json')]);
+    execFileSync(process.execPath, [inPackage('node_modules/typescript/bin/tsc'), ...args], { encoding: 'utf8', stdio: 'pipe' });
+  } catch (/** @type {any} */ error) {
+    assert.fail(`tsc ${args.join(' ')} failed:\n${error.stdout}${error.stderr}`);
+  }
+}
+
+/**
+ * Emit the declarations to `types` in a directory made for `use`.
+ * @param {(dir: string) => void} use
+ */
+function withEmitted(use) {
+  const dir = mkdtempSync(join(tmpdir(), 'vici-types-'));
+  try {
+    tsc(['-p', inPackage('jsconfig.json'), '--outDir', join(dir, 'types')]);
+    use(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+/** @param {string} dir */
+const filesIn = (dir) => readdirSync(dir).sort().map((name) => [name, readFileSync(join(dir, name), 'utf8')]);
+
+/**
+ * Type-check `consumer` against the emitted declarations.
+ * @param {string} consumer
+ */
+function typeCheck(consumer) {
+  withEmitted((dir) => {
+    writeFileSync(join(dir, 'consumer.ts'), consumer);
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(TSCONFIG));
+    tsc(['-p', join(dir, 'tsconfig.json')]);
+  });
+}
+
+test('the committed declarations are up to date (`pnpm run types` rewrites them)', () => {
+  withEmitted((dir) => assert.deepEqual(filesIn(inPackage('types')), filesIn(join(dir, 'types'))));
+});
 
 test('the emitted declarations let a TypeScript caller pass new Editor(text, keymap)', () => {
   typeCheck(CONSUMER);
