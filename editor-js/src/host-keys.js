@@ -2,7 +2,7 @@
 // the function that goes with each is kept here.
 
 import { B_HOST, L_NORMAL, L_VISUAL, NORMAL, PREFIX, REPLACE, vim } from "@dbalmain/vici";
-import { KeyPanel, continuations, extraRows, gather, keyGroups } from "./key-help.js";
+import { continuations, keyGroups } from "./key-help.js";
 import { layerOf } from "./modes.js";
 
 const LAYERS = { normal: L_NORMAL, visual: L_VISUAL };
@@ -17,12 +17,15 @@ export class HostKeys {
   #count = 0;
   /** The id of `<leader>F`, which the list leaves out without a formatter. */
   #formatId = "";
-  /** @type {KeyPanel|null} */
-  #panel = null;
+  #cancel;
 
-  /** @param {import("./editor.js").VimEditor} owner */
-  constructor(owner) {
+  /**
+   * @param {import("./editor.js").VimEditor} owner
+   * @param {() => void} cancel drop the keys half typed
+   */
+  constructor(owner, cancel) {
     this.#owner = owner;
+    this.#cancel = cancel;
   }
 
   /** The editor's own, bound as a host's are, so that a host can replace them. */
@@ -70,10 +73,7 @@ export class HostKeys {
     this.#bindings = bindings;
     // Keys half typed may lead nowhere now, and would swallow the next one.
     const path = core.pendingPath();
-    if (path.length > 0 && core.keymap.walk(layerOf(core.mode), path, 0) !== PREFIX) {
-      this.#owner.dispatch("<Esc>");
-      this.#owner.render();
-    }
+    if (path.length > 0 && core.keymap.walk(layerOf(core.mode), path, 0) !== PREFIX) this.#cancel();
   }
 
   /** Run the bindings vici reported, unless one before it removed it. */
@@ -89,22 +89,12 @@ export class HostKeys {
     return continuations(core.keymap, layerOf(core.mode), core.pendingPath(), comments);
   }
 
-  /** Whether the list is open, and so has the keyboard. */
-  get shown() {
-    return this.#panel?.open ?? false;
-  }
-
-  /** Open the list of keys, or draw it again. `vi` is false for a host's `extra` rows alone. */
-  show(extra, { vi, comments, formats }) {
-    this.#panel ??= new KeyPanel(this.#owner.host);
-    if (!vi) {
-      this.#panel.show("Keys", gather(extraRows(extra), []));
-      return;
-    }
+  /** The title and the groups of the list of keys, with a host's `extra` rows. */
+  list(extra, { comments, formats }) {
     const { keymap, mode, recording } = this.#owner.editor;
     const layer = layerOf(mode);
     const kind = mode === NORMAL ? "normal" : layer === L_VISUAL ? "visual" : "insert";
-    this.#panel.show(`Keys in ${mode === REPLACE ? "replace" : kind} mode`, keyGroups({
+    return [`Keys in ${mode === REPLACE ? "replace" : kind} mode`, keyGroups({
       keymap,
       layer,
       kind,
@@ -113,6 +103,6 @@ export class HostKeys {
       formats,
       formatId: this.#formatId,
       extra,
-    }));
+    })];
   }
 }

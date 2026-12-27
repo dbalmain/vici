@@ -37,5 +37,13 @@ window.state = () => ({
   mode: editor.mode,
   buffer: editor.text(),
 });
+/** Text the browser commits itself, as an IME or an emoji picker does. */
+window.commit = (data) => editor.view.dispatchEvent(
+  new InputEvent("beforeinput", { inputType: "insertText", data, bubbles: true, cancelable: true }));
+/** What is typed on the `:` line, or null while it is closed. */
+window.exLine = () => {
+  const shown = editor.host.querySelector(".vici-ex").textContent;
+  return shown === "" ? null : shown.slice(1);
+};
 mount();
 </script>

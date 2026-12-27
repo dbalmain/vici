@@ -13,6 +13,9 @@ const encoder = new TextEncoder();
 /** How many bytes `text` is, as vici counts. */
 export const utf8Length = (text) => encoder.encode(text).length;
 
+/** `text` with every line ending as vici has it. */
+export const unixLines = (text) => text.replace(/\r\n?/g, "\n");
+
 // `ignoreBOM` keeps a leading U+FEFF in `text` when `offset` lands past it --
 // otherwise `sliceToByte` would return a string one character short of what a
 // byte offset into the re-encoded `text` should slice.

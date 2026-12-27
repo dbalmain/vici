@@ -352,7 +352,7 @@ test("a :s line edits, reports and shifts like any other edit, and its errors sh
     window.changes = [];
     mount({ text: "one a1\\ntwo a2\\nthree\\n", lineComment: "#", onChange: (text) => window.changes.push(text) });
     window.keys = (...keys) => keys.forEach((key) => editor.handle(key));
-    window.state = () => [editor.text(), editor.message, editor.ex, editor.keysAfter().length > 0];
+    window.state = () => [editor.text(), editor.message, exLine(), editor.keysAfter().length > 0];
   `);
   // The leader is `\`, which is also how a pattern spells a digit.
   assert.deepEqual(await page(String.raw`keys("/", "\\", "d", "<CR>"), [...state(), editor.editor.cursor]`), ["one a1\ntwo a2\nthree\n", "", null, false, 5]);
@@ -391,7 +391,7 @@ test("a search is typed on the command line, with its own history", async () => 
 test("Up and Down on the command line walk the lines that were run (as Vim, by what was typed)", async () => {
   await page(`mount({ text: "one\\ntwo\\nthree\\n" }); editor.focus();
     window.keys = (...keys) => keys.forEach((key) => editor.handle(key));
-    window.walk = (...keys) => keys.map((key) => (editor.handle(key), editor.ex));`);
+    window.walk = (...keys) => keys.map((key) => (editor.handle(key), exLine()));`);
   assert.deepEqual(await page(`keys(":"), walk("<Up>", "<Down>", "<Esc>")`), ["", "", null]);
   await page(`keys(...":s/one/1/", "<CR>", ...":3", "<CR>", ...":s/three/3/", "<CR>", ...":nope", "<Esc>", ...": ", "<CR>")`);
   // Up stops at the oldest, and Down past the newest gives the typed text back.
@@ -413,9 +413,9 @@ test("Backspace on the command line deletes a whole character outside the BMP", 
   await key(":", "Semicolon", 186, ":", 8);
   await key("a", "KeyA", 65, "a");
   await key("😀", "", 0, "😀");
-  assert.equal(await page("editor.ex"), "a😀");
+  assert.equal(await page("exLine()"), "a😀");
   await key("Backspace", "Backspace", 8);
-  assert.equal(await page("editor.ex"), "a");
+  assert.equal(await page("exLine()"), "a");
   assert.equal(await page("editor.host.querySelector('.vici-ex').textContent"), ":a");
 });
 
@@ -2044,7 +2044,7 @@ test("a paste does not build the whole text once per pasted character", async ()
     const real = editor.editor.text;
     let calls = 0;
     editor.editor.text = function () { calls += 1; return real.call(this); };
-    editor.commitText("x".repeat(${length}));
+    commit("x".repeat(${length}));
     return calls;
   })()`);
   assert.equal(await calls(400), await calls(4));
@@ -2602,7 +2602,7 @@ test("no-op edit commands fire neither onChange nor Markdown reparse (Finding 1.
 test("commitText fires onChange once for the whole committed string (Finding 3.5)", async () => {
   await page(`window.changes = [];
     mount({ text: "", onChange: (t) => window.changes.push(t) });
-    editor.handle("i"); editor.commitText("status");`);
+    editor.handle("i"); commit("status");`);
   assert.deepEqual(await page("window.changes"), ["status"]);
 });
 
@@ -3334,7 +3334,7 @@ test("setText inside batch does not report the edits before it afterward (Findin
     mount({ text: "abc" });
     editor.addHook({ onEdit: (text, edits) => window.seen.push({ text, isNull: edits === null, n: edits?.length ?? 0 }) });
     editor.batch(() => {
-      editor.dispatch("x");
+      editor.handle("x");
       editor.setText("replaced");
     });`);
   assert.deepEqual(await page("window.seen"), [{ text: "replaced", isNull: true, n: 0 }]);
@@ -3342,9 +3342,9 @@ test("setText inside batch does not report the edits before it afterward (Findin
   // Post-replacement edits within the same batch still fire normally.
   await page(`window.seen = [];
     editor.batch(() => {
-      editor.dispatch("x");
+      editor.handle("x");
       editor.setText("replaced");
-      editor.dispatch("x");
+      editor.handle("x");
     });`);
   assert.deepEqual(await page("window.seen"), [
     { text: "replaced", isNull: true, n: 0 },
@@ -4335,7 +4335,7 @@ test("Ctrl-[ is Escape to the host: it closes the list, cancels a pending reques
   await key(":", "Semicolon", 186, ":", 8);
   await key("w", "KeyW", 87, "w");
   await ctrlBracket();
-  assert.equal(await page("editor.ex"), null);
+  assert.equal(await page("exLine()"), null);
   await key("\\", "Backslash", 220, "\\");
   assert.deepEqual(await page("editor.keysAfter().map((next) => next.keys)"), ["F"]);
   await ctrlBracket();
@@ -4897,7 +4897,7 @@ test("completion contract: a Plain host move supersedes typing still inside a ba
   await key("s", "KeyS", 83, "s");
   await waitFor("comp.isOpen");
   assert.equal(await page(`editor.batch(() => {
-    editor.commitText("t");
+    commit("t");
     editor.jumpTo(1);
     return comp.isOpen;
   })`), false, "the jump closes the old list before the typing notification");
@@ -5690,7 +5690,7 @@ test("select leaves a visual selection from any mode, and an empty one only move
     editor.addHook({ onModeChange: (mode) => modes.push(mode) })`);
   for (const before of [[], ["i"], ["R"], ["v"], ["V"], [":"], ["d"], ["g"]]) {
     await page(`editor.jumpTo(0); for (const k of ${JSON.stringify(before)}) editor.handle(k); editor.select(4, 8)`);
-    assert.deepEqual(await page("[editor.mode, editor.cursor, editor.ex]"), ["visual", 6, null], String(before));
+    assert.deepEqual(await page("[editor.mode, editor.cursor, exLine()]"), ["visual", 6, null], String(before));
     await page(`editor.handle("<Esc>")`);
   }
   // Whatever a host binds, and saying only where it ends up.

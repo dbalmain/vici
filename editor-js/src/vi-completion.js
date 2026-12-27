@@ -123,7 +123,7 @@ function typedRanges(edits, quiet) {
 }
 
 /** Replay only the part of the replacement that vi could reproduce from keys. */
-export function applyViCompletion(editor, from, to, newText, edits, quiet) {
+export function applyViCompletion(editor, vi, { from, to, text: newText }, edits, quiet) {
   const cursor = editor.cursor;
   const text = editor.text();
   function quietReplace(from, to, text, placeAfter) {
@@ -158,7 +158,7 @@ export function applyViCompletion(editor, from, to, newText, edits, quiet) {
     } else {
       let at = editor.cursor;
       while (at > keptEnd) {
-        editor.dispatch("<BS>", { autoIndent: false });
+        vi.dispatch("<BS>", { autoIndent: false });
         if (editor.cursor >= at) break;
         at = editor.cursor;
       }
@@ -168,7 +168,7 @@ export function applyViCompletion(editor, from, to, newText, edits, quiet) {
       // typed, so the repair is itself a typed key.
       const overshot = at < keptEnd ? sliceToByte(text, keptEnd).slice(sliceToByte(text, at).length) : "";
       const tail = overshot + newText.slice(kept.length);
-      if (tail) editor.commitText(tail);
+      if (tail) vi.type(tail);
     }
   } else {
     // Arbitrary ranges (multi-line, reaching past the cursor or ending

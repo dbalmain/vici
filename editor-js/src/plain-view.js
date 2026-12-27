@@ -2,12 +2,13 @@
 // does: its pointer, its clipboard, its native selection, and the state a
 // completion popup needs to know that its answer is still about this caret.
 //
-// `VimEditor` makes one when it is given a Plain, and asks it wherever the two
-// interpreters differ.
+// `VimEditor` makes one when it is given a Plain; vi has `vi-view.js`.
 
 import { PAGE_DOWN, PAGE_UP } from "@dbalmain/vici";
 import { byteAtDomPoint, byteAtPoint, clientRect, isFocused, nativeSelection } from "./dom-text.js";
-import { plainInputKeyOf } from "./host.js";
+import { insertionCaret } from "./draw.js";
+import { plainInputKeyOf, unixLines } from "./host.js";
+import { extraRows, gather } from "./key-help.js";
 
 const IDLE_MS = 500;
 
@@ -30,9 +31,12 @@ const COMPLETION_KEYS = new Map([
   ["Left", "<Left>"], ["Right", "<Right>"], ["Home", "<Home>"], ["End", "<End>"],
 ]);
 
-const unixLines = (text) => text.replace(/\r\n?/g, "\n");
-
+/** @implements {import("./editor.js").Input} */
 export class PlainView {
+  /** Its caret sits between characters. */
+  covers = false;
+  mode = "plain";
+  needsEscape = false;
   #owner;
   #reports;
   #shift;
@@ -52,11 +56,7 @@ export class PlainView {
 
   /**
    * @param {import("./editor.js").VimEditor} owner
-   * @param {object} doors
-   * @param {import("./edit-reports.js").EditReports} doors.reports
-   * @param {(edit: object) => void} doors.shift move decorations with an edit
-   * @param {(event: MouseEvent) => void} doors.clicked a press here was released; drawing after
-   *   the press removes what was pressed, and then the browser reports no click
+   * @param {import("./editor.js").Doors} doors
    */
   constructor(owner, { reports, shift, clicked }) {
     this.#owner = owner;
@@ -73,6 +73,26 @@ export class PlainView {
   destroy() {
     this.#endDrag?.();
     clearTimeout(this.#idleTimer);
+  }
+
+  // -- vi's keys, which Plain has none of -------------------------------
+
+  handle() {}
+
+  bind() {
+    throw new TypeError("Plain input has no keymap to bind keys in");
+  }
+
+  keysAfter() {
+    return [];
+  }
+
+  keyList(extra) {
+    return ["Keys", gather(extraRows(extra), [])];
+  }
+
+  status() {
+    return { mode: "", line: "", pending: "" };
   }
 
   // -- typing ----------------------------------------------------------
@@ -133,13 +153,28 @@ export class PlainView {
     return true;
   }
 
-  /** Put in text that arrived whole: a composition's or a paste's. */
-  commit(text, origin = "typed") {
+  compose(text) {
+    this.#commit(text, "typed");
+  }
+
+  /** An empty clipboard has no edit, but a paste still ends typing. */
+  takesPaste(text) {
+    if (text === "") this.#breakGroup();
+    return text !== "";
+  }
+
+  paste(text) {
+    this.takeNativeSelection();
+    this.#commit(text, "host");
+  }
+
+  /** Put in text that arrived whole. */
+  #commit(text, origin) {
     if (text) this.#perform({ op: "commitText", text: unixLines(text) }, origin);
   }
 
   /** End the open undo group, as an operation that changes nothing does. */
-  breakGroup() {
+  #breakGroup() {
     this.#core.performPlain({ op: "breakGroup" });
   }
 
@@ -213,6 +248,14 @@ export class PlainView {
     this.#attachClipboard();
   }
 
+  selection() {
+    return this.#core.plainSelection();
+  }
+
+  caret() {
+    return insertionCaret();
+  }
+
   /** Finish a draw: what the browser needs to see where the caret is. */
   drawn(text) {
     // A contenteditable with only an empty caret span has no native text
@@ -259,7 +302,7 @@ export class PlainView {
   }
 
   /** The edit a spelling correction asks for, to run now or when it arrives. */
-  replacement(event) {
+  correction(event) {
     const owner = this.#owner;
     const transfer = event.dataTransfer;
     const text = transfer?.types.includes("text/plain") ? transfer.getData("text/plain") : event.data;
@@ -277,7 +320,7 @@ export class PlainView {
     return () => {
       if (target !== null) this.select(...target);
       if (text === "") this.#perform({ op: "cut" });
-      else this.commit(text, "host");
+      else this.#commit(text, "host");
     };
   }
 
@@ -313,7 +356,7 @@ export class PlainView {
       }
       const selected = this.takeNativeSelection();
       if (this.#core.plainSelection() === null) {
-        this.breakGroup();
+        this.#breakGroup();
         if (selected) owner.render();
         return;
       }
@@ -380,7 +423,9 @@ export class PlainView {
     doc.addEventListener("mouseup", (up) => {
       if (up.button !== 0) return;
       stop();
-      this.#clicked(up);
+      // The browser reports no click: drawing after the press removed what was
+      // pressed. A drag that selected isn't one.
+      if (this.#core.plainSelection() === null) this.#clicked(up);
     }, capture);
     // A new primary press also ends a gesture whose release was outside
     // this document, before the new press reaches the view or another host.
@@ -398,6 +443,13 @@ export class PlainView {
     this.#owner.render();
     return anchor;
   }
+
+  /** Core's range mapping carries both of the selection's endpoints. */
+  applyEdits(edits, options) {
+    return this.#core.applyEdits(edits, options).map(({ edit }) => edit);
+  }
+
+  restarted() {}
 
   select(anchor, cursor) {
     this.#perform({ op: "select", anchor, cursor });
@@ -465,7 +517,7 @@ export class PlainView {
     }
   }
 
-  completionInput(apply) {
+  completionInput() {
     const state = () => this.#currentState();
     const hook = (set, value) => {
       set.add(value);
@@ -481,7 +533,7 @@ export class PlainView {
       hookKey: (onKey) => hook(this.#completionKeys, ({ key, ctrl, shift, alt, meta }) =>
         onKey(ctrl || shift || alt || meta ? null : COMPLETION_KEYS.get(key) ?? null)),
       hookHostMutation: (invalidate) => hook(this.#completionInvalidators, invalidate),
-      apply,
+      apply: (from, to, text) => this.#owner.replaceRange(from, to, text),
     };
   }
 }

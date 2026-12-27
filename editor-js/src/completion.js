@@ -3,7 +3,8 @@
 // don't import this module pay nothing for it.
 //
 // `completion-list.js` holds the items and the selection, `completion-popup.js`
-// draws them, and each interpreter's side is `completionInput` in `editor.js`.
+// draws them, and each interpreter's side is `completionInput` in `vi-view.js` and
+// `plain-view.js`.
 
 import { CompletionList, startsWith } from "./completion-list.js";
 import { CompletionPopup } from "./completion-popup.js";
@@ -332,7 +333,7 @@ class Completion {
       this.close();
       // A Tab that found nothing is a literal tab, not a swallowed key.
       if (asked.isTab) {
-        this.#editor.dispatch("<Tab>", { autoIndent: false });
+        this.#input.tab();
         this.#editor.render();
       }
       return;

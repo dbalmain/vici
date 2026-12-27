@@ -70,8 +70,10 @@ reads. `index.js` lists the exports; the rest of `src/` is:
 
 | File                                        | What it does                                                           |
 | ------------------------------------------- | ---------------------------------------------------------------------- |
-| `editor.js`                                 | `VimEditor`: vi's keys, new lines, formatting, hooks                   |
-| `plain-view.js`                             | What Plain input needs of the browser instead of vi's                  |
+| `editor.js`                                 | `VimEditor`: the public surface, drawing, spans, hooks                 |
+| `vi-view.js`, `plain-view.js`               | vi and Plain, each behind the same members (`Input` in `editor.js`)    |
+| `native-edits.js`                           | Text the browser commits itself: an IME, a paste, a correction         |
+| `format.js`                                 | Running a host's formatter while its user types on                     |
 | `draw.js`, `dom-text.js`                    | Text to elements, and points in them back to bytes                     |
 | `ex-line.js`, `modes.js`, `edit-reports.js` | The `:` line; when a mode change or an edit is told to hooks           |
 | `host-keys.js`, `key-help.js`               | A host's bindings, and the list `g?` opens                             |

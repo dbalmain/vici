@@ -20,24 +20,74 @@
 // The class is the surface both of its kinds of host see: a page, through the
 // public members `types/index.d.ts` declares, and a subclass that draws its own
 // way, through the protected ones. A member that is in neither list and isn't
-// private is for the rest of this package. What it is made of is beside it: `plain-view.js` for the
-// other interpreter, `draw.js`, `ex-line.js`, `host-keys.js`, `vi-clipboard.js`
-// and `edit-reports.js`.
+// private is for the rest of this package.
+//
+// Where vi and Plain differ, each has a class with the same members, `Input`
+// below: `vi-view.js` and `plain-view.js`. This class asks the one it has, and
+// never which it is.
 
-import { EditError, Editor, INSERT, NORMAL, REPLACE, editsBetween, keys } from "@dbalmain/vici";
-import { splitAroundCaret } from "./caret-edits.js";
+import { EditError, Editor, editsBetween } from "@dbalmain/vici";
 import { byteAtDomPoint, clientRect, isFocused, nativeSelection } from "./dom-text.js";
-import { blockCaret, decorated, drawText, insertionCaret } from "./draw.js";
+import { decorated, drawText } from "./draw.js";
 import { EditReports } from "./edit-reports.js";
-import { ExLine } from "./ex-line.js";
 import { guardExtensionEscape } from "./extension-escape.js";
-import { keyOf, continuation, sliceToByte, EDITABLE, shiftSpans, DIAG_SELECTOR, drawnDiagnosticAt } from "./host.js";
-import { HostKeys } from "./host-keys.js";
-import { MODE_KEY, MODE_NAME, ModeReports, layerOf } from "./modes.js";
+import { Formatting } from "./format.js";
+import { shiftSpans, DIAG_SELECTOR, drawnDiagnosticAt } from "./host.js";
+import { KeyPanel } from "./key-help.js";
+import { NativeEdits } from "./native-edits.js";
 import { PlainView } from "./plain-view.js";
-import { applyAnswer, Requests } from "./requests.js";
-import { ViClipboard, normalPasteAt, visualSelection } from "./vi-clipboard.js";
-import { applyViCompletion } from "./vi-completion.js";
+import { Requests } from "./requests.js";
+import { ViView } from "./vi-view.js";
+
+/**
+ * What an interpreter's side of the browser is told and can ask of the editor.
+ * @typedef {object} Doors
+ * @property {import("./edit-reports.js").EditReports} reports
+ * @property {(edit: object) => void} shift move decorations with an edit
+ * @property {(event: MouseEvent) => void} clicked a press in the view was released
+ * @property {(key: string) => boolean} onKey offer a vi key to the hooks; true when one took it
+ * @property {(mode: string, previous: string) => void} onModeChange
+ */
+
+/**
+ * An interpreter's side of the browser: `ViView` or `PlainView`.
+ * @typedef {object} Input
+ * @property {boolean} covers whether the caret is drawn over a character
+ * @property {string} mode what `VimEditor#mode` says
+ * @property {boolean} needsEscape
+ * @property {() => void} attach listen to the view, once it is there
+ * @property {() => void} destroy
+ * @property {() => { mode: string, line: string, pending: string }} status
+ * @property {() => [number, number]|null} selection the bytes to draw as selected
+ * @property {(under: string) => HTMLElement} caret
+ * @property {(text: string) => void} drawn the view has been redrawn
+ * @property {(event: KeyboardEvent) => void} onKeyDown
+ * @property {(key: string) => void} handle a key in vici's spelling
+ * @property {(keys: string, binding: object) => () => void} bind
+ * @property {() => object[]} keysAfter
+ * @property {(extra: readonly object[]) => [title: string, groups: object[]]} keyList
+ * @property {(text: string) => boolean} type text the browser committed; whether it was taken
+ * @property {(text: string) => void} compose a finished composition's text
+ * @property {(text: string) => boolean} takesPaste
+ * @property {(text: string) => void} paste
+ * @property {(event: InputEvent) => (() => void)|null} correction what a spelling correction does
+ * @property {(inputType: string) => void} runNative one of the browser's editing commands
+ * @property {() => boolean} takeNativeSelection make a selection of the browser's the editor's
+ * @property {() => void} endDrag
+ * @property {() => void} forgetPress drop a press made during a composition
+ * @property {() => void} afterPreedit a composition's preedit is off the screen
+ * @property {(edits: readonly object[], options?: object) => object[]} applyEdits
+ * @property {(start: number, end: number) => void} select
+ * @property {() => void} restarted hooks have been told that the whole buffer was replaced
+ * @property {() => object|null} position
+ * @property {(from: object|null) => void} moved the caret may have left the position `from`
+ * @property {(origin: string) => void} edited
+ * @property {() => void} invalidate
+ * @property {(edits: object[], before: string|null, origin: string, from: object|null) => void} after
+ *   report edits made from the position `from`
+ * @property {(context: object, run: () => void) => void} reporting `run` tells the hooks of an edit
+ * @property {() => object} completionInput
+ */
 
 function normalizeRanges(list) {
   if (!Array.isArray(list) || list.length === 0) return [];
@@ -47,77 +97,42 @@ function normalizeRanges(list) {
     .sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
-/** The characters a new line can start with that vici's key notation spells out. */
-const TYPED = new Map([["\t", "<Tab>"], ["\n", "<CR>"], ["<", "<lt>"]]);
-
 // Private to this package. The popup gets the browser interpreter's policy,
 // rather than branching on vi modes or reaching into its history.
 export let completionInput;
 
 export class VimEditor {
-  /** What a Plain interpreter needs of the browser; null for vi. @type {PlainView|null} */
-  #plain;
+  /** @type {Input} */
+  #input;
+  /** @type {NativeEdits} */
+  #native;
   #spans = [];
   #diagnostics = [];
-  #highlightGen = 0;
+  #highlights = new Requests(this);
   #hooks = new Set();
-  #hostKeys = new HostKeys(this);
-  #formats = new Requests(this);
+  #formatting = new Formatting(this);
+  /** @type {KeyPanel|null} */
+  #keyPanel = null;
   #destroyed = false;
-  #exLine = new ExLine();
   /** The shift width vici holds, which `syntax()` may since have changed. */
   #shiftWidth = null;
   /** The status line's parts. */
   #status;
-  /** Whether a composition's text is already in the buffer. */
-  #committed = false;
-  /** @type {ViClipboard|null} */
-  #clipboard = null;
   /** Takes the focus away without `extensionEscapeFallback` taking it back. */
   #release = () => this.view.blur();
-  /** Host edits in the insert session's undo group, which completion must not mistake for typing. */
-  #quietEdits = new WeakSet();
   #reports = new EditReports({
     text: () => this.editor.text(),
-    edited: (origin) => this.#plain?.edited(origin),
+    edited: (origin) => this.#input.edited(origin),
     report: (edits, origin) => this.#reportEdit(edits, origin),
-  });
-  #modeReports = new ModeReports((mode, previous) => {
-    for (const hook of [...this.#hooks]) hook.onModeChange?.(mode, previous, this);
   });
 
   static {
-    completionInput = (editor) => editor.#completionInput();
-  }
-
-  #completionInput() {
-    const apply = (from, to, text) => this.#applyCompletion(from, to, text);
-    if (this.#plain !== null) return this.#plain.completionInput(apply);
-    return {
-      eligible: () => this.ex === null && this.editor.mode === INSERT,
-      state: () => null,
-      tabRequests: true,
-      escapeConsumes: false,
-      refreshes: (origin) => origin === "typed" || origin === "host",
-      isCurrentEdit: () => true,
-      hookKey: (onKey) => this.addHook({ onKey }),
-      hookHostMutation: () => () => {},
-      apply,
+    completionInput = (editor) => {
+      const input = editor.#input.completionInput();
+      const apply = (...edit) =>
+        editor.batch(() => editor.#reports.as("completion", () => input.apply(...edit)));
+      return { ...input, apply };
     };
-  }
-
-  #applyCompletion(from, to, text) {
-    this.batch(() => this.#reports.as("completion", () => {
-      if (this.#plain !== null) {
-        this.replaceRange(from, to, text);
-        return;
-      }
-      // These records include key replay and autoindent. Host replacements
-      // are tracked by edit identity, so a split cannot mistake an old
-      // index for an edit in the current undo group.
-      const edits = this.editor.insertGroupEdits();
-      applyViCompletion(this, from, to, text, edits, this.#quietEdits);
-    }));
   }
 
   /**
@@ -145,20 +160,22 @@ export class VimEditor {
     this.options = { indent: 4, lineComment: null, continueComments: true, leader: "\\", yankToClipboard: true, ...options };
     const plain = options.input ?? null;
     this.editor = plain === null ? new Editor(options.text ?? "") : Editor.withInput(options.text ?? "", plain);
-    this.#plain = plain === null
-      ? null
-      : new PlainView(this, {
-        reports: this.#reports,
-        shift: (edit) => this.#shiftDecorations(edit),
-        clicked: (event) => this.#onClick(event),
-      });
+    const doors = {
+      reports: this.#reports,
+      shift: (edit) => this.#shiftDecorations(edit),
+      clicked: (event) => this.#onClick(event),
+      onKey: (key) => [...this.#hooks].some((hook) => hook.onKey?.(key, this) === true),
+      onModeChange: (mode, previous) => {
+        for (const hook of [...this.#hooks]) hook.onModeChange?.(mode, previous, this);
+      },
+    };
+    this.#input = plain === null ? new ViView(this, doors) : new PlainView(this, doors);
+    this.#native = new NativeEdits(this, this.#input);
     this.language = options.language ?? null;
     this.#spans = normalizeRanges(options.spans);
     this.#diagnostics = normalizeRanges(options.diagnostics);
     this.applySyntax();
-    this.composing = false;
     this.message = "";
-    if (this.#plain === null) this.#hostKeys.bindOwn(this.options.leader);
     this.#build(host);
     this.render();
     this.#refreshHighlight();
@@ -212,19 +229,24 @@ export class VimEditor {
       ex: host.querySelector(".vici-ex"),
       pending: host.querySelector(".vici-pending"),
     };
-    this.view.addEventListener("keydown", (event) => this.onKeyDown(event));
-    if (this.#plain === null) {
-      this.view.addEventListener("mousedown", () => this.view.focus());
-      this.view.addEventListener("click", (event) => this.#onClick(event));
-      this.#clipboard = new ViClipboard(this.editor, this.view);
-    } else this.#plain.attach();
-    this.#guardEditable();
+    this.view.addEventListener("keydown", (event) => {
+      this.#native.dropAbandoned(event);
+      this.#input.onKeyDown(event);
+    });
+    this.#input.attach();
+    this.#native.attach();
+    if (this.options.extensionEscapeFallback) {
+      this.#release = guardExtensionEscape(this.view, () => this.handle("<Esc>"));
+    }
+  }
+
+  get composing() {
+    return this.#native.composing;
   }
 
   /** Report a click on an underlined range, unless it ended a drag. */
   #onClick(event) {
     if (event.button !== 0 || this.composing || nativeSelection(this.view)?.isCollapsed === false) return;
-    if (this.#plain !== null && this.editor.plainSelection() !== null) return;
     // Plain redraws as the button goes down, so what was pressed may be gone:
     // what is under the pointer now says what was clicked.
     const under = event.target.closest?.(DIAG_SELECTOR)
@@ -237,143 +259,6 @@ export class VimEditor {
     for (const hook of [...this.#hooks]) hook.onDiagnosticClick?.(range, this);
   }
 
-  /**
-   * Make the view editable to the page without letting the browser edit it.
-   * See `EDITABLE` in `host.js` for why, and for why not a hidden textarea.
-   *
-   * Cancel browser mutations. Standalone text commits are fed through vici
-   * in insert and replace modes, and plain-text pastes are routed through
-   * vici in insert, replace and normal modes while still preventing native
-   * DOM mutation. The browser draws live IME preedit and the editor redraws
-   * from the buffer when it ends or after a noncancelable edit.
-   */
-  #guardEditable() {
-    const view = this.view;
-    for (const [name, value] of Object.entries(EDITABLE)) view.setAttribute(name, value);
-    const plain = this.#plain;
-    let pendingReplacement = null;
-    view.addEventListener("beforeinput", (event) => {
-      pendingReplacement = null;
-      if (event.defaultPrevented) return;
-      event.preventDefault();
-      if (plain !== null && event.inputType === "insertReplacementText" && !event.isComposing && !this.composing) {
-        const replace = plain.replacement(event);
-        if (!event.cancelable) pendingReplacement = replace;
-        else if (replace !== null) {
-          replace();
-          this.render();
-        }
-        return;
-      }
-      if (!event.cancelable || event.isComposing) return;
-      if (plain !== null && event.inputType !== "insertText" && !this.composing) {
-        plain.runNative(event.inputType);
-        return;
-      }
-      if (event.inputType !== "insertText") return;
-      // Chromium can end a composition with a plain insertText and no
-      // compositionend, when the native selection sits on the view itself
-      // rather than in its text. Then this is the commit: take it, and let a
-      // late compositionend know it has nothing left to add.
-      // Redraw even when the mode refuses the text (normal mode): the
-      // browser's preedit is still on screen and only a redraw removes it.
-      const endedPreedit = this.composing;
-      if (endedPreedit) {
-        this.composing = false;
-        this.#committed = true;
-        this.forgetView();
-        this.#commitComposed(event.data);
-        this.#renderAfterPreedit();
-      } else {
-        const selected = plain?.takeNativeSelection() ?? false;
-        if (this.commitText(event.data) || selected) this.render();
-      }
-    });
-    view.addEventListener("paste", (event) => this.#onPaste(event));
-    view.addEventListener("drop", (event) => event.preventDefault());
-    view.addEventListener("input", (event) => {
-      const replace = pendingReplacement;
-      pendingReplacement = null;
-      if (event.isComposing) return;
-      if (event.inputType === "insertReplacementText") replace?.();
-      this.forgetView();
-      this.render();
-    });
-    view.addEventListener("compositionstart", () => {
-      plain?.endDrag();
-      this.composing = true;
-      this.#committed = false;
-    });
-    view.addEventListener("compositionend", (event) => {
-      this.composing = false;
-      if (!this.#committed) this.#commitComposed(event.data);
-      this.#committed = false;
-      this.forgetView();
-      this.#renderAfterPreedit();
-    });
-
-    if (this.options.extensionEscapeFallback) {
-      this.#release = guardExtensionEscape(view, () => this.handle("<Esc>"));
-    }
-  }
-
-  /**
-   * Route plain-text clipboard pastes through vici without letting the browser
-   * mutate the DOM. Insert and replace modes commit through vici's insert
-   * session (no auto-indent, one undoable edit, `.` replays the pasted text);
-   * normal mode inserts before the cursor as one undo step via `applyEdits`,
-   * or after it when the caret is already on the last character of the line.
-   * Normal mode cannot sit past that character, so a paste that ends the line
-   * clamps onto it and the next paste would split it (`hell!o`). Inserting
-   * after it makes two pastes concatenate. That differs from gvim's `"+gP`,
-   * which inserts before the last character. An empty line has nothing to sit
-   * past, so the first paste still clamps and the second then appends. The
-   * mode does not change. Nothing is pasted in visual mode, on the ex line, or
-   * while a command is half typed: `/` patterns live in pending keys, and
-   * text landing in the buffer under them is not what the
-   * user was typing at. An empty or non-text (e.g. image) clipboard does
-   * nothing.
-   */
-  #onPaste(event) {
-    event.preventDefault();
-    const plain = this.#plain;
-    if (plain === null && (this.ex !== null || this.editor.pendingKeys().length > 0)) return;
-    const raw = event.clipboardData?.getData("text/plain");
-    if (!raw) {
-      // An empty clipboard has no edit, but a Plain paste still ends typing.
-      plain?.breakGroup();
-      return;
-    }
-    const mode = plain === null ? this.editor.mode : null;
-    if (plain === null && mode !== INSERT && mode !== REPLACE && mode !== NORMAL) return;
-    if (this.composing) {
-      // The paste replaces the preedit, which the redraw below takes off the
-      // screen. Marked committed, so that a compositionend still to come
-      // cannot add it after the pasted text.
-      this.composing = false;
-      this.#committed = true;
-      plain?.forgetPress();
-      this.forgetView();
-    }
-    this.message = "";
-    if (plain !== null) {
-      plain.takeNativeSelection();
-      plain.commit(raw, "host");
-    } else if (mode === NORMAL) {
-      const at = normalPasteAt(this.editor.buffer, this.editor.cursor);
-      const text = raw.replace(/\r\n?/g, "\n");
-      this.applyEdits([{ from: at, to: at, text }], { cursorAfter: 0 });
-    } else {
-      this.commitText(raw);
-    }
-    this.render();
-  }
-
-  /** Whether vici's keymap binds `key` in the current mode's layer. */
-  #hasBinding(key) {
-    return Boolean(this.editor.keymap.walk(layerOf(this.editor.mode), [key], 0));
-  }
-
   // -- the host's own keys ---------------------------------------------
 
   /**
@@ -381,65 +266,28 @@ export class VimEditor {
    * whatever had its keys, and returns a function that puts that back.
    */
   bind(keys, binding) {
-    if (this.#plain !== null) throw new TypeError("Plain input has no keymap to bind keys in");
-    return this.#hostKeys.bind(keys, binding);
-  }
-
-  /** Whether `gc` has a marker to write where the cursor is. */
-  #comments() {
-    return Boolean(this.syntax().lineComment);
+    return this.#input.bind(keys, binding);
   }
 
   /** What can follow the keys half typed, for a host that labels its buttons. */
   keysAfter() {
-    if (this.#plain !== null || this.ex !== null) return [];
-    return this.#hostKeys.after(this.#comments());
+    return this.#input.keysAfter();
   }
 
   /** Whether vi has a use for `<Esc>`, so a page should leave it alone. */
   get needsEscape() {
-    if (this.#plain !== null) return false;
-    return this.ex !== null || this.editor.mode !== NORMAL || this.editor.pendingKeys().length > 0;
+    return this.#input.needsEscape;
   }
 
   /** Whether the list of keys is open, and so has the keyboard. */
   get showsKeys() {
-    return this.#hostKeys.shown;
+    return this.#keyPanel?.open ?? false;
   }
 
   /** Open the list of keys, with a host's `extra` rows, or draw it again. */
   showKeys(extra = []) {
-    this.#hostKeys.show(extra, {
-      vi: this.#plain === null,
-      comments: this.#comments(),
-      formats: this.format !== null,
-    });
-  }
-
-  /**
-   * Type browser text in Plain or in vi's insert and replace modes, keeping
-   * the supplied indentation. Return whether the text was accepted.
-   */
-  commitText(text) {
-    if (this.#plain !== null) return this.#plain.type(text);
-    const mode = this.editor.mode;
-    if (!text || this.ex !== null || (mode !== INSERT && mode !== REPLACE)) return false;
-    const normalized = text.replace(/\r\n?/g, "\n");
-    // One logical insertion: batching means `onChange`, the highlight hook
-    // and extension `onEdit` hooks fire once with the final text, not once
-    // per committed character (review Finding 3.5).
-    this.batch(() => {
-      for (const key of keys(normalized.replaceAll("<", "<lt>").replaceAll("\n", "<CR>"))) {
-        this.dispatch(key, { autoIndent: false });
-      }
-    });
-    return true;
-  }
-
-  /** Take a finished composition's text. */
-  #commitComposed(text) {
-    if (this.#plain === null) this.commitText(text);
-    else this.#plain.commit(text);
+    this.#keyPanel ??= new KeyPanel(this.host);
+    this.#keyPanel.show(...this.#input.keyList(extra));
   }
 
   /**
@@ -461,43 +309,17 @@ export class VimEditor {
    * `joinInsert` folds it into the open insert session. Decorations, hooks
    * and the highlight follow as for a typed edit; the caller redraws.
    *
-   * vici pulls a caret that an edit covers to the edit's start, and servers
-   * often replace a whole word or line to change a character or two of it
-   * (quoting `lo` as `"lo"` is one edit over the word). So the edit over the
-   * caret is first split into the line and character changes it makes,
-   * which vici then carries the caret through. Past the diff's size bounds
-   * the caret keeps its row and column instead.
-   *
    * Returns the edits that changed something, in the order applied (last
    * first). Throws vici's `EditError`, having changed nothing, when an edit
    * is malformed, reversed, past the end, splits a character or overlaps
    * another.
    */
   applyEdits(edits, options = undefined) {
-    const ed = this.editor;
-    const before = ed.text();
-    const position = this.#plain?.position();
-    const { cursorAfter = null } = options ?? {};
-    // Plain uses the core's range mapping for both selection endpoints.
-    const split =
-      this.#plain === null && cursorAfter === null
-        ? splitAroundCaret(edits, ed.cursor, (from, to) => ed.buffer.textIn(from, to), ed.buffer.length)
-        : { edits, exact: true };
-    const point = split.exact ? null : ed.cursorPoint();
-    const applied = [];
-    for (const effect of ed.applyEdits(split.edits, options)) {
-      if (effect.type !== "edit") continue;
-      if (this.#plain === null) this.#quietEdits.add(effect.edit);
-      this.#shiftDecorations(effect.edit);
-      applied.push(effect.edit);
-    }
-    if (point !== null) {
-      const buffer = ed.buffer;
-      const row = Math.min(point.row, buffer.rowCount - 1);
-      ed.jumpTo(Math.min(buffer.rowStart(row) + point.col, buffer.rowContentEnd(row)));
-    }
-    if (this.#plain === null) this.#reports.after(applied, before, "host");
-    else this.#plain.after(applied, before, "host", position);
+    const before = this.text();
+    const position = this.#input.position();
+    const applied = this.#input.applyEdits(edits, options);
+    for (const edit of applied) this.#shiftDecorations(edit);
+    this.#input.after(applied, before, "host", position);
     return applied;
   }
 
@@ -528,7 +350,7 @@ export class VimEditor {
     if (empty) to = from;
     while (inside(to)) to += 1;
     try {
-      return this.applyEdits([{ from, to, text: newText }], { joinInsert: this.#plain === null, cursorAfter: 0 })[0] ?? null;
+      return this.applyEdits([{ from, to, text: newText }], { joinInsert: true, cursorAfter: 0 })[0] ?? null;
     } catch (error) {
       if (!(error instanceof EditError)) throw error;
       this.message = `edit dropped: ${error.message}`;
@@ -546,7 +368,8 @@ export class VimEditor {
    * scrolled to it; otherwise the view scrolls and the page stays put.
    */
   #reveal() {
-    const caret = this.#plain === null ? this.cursorEl : this.cursorEl?.firstElementChild;
+    // Plain's caret takes no room: what is seen of it is inside.
+    const caret = this.cursorEl?.firstElementChild ?? this.cursorEl;
     if (!caret) return;
     if (isFocused(this.view)) {
       caret.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -569,7 +392,7 @@ export class VimEditor {
    * characters.
    */
   caret(under) {
-    this.cursorEl = this.#plain === null ? blockCaret(under) : insertionCaret();
+    this.cursorEl = this.#input.caret(under);
     return this.cursorEl;
   }
 
@@ -585,7 +408,7 @@ export class VimEditor {
     drawText(into, text, {
       cursor: cursorByte,
       selected,
-      covers: this.#plain === null,
+      covers: this.#input.covers,
       caret: (under) => this.caret(under),
     });
   }
@@ -595,14 +418,11 @@ export class VimEditor {
     // ```ruby block and the status line says ruby, because that is now what
     // <CR> continues, what >> shifts by, and what a parse of the region used.
     this.#status.lang.textContent = this.syntax().language ?? "";
-    const vi = this.#plain === null;
-    this.#status.mode.textContent = vi ? (MODE_NAME.get(this.editor.mode) ?? "") : "";
+    const { mode, line, pending } = this.#input.status();
+    this.#status.mode.textContent = mode;
     this.#status.message.textContent = this.message;
-    const search = vi ? this.editor.pendingSearch() : null;
-    this.#status.ex.textContent = this.ex === null ? (search ?? "") : `:${this.ex}`;
-    this.#status.pending.textContent = vi && search === null
-      ? this.editor.pendingKeys().join("")
-      : "";
+    this.#status.ex.textContent = line;
+    this.#status.pending.textContent = pending;
     if (revealCaret) this.#reveal();
     for (const hook of this.#hooks) hook.onRender?.(this);
   }
@@ -623,9 +443,9 @@ export class VimEditor {
   /** Supply external highlight spans (`{ start, end, scope }` in UTF-8 byte offsets). */
   setSpans(spans) {
     // An imperative supply supersedes any highlight promise still in flight
-    // for the same text (review Finding 2.2.2): bump the generation so the
-    // pending result is dropped instead of overwriting these spans.
-    this.#highlightGen += 1;
+    // for the same text (review Finding 2.2.2), instead of being
+    // overwritten by it.
+    this.#highlights.cancel();
     this.#spans = normalizeRanges(spans);
     this.render();
   }
@@ -654,12 +474,12 @@ export class VimEditor {
   #refreshHighlight() {
     const fn = this.options.highlight;
     if (!fn) return;
-    const gen = ++this.#highlightGen;
-    const text = this.editor.text();
+    const request = this.#highlights.start();
+    const { text } = request;
     Promise.resolve()
       .then(() => fn(text))
       .then((spans) => {
-        if (gen !== this.#highlightGen || this.editor.text() !== text) return;
+        if (!request.newest() || this.text() !== text) return;
         if (spans != null) this.setSpans(spans);
       })
       .catch(() => {});
@@ -678,146 +498,28 @@ export class VimEditor {
     if (!this.composing) this.draw();
   }
 
-  /** Redraw over what is left of a composition's preedit. */
-  #renderAfterPreedit() {
-    this.render();
-    // Hit-test the redrawn buffer once the browser's preedit is gone.
-    this.#plain?.afterPreedit();
-  }
-
   draw(revealCaret = true) {
     this.code.textContent = "";
     const text = this.editor.text();
     const { cursor } = this;
-    const vi = this.#plain === null;
     const drawn = decorated(this, text, {
       cursor,
-      selection: vi ? visualSelection(this.editor) : this.editor.plainSelection(),
+      selection: this.#input.selection(),
       spans: this.#spans,
       diagnostics: this.#diagnostics,
-      covers: vi,
+      covers: this.#input.covers,
     });
     if (drawn === null) this.drawText(this.code, text, cursor);
     else this.code.append(drawn);
-    this.#plain?.drawn(text);
+    this.#input.drawn(text);
     this.drawStatus(revealCaret);
   }
 
   // -- input -----------------------------------------------------------
 
-  onKeyDown(event) {
-    // A key outside any composition while one is still marked live: the IME
-    // was cancelled with neither compositionend nor a final insertText
-    // (Chromium, native selection on the view). Drop the abandoned preedit,
-    // or the guard in `render` would hide every later edit (Astra review).
-    if (this.composing && !event.isComposing && event.keyCode !== 229) {
-      this.composing = false;
-      this.#committed = false;
-      this.forgetView();
-      // Now, not after the key: a modifier or a browser shortcut returns
-      // below without drawing, and the preedit would stay on screen and in a
-      // native copy.
-      this.#renderAfterPreedit();
-    }
-    if (this.#plain !== null) {
-      this.#plain.onKeyDown(event);
-      return;
-    }
-    const key = keyOf(event);
-    if (key === null) return;
-    // A browser shortcut the page has no business eating. Ctrl-r is vici's
-    // redo and is claimed; the rest of the ctrl range that browsers use for
-    // navigation is left to the browser on purpose. When vici has no binding
-    // for <C-v> in the current mode, let the browser fire its paste event.
-    // A half-typed command is the exception: the paste is ignored, and vici
-    // must not see an unbound <C-v>, which would cancel the command.
-    if ((event.metaKey || event.altKey) && (key.length === 1 || key === "<lt>")) return;
-    if (key === "<C-v>" && !event.metaKey && !event.altKey && !this.#hasBinding(key)) {
-      if (this.ex !== null || this.editor.pendingKeys().length > 0) {
-        event.preventDefault();
-      }
-      return;
-    }
-    if (key === "<C-c>" && this.#copies()) return;
-    event.preventDefault();
-    this.handle(key);
-  }
-
-  /**
-   * Whether Ctrl+C is the browser's to copy with: something is selected, by vi
-   * or by the mouse, no command is half typed, and vici has no use for the key.
-   */
-  #copies() {
-    if (this.ex !== null || this.editor.pendingKeys().length > 0) return false;
-    if (this.#hasBinding("<C-c>")) return false;
-    return this.#clipboard.copies;
-  }
-
   /** Feed one key, in vici's spelling. Also the entry point for tests. */
   handle(key) {
-    if (this.#plain !== null) return;
-    this.message = "";
-    if (this.ex !== null) return this.#exKey(key);
-    for (const hook of this.#hooks) {
-      if (hook.onKey?.(key, this) === true) return;
-    }
-    const effects = this.dispatch(key);
-    this.render();
-    // Last, with the edit reported and drawn: it may edit, or take the focus.
-    this.#hostKeys.run(effects);
-  }
-
-  /**
-   * `handleKey` plus the host-side behaviours its effects imply. Returns the
-   * effects of the host's own bindings, for `handle` to run.
-   */
-  dispatch(key, { autoIndent = true } = {}) {
-    // Before the key, not after: `>>` shifts by the width in force where the
-    // cursor already is, the same way it would in a file of that language.
-    this.applySyntax();
-    const before = this.#reports.before();
-    const wasInsert = this.editor.mode === INSERT;
-    const { register } = this.editor;
-    const effects = this.editor.handleKey(key);
-    const edits = [];
-    const toRun = [];
-    for (const effect of effects) {
-      if (effect.type === "host") {
-        toRun.push(effect);
-      } else if (effect.type === "prompt") {
-        this.#exLine.open(effect.text);
-      } else if (effect.type === "searchFailed") {
-        this.message = effect.message;
-      } else if (effect.type === "edit") {
-        this.#shiftDecorations(effect.edit);
-        edits.push(effect.edit);
-      }
-    }
-    // A yank fills the register and edits nothing. What a delete or a change
-    // puts there stays out of the clipboard, so it can't replace what the user
-    // copied from elsewhere to paste here.
-    if (this.options.yankToClipboard && this.editor.register !== register && edits.length === 0) {
-      this.#clipboard.put(this.editor.register.text);
-    }
-    if (autoIndent && (wasInsert || this.editor.mode === INSERT)) {
-      // The core applied all the key's edits before returning. The host's
-      // continuation follows those edits in both the buffer and the report.
-      for (const edit of edits.slice()) {
-        this.#autoIndent(edit, edits);
-      }
-    }
-    // vici reports an `edit` effect even for a command that lands where it
-    // started (`ra` on an `a`, `guw` on lowercase text). Only a buffer that
-    // actually changed counts as an edit for hosts and reparses (review
-    // Finding 1.1); decorations above already shifted by a zero delta.
-    this.#reports.after(edits, before, "typed");
-    this.#reportMode();
-    return toRun;
-  }
-
-  /** Tell `onModeChange` hooks if the mode differs from the last one reported. */
-  #reportMode() {
-    if (this.#plain === null) this.#modeReports.report(this.editor.mode);
+    this.#input.handle(key);
   }
 
   /** Tell the host about `edits`, or about a whole new text when null. */
@@ -830,95 +532,7 @@ export class VimEditor {
       if (edits !== null) this.options.onChange?.(text);
       for (const hook of this.#hooks) hook.onEdit?.(text, edits, this, context);
     };
-    if (this.#plain === null) tell();
-    else this.#plain.reporting(context, tell);
-  }
-
-  /**
-   * Start a line an edit has just opened with what the host's `newLine` says,
-   * or else with the previous line's indentation and comment marker.
-   *
-   * A keyboard edit that adds a row in insert mode comes from `<CR>`, `o`
-   * or `O`. Feeding the indentation as keys keeps it in the insert session's
-   * undo group and in what `.` replays.
-   */
-  #autoIndent(edit, edits) {
-    if (edit.newEndPoint.row <= edit.startPoint.row) return;
-    const text = this.editor.text();
-    const before = sliceToByte(text, this.editor.cursor);
-    const start = before.lastIndexOf("\n");
-    if (before.slice(start + 1) !== "") return; // not at a fresh line's start
-    const previous = before.slice(0, start);
-    const line = previous.slice(previous.lastIndexOf("\n") + 1);
-    const { indent, lineComment } = this.syntax();
-    // `O` leaves the caret before the line break it adds; `o` and `<CR>` after theirs.
-    const above = this.editor.cursor === edit.startByte;
-    const prefix = this.options.newLine?.({ text, offset: this.editor.cursor, above })
-      ?? continuation(line, { indent, lineComment: this.options.continueComments ? lineComment : null });
-    if (prefix === "") return;
-    for (const ch of prefix) {
-      for (const e of this.editor.handleKey(TYPED.get(ch) ?? ch)) {
-        if (e.type === "edit") {
-          this.#shiftDecorations(e.edit);
-          edits?.push(e.edit);
-        }
-      }
-    }
-  }
-
-  // -- the ex line -----------------------------------------------------
-
-  /** What has been typed after the `:`, or null while the line is closed. */
-  get ex() {
-    return this.#exLine.text;
-  }
-
-  #exKey(key) {
-    const line = this.#exLine.type(key);
-    if (line !== null) this.#runEx(line);
-    this.render();
-  }
-
-  /**
-   * Run an ex line: vici's `:s`, or one of the four commands this host
-   * defines. Deliberately four, not an ex parser: anything beyond these belongs
-   * in vici or in the app, and a half-built ex language is the kind of thing
-   * that quietly becomes the product.
-   */
-  #runEx(typed) {
-    // As typed: `:s/a/ ` replaces with a space.
-    if (this.#substitute(typed)) return this.render();
-    const line = typed.trim();
-    if (line === "w" || line === "write") return this.runFormat({ write: true });
-    if (line === "q" || line === "q!") {
-      this.message = "nothing to quit -- this editor is the page";
-      return this.render();
-    }
-    if (/^\d+$/.test(line)) {
-      const buffer = this.editor.buffer;
-      const row = Math.min(Math.max(Number(line) - 1, 0), buffer.rowCount - 1);
-      this.editor.jumpTo(buffer.rowStart(row));
-      return this.render();
-    }
-    this.message = line === "" ? "" : `not an editor command: ${line}`;
-    this.render();
-  }
-
-  /** Offer an ex line to vici's `:s`. False when it is some other command. */
-  #substitute(line) {
-    const before = this.#reports.before();
-    const outcome = this.editor.substitute(line);
-    if (outcome === null) return false;
-    if ("error" in outcome) {
-      this.message = outcome.error;
-      return true;
-    }
-    const { effects, count, rows } = outcome;
-    const edits = effects.map((effect) => effect.edit);
-    for (const edit of edits) this.#shiftDecorations(edit);
-    this.message = `${count} substitution${count === 1 ? "" : "s"} on ${rows} row${rows === 1 ? "" : "s"}`;
-    this.#reports.after(edits, before, "typed");
-    return true;
+    this.#input.reporting(context, tell);
   }
 
   // -- formatting ------------------------------------------------------
@@ -932,74 +546,8 @@ export class VimEditor {
     this.options.format = format ?? undefined;
   }
 
-  /**
-   * Run the host's formatter over the buffer and put the result back.
-   *
-   * Both `<leader>F` and `:w` land here; `write` only decides whether
-   * `onWrite` fires, because "save" in this app means "format and keep",
-   * and a save that skipped the format would be a different feature.
-   *
-   * `format(text)` returns the formatted text, or `{ text, message }` to add
-   * a note to the status line ("formatted -- 2 tables realigned"). A formatter
-   * that knows what it changed can return `{ edits }`, `applyEdits` edits.
-   *
-   * The formatter is awaited, and keys keep arriving meanwhile. If the
-   * buffer or the mode changed during the await, the result is for a text
-   * the user has moved past: putting it back would overwrite what they typed
-   * (or, from insert mode, return them to normal mode mid-word). So it is
-   * refused, the buffer is left alone and the status says so; `onWrite`
-   * does not fire. A cursor that merely moved is not a change. Asking again
-   * takes the place of a request still waiting.
-   *
-   * With `quiet`, for a format nobody typed a command for, the status line
-   * says only what went wrong.
-   */
-  async runFormat({ write = false, quiet = false } = {}) {
-    const { format } = this;
-    if (format === null) {
-      if (!quiet) this.#say("no formatter attached");
-      return;
-    }
-    const failed = write ? "not written" : "not formatted";
-    const request = this.#formats.start();
-    if (!quiet) this.#say("formatting…");
-    let edits;
-    let note;
-    try {
-      const result = await format(request.text);
-      const answer = typeof result === "string" ? { text: result } : result;
-      edits = answer.edits ?? editsBetween(request.text, answer.text);
-      note = answer.message;
-    } catch (error) {
-      const wanted = quiet ? request.current() && this.format === format : request.newest();
-      if (wanted) this.#say(`${failed}: ${error?.message ?? error}`);
-      return;
-    }
-    if (!request.newest()) return;
-    if (!request.current() || this.format !== format) {
-      if (!quiet) this.#say(`${failed}: the ${request.current() ? "formatter" : "buffer"} changed while formatting`);
-      return;
-    }
-    if (!quiet) this.message = "";
-    try {
-      const wrong = applyAnswer(this, edits);
-      if (wrong !== null) {
-        this.message = `${failed}: ${wrong}`;
-        return;
-      }
-      const after = this.editor.text();
-      const same = after === request.text;
-      const status = write ? `written${same ? " (no change)" : ""}` : same ? "already formatted" : "formatted";
-      if (!quiet) this.message = note ? `${status} -- ${note}` : status;
-      if (write) this.options.onWrite?.(after);
-    } finally {
-      this.render();
-    }
-  }
-
-  #say(message) {
-    this.message = message;
-    this.render();
+  runFormat(options = {}) {
+    return this.#formatting.run(options);
   }
 
   // -- host access -----------------------------------------------------
@@ -1011,12 +559,12 @@ export class VimEditor {
   destroy() {
     if (this.#destroyed) return;
     this.#destroyed = true;
-    this.#formats.cancel();
-    this.#highlightGen += 1;
+    this.#formatting.cancel();
+    this.#highlights.cancel();
     const hooks = [...this.#hooks];
     this.#hooks.clear();
     for (const hook of hooks) hook.onDestroy?.(this);
-    this.#plain?.destroy();
+    this.#input.destroy();
     this.host.replaceChildren();
     this.host.classList.remove("vici");
   }
@@ -1030,12 +578,11 @@ export class VimEditor {
     this.#spans = [];
     this.#diagnostics = [];
     this.editor.setText(text);
-    this.#plain?.invalidate();
+    this.#input.invalidate();
     this.#reports.restart();
     this.#reportEdit(null, "host");
-    this.#reportMode();
+    this.#input.restarted();
     this.message = "";
-    this.#exLine.close();
     this.render();
   }
 
@@ -1067,7 +614,7 @@ export class VimEditor {
    * never needs to import vici to read it.
    */
   get mode() {
-    return this.#plain === null ? MODE_KEY.get(this.editor.mode) : "plain";
+    return this.#input.mode;
   }
 
   /**
@@ -1078,9 +625,9 @@ export class VimEditor {
    * call: this does not take it.
    */
   jumpTo(offset) {
-    const position = this.#plain?.position();
+    const position = this.#input.position();
     this.editor.jumpTo(offset);
-    this.#plain?.moved(position);
+    this.#input.moved(position);
     this.render();
   }
 
@@ -1090,14 +637,7 @@ export class VimEditor {
    * only moves the caret there.
    */
   select(start, end) {
-    if (this.#plain !== null) {
-      this.#plain.select(start, end);
-      this.render();
-      return;
-    }
-    this.#exLine.close();
-    this.editor.select(start, end);
-    this.#reportMode();
+    this.#input.select(start, end);
     this.render();
   }
 }
