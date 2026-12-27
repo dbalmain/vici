@@ -68,21 +68,28 @@ in [the package README](../editor-js/README.md). Anything not declared there is
 internal, except the stylesheet `editor.css` and the `--editor-*` variables it
 reads. `index.js` lists the exports; the rest of `src/` is:
 
-| File             | What it does                                                            | Uses                                    |
-| ---------------- | ----------------------------------------------------------------------- | --------------------------------------- |
-| `editor.js`      | `VimEditor`: view, status line, `:` line, formatting, autoindent, hooks | vici, `host.js`, `caret-edits.js`       |
-| `host.js`        | Pure rules: key names, indentation, Escape handling, span arithmetic    | nothing                                 |
-| `caret-edits.js` | Splits an edit that covers the caret, so the caret keeps its character  | vici's `editsBetween`                   |
-| `completion.js`  | The completion popup, the diagnostics bar, and `attachLsp`              | `VimEditor`, `host.js`, `lsp-client.js` |
-| `lsp-client.js`  | `LspClient` and the LSP-to-editor conversions                           | nothing                                 |
-| `editor.css`     | Layout and colours, set through `--editor-*` variables                  | nothing                                 |
+| File                                        | What it does                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------------- |
+| `editor.js`                                 | `VimEditor`: vi's keys, new lines, formatting, hooks                   |
+| `plain-view.js`                             | What Plain input needs of the browser instead of vi's                  |
+| `draw.js`, `dom-text.js`                    | Text to elements, and points in them back to bytes                     |
+| `ex-line.js`, `modes.js`, `edit-reports.js` | The `:` line; when a mode change or an edit is told to hooks           |
+| `host-keys.js`, `key-help.js`               | A host's bindings, and the list `g?` opens                             |
+| `page-keys.js`                              | A page's keys, inside its editor and outside                           |
+| `vi-clipboard.js`, `extension-escape.js`    | Copy and paste in vi; Escape taken by a browser extension              |
+| `requests.js`                               | Whether an answer that comes late is still wanted                      |
+| `completion.js`, `vi-completion.js`         | The popup, and putting an item in so that `.` repeats it               |
+| `diagnostics.js`, `attach-lsp.js`           | The diagnostics bar; an editor joined to a language server             |
+| `lsp-client.js`                             | `LspClient`, and conversions between its positions and bytes           |
+| `host.js`, `caret-edits.js`                 | Pure rules: key names, indentation, span arithmetic, the caret's edits |
+| `editor.css`                                | Layout and colours, set through `--editor-*` variables                 |
 
 A host connects to `VimEditor` in three ways:
 
 - **Options**, given to the constructor: `text`, `language`, `indent`, `lineComment`, `format`,
   `highlight`, `onChange`, `onWrite` and a few more.
-- **Methods**: `text()`, `setText()`, `applyEdits()`, `jumpTo()`, `setSpans()`,
-  `setDiagnostics()`, `render()`.
+- **Methods**: `text()`, `setText()`, `applyEdits()`, `jumpTo()`, `select()`,
+  `bind()`, `setSpans()`, `setDiagnostics()`, `render()`.
 - **Hooks**, through `addHook()`: `onKey`, `onEdit`, `onModeChange`, `onRender`.
 
 ### One key press
@@ -174,59 +181,33 @@ These are the places where changing one part can break another without changing
 any declared API. (`MarkdownEditor` was one, until the members it needs were
 declared `protected` in `types/index.d.ts`.)
 
-1. **`completion.js` uses `VimEditor`'s internals**: `batch`, `dispatch`,
-   `replaceRange`, `commitText`, `syntax`, `cursorEl`, the vici `editor` inside,
-   and the status line's CSS class. Both files are in one package, so one commit
-   can change both.
-2. **`completion.js` reads vici's undo journal**: `changeKeys` and the open
-   changes in `doc.open`. It uses them to tell typed text from inserted text, so
-   that `.` repeats correctly. It depends on how vici records an insert, not only
-   on the names. Nothing in vici says that the editor relies on this, but the
-   editor's tests would fail.
-3. **The editor's tests reach further.** They read vici's keymap tables,
+1. **The rest of `editor-js/` uses `VimEditor`'s undeclared members**: `batch`,
+   `dispatch`, `replaceRange`, `commitText` and `cursorEl` for completion, and
+   others for Plain. They are in one package, so one commit can change both.
+2. **The editor's tests reach further.** They read vici's keymap tables,
    `VimEditor`'s internals and `MarkdownEditor`'s parse cache. They also load the
-   toy server, the pages and `MarkdownEditor` from `web/`.
+   toy server and the pages from `web/`.
 
-## What this means for repo boundaries
+## What ties the packages together
 
-**vici and `editor-js/` are closely tied.** The editor uses much of vici's API and
-depends on its undo journal (point 2). Today the editor takes vici from npm, so
-when the editor needs new vici code, vici is released first and the editor
-updated after.
+They share one repository and depend on each other as `workspace:*`, so one
+commit can change several. The JS tests of vici read the Rust crate's fixture
+file and snapshots by relative path, which keeps the two implementations the
+same.
 
-A pinned editor commit does not pin vici. The editor asks for `^0.5.0` and its
-tests run against the version in `editor-js/pnpm-lock.yaml`. A project gets
-whatever vici its own lockfile records, so a vici patch release reaches it
-without a new editor commit.
-
-Keeping vici's JavaScript beside its Rust matters too. The JS tests read the
-Rust crate's fixture file and snapshots by relative path, and those are what
-keep the two implementations the same. So moving `editor-js/` into the vici repo
-keeps that, while moving vici's JS out to join the editor would split the tests
-from their data.
-
-**`editor-js/` and the language layer are separate at run time.** Projects already
-install `editor-js/` alone, at a pinned commit, without the language layer. But
-they share a layout, so moving `editor-js/` out would mean changing:
-
-- the editor tests that load files from `web/`
-- the page scripts' imports of `../../editor-js/src/index.js`, and the pages'
-  import maps
-- `test.sh` and the demo server's list of allowed paths
-- the pages' stylesheet, which imports the editor's
-- the install address a project uses for its next upgrade; existing pins still
-  work
+**`editor-js/` and the language layer are separate at run time.** A project can
+install the editor without the language layer. Only the editor's tests and the
+pages in `web/` load both.
 
 **`MarkdownEditor` is the main tie between the editor and the language layer.**
-Wherever it lives, it needs both:
+It needs both:
 
 - **`VimEditor`'s `protected` members, and the editor's CSS classes.** The first
   are declared and tested; the classes are not.
 - **The language layer**: `lang.js` for parsing, embedded languages, colours and
   each embedded language's editing rules,
   the shape of the parse tree, `formatText` for its page, and the generated
-  parser files and data. These could be shipped to another repo as generated
-  files, without making a new package.
+  parser files and data.
 
 ## See also
 
