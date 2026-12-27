@@ -1,6 +1,6 @@
 # Plan: host key bindings, and help for every key
 
-Status: reviewed, being built. The owner chose bindings in the core keymap, in both
+Status: built (2026-12-27). The owner chose bindings in the core keymap, in both
 implementations, over a layer in the browser editor only.
 
 ## Why
