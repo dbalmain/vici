@@ -145,6 +145,11 @@ impl Editor {
         self.input.keymap_mut()
     }
 
+    /// Have keys mean what `keymap` says: see [`Vi::set_keymap`].
+    pub fn set_keymap(&mut self, keymap: Keymap) -> bool {
+        self.input.set_keymap(keymap)
+    }
+
     /// The register being recorded into, if any.
     #[must_use]
     pub fn recording(&self) -> Option<char> {
@@ -524,6 +529,7 @@ impl<I: Input> Editor<I> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{HostCommand, render};
 
     /// The `regex` crate's own syntax and Unicode classes, which the JS engine
     /// does not share; the shared fixtures keep to what both read alike.
@@ -772,6 +778,32 @@ mod tests {
         }
         editor.type_keys("<lt><lt>").expect("valid");
         assert_eq!(editor.buffer().to_string(), "    x");
+    }
+
+    #[test]
+    fn a_new_keymap_drops_a_half_typed_binding_it_does_not_hold() {
+        let mut bound = Keymap::vim();
+        bound.bind_spec(
+            Layer::Normal,
+            "<Space>f",
+            Binding::Host(HostCommand {
+                id: "format".into(),
+                does: "format".into(),
+                group: "Code".into(),
+            }),
+        );
+        for (script, dropped, pending) in [
+            ("", false, ""),
+            ("2<Space>", true, ""),
+            ("2g", false, "2g"),
+            ("d", false, "d"),
+            ("f", false, "f"),
+        ] {
+            let mut editor = Editor::with("one two", bound.clone());
+            editor.type_keys(script).expect("valid");
+            assert_eq!(editor.set_keymap(Keymap::vim()), dropped, "{script}");
+            assert_eq!(render(editor.pending_keys()), pending, "{script}");
+        }
     }
 
     #[test]

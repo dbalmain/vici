@@ -303,6 +303,11 @@ export class Editor {
     return this.#vi.keymap;
   }
 
+  /** Have vi's keys mean what `keymap` says; see `Vi.setKeymap`. @param {import('./keymap.js').Keymap} keymap @returns {boolean} */
+  setKeymap(keymap) {
+    return this.#vi.setKeymap(keymap);
+  }
+
   /** The unnamed register. @returns {import('./buffer.js').Register} */
   get register() {
     return this.#vi.register;

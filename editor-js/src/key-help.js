@@ -73,7 +73,7 @@ const objectHeading = (kind) => (kind === "normal" ? "Text objects, after d, c o
 /** In normal mode an object only follows an operator: `iw` alone would insert a `w`. */
 function objectRows(keymap, kind) {
   const group = objectHeading(kind);
-  const rows = [...keymap.objects].map(([key, object]) => ({
+  const rows = keymap.objects().map(([key, object]) => ({
     label: `i${keyName(key)}`,
     does: `inside: ${objectDoes(object)}`,
     group,

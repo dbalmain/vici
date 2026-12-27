@@ -29,7 +29,7 @@ use crate::history::{Checkpoint, GroupToken, HistoryStep};
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
 use crate::key::{Key, KeyCode, Mods};
-use crate::keymap::Keymap;
+use crate::keymap::{Keymap, Layer, Walk};
 use crate::motion::{self, Bound, Find, STICKY_END, Span};
 use crate::pending::{Pending, Resolution};
 use crate::search;
@@ -310,6 +310,20 @@ impl Vi {
 
     pub fn keymap_mut(&mut self) -> &mut Keymap {
         &mut self.keymap
+    }
+
+    /// Have keys mean what `keymap` says. A half-typed binding it does not
+    /// hold is dropped, count and all: it would swallow the next key. Returns
+    /// whether one was.
+    pub fn set_keymap(&mut self, keymap: Keymap) -> bool {
+        self.keymap = keymap;
+        let path = self.pending.path();
+        let dropped = !path.is_empty()
+            && !matches!(self.keymap.walk(Layer::of(self.mode), path), Walk::Prefix);
+        if dropped {
+            self.pending.reset();
+        }
+        dropped
     }
 
     /// The register being recorded into, if any.

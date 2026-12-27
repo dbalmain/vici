@@ -56,8 +56,15 @@ export class Vi {
      * @returns {number | null}
      */
     mark(name: string): number | null;
-    /** What keys mean. Bind in it to change them. @returns {Keymap} */
+    /** What keys mean. Bind in it to change them, or see `setKeymap`. @returns {Keymap} */
     get keymap(): Keymap;
+    /**
+     * Have keys mean what `keymap` says. A half-typed binding it does not hold
+     * is dropped, count and all: it would swallow the next key.
+     * @param {Keymap} keymap
+     * @returns {boolean} whether one was dropped
+     */
+    setKeymap(keymap: Keymap): boolean;
     /** The unnamed register. @returns {Register} */
     get register(): Register;
     /** The macro being recorded, as it stands. @returns {{ register: string, script: Key[] } | null} */

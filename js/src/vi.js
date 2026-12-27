@@ -21,7 +21,7 @@ import { compile, literal, PatternError } from './search.js';
 import { ExError, parseSubstitute, template } from './ex.js';
 import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
-import { Keymap, vim } from './keymap.js';
+import { Keymap, PREFIX, layerOf, vim } from './keymap.js';
 import { reportedViKey } from './input-key.js';
 import { editsSince, noteCheckpoint } from './document.js';
 import { applyHostBatch, beginGroupAt, caretOf, endGroupAt, holdsGroup, prepareHostBatch, renderedLength, rowIndent, rowShift, surfaceOf, walkHistory } from './surface.js';
@@ -413,9 +413,24 @@ export class Vi {
     return index < 0 ? null : this.#marks[index];
   }
 
-  /** What keys mean. Bind in it to change them. @returns {Keymap} */
+  /** What keys mean. Bind in it to change them, or see `setKeymap`. @returns {Keymap} */
   get keymap() {
     return this.#keymap;
+  }
+
+  /**
+   * Have keys mean what `keymap` says. A half-typed binding it does not hold
+   * is dropped, count and all: it would swallow the next key.
+   * @param {Keymap} keymap
+   * @returns {boolean} whether one was dropped
+   */
+  setKeymap(keymap) {
+    if (!(keymap instanceof Keymap)) throw new TypeError('not a Keymap');
+    this.#keymap = keymap;
+    const { path } = this.#pending;
+    if (path.length === 0 || keymap.walk(layerOf(this.#mode), path) === PREFIX) return false;
+    this.#pending.reset();
+    return true;
   }
 
   /** The unnamed register. @returns {Register} */

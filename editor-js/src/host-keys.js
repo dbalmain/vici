@@ -1,7 +1,7 @@
 // The keys a host binds. vici's keymap holds them as data and hands back an id;
 // the function that goes with each is kept here.
 
-import { B_HOST, L_NORMAL, L_VISUAL, NORMAL, PREFIX, REPLACE, layerOf, vim } from "@dbalmain/vici";
+import { B_HOST, L_NORMAL, L_VISUAL, NORMAL, REPLACE, layerOf, vim } from "@dbalmain/vici";
 import { continuations, keyGroups } from "./key-help.js";
 
 const LAYERS = { normal: L_NORMAL, visual: L_VISUAL };
@@ -16,15 +16,10 @@ export class HostKeys {
   #count = 0;
   /** The id of `<leader>F`, which the list leaves out without a formatter. */
   #formatId = "";
-  #cancel;
 
-  /**
-   * @param {import("./editor.js").VimEditor} owner
-   * @param {() => void} cancel drop the keys half typed
-   */
-  constructor(owner, cancel) {
+  /** @param {import("./editor.js").VimEditor} owner */
+  constructor(owner) {
     this.#owner = owner;
-    this.#cancel = cancel;
   }
 
   /** The editor's own, bound as a host's are, so that a host can replace them. */
@@ -67,12 +62,9 @@ export class HostKeys {
     for (const { id, keys, layers, does, group } of bindings) {
       for (const layer of layers) keymap.bind(layer, keys, { b: B_HOST, id, does, group });
     }
-    const core = this.#owner.editor;
-    core.keymap.layers = keymap.layers;
+    const dropped = this.#owner.editor.setKeymap(keymap);
     this.#bindings = bindings;
-    // Keys half typed may lead nowhere now, and would swallow the next one.
-    const path = core.pendingPath();
-    if (path.length > 0 && core.keymap.walk(layerOf(core.mode), path) !== PREFIX) this.#cancel();
+    if (dropped) this.#owner.render();
   }
 
   /** Run the bindings vici reported, unless one before it removed it or destroyed the editor. */

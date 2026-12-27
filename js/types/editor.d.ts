@@ -91,6 +91,8 @@ export class Editor {
     get mode(): number;
     /** @returns {import('./keymap.js').Keymap} */
     get keymap(): import("./keymap.js").Keymap;
+    /** Have vi's keys mean what `keymap` says; see `Vi.setKeymap`. @param {import('./keymap.js').Keymap} keymap @returns {boolean} */
+    setKeymap(keymap: import("./keymap.js").Keymap): boolean;
     /** The unnamed register. @returns {import('./buffer.js').Register} */
     get register(): import("./buffer.js").Register;
     /** The macro being recorded. @returns {{ register: string, script: Key[] } | null} */

@@ -1394,13 +1394,13 @@ test('replace, reset, bind and typeKeys refuse text or keys that are not strings
     assert.equal(surface.doc.undoDepth, 0);
     const keymap = vim();
     assert.throws(() => keymap.bind(L_NORMAL, /** @type {any} */ (bad), { b: 2 }), TypeError);
-    assert.ok(!keymap.layers[L_NORMAL].has(undefined));
+    assert.equal(keymap.entries(L_NORMAL).length, vim().entries(L_NORMAL).length);
     assert.throws(() => new Editor('ab').typeKeys(/** @type {any} */ (bad)), TypeError);
     assert.throws(() => keys(/** @type {any} */ (bad)), TypeError);
   }
   const keymap = vim();
   assert.throws(() => keymap.bind(L_NORMAL, '', { b: 2 }), KeyError);
-  assert.ok(!keymap.layers[L_NORMAL].has(undefined));
+  assert.equal(keymap.entries(L_NORMAL).length, vim().entries(L_NORMAL).length);
   // Typing nothing is still typing nothing.
   assert.deepEqual(new Editor('ab').typeKeys(''), []);
 });
@@ -1613,7 +1613,7 @@ test('every default key says what it does, as Rust says it', () => {
       return `${name} ${render(path)} | ${group} | ${does}`;
     }),
   );
-  const objects = [...keymap.objects].sort(([a], [b]) => (a < b ? -1 : 1));
+  const objects = keymap.objects().sort(([a], [b]) => (a < b ? -1 : 1));
   lines.push(...objects.map(([k, object]) => `object ${k} | ${objectDoes(object)}`));
   const fixture = new URL('../../crates/vici/tests/fixtures/help.txt', import.meta.url);
   assert.equal(`${lines.join('\n')}\n`, readFileSync(fixture, 'utf8'));
@@ -1639,6 +1639,26 @@ test('the keys of a half-typed binding leave out its count and what follows an o
     editor.typeKeys(script);
     assert.equal(render(editor.pendingPath()), path, script);
   }
+});
+
+test('a new keymap drops a half-typed binding it does not hold', () => {
+  const bound = vim().bind(L_NORMAL, '<Space>f', { b: B_HOST, id: 'format', does: 'format', group: 'Code' });
+  // The third column is what is still pending under vim's own keys.
+  for (const [script, dropped, pending] of [['', false, ''], ['2<Space>', true, ''], ['2g', false, '2g'], ['d', false, 'd'], ['f', false, 'f']]) {
+    const editor = new Editor('one two', bound);
+    editor.typeKeys(script);
+    assert.equal(editor.setKeymap(vim()), dropped, script);
+    assert.equal(render(editor.pendingKeys()), pending, script);
+  }
+  assert.throws(() => new Editor('').setKeymap(/** @type {any} */ ({})), TypeError);
+});
+
+test('a text object can be bound to a key', () => {
+  const quoted = vim().object('"');
+  const editor = new Editor('say "one two" now', vim().bindObject('q', /** @type {any} */ (quoted)));
+  editor.typeKeys('fodiq');
+  assert.equal(editor.text(), 'say "" now');
+  assert.throws(() => vim().bindObject('qq', /** @type {any} */ (quoted)), KeyError);
 });
 
 test('a line-comment marker that is empty or holds space is refused', () => {

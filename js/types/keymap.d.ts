@@ -15,10 +15,6 @@ export const UNBOUND: 0;
 export const PREFIX: 1;
 export function layerOf(mode: number): number;
 export class Keymap {
-    /** @type {Map<string, any>[]} */
-    layers: Map<string, any>[];
-    /** @type {Map<string, import('./motion.js').TextObject>} */
-    objects: Map<string, import("./motion.js").TextObject>;
     /**
      * Bind a key sequence written in vi notation. Overwrites whatever occupied
      * that path, including a whole subtree: binding `g` discards any existing
@@ -57,6 +53,16 @@ export class Keymap {
      * @returns {import('./motion.js').TextObject | undefined}
      */
     object(k: Key): import("./motion.js").TextObject | undefined;
+    /** The keys that select text objects, and what each selects. @returns {[Key, import('./motion.js').TextObject][]} */
+    objects(): [Key, import("./motion.js").TextObject][];
+    /**
+     * Have the key written `spec` select `object` after `i` or `a`.
+     * @param {string} spec
+     * @param {import('./motion.js').TextObject} object
+     * @returns {this}
+     */
+    bindObject(spec: string, object: import("./motion.js").TextObject): this;
+    #private;
 }
 export type Key = import("./keys.js").Key;
 export type Binding = {

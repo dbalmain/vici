@@ -46,10 +46,7 @@ export class ViView {
     this.#clicked = clicked;
     this.#onKey = onKey;
     this.#modes = new ModeReports(onModeChange);
-    this.#keys = new HostKeys(owner, () => {
-      this.dispatch("<Esc>");
-      owner.render();
-    });
+    this.#keys = new HostKeys(owner);
     this.#keys.bindOwn(owner.options.leader);
   }
 

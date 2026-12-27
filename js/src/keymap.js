@@ -12,7 +12,7 @@
 
 import * as C from './command.js';
 import * as M from './motion.js';
-import { KeyError, keys } from './keys.js';
+import { KeyError, key, keys } from './keys.js';
 
 /** @typedef {import('./keys.js').Key} Key */
 /** @typedef {{ b: number, [field: string]: any }} Binding */
@@ -114,12 +114,10 @@ function holdsBuiltIn(node) {
 }
 
 export class Keymap {
-  constructor() {
-    /** @type {Map<string, any>[]} */
-    this.layers = [new Map(), new Map(), new Map(), new Map()];
-    /** @type {Map<string, import('./motion.js').TextObject>} */
-    this.objects = new Map();
-  }
+  /** @type {Map<string, any>[]} */
+  #layers = [new Map(), new Map(), new Map(), new Map()];
+  /** @type {Map<Key, import('./motion.js').TextObject>} */
+  #objects = new Map();
 
   /**
    * Bind a key sequence written in vi notation. Overwrites whatever occupied
@@ -146,7 +144,7 @@ export class Keymap {
     if (b === C.B_HOST && [id, does, group].some((word) => typeof word !== 'string')) {
       throw new TypeError('a host binding needs an `id`, a `does` and a `group`');
     }
-    let node = this.layers[layer];
+    let node = this.#layers[layer];
     for (let i = 0; i < path.length - 1; i += 1) {
       let next = node.get(path[i]);
       if (!(next instanceof Map)) {
@@ -169,7 +167,7 @@ export class Keymap {
    * @returns {Binding | number} a binding, or `PREFIX` / `UNBOUND`
    */
   walk(layer, path, from = 0) {
-    let node = this.layers[layer];
+    let node = this.#layers[layer];
     for (let i = from; i < path.length; i += 1) {
       const next = node.get(path[i]);
       if (next === undefined) {
@@ -177,7 +175,7 @@ export class Keymap {
         // fallback, so visual inherits every normal-mode motion while still
         // being able to shadow individual keys.
         if (layer !== L_OPERATOR && layer !== L_VISUAL) return UNBOUND;
-        return inherited(this.layers[L_NORMAL], path, from);
+        return inherited(this.#layers[L_NORMAL], path, from);
       }
       if (!(next instanceof Map)) return i + 1 === path.length ? next : UNBOUND;
       node = next;
@@ -194,8 +192,8 @@ export class Keymap {
    * @returns {{ keys: Key[], binding: Binding }[]}
    */
   entries(layer) {
-    const paths = pathsIn(this.layers[layer], []);
-    if (layer === L_OPERATOR || layer === L_VISUAL) paths.push(...pathsIn(this.layers[L_NORMAL], []));
+    const paths = pathsIn(this.#layers[layer], []);
+    if (layer === L_OPERATOR || layer === L_VISUAL) paths.push(...pathsIn(this.#layers[L_NORMAL], []));
     /** @type {{ keys: Key[], binding: Binding }[]} */
     const found = [];
     for (const path of paths.sort(comparePaths)) {
@@ -213,7 +211,23 @@ export class Keymap {
    * @returns {import('./motion.js').TextObject | undefined}
    */
   object(k) {
-    return this.objects.get(k);
+    return this.#objects.get(k);
+  }
+
+  /** The keys that select text objects, and what each selects. @returns {[Key, import('./motion.js').TextObject][]} */
+  objects() {
+    return [...this.#objects];
+  }
+
+  /**
+   * Have the key written `spec` select `object` after `i` or `a`.
+   * @param {string} spec
+   * @param {import('./motion.js').TextObject} object
+   * @returns {this}
+   */
+  bindObject(spec, object) {
+    this.#objects.set(key(spec), Object.freeze({ ...object }));
+    return this;
   }
 }
 
@@ -427,9 +441,9 @@ export function vim() {
   map.bind(L_INSERT, '<Down>', cmd({ c: C.MOVE, motion: { k: M.DOWN } }));
 
   // -- text objects ----------------------------------------------------------
-  map.objects.set('w', { o: M.OBJ_WORD, big: false });
-  map.objects.set('W', { o: M.OBJ_WORD, big: true });
-  map.objects.set('p', { o: M.OBJ_PARAGRAPH });
+  map.bindObject('w', { o: M.OBJ_WORD, big: false });
+  map.bindObject('W', { o: M.OBJ_WORD, big: true });
+  map.bindObject('p', { o: M.OBJ_PARAGRAPH });
   /** @type {[string, string, string | null][]} */
   const pairs = [
     ['(', ')', 'b'],
@@ -439,11 +453,11 @@ export function vim() {
   ];
   for (const [open, close, alias] of pairs) {
     const object = { o: M.OBJ_DELIMITED, open, close };
-    map.objects.set(open === '<' ? '<lt>' : open, object);
-    map.objects.set(close, object);
-    if (alias) map.objects.set(alias, object);
+    map.bindObject(open === '<' ? '<lt>' : open, object);
+    map.bindObject(close, object);
+    if (alias) map.bindObject(alias, object);
   }
-  for (const quote of ['"', "'", '`']) map.objects.set(quote, { o: M.OBJ_QUOTED, quote });
+  for (const quote of ['"', "'", '`']) map.bindObject(quote, { o: M.OBJ_QUOTED, quote });
 
   return map;
 }
