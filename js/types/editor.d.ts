@@ -70,14 +70,7 @@ export class Editor {
     get lineComment(): string | null;
     /** The document and its history. @returns {import('./document.js').Document} */
     get doc(): import("./document.js").Document;
-    /**
-     * What made the text: one object for each undo step now applied, oldest
-     * first, after one that stands for the text the editor opened with. Undo
-     * takes the last away and redo brings the same object back, so a host can
-     * remember something about a step by its identity. A group still open that
-     * holds changes is the last step, and keeps its object when it closes.
-     * @returns {readonly object[]}
-     */
+    /** One object for each undo step that made the text; see `Document.undoPath`. @returns {readonly object[]} */
     undoPath(): readonly object[];
     /** @returns {string} */
     text(): string;

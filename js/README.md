@@ -181,7 +181,7 @@ editor.setLineComment("#"); // what gc writes, or null; RangeError when empty or
 editor.pendingKeys(); // keys of a half-typed command, for a showcmd indicator
 editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row), pointAt(offset), textIn(start, end), byteAt(offset)
 editor.setText(text); // resets caret, marks, jumps and mode; one undo step, history kept
-editor.select(start, end); // vi's visual selection, with the caret at `end`
+editor.select(start, end); // vi's visual selection, with the caret at `end`; none when that holds no character
 editor.jumpTo(offset); // host-side navigation, clamped; throws TypeError unless a non-negative integer
 editor.applyEdits([{ from, to, text }], { cursorAfter, joinInsert }); // → Effect[]; throws EditError
 editor.substitute("%s/a/b/g"); // a `:s` line → { effects, count, rows } | { error } | null when it is another command
@@ -199,7 +199,8 @@ does and a group. Typing the keys gives a `{ type: 'host', id, count }` effect.
 what one does, and `editor.pendingPath()` gives the keys half typed.
 `editor.setKeymap(keymap)` replaces the keymap whole, dropping a half-typed
 binding the new one lacks; `keymap.bindObject(key, object)` gives a text object
-a key, and `keymap.objects()` lists them.
+a key, as in `{ o: OBJ_DELIMITED, open: "«", close: "»" }`, and `keymap.objects()`
+lists them.
 
 `new Editor(text)` is vi. `Editor.plain(text)` uses non-modal bindings and
 offers `plainSelection()` and `performPlain(action)`. `Vi` and `Plain` are

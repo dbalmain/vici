@@ -924,6 +924,27 @@ test('a host selects from any mode', () => {
     const inside = new Editor(text);
     assert.deepEqual([inside.select(at, at), inside.mode, inside.cursor], [[], NORMAL, caret], JSON.stringify(text));
   }
+  // The end of a row's text is no character, so it selects nothing outside the range.
+  for (const [text, start, end, want] of /** @type {[string, number, number, [number, number] | null][]} */ ([
+    ['ab\ncd', 2, 3, null],
+    ['ab\ncd', 3, 2, null],
+    ['ab\ncd', 2, 4, [3, 4]],
+    ['ab\ncd', 4, 2, [3, 4]],
+    ['ab\ncd', 0, 3, [0, 2]],
+    ['ab\ncd', 1, 4, [1, 4]],
+    ['ab\n', 2, 3, null],
+    ['ab\r\ncd', 3, 4, null],
+    ['ab\r\ncd', 2, 5, [4, 5]],
+    ['ab\r\ncd', 0, 3, [0, 2]],
+    ['a\n\nb', 2, 3, null],
+    ['a\n\nb', 1, 3, null],
+    ['a\n\nb', 1, 4, [2, 4]],
+    ['a\n\nb', 0, 3, [0, 2]],
+  ])) {
+    const rows = new Editor(text);
+    rows.select(start, end);
+    assert.deepEqual([rows.selection(), rows.mode], [want, want === null ? NORMAL : VISUAL], JSON.stringify([text, start, end]));
+  }
   assert.throws(() => empty.select(-1, 0), TypeError);
   assert.throws(() => Editor.plain('a').select(0, 1), TypeError);
 });
@@ -1664,8 +1685,30 @@ test('a text object can be bound to a key', () => {
   editor.typeKeys('fodiq');
   assert.equal(editor.text(), 'say "" now');
   assert.throws(() => vim().bindObject('qq', /** @type {any} */ (quoted)), KeyError);
-  for (const object of [null, {}, { o: 9 }, { o: 2 }, { o: 2, open: '(' }, { o: 3, quote: 'ab' }, { o: 3, quote: 'é' }]) {
-    assert.throws(() => vim().bindObject('q', /** @type {any} */ (object)), TypeError);
+  for (const object of [null, {}, { o: 9 }, { o: '1', big: false }, { o: 1 }, { o: 1, big: 0 }, { o: 2 }, { o: 2, open: '(' },
+    { o: 3, quote: '' }, { o: 3, quote: 'ab' }, { o: 3, quote: 'e\u0301' }, { o: 3, quote: '\ud800' }]) {
+    assert.throws(() => vim().bindObject('q', /** @type {any} */ (object)), TypeError, JSON.stringify(object));
+  }
+  const plain = { o: M.OBJ_PARAGRAPH, other: {} };
+  assert.deepEqual(vim().bindObject('q', plain).object('q'), { o: M.OBJ_PARAGRAPH }, 'only what the kind needs is kept');
+});
+
+// The Rust crate has the same table.
+test('a text object can have delimiters outside ASCII', () => {
+  const map = vim()
+    .bindObject('g', { o: M.OBJ_DELIMITED, open: '«', close: '»' })
+    .bindObject('q', { o: M.OBJ_QUOTED, quote: '\u{1f600}' });
+  for (const [keys, want] of [
+    ['dig', 'a «» 😀c😀'],
+    ['dag', 'a  😀c😀'],
+    ['dsg', 'a b 😀c😀'],
+    ['csg)', 'a (b) 😀c😀'],
+    ['$diq', 'a «b» 😀😀'],
+    ['$dsq', 'a «b» c'],
+  ]) {
+    const editor = new Editor('a «b» 😀c😀', map);
+    editor.typeKeys(`fb${keys}`);
+    assert.equal(editor.text(), want, keys);
   }
 });
 
@@ -1728,4 +1771,25 @@ test('undoPath gives each applied undo step one object, and redo brings the same
   editor.handleKey('x');
   assert.ok(editor.undoPath().at(-1) !== typing, 'another change is another step');
   assert.ok(new Editor('one two').undoPath()[0] !== opened);
+  // They say which step, and nothing of what is in it.
+  assert.ok(editor.undoPath().every((step) => Object.isFrozen(step) && Object.keys(step).length === 0));
+});
+
+test('the oldest object of undoPath stands for the text undo can no longer go before', () => {
+  const editor = new Editor('one two three');
+  editor.typeKeys('xxx');
+  const path = editor.undoPath();
+  editor.doc.setLimit(2);
+  const same = (/** @type {readonly object[]} */ want) =>
+    assert.deepEqual(editor.undoPath().map((step, at) => step === want[at]), want.map(() => true));
+  same(path.slice(1));
+  editor.typeKeys('uu');
+  same([path[1]]);
+  editor.typeKeys('<C-r>');
+  same([path[1], path[2]]);
+  editor.doc.setLimit(1);
+  same([path[2]]);
+  // Only a step undone is left, and no text stands on it.
+  editor.doc.setLimit(0);
+  same([path[2]]);
 });

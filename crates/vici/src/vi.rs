@@ -1563,12 +1563,11 @@ impl<'a> Cx<'a> {
         self.surface.push_jump();
         let len = self.buffer().len_bytes();
         let (low, high) = (start.min(end).min(len), start.max(end).min(len));
-        // Compared before `low` moves back to a character: an empty range
-        // inside one selects nothing.
-        if low < high {
-            let from = motion::clamp(self.buffer(), low, Bound::PastEnd);
-            let to = high;
-            let last = self.previous_grapheme(to).max(from);
+        let from = self.first_character(low);
+        let last = self.previous_grapheme(high).max(from);
+        // Compared with `low` too, which `from` can be before: an empty range
+        // inside a character selects nothing. Nor does an empty row by itself.
+        if low < high && from < high && (from < last || !self.ends_row(from)) {
             let (anchor, caret) = if start <= end {
                 (from, last)
             } else {
@@ -1583,6 +1582,28 @@ impl<'a> Cx<'a> {
         } else {
             self.place_cursor(low);
         }
+    }
+
+    /// The first character a range from `byte` takes in, or the empty row it is
+    /// on. The end of a row's text isn't one, so from there it is the next
+    /// row's.
+    fn first_character(&self, byte: usize) -> usize {
+        let buffer = self.buffer();
+        let at = motion::clamp(buffer, byte, Bound::PastEnd);
+        let point = buffer.byte_to_point(at);
+        if point.col == 0 || !self.ends_row(at) {
+            at
+        } else if point.row + 1 < buffer.len_rows() {
+            buffer.row_range(point.row + 1).start
+        } else {
+            buffer.len_bytes()
+        }
+    }
+
+    /// Whether the text of `byte`'s row ends there.
+    fn ends_row(&self, byte: usize) -> bool {
+        let row = self.buffer().byte_to_point(byte).row;
+        byte == self.buffer().row_content_range(row).end
     }
 
     /// Go to normal mode for a host, dropping keys half typed. An insert

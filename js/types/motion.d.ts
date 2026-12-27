@@ -3,7 +3,13 @@
  *   reverse?: boolean, whole?: boolean, pattern?: string, name?: string, exact?: boolean, offset?: number,
  *   linewise?: boolean }} Motion
  */
-/** @typedef {{ o: number, big?: boolean, open?: string, close?: string, quote?: string }} TextObject */
+/**
+ * What `i` and `a` cover. Each delimiter is one character: a single code point.
+ * @typedef {{ readonly o: typeof OBJ_WORD, readonly big: boolean }
+ *   | { readonly o: typeof OBJ_DELIMITED, readonly open: string, readonly close: string }
+ *   | { readonly o: typeof OBJ_QUOTED, readonly quote: string }
+ *   | { readonly o: typeof OBJ_PARAGRAPH }} TextObject
+ */
 /** @typedef {{ lines: boolean, a: number, b: number }} Span */
 /** @typedef {{ target: string, backward: boolean, till: boolean }} Find */
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
@@ -199,12 +205,21 @@ export type Motion = {
     offset?: number;
     linewise?: boolean;
 };
+/**
+ * What `i` and `a` cover. Each delimiter is one character: a single code point.
+ */
 export type TextObject = {
-    o: number;
-    big?: boolean;
-    open?: string;
-    close?: string;
-    quote?: string;
+    readonly o: typeof OBJ_WORD;
+    readonly big: boolean;
+} | {
+    readonly o: typeof OBJ_DELIMITED;
+    readonly open: string;
+    readonly close: string;
+} | {
+    readonly o: typeof OBJ_QUOTED;
+    readonly quote: string;
+} | {
+    readonly o: typeof OBJ_PARAGRAPH;
 };
 export type Span = {
     lines: boolean;

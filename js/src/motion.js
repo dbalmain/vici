@@ -59,7 +59,13 @@ export const STICKY_END = 0x7fffffff;
  *   reverse?: boolean, whole?: boolean, pattern?: string, name?: string, exact?: boolean, offset?: number,
  *   linewise?: boolean }} Motion
  */
-/** @typedef {{ o: number, big?: boolean, open?: string, close?: string, quote?: string }} TextObject */
+/**
+ * What `i` and `a` cover. Each delimiter is one character: a single code point.
+ * @typedef {{ readonly o: typeof OBJ_WORD, readonly big: boolean }
+ *   | { readonly o: typeof OBJ_DELIMITED, readonly open: string, readonly close: string }
+ *   | { readonly o: typeof OBJ_QUOTED, readonly quote: string }
+ *   | { readonly o: typeof OBJ_PARAGRAPH }} TextObject
+ */
 /** @typedef {{ lines: boolean, a: number, b: number }} Span */
 /** @typedef {{ target: string, backward: boolean, till: boolean }} Find */
 /** @typedef {import('./buffer.js').TextBuffer} TextBuffer */
@@ -808,22 +814,22 @@ export function objectSpan(buf, at, around, object, count) {
   const repeat = Math.max(count, 1);
   switch (object.o) {
     case OBJ_WORD:
-      return wordObject(buf, at, around, Boolean(object.big), repeat);
+      return wordObject(buf, at, around, object.big, repeat);
     case OBJ_DELIMITED: {
-      const open = /** @type {number} */ (/** @type {string} */ (object.open).codePointAt(0));
-      const close = /** @type {number} */ (/** @type {string} */ (object.close).codePointAt(0));
-      const pair = pairAtLevel(buf, at, open, close, repeat);
+      const pair = pairAtLevel(buf, at, codeOf(object.open), codeOf(object.close), repeat);
       return pair && pairSpan(buf, pair[0], pair[1], around);
     }
     case OBJ_QUOTED: {
-      const quote = /** @type {number} */ (/** @type {string} */ (object.quote).codePointAt(0));
-      const pair = enclosingQuotes(buf, at, quote);
+      const pair = enclosingQuotes(buf, at, codeOf(object.quote));
       return pair && pairSpan(buf, pair[0], pair[1], around);
     }
-    default:
+    case OBJ_PARAGRAPH:
       return paragraphObject(buf, at, around, repeat);
   }
 }
+
+/** @param {string} delimiter @returns {number} */
+const codeOf = (delimiter) => /** @type {number} */ (delimiter.codePointAt(0));
 
 /**
  * Byte offsets of the delimiters enclosing `at`, for surround. Word and
@@ -835,15 +841,10 @@ export function objectSpan(buf, at, around, object, count) {
  */
 export function delimiters(buf, at, object) {
   if (object.o === OBJ_DELIMITED) {
-    return enclosingPair(
-      buf,
-      at,
-      /** @type {number} */ (/** @type {string} */ (object.open).codePointAt(0)),
-      /** @type {number} */ (/** @type {string} */ (object.close).codePointAt(0)),
-    );
+    return enclosingPair(buf, at, codeOf(object.open), codeOf(object.close));
   }
   if (object.o === OBJ_QUOTED) {
-    return enclosingQuotes(buf, at, /** @type {number} */ (/** @type {string} */ (object.quote).codePointAt(0)));
+    return enclosingQuotes(buf, at, codeOf(object.quote));
   }
   return null;
 }

@@ -1412,11 +1412,11 @@ export class Vi {
       this.#surface.pushJump();
       const { length } = this.#buffer;
       const [low, to] = [Math.min(start, end, length), Math.min(Math.max(start, end), length)];
-      // Compared before `low` moves back to a character: an empty range inside
-      // one selects nothing.
-      if (low < to) {
-        const from = M.clamp(this.#buffer, low, M.PAST_END);
-        const last = Math.max(from, this.#previousGrapheme(to));
+      const from = this.#firstCharacter(low);
+      const last = Math.max(from, this.#previousGrapheme(to));
+      // Compared with `low` too, which `from` can be before: an empty range
+      // inside a character selects nothing. Nor does an empty row by itself.
+      if (low < to && from < to && (from < last || !this.#endsRow(from))) {
         const [anchor, caret] = start <= end ? [from, last] : [last, from];
         this.#mode = C.VISUAL;
         this.#surface.placeSelection(anchor, caret, M.ON_CHAR);
@@ -1430,6 +1430,25 @@ export class Vi {
     } finally {
       this.#surface = outer;
     }
+  }
+
+  /**
+   * The first character a range from `byte` takes in, or the empty row it is
+   * on. The end of a row's text isn't one, so from there it is the next row's.
+   * @param {number} byte
+   * @returns {number}
+   */
+  #firstCharacter(byte) {
+    const buffer = this.#buffer;
+    const at = M.clamp(buffer, byte, M.PAST_END);
+    const { row, col } = buffer.pointAt(at);
+    if (col === 0 || !this.#endsRow(at)) return at;
+    return row + 1 < buffer.rowCount ? buffer.rowStart(row + 1) : buffer.length;
+  }
+
+  /** Whether the text of `byte`'s row ends there. @param {number} byte @returns {boolean} */
+  #endsRow(byte) {
+    return byte === this.#buffer.rowContentEnd(this.#buffer.rowOf(byte));
   }
 
   /**
@@ -2089,10 +2108,10 @@ export class Vi {
     let openWidth;
     let closeWidth;
     if (object.o === M.OBJ_DELIMITED) {
-      openWidth = byteLength(/** @type {string} */ (object.open));
-      closeWidth = byteLength(/** @type {string} */ (object.close));
+      openWidth = byteLength(object.open);
+      closeWidth = byteLength(object.close);
     } else if (object.o === M.OBJ_QUOTED) {
-      openWidth = byteLength(/** @type {string} */ (object.quote));
+      openWidth = byteLength(object.quote);
       closeWidth = openWidth;
     } else {
       return null;

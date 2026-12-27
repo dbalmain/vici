@@ -156,6 +156,10 @@ export class Document {
    * back to, the begin's `#kept`. Mirrors Rust's `Group::shares`.
    */
   #shares = new WeakMap();
+  /** Stands for the text before `groups[0]`, in `undoPath`. @type {object} */
+  #base = Object.freeze({});
+  /** @type {WeakMap<readonly Change[], object>} What stands for the step with these changes, in `undoPath`. */
+  #tokens = new WeakMap();
 
   static {
     noteCheckpoint = (document, checkpoint) => { document.#nextCheckpoint = checkpoint; };
@@ -234,6 +238,28 @@ export class Document {
   /** Number of steps `redo` can take. @returns {number} */
   get redoDepth() {
     return this.#groups.length - this.#at;
+  }
+
+  /**
+   * What made the text: one object for each step now applied, oldest first,
+   * after one for the text before them. Undo takes the last away and redo
+   * brings the same object back, so a host can remember something about a step
+   * by its identity, which is all there is to it. A group still open that holds
+   * changes is the last step, and keeps its object when it closes. When the
+   * limit drops the oldest step, that step's object comes first.
+   * @returns {readonly object[]}
+   */
+  undoPath() {
+    const steps = this.#groups.slice(0, this.#at).map((group) => this.#tokenOf(group.changes));
+    if (this.#open.length > 0) steps.push(this.#tokenOf(this.#open));
+    return [this.#base, ...steps];
+  }
+
+  /** @param {readonly Change[]} changes the step's own array, which an open group keeps when it closes @returns {object} */
+  #tokenOf(changes) {
+    const token = this.#tokens.get(changes) ?? Object.freeze({});
+    this.#tokens.set(changes, token);
+    return token;
   }
 
   /**
@@ -504,6 +530,7 @@ export class Document {
     const excess = this.#groups.length - this.#limit;
     const applied = Math.min(excess, this.#at);
     this.#groups.length -= excess - applied;
+    if (applied > 0) this.#base = this.#tokenOf(this.#groups[applied - 1].changes);
     this.#groups.splice(0, applied);
     this.#at -= applied;
   }

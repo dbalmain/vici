@@ -213,7 +213,7 @@ export function objectDoes(object) {
       return `${object.open} ${object.close} pair`;
     case M.OBJ_QUOTED:
       return `${object.quote} ${object.quote} quotes`;
-    default:
+    case M.OBJ_PARAGRAPH:
       return 'paragraph';
   }
 }

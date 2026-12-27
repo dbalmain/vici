@@ -114,19 +114,31 @@ function holdsBuiltIn(node) {
 }
 
 /**
- * `object`, copied and frozen, if it is a text object.
+ * `object`, copied with what its kind needs and frozen, if it is a text object.
  * @param {unknown} object
  * @returns {import('./motion.js').TextObject}
  */
 function checkedObject(object) {
-  const owned = /** @type {import('./motion.js').TextObject} */ (Object.freeze({ .../** @type {object} */ (object) }));
-  const { o, open, close, quote } = owned;
-  const marks = { [M.OBJ_WORD]: [], [M.OBJ_PARAGRAPH]: [], [M.OBJ_DELIMITED]: [open, close], [M.OBJ_QUOTED]: [quote] }[o];
-  if (marks === undefined) throw new TypeError('a text object is an object whose `o` says which kind');
-  if (!marks.every((mark) => typeof mark === 'string' && /^[!-~]$/.test(mark))) {
-    throw new TypeError('a delimited object needs an `open` and a `close`, and a quoted one a `quote`: one ASCII character each');
+  const { o, big, open, close, quote } = /** @type {Record<string, unknown>} */ (Object(object));
+  switch (o) {
+    case M.OBJ_WORD:
+      if (typeof big !== 'boolean') throw new TypeError('a word object says whether it is `big`');
+      return Object.freeze({ o, big });
+    case M.OBJ_DELIMITED:
+      return Object.freeze({ o, open: delimiter('open', open), close: delimiter('close', close) });
+    case M.OBJ_QUOTED:
+      return Object.freeze({ o, quote: delimiter('quote', quote) });
+    case M.OBJ_PARAGRAPH:
+      return Object.freeze({ o });
+    default:
+      throw new TypeError('a text object is an object whose `o` says which kind');
   }
-  return owned;
+}
+
+/** `value`, if it is one character, as a Rust `char` is. @param {string} name @param {unknown} value @returns {string} */
+function delimiter(name, value) {
+  if (typeof value === 'string' && /^\P{Cs}$/su.test(value)) return value;
+  throw new TypeError(`a text object's \`${name}\` is one character`);
 }
 
 export class Keymap {
@@ -468,6 +480,7 @@ export function vim() {
     ['<', '>', null],
   ];
   for (const [open, close, alias] of pairs) {
+    /** @type {import('./motion.js').TextObject} */
     const object = { o: M.OBJ_DELIMITED, open, close };
     map.bindObject(open === '<' ? '<lt>' : open, object);
     map.bindObject(close, object);

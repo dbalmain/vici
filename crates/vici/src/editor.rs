@@ -563,7 +563,7 @@ mod tests {
             assert_eq!(editor.buffer().to_string(), "aaa");
         }
     }
-    use crate::command::{Command, Motion, VisualKind};
+    use crate::command::{Command, Motion, TextObject, VisualKind};
     use crate::key::{KeyCode, Mods};
     use crate::keymap::{Binding, Layer};
 
@@ -1093,9 +1093,57 @@ mod tests {
             assert_eq!(editor.mode(), Mode::Normal, "{text:?}");
             assert_eq!(editor.cursor(), caret, "{text:?}");
         }
+        // The end of a row's text is no character, so it selects nothing outside
+        // the range.
+        for (text, start, end, want) in [
+            ("ab\ncd", 2, 3, None),
+            ("ab\ncd", 3, 2, None),
+            ("ab\ncd", 2, 4, Some(3..4)),
+            ("ab\ncd", 4, 2, Some(3..4)),
+            ("ab\ncd", 0, 3, Some(0..2)),
+            ("ab\ncd", 1, 4, Some(1..4)),
+            ("ab\n", 2, 3, None),
+            ("ab\r\ncd", 3, 4, None),
+            ("ab\r\ncd", 2, 5, Some(4..5)),
+            ("ab\r\ncd", 0, 3, Some(0..2)),
+            ("a\n\nb", 2, 3, None),
+            ("a\n\nb", 1, 3, None),
+            ("a\n\nb", 1, 4, Some(2..4)),
+            ("a\n\nb", 0, 3, Some(0..2)),
+        ] {
+            let mut rows = Editor::from_text(text);
+            rows.select(start, end);
+            assert_eq!(
+                rows.mode().is_visual(),
+                want.is_some(),
+                "{text:?} {start} {end}"
+            );
+            assert_eq!(rows.selection(), want, "{text:?} {start} {end}");
+        }
         let mut empty = Editor::from_text("");
         assert!(empty.select(0, 5).is_empty());
         assert_eq!(empty.mode(), Mode::Normal);
+    }
+
+    /// The JS package has the same table.
+    #[test]
+    fn a_text_object_can_have_delimiters_outside_ascii() {
+        for (keys, want) in [
+            ("dig", "a «» 😀c😀"),
+            ("dag", "a  😀c😀"),
+            ("dsg", "a b 😀c😀"),
+            ("csg)", "a (b) 😀c😀"),
+            ("$diq", "a «b» 😀😀"),
+            ("$dsq", "a «b» c"),
+        ] {
+            let mut map = Keymap::vim();
+            let (open, close) = ('«', '»');
+            map.bind_object(Key::char('g'), TextObject::Delimited { open, close })
+                .bind_object(Key::char('q'), TextObject::Quoted('😀'));
+            let mut editor = Editor::with("a «b» 😀c😀", map);
+            editor.type_keys(&format!("fb{keys}")).expect("valid keys");
+            assert_eq!(editor.buffer().to_string(), want, "{keys}");
+        }
     }
 
     #[test]

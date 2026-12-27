@@ -127,6 +127,16 @@ export class Document {
     /** Number of steps `redo` can take. @returns {number} */
     get redoDepth(): number;
     /**
+     * What made the text: one object for each step now applied, oldest first,
+     * after one for the text before them. Undo takes the last away and redo
+     * brings the same object back, so a host can remember something about a step
+     * by its identity, which is all there is to it. A group still open that holds
+     * changes is the last step, and keeps its object when it closes. When the
+     * limit drops the oldest step, that step's object comes first.
+     * @returns {readonly object[]}
+     */
+    undoPath(): readonly object[];
+    /**
      * Replace `[start, end)` with `text`, recording it before applying so the
      * history sees the pre-image.
      * @param {number} start
