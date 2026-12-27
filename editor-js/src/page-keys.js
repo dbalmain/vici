@@ -61,6 +61,16 @@ export class PageKeys {
       this.#tell("editor", []);
     };
     if (editor.mode === "plain") return;
+    try {
+      this.#bindIn(editor, own, parts);
+    } catch (error) {
+      this.#detach();
+      throw error;
+    }
+  }
+
+  /** Bind the keys in `editor`, adding to `parts` what undoes each step. */
+  #bindIn(editor, own, parts) {
     const bindings = [...this.#bindings.filter(({ where }) => where !== "page"), ...this.#parse(own)];
     const next = () => {
       const path = editor.editor.pendingPath();

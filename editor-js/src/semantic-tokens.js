@@ -42,7 +42,7 @@ export const DEFAULT_TOKEN_MODIFIERS = [
   "defaultLibrary",
 ];
 
-/** Default mapping from standard LSP semantic token types to editor-tools scopes. */
+/** Default mapping from standard LSP semantic token types to the editor's scopes. */
 export const DEFAULT_SEMANTIC_SCOPES = {
   namespace: "namespace",
   type: "type",
@@ -72,7 +72,7 @@ export const DEFAULT_SEMANTIC_SCOPES = {
 
 /**
  * Decode an LSP `textDocument/semanticTokens/full` relative integer array into
- * editor-tools `{ start, end, scope }` UTF-8 byte spans.
+ * the editor's `{ start, end, scope }` UTF-8 byte spans.
  *
  * `scopeMap` may be a plain `{ [lspTokenType]: scope }` object or a function
  * `(tokenType, modifiers, typeIndex, modBits) => scope | null`.
@@ -90,9 +90,11 @@ export function decodeSemanticTokens(text, data, legend, scopeMap = DEFAULT_SEMA
   let line = 0;
   let character = 0;
   for (let i = 0; i + 4 < data.length; i += 5) {
-    const [lineDelta, characterDelta, length, index, bits] = data.slice(i, i + 5);
-    line += lineDelta;
-    character = lineDelta === 0 ? character + characterDelta : characterDelta;
+    const length = data[i + 2];
+    const index = data[i + 3];
+    const bits = data[i + 4];
+    character = data[i] === 0 ? character + data[i + 1] : data[i + 1];
+    line += data[i];
     const type = types[index];
     const scope = type && length > 0 ? scopeOf(type, index, bits) : null;
     if (!scope) continue;

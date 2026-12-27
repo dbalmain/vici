@@ -95,8 +95,9 @@ A host connects to `VimEditor` in three ways:
 - **Options**, given to the constructor: `text`, `language`, `indent`, `lineComment`, `format`,
   `highlight`, `onChange`, `onWrite` and a few more.
 - **Methods**: `text()`, `setText()`, `applyEdits()`, `jumpTo()`, `select()`,
-  `bind()`, `setSpans()`, `setDiagnostics()`, `render()`.
-- **Hooks**, through `addHook()`: `onKey`, `onEdit`, `onModeChange`, `onRender`.
+  `bind()`, `setSpans()`, `setDiagnostics()`, `render()`, `destroy()`.
+- **Hooks**, through `addHook()`: `onKey`, `onEdit`, `onModeChange`, `onRender`,
+  `onDiagnosticClick`, `onDestroy`.
 
 ### One key press
 
@@ -188,8 +189,8 @@ any declared API. (`MarkdownEditor` was one, until the members it needs were
 declared `protected` in `types/index.d.ts`.)
 
 1. **The rest of `editor-js/` uses `VimEditor`'s undeclared members**: `batch`,
-   `dispatch`, `replaceRange`, `commitText` and `cursorEl` for completion, and
-   others for Plain. They are in one package, so one commit can change both.
+   `replaceRange` and `cursorEl` for completion, `options` and `applySyntax` for
+   vi and Plain, and `destroyed` for whatever waits for an answer. They are in one package, so one commit can change both.
 2. **The editor's tests reach further.** They read vici's keymap tables,
    `VimEditor`'s internals and `MarkdownEditor`'s parse cache. They also load the
    toy server and the pages from `web/`.

@@ -112,6 +112,7 @@ class Completion {
   #listState = null;
   /** What undoes each part of attaching. */
   #parts = [];
+  #destroyed = false;
 
   constructor(editor, options) {
     this.#editor = editor;
@@ -159,6 +160,7 @@ class Completion {
   }
 
   destroy() {
+    this.#destroyed = true;
     this.close();
     for (const end of this.#parts.splice(0)) end();
   }
@@ -284,7 +286,7 @@ class Completion {
    * asked to finish first.
    */
   #request({ triggerKind = INVOKED, triggerCharacter = null, pick = null, isTab = false, now = false }) {
-    if (!this.#input.eligible()) return this.close();
+    if (this.#destroyed || !this.#input.eligible()) return this.close();
     clearTimeout(this.#timer);
     /** @type {Asked} */
     const asked = {

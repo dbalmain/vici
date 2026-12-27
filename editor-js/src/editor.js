@@ -113,7 +113,6 @@ export class VimEditor {
   #formatting = new Formatting(this);
   /** @type {KeyPanel|null} */
   #keyPanel = null;
-  #destroyed = false;
   /** The shift width vici holds, which `syntax()` may since have changed. */
   #shiftWidth = null;
   /** The status line's parts. */
@@ -164,13 +163,19 @@ export class VimEditor {
       reports: this.#reports,
       shift: (edit) => this.#shiftDecorations(edit),
       clicked: (event) => this.#onClick(event),
-      onKey: (key) => [...this.#hooks].some((hook) => hook.onKey?.(key, this) === true),
+      onKey: (key) => {
+        for (const hook of this.#hooked()) if (hook.onKey?.(key, this) === true) return true;
+        // A hook that destroys the editor has used the key.
+        return this.destroyed;
+      },
       onModeChange: (mode, previous) => {
-        for (const hook of [...this.#hooks]) hook.onModeChange?.(mode, previous, this);
+        for (const hook of this.#hooked()) hook.onModeChange?.(mode, previous, this);
       },
     };
     this.#input = plain === null ? new ViView(this, doors) : new PlainView(this, doors);
     this.#native = new NativeEdits(this, this.#input);
+    /** Whether `destroy` has run, after which nothing is drawn, asked or told. */
+    this.destroyed = false;
     this.language = options.language ?? null;
     this.#spans = normalizeRanges(options.spans);
     this.#diagnostics = normalizeRanges(options.diagnostics);
@@ -256,7 +261,7 @@ export class VimEditor {
     const range = under.classList.contains("vici-diag-mark")
       ? { start: at, end: at }
       : drawnDiagnosticAt(this.editor.text(), this.#diagnostics, at);
-    for (const hook of [...this.#hooks]) hook.onDiagnosticClick?.(range, this);
+    for (const hook of this.#hooked()) hook.onDiagnosticClick?.(range, this);
   }
 
   // -- the host's own keys ---------------------------------------------
@@ -424,7 +429,7 @@ export class VimEditor {
     this.#status.ex.textContent = line;
     this.#status.pending.textContent = pending;
     if (revealCaret) this.#reveal();
-    for (const hook of this.#hooks) hook.onRender?.(this);
+    for (const hook of this.#hooked()) hook.onRender?.(this);
   }
 
   /**
@@ -438,6 +443,14 @@ export class VimEditor {
   addHook(hook) {
     this.#hooks.add(hook);
     return () => this.#hooks.delete(hook);
+  }
+
+  /**
+   * The hooks to tell of something: those there are now, less any that one
+   * before it has taken off by its turn.
+   */
+  *#hooked() {
+    for (const hook of [...this.#hooks]) if (this.#hooks.has(hook)) yield hook;
   }
 
   /** Supply external highlight spans (`{ start, end, scope }` in UTF-8 byte offsets). */
@@ -477,7 +490,7 @@ export class VimEditor {
     const request = this.#highlights.start();
     const { text } = request;
     Promise.resolve()
-      .then(() => fn(text))
+      .then(() => (this.destroyed ? null : fn(text)))
       .then((spans) => {
         if (!request.newest() || this.text() !== text) return;
         if (spans != null) this.setSpans(spans);
@@ -495,7 +508,7 @@ export class VimEditor {
   render() {
     // The browser owns the preedit range until compositionend. Replacing
     // its DOM, even from an idle reparse, can cancel the composition.
-    if (!this.composing) this.draw();
+    if (!this.composing && !this.destroyed) this.draw();
   }
 
   draw(revealCaret = true) {
@@ -519,7 +532,7 @@ export class VimEditor {
 
   /** Feed one key, in vici's spelling. Also the entry point for tests. */
   handle(key) {
-    this.#input.handle(key);
+    if (!this.destroyed) this.#input.handle(key);
   }
 
   /** Tell the host about `edits`, or about a whole new text when null. */
@@ -530,7 +543,7 @@ export class VimEditor {
     const tell = () => {
       this.#refreshHighlight();
       if (edits !== null) this.options.onChange?.(text);
-      for (const hook of this.#hooks) hook.onEdit?.(text, edits, this, context);
+      for (const hook of this.#hooked()) hook.onEdit?.(text, edits, this, context);
     };
     this.#input.reporting(context, tell);
   }
@@ -557,13 +570,12 @@ export class VimEditor {
    * `onDestroy`, and an answer still to come from a service is dropped.
    */
   destroy() {
-    if (this.#destroyed) return;
-    this.#destroyed = true;
-    this.#formatting.cancel();
-    this.#highlights.cancel();
-    const hooks = [...this.#hooks];
-    this.#hooks.clear();
-    for (const hook of hooks) hook.onDestroy?.(this);
+    if (this.destroyed) return;
+    this.destroyed = true;
+    for (const hook of this.#hooked()) {
+      this.#hooks.delete(hook);
+      hook.onDestroy?.(this);
+    }
     this.#input.destroy();
     this.host.replaceChildren();
     this.host.classList.remove("vici");

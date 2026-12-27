@@ -5273,7 +5273,7 @@ test("destroy takes away the editor and everything attached to it", async () => 
     slow.didOpen = (uri) => sent.push("open " + uri);
     slow.didClose = (uri) => sent.push("close " + uri);
     mount({ text: "one" });
-    await attachLsp(editor, slow, { uri: "file:///b" });
+    left.binding = await attachLsp(editor, slow, { uri: "file:///b" });
     left.popups += document.querySelectorAll(".vici-completion").length;
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "g", bubbles: true }));
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true }));
@@ -5285,9 +5285,84 @@ test("destroy takes away the editor and everything attached to it", async () => 
   assert.deepEqual(gone, {
     told: ["destroy", "no editor"],
     nexts: ["n", "", "n", ""],
-    sent: ["open file:///a", "close file:///a", "open file:///b", "close file:///b"],
-    left: { host: 0, classes: "", popups: 0 },
+    sent: ["open file:///a", "close file:///a"],
+    left: { host: 0, classes: "", popups: 0, binding: null },
   });
+});
+
+test("an editor destroyed by its host's own code tells and asks nothing more", async () => {
+  await page(`window.told = [];
+    window.later = (ms = 20) => new Promise((done) => setTimeout(done, ms));
+    // The first to hear of \`what\` destroys the editor; the second must not hear of it.
+    window.endOn = (what) => {
+      editor.addHook({ [what]: () => { told.push(what); editor.destroy(); } });
+      editor.addHook({ [what]: () => told.push("second"), onRender: () => told.push("render"), onDestroy: () => told.push("destroyed") });
+    };`);
+  const told = (run) => page(`(async () => { told.length = 0; ${run}; await later(); return told; })()`);
+  const onChange = `onChange: () => told.push("change")`;
+  assert.deepEqual(await told(`mount({ ${onChange} }); endOn("onKey"); editor.handle("x")`), ["onKey", "destroyed"]);
+  assert.deepEqual(await told(`mount({ ${onChange} }); endOn("onEdit"); editor.handle("x")`), ["change", "onEdit", "destroyed"]);
+  assert.deepEqual(await told(`mount(); endOn("onModeChange"); editor.handle("i")`), ["onModeChange", "destroyed"]);
+  assert.deepEqual(await told(`mount({ diagnostics: [{ start: 0, end: 5 }] }); endOn("onDiagnosticClick");
+    editor.host.querySelector("[class*=vici-diag]").click()`), ["onDiagnosticClick", "destroyed"]);
+  // A highlighter asked in the same turn, and a save whose edit ends the editor.
+  assert.deepEqual(await told(`mount({ highlight: () => { told.push("highlight"); return []; } }); editor.destroy()`), []);
+  assert.deepEqual(await told(`mount({ text: "one", format: () => "two", onWrite: () => told.push("written"),
+    onChange: () => editor.destroy() }); editor.runFormat({ write: true })`), []);
+  // An accepted item that ends in a trigger character asks for what follows it.
+  assert.deepEqual(await told(`
+    mount({ text: "", onChange: (text) => { if (text === "stream:") editor.destroy(); } });
+    const items = window.modules.index.attachCompletion(editor, { debounceMs: 0,
+      complete: ({ prefix }) => { told.push(prefix); return ["stream:"].map((label) => ({ label })); } });
+    editor.handle("i"); editor.handle("s"); await later();
+    items.accept()`), ["s"]);
+  // A hook that takes another off stops it from hearing of what is being told.
+  assert.deepEqual(await told(`mount(); let off = () => {};
+    editor.addHook({ onModeChange: () => off() });
+    off = editor.addHook({ onModeChange: () => told.push("off") });
+    editor.handle("i")`), []);
+  await page("mount()");
+});
+
+test("destroy ends what Plain and markdown have under way", async () => {
+  await page(`mount({ text: "one two", input: new window.modules.index.Plain() }); editor.focus();
+    window.listeners = new Set();
+    const { addEventListener, removeEventListener } = document;
+    document.addEventListener = function (type, ...rest) { if (type === "selectionchange") listeners.add(rest[0]); return addEventListener.call(this, type, ...rest); };
+    document.removeEventListener = function (type, ...rest) { if (type === "selectionchange") listeners.delete(rest[0]); return removeEventListener.call(this, type, ...rest); };
+    editor.blur(); editor.focus();`);
+  assert.equal(await page("listeners.size"), 1);
+  await page("editor.destroy()");
+  assert.equal(await page("listeners.size"), 0);
+  await page("delete document.addEventListener; delete document.removeEventListener");
+  assert.equal(await page(`(async () => {
+    mount({ markdown: true, text: "# one" });
+    const { code } = editor;
+    await new Promise((done) => setTimeout(done, 200));
+    editor.handle("x");
+    editor.destroy();
+    const drawn = code.innerHTML;
+    await new Promise((done) => setTimeout(done, 250));
+    return code.innerHTML === drawn;
+  })()`), true);
+  await page("mount()");
+});
+
+test("PageKeys binds none of an editor's keys when one is refused", async () => {
+  assert.deepEqual(await page(`(() => {
+    const keys = new window.modules.index.PageKeys({ group: "Shop", keys: { gn: { does: "next", run() {} } } });
+    mount();
+    let refused = "";
+    try {
+      keys.attach(editor, { gz: { does: "bad", modes: ["insert"], run() {} } });
+    } catch (error) {
+      refused = error.name;
+    }
+    editor.handle("g");
+    const next = editor.keysAfter().map(({ keys }) => keys).filter((each) => each === "n" || each === "z");
+    keys.destroy();
+    return { refused, next };
+  })()`), { refused: "TypeError", next: [] });
 });
 
 test("PageKeys answers a page's keys outside the editor and in it, and says what may follow", async () => {

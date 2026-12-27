@@ -5,7 +5,8 @@ import { EditError } from "@dbalmain/vici";
 /**
  * Tells whether a service's answer is still wanted. It isn't once the text or
  * the mode has moved on, since its edits describe a buffer that is gone, while
- * a composition owns the screen, or once something newer was asked.
+ * a composition owns the screen, once something newer was asked, or once the
+ * editor is destroyed.
  */
 export class Requests {
   #editor;
@@ -21,7 +22,7 @@ export class Requests {
     const number = ++this.#last;
     const text = editor.text();
     const { mode } = editor;
-    const newest = () => number === this.#last;
+    const newest = () => number === this.#last && !editor.destroyed;
     const unmoved = () => !editor.composing && editor.text() === text && editor.mode === mode;
     return { text, newest, current: () => newest() && unmoved() };
   }

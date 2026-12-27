@@ -129,7 +129,7 @@ counts them. JavaScript string indexes and LSP positions are UTF-16;
   `showsKeys`;
 - drawing: `render()`, `message`, `setSpans` / `getSpans`, `setDiagnostics` /
   `getDiagnostics`;
-- the page: `focus()`, `blur()`, `addHook(hook)`, `format`, and the read-only
+- the page: `focus()`, `blur()`, `destroy()`, `addHook(hook)`, `format`, and the read-only
   `host`, `view` and `language`.
 
 Its options are in the declarations: `text`, `input`, `label`, `language`,
@@ -151,7 +151,7 @@ needs no guard of its own.
 
 ### Hooks
 
-`addHook` takes an object with any of five callbacks and returns a function that
+`addHook` takes an object with any of six callbacks and returns a function that
 removes it:
 
 - `onKey(key, editor)` sees each vi key, in vici's spelling, before core
@@ -165,6 +165,7 @@ removes it:
   whatever caused it.
 - `onDiagnosticClick(range, editor)` runs after a click on an underline, with all
   the bytes it covers, or on an empty line's mark, with an empty range there.
+- `onDestroy(editor)` runs once, when `destroy()` takes the editor off the page.
 
 A hook may call back into the editor synchronously, including `handle`,
 `setText` and `jumpTo` from `onModeChange`. Mode reports are queued and
@@ -561,14 +562,11 @@ any `.hl-keyword` on the page is styled by this sheet.
 These exist at runtime and are not part of the API. They can change in any
 commit:
 
-- `editor.editor`, the vici core. Use `mode`, `cursor`, `jumpTo` and `handle`
-  instead; vici's numeric mode constants are not part of this API.
+- `editor.editor`, the vici core, from outside a subclass. Use `mode`, `cursor`,
+  `jumpTo` and `handle` instead.
 - Every other `VimEditor` field and method not in the declarations, such as
-  `code`, `options`, `ex`, `batch`, `dispatch`, `replaceRange`, `runFormat`, and
-  the drawing seams `syntax`, `draw`, `drawText`, `forgetView` and `replaceAll`.
-  `@dbalmain/vici-markdown` subclasses `VimEditor` through these; its README
-  lists every one it uses. It is released with this package and changes with
-  it; subclassing is not an extension point for other projects.
+  `options`, `batch`, `replaceRange` and `runFormat`. The `protected` ones are
+  declared, for a subclass alone.
 - The `.vici-*` class names and the DOM inside the host element. Style through
   the variables above, not by selecting these.
 - Deep imports such as `@dbalmain/vici-editor/src/host.js`; the package's
@@ -578,9 +576,9 @@ commit:
 
 The package sits at `editor-js/` in the vici repository, beside the core in
 `js/`. `../languages/web/` is its demo and first consumer. The language and LSP
-demos use only the public API above; the markdown surface is an in-repo
-exception that subclasses `VimEditor` and restyles `.vici-*` (see above), and is
-not a pattern to copy.
+demos use only the public API above. The markdown surface subclasses `VimEditor`
+through its `protected` members, and also restyles `.vici-*`, which another
+project shouldn't.
 
 ```sh
 pnpm install                                                     # at the repo root

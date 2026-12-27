@@ -71,6 +71,7 @@ export class PlainView {
 
   /** Stop what goes on without the view: a drag, and the wait for typing to stop. */
   destroy() {
+    this.#ignoreNativeSelection();
     this.#endDrag?.();
     clearTimeout(this.#idleTimer);
   }
@@ -227,21 +228,26 @@ export class PlainView {
 
   // -- the view --------------------------------------------------------
 
+  #onNativeSelection = () => {
+    // A view taken out of the page is not told that it lost the focus.
+    if (!this.#owner.view.isConnected) this.#ignoreNativeSelection();
+    else if (this.takeNativeSelection()) this.#owner.render();
+  };
+
+  #ignoreNativeSelection() {
+    this.#owner.view.ownerDocument.removeEventListener("selectionchange", this.#onNativeSelection);
+  }
+
   /** Listen for what only Plain takes from the browser. */
   attach() {
     const { view } = this.#owner;
-    const doc = view.ownerDocument;
-    const selectionChanged = () => {
-      if (!view.isConnected) doc.removeEventListener("selectionchange", selectionChanged);
-      else if (this.takeNativeSelection()) this.#owner.render();
-    };
     view.addEventListener("mousedown", (event) => this.#pointerDown(event));
     view.addEventListener("focus", () => {
       this.#placeNativeCaret();
-      doc.addEventListener("selectionchange", selectionChanged);
+      view.ownerDocument.addEventListener("selectionchange", this.#onNativeSelection);
     });
     view.addEventListener("blur", () => {
-      doc.removeEventListener("selectionchange", selectionChanged);
+      this.#ignoreNativeSelection();
       this.endDrag();
       this.#preeditPress = null;
     });

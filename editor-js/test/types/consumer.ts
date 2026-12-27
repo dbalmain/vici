@@ -134,7 +134,7 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
   void [mode, cursor, text, spans, current];
 
   const client = new LspClient(worker);
-  const lsp: LspBinding = await attachLsp(editor, client, {
+  const attached: LspBinding | null = await attachLsp(editor, client, {
     uri: "file:///checkout.shopql",
     filter: false,
     formatOnInsertLeave: true,
@@ -176,7 +176,7 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     unhook();
     completion.destroy();
     diagnostics.destroy();
-    lsp.destroy();
+    attached?.destroy();
     client.dispose();
   };
 }

@@ -13,11 +13,6 @@ export class Formatting {
     this.#requests = new Requests(editor);
   }
 
-  /** Want no answer that is still to come. */
-  cancel() {
-    this.#requests.cancel();
-  }
-
   /**
    * Run the host's formatter over the buffer and put the result back.
    *
@@ -78,7 +73,7 @@ export class Formatting {
       const same = after === request.text;
       const status = write ? `written${same ? " (no change)" : ""}` : same ? "already formatted" : "formatted";
       if (!quiet) editor.message = note ? `${status} -- ${note}` : status;
-      if (write) editor.options.onWrite?.(after);
+      if (write && !editor.destroyed) editor.options.onWrite?.(after);
     } finally {
       editor.render();
     }

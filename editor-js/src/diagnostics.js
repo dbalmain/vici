@@ -90,8 +90,11 @@ export function attachDiagnostics(editor) {
   }
 
   updateBar();
+  let gone = false;
 
   function destroy() {
+    if (gone) return;
+    gone = true;
     removeHook();
     editor.setDiagnostics([]);
     barEl.remove();

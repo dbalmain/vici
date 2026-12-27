@@ -74,7 +74,8 @@ function attachFormatting(editor, client, uri, { onInsertLeave }) {
 /**
  * Convenience glue: connect an `LspClient` to a `VimEditor` with completion,
  * diagnostics, semantic-tokens highlighting, formatting and quick fixes, each
- * where the server offers it.
+ * where the server offers it. Resolves to null, with nothing attached, when the
+ * editor was destroyed while the server started.
  *
  * @param {import('./editor.js').VimEditor} editor
  * @param {import('./lsp-client.js').LspClient} client
@@ -103,6 +104,7 @@ export async function attachLsp(editor, client, options = {}) {
 
   try {
     if (!client.initialized) await client.initialize(options.initializeParams);
+    if (gone) return null;
 
     client.didOpen(uri, options.languageId ?? editor.language ?? "plaintext", editor.text());
     parts.push(() => {
@@ -166,8 +168,6 @@ export async function attachLsp(editor, client, options = {}) {
       parts.push(attachQuickFixes(editor, client, uri, (text) => (published.text === text ? published.list : [])));
     }
 
-    // The editor may have gone while the server started.
-    if (gone) destroy();
     await tokens.refresh();
     return { completion, diagnostics, refreshTokens: tokens.refresh, destroy };
   } catch (error) {

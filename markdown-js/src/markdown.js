@@ -678,7 +678,7 @@ export class MarkdownEditor extends VimEditor {
     return true;
   }
 
-  draw() {
+  draw(revealCaret = true) {
     this.catchUp();
     const text = this.editor.text();
     const bytes = encoder.encode(text);
@@ -687,7 +687,7 @@ export class MarkdownEditor extends VimEditor {
 
     if (!blocks || blocks.length === 0) {
       this.rendered = null; // super.draw() replaces every node
-      super.draw();
+      super.draw(revealCaret);
       return;
     }
 
@@ -789,7 +789,7 @@ export class MarkdownEditor extends VimEditor {
     // drawn, or the caret vanishes until the next parse lands.
     if (!drewCursor) built(undefined, this.caret(""));
     this.rendered = place(this.code, parts, this.rendered ?? new WeakMap());
-    this.drawStatus();
+    this.drawStatus(revealCaret);
   }
 
   forgetView() {
