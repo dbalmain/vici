@@ -15,9 +15,6 @@ this list is the current one.
   Plain restores it, and vi saves `'<`/`'>` per undo step so `gv` after an
   undo reselects them. Still open: Plain's undo grouping waits on a survey of
   what VS Code, Zed and similar editors do.
-- **`replaceText(text)` in the editor package**: replace the whole buffer as
-  one undo step, keeping the caret on its character, marks and mode; a named
-  wrapper over `applyEdits(editsBetween(text(), next))`.
 - **Later, each its own piece:** markdown's extension contract, an
   instance-scoped language service in place of the module-wide data URL (see
   `docs/ARCHITECTURE-LOG.md`), and an emacs interpreter.

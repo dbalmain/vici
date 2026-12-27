@@ -17,6 +17,7 @@ import {
   diagClass,
   shiftSpans,
   decorationPieces,
+  highlightRuns,
   displayDiagnostics,
 } from "../src/host.js";
 
@@ -253,4 +254,16 @@ test("displayDiagnostics widens a zero-width diagnostic to a whole grapheme of i
     displayDiagnostics(bytes("👩‍👩‍👧x"), [{ start: 4, end: 7 }, { start: 18, end: 18 }]).ranges.map((d) => d.start),
     [0, 4],
   );
+});
+
+test("highlightRuns cuts text at its highlights, with the view's classes", () => {
+  const spans = [{ start: 3, end: 8, scope: "string" }, { start: 5, end: 7, scope: "string.escape" }];
+  assert.deepEqual(highlightRuns("é a\\n b", spans).map(({ text }) => text).join(""), "é a\\n b");
+  assert.deepEqual(highlightRuns("é ab", [{ start: 3, end: 4, scope: "string.escape" }]), [
+    { text: "é ", className: "" },
+    { text: "a", className: "hl-string hl-string-escape" },
+    { text: "b", className: "" },
+  ]);
+  assert.deepEqual(highlightRuns("ab", []), [{ text: "ab", className: "" }]);
+  assert.deepEqual(highlightRuns("", []), []);
 });

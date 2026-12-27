@@ -1,4 +1,4 @@
-// Opt-in completion popup, diagnostics rendering, and LSP wiring for `VimEditor`.
+// Opt-in completion popup for `VimEditor`.
 //
 // Editors that do not import this module never load it and pay nothing.
 // The UI lives outside `.vici-view` so `contenteditable`, native copy, and
@@ -6,17 +6,11 @@
 
 import { isEscape, sliceToByte } from "./host.js";
 import { completionInput } from "./editor.js";
-import {
-  byteOffsetToPosition,
-  rangeToByteSpan,
-  textEditsToByteEdits,
-  decodeSemanticTokens,
-  diagnosticsToByteSpans,
-  DEFAULT_SEMANTIC_SCOPES,
-} from "./lsp-client.js";
+import { byteOffsetToPosition, rangeToByteSpan } from "./lsp-client.js";
 
 const DEFAULT_WORD_PATTERN = /[A-Za-z0-9_@$]+$/;
-const DEFAULT_TRIGGER_CHARS = [".", ":"];
+/** What opens the popup when neither the host nor a server says. */
+export const DEFAULT_TRIGGER_CHARS = [".", ":"];
 
 const COMPLETION_KINDS = new Map([
   [1, "text"],
@@ -44,13 +38,6 @@ const COMPLETION_KINDS = new Map([
   [23, "event"],
   [24, "op"],
   [25, "tparam"],
-]);
-
-const SEVERITY_META = new Map([
-  [1, { cls: "vici-diag-error", label: "error" }],
-  [2, { cls: "vici-diag-warning", label: "warning" }],
-  [3, { cls: "vici-diag-info", label: "info" }],
-  [4, { cls: "vici-diag-hint", label: "hint" }],
 ]);
 
 /** Extract the text on the cursor's current line up to the cursor byte offset. */
@@ -733,262 +720,6 @@ export function attachCompletion(editor, options) {
       for (const type of DEFERRED_CANCELS) editor.view.removeEventListener(type, cancelDeferred);
       editor.view.removeEventListener("compositionstart", onCompositionStart);
       popupEl.remove();
-    },
-  };
-}
-
-/**
- * Attach diagnostics rendering (inline wavy underlines + cursor-line message
- * bar) to a `VimEditor`.
- *
- * `setDiagnostics(list)` accepts either LSP `Diagnostic[]` (`{ range, severity,
- * message }`) or pre-converted byte-offset diagnostics (`{ start, end,
- * severity, message }`).
- */
-export function attachDiagnostics(editor) {
-  const barEl = document.createElement("div");
-  barEl.className = "vici-diag-bar";
-  barEl.setAttribute("role", "status");
-  barEl.setAttribute("aria-live", "polite");
-  barEl.hidden = true;
-  const statusEl = editor.host.querySelector(".vici-status");
-  if (statusEl) editor.host.insertBefore(barEl, statusEl);
-  else editor.host.append(barEl);
-
-  function updateBar() {
-    const list = editor.getDiagnostics();
-    if (!list || list.length === 0) {
-      barEl.hidden = true;
-      barEl.textContent = "";
-      return;
-    }
-    const buf = editor.editor.buffer;
-    const len = buf.length;
-    const cursorRow = editor.editor.cursorPoint().row;
-    const onLine = [];
-    for (const diag of list) {
-      const s = Math.max(0, Math.min(diag.start, len));
-      const e = Math.max(s, Math.min(diag.end, len));
-      const startRow = buf.rowOf(s);
-      const endRow = buf.rowOf(e > s ? e - 1 : s);
-      if (startRow <= cursorRow && cursorRow <= endRow) onLine.push(diag);
-    }
-    if (onLine.length === 0) {
-      barEl.hidden = true;
-      barEl.textContent = "";
-      return;
-    }
-    onLine.sort((a, b) => (a.severity ?? 1) - (b.severity ?? 1));
-    const primary = onLine[0];
-    const meta = SEVERITY_META.get(primary.severity ?? 1) ?? SEVERITY_META.get(3);
-    barEl.className = `vici-diag-bar ${meta.cls}-bar`;
-    barEl.textContent = "";
-
-    const badge = document.createElement("span");
-    badge.className = "vici-diag-badge";
-    badge.textContent = meta.label;
-    const msg = document.createElement("span");
-    msg.className = "vici-diag-text";
-    msg.textContent =
-      onLine.length > 1
-        ? `${primary.message} (+${onLine.length - 1} more)`
-        : primary.message;
-    barEl.append(badge, msg);
-    barEl.hidden = false;
-  }
-
-  const removeHook = editor.addHook({
-    onRender() {
-      updateBar();
-    },
-  });
-
-  function setDiagnostics(list) {
-    if (!Array.isArray(list) || list.length === 0) {
-      editor.setDiagnostics([]);
-      updateBar();
-      return;
-    }
-    const text = editor.text();
-    const normalized = list[0]?.range ? diagnosticsToByteSpans(text, list) : list;
-    editor.setDiagnostics(normalized);
-    updateBar();
-  }
-
-  updateBar();
-
-  return {
-    barEl,
-    setDiagnostics,
-    clear() {
-      setDiagnostics([]);
-    },
-    destroy() {
-      removeHook();
-      editor.setDiagnostics([]);
-      barEl.remove();
-    },
-  };
-}
-
-/**
- * Convenience glue: connect an `LspClient` to a `VimEditor` with completion,
- * diagnostics, and semantic-tokens highlighting.
- *
- * @param {import('./editor.js').VimEditor} editor
- * @param {import('./lsp-client.js').LspClient} client
- * @param {object} options
- * @param {string} options.uri
- * @param {string} [options.languageId="plaintext"]
- * @param {boolean} [options.semanticTokens=true]
- * @param {object|Function} [options.scopeMap]
- * @param {number} [options.debounceMs=80]
- * @param {number} [options.tokenDebounceMs=80]
- * @param {boolean} [options.filter=true]
- * @param {string[]} [options.triggerCharacters]
- * @param {RegExp} [options.wordPattern]
- * @param {boolean} [options.formatOnInsertLeave=false]
- */
-export async function attachLsp(editor, client, options = {}) {
-  const uri = options.uri ?? "file:///buffer";
-  const languageId = options.languageId ?? editor.language ?? "plaintext";
-  const useSemanticTokens = options.semanticTokens ?? true;
-  const scopeMap = options.scopeMap ?? DEFAULT_SEMANTIC_SCOPES;
-  const tokenDebounceMs = options.tokenDebounceMs ?? 80;
-
-  if (!client.initialized) {
-    await client.initialize(options.initializeParams);
-  }
-
-  const triggerChars =
-    options.triggerCharacters ??
-    client.capabilities?.completionProvider?.triggerCharacters ??
-    DEFAULT_TRIGGER_CHARS;
-
-  let tokenGen = 0;
-  let tokenTimer = null;
-  let destroyed = false;
-
-  async function refreshTokens() {
-    // `full` specifically: a range-only provider must never be sent
-    // `semanticTokens/full` (review Finding 2.3.4). (`full` may be an
-    // options object such as `{ delta: true }`, hence Boolean().)
-    if (destroyed || !useSemanticTokens || !client.capabilities?.semanticTokensProvider?.full) return;
-    const gen = ++tokenGen;
-    const text = editor.text();
-    let res;
-    try {
-      res = await client.semanticTokensFull(uri);
-    } catch {
-      return;
-    }
-    if (destroyed || gen !== tokenGen || editor.text() !== text) return;
-    const spans = res?.data
-      ? decodeSemanticTokens(text, res.data, client.semanticTokensLegend, scopeMap)
-      : [];
-    editor.setSpans(spans);
-  }
-
-  function scheduleTokens() {
-    if (!useSemanticTokens || !client.capabilities?.semanticTokensProvider?.full) return;
-    clearTimeout(tokenTimer);
-    tokenTimer = setTimeout(refreshTokens, tokenDebounceMs);
-  }
-
-  // Register didChange before attachCompletion so edits always post to the
-  // worker ahead of any completion request.
-  const unsubEdit = editor.addHook({
-    onEdit(text) {
-      if (destroyed) return;
-      client.didChange(uri, text);
-      scheduleTokens();
-    },
-  });
-
-  // Leaving insert mode asks the server to format the buffer. The answer
-  // applies as one undo step of its own, after the insert session's, and
-  // only to the buffer it was asked about: if the text or the mode moved on
-  // while the request was out, the edits describe a buffer that is gone.
-  let formatGen = 0;
-  async function formatAfterInsert() {
-    const gen = ++formatGen;
-    const text = editor.text();
-    const mode = editor.mode;
-    const current = () => !destroyed && gen === formatGen && editor.text() === text && editor.mode === mode;
-    let edits;
-    try {
-      edits = await client.formatting(uri, { tabSize: editor.syntax().indent, insertSpaces: true });
-    } catch (error) {
-      if (!current()) return;
-      editor.message = `not formatted: ${error?.message ?? error}`;
-      editor.render();
-      return;
-    }
-    if (!current() || !Array.isArray(edits) || edits.length === 0) return;
-    try {
-      editor.applyEdits(textEditsToByteEdits(text, edits));
-    } catch (error) {
-      if (error?.name !== "EditError") throw error;
-      editor.message = `not formatted: ${error.message}`;
-    }
-    editor.render();
-  }
-  const unsubMode =
-    options.formatOnInsertLeave && client.capabilities?.documentFormattingProvider
-      ? editor.addHook({
-          onModeChange(mode, previous) {
-            // Replace mode is insert mode's sibling, and Vim's InsertLeave
-            // fires for both.
-            const typed = previous === "insert" || previous === "replace";
-            if (!destroyed && typed && mode === "normal") formatAfterInsert();
-          },
-        })
-      : () => {};
-
-  const diagnostics = attachDiagnostics(editor);
-  const completion = attachCompletion(editor, {
-    triggerCharacters: triggerChars,
-    debounceMs: options.debounceMs ?? 80,
-    minPrefix: options.minPrefix ?? 1,
-    wordPattern: options.wordPattern,
-    filter: options.filter ?? true,
-    complete: async ({ position, triggerKind, triggerCharacter }) => {
-      const ctx = triggerCharacter ? { triggerKind, triggerCharacter } : { triggerKind };
-      return client.completion(uri, position, ctx);
-    },
-  });
-
-  const unsubDiag = client.onDiagnostics((params) => {
-    if (params?.uri !== uri) return;
-    // A delayed publish for a version this client has already moved past
-    // describes a buffer that no longer exists; drop it rather than
-    // painting it over the newer text (review Finding 2.2.1).
-    const latest =
-      typeof client.documentVersion === "function" ? client.documentVersion(uri) : undefined;
-    if (typeof params.version === "number" && typeof latest === "number" && params.version < latest) return;
-    diagnostics.setDiagnostics(params.diagnostics ?? []);
-  });
-
-  client.didOpen(uri, languageId, editor.text());
-  await refreshTokens();
-
-  return {
-    completion,
-    diagnostics,
-    refreshTokens,
-    destroy() {
-      destroyed = true;
-      clearTimeout(tokenTimer);
-      unsubEdit();
-      unsubMode();
-      unsubDiag();
-      completion.destroy();
-      diagnostics.destroy();
-      try {
-        client.didClose(uri);
-      } catch {
-        // client may already be disposed
-      }
     },
   };
 }

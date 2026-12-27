@@ -4,6 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   LspClient,
+  byteOffsetToIndex,
+  indexToByteOffset,
   byteOffsetToPosition,
   positionToByteOffset,
   rangeToByteSpan,
@@ -455,6 +457,33 @@ test("formatting sends textDocument/formatting, returns the edits, maps null to 
     // `null` is LSP for "no edits"; an error is not, and must not read as one.
     assert.deepEqual(await client.formatting("file:///checkout.kk", options), []);
     await assert.rejects(() => client.formatting("file:///checkout.kk", options), /formatter crashed/);
+  } finally {
+    client.dispose();
+    channel.port1.close();
+    channel.port2.close();
+  }
+});
+
+test("byteOffsetToIndex and indexToByteOffset are inverses, clamped to the text and its characters", () => {
+  const text = "aé😀b";
+  assert.deepEqual([0, 1, 2, 3, 4, 6, 7, 8, 99].map((byte) => byteOffsetToIndex(text, byte)), [0, 1, 1, 2, 2, 2, 4, 5, 5]);
+  assert.deepEqual([0, 1, 2, 4, 5, 99].map((index) => indexToByteOffset(text, index)), [0, 1, 3, 7, 8, 8]);
+});
+
+test("codeActions sends the range and context, and maps null to []", async () => {
+  const answers = [[{ title: "fix" }], null];
+  const { channel, seen } = fakeServer((msg) => {
+    if (msg.method === "initialize") return { jsonrpc: "2.0", id: msg.id, result: { capabilities: { codeActionProvider: true } } };
+    return msg.method === "textDocument/codeAction" ? { jsonrpc: "2.0", id: msg.id, result: answers.shift() } : null;
+  });
+  const client = new LspClient(channel.port1);
+  const range = { start: { line: 0, character: 1 }, end: { line: 0, character: 2 } };
+  const context = { diagnostics: [], only: ["quickfix"] };
+  try {
+    await client.initialize();
+    assert.deepEqual(await client.codeActions("file:///q", range, context), [{ title: "fix" }]);
+    assert.deepEqual(seen.at(-1).params, { textDocument: { uri: "file:///q" }, range, context });
+    assert.deepEqual(await client.codeActions("file:///q", range, context), []);
   } finally {
     client.dispose();
     channel.port1.close();

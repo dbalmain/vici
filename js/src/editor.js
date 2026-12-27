@@ -245,6 +245,20 @@ export class Editor {
     return this.#surface.doc;
   }
 
+  /**
+   * What made the text: one object for each undo step now applied, oldest
+   * first, after one that stands for the text the editor opened with. Undo
+   * takes the last away and redo brings the same object back, so a host can
+   * remember something about a step by its identity. A group still open that
+   * holds changes is the last step, and keeps its object when it closes.
+   * @returns {readonly object[]}
+   */
+  undoPath() {
+    const { doc } = this.#surface;
+    const steps = doc.groups.slice(0, doc.at).map((group) => group.changes);
+    return [doc, ...steps, ...(doc.open.length > 0 ? [doc.open] : [])];
+  }
+
   /** @returns {string} */
   text() {
     return this.#surface.buffer.toString();

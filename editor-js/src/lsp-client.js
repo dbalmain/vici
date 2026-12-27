@@ -8,6 +8,7 @@
 //   * textDocument/publishDiagnostics (server -> client notification)
 //   * textDocument/semanticTokens/full
 //   * textDocument/formatting
+//   * textDocument/codeAction
 //   * shutdown / exit
 //
 // Also exports pure coordinate conversions between LSP UTF-16 `{ line, character }`
@@ -153,6 +154,24 @@ export function byteOffsetToPosition(text, byteOffset) {
     i += units;
   }
   return { line, character };
+}
+
+/** The index in the string `text` of a UTF-8 byte offset, clamped to it and to a character. */
+export function byteOffsetToIndex(text, byteOffset) {
+  let bytes = 0;
+  let index = 0;
+  while (index < text.length) {
+    const code = text.codePointAt(index);
+    bytes += utf8BytesOf(code);
+    if (bytes > byteOffset) break;
+    index += code > 0xffff ? 2 : 1;
+  }
+  return index;
+}
+
+/** The UTF-8 byte offset of an index in the string `text`, clamped to it and to a character. */
+export function indexToByteOffset(text, index) {
+  return utf16ToUtf8(text, index);
 }
 
 /**
@@ -494,6 +513,12 @@ export class LspClient {
       },
       publishDiagnostics: {},
       formatting: { dynamicRegistration: false },
+      codeAction: {
+        dynamicRegistration: false,
+        isPreferredSupport: true,
+        disabledSupport: true,
+        codeActionLiteralSupport: { codeActionKind: { valueSet: ["quickfix"] } },
+      },
       semanticTokens: {
         requests: { full: true, range: false },
         tokenTypes: DEFAULT_TOKEN_TYPES,
@@ -586,6 +611,16 @@ export class LspClient {
       textDocument: { uri },
       options,
     });
+    return Array.isArray(result) ? result : [];
+  }
+
+  /**
+   * Ask what the server can do about `range` (`textDocument/codeAction`).
+   * `context` is LSP `CodeActionContext`: the diagnostics there, and with
+   * `only` the kinds of action wanted. A `null` result resolves as `[]`.
+   */
+  async codeActions(uri, range, context) {
+    const result = await this.request("textDocument/codeAction", { textDocument: { uri }, range, context });
     return Array.isArray(result) ? result : [];
   }
 

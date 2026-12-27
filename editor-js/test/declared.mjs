@@ -74,6 +74,11 @@ export function declared() {
   const params = {};
   const unions = {};
   for (const symbol of checker.getExportsOfModule(module)) {
+    // Re-exported from another package, whose own tests hold its shape.
+    if (symbol.flags & ts.SymbolFlags.Alias) {
+      values.push(symbol.name);
+      continue;
+    }
     if (symbol.flags & ts.SymbolFlags.Value) values.push(symbol.name);
     if (symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface)) {
       members[symbol.name] = [...symbol.members.keys()].filter((name) => !name.startsWith("__"));

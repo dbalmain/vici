@@ -5,8 +5,8 @@
 // Every return value lands in a local with an explicit type, so a declared
 // return type that changes shape fails here rather than being discarded.
 
-import { Plain } from "@dbalmain/vici";
 import {
+  Plain,
   VimEditor,
   attachCompletion,
   attachDiagnostics,
@@ -15,6 +15,9 @@ import {
   DEFAULT_TOKEN_TYPES,
   DEFAULT_TOKEN_MODIFIERS,
   DEFAULT_SEMANTIC_SCOPES,
+  byteOffsetToIndex,
+  indexToByteOffset,
+  highlightRuns,
   byteOffsetToPosition,
   positionToByteOffset,
   rangeToByteSpan,
@@ -22,6 +25,7 @@ import {
   decodeSemanticTokens,
   diagnosticsToByteSpans,
   type ByteEdit,
+  type CodeAction,
   type CompletionHandle,
   type Diagnostic,
   type DiagnosticsHandle,
@@ -42,13 +46,21 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
   const editor = new VimEditor(host, {
     text: "| where cart.total > 100",
     language: "shopql",
+    label: "Query",
     indent: 2,
+    newLine: ({ text, offset, above }) => (above && text.length > offset ? "| " : null),
     lineComment: "#",
     extensionEscapeFallback: true,
     onChange: (text: string) => void text.length,
     format: async (text: string): Promise<FormatResult> => ({ text: text.trim(), message: "1 clause reordered" }),
   });
   editor.message = "cart saved";
+  editor.replaceText("| where cart.total > 200");
+  editor.select(0, 7);
+  const steps: readonly object[] = editor.undoPath();
+  const listing: boolean = editor.showsKeys;
+  editor.format = async (text) => ({ edits: [{ from: 0, to: text.length, text: "" }] });
+  void [steps, listing];
   const composing: boolean = editor.composing;
   void composing;
 
@@ -65,6 +77,7 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
       void [info.origin, group];
     },
   };
+  editor.addHook({ onDiagnosticClick: ({ start, end }, clicked) => clicked.select(start, end) });
   const unhook: () => void = editor.addHook(hook);
   const remove: () => void = editor.bind("gra", {
     does: "apply the quick fix",
@@ -98,6 +111,12 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     const span: { start: number; end: number } = rangeToByteSpan(editor.text(), edit.range);
     void span;
   }
+  const actions: CodeAction[] = await client.codeActions(
+    "file:///checkout.shopql",
+    { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+    { diagnostics: [], only: ["quickfix"] },
+  );
+  void actions;
   const byteEdits: ByteEdit[] = textEditsToByteEdits(editor.text(), edits);
   const applied: Edit[] = editor.applyEdits(byteEdits, { joinInsert: false, cursorAfter: 0 });
   void applied;
@@ -108,6 +127,10 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
   const position: Position = byteOffsetToPosition(editor.text(), editor.cursor);
   const decoded: Span[] = decodeSemanticTokens(editor.text(), [0, position.character, 1, 0, 0], null, DEFAULT_SEMANTIC_SCOPES);
   editor.setSpans(decoded);
+  const index: number = byteOffsetToIndex(editor.text(), editor.cursor);
+  const back: number = indexToByteOffset(editor.text(), index);
+  const runs: Array<{ text: string; className: string }> = highlightRuns(editor.text(), decoded);
+  void [back, runs];
   const published: LspDiagnostic[] = [{ range: { start: position, end: position }, message: "x" }];
   const converted: Array<{ start: number; end: number; severity: number; message: string }> = diagnosticsToByteSpans(
     editor.text(),

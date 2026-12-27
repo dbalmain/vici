@@ -775,7 +775,7 @@ export class MarkdownEditor extends VimEditor {
     gap(at, bytes.length);
     // A cursor past everything the stale block list covers still has to be
     // drawn, or the caret vanishes until the next parse lands.
-    if (!drewCursor) built(undefined, this.caret(" "));
+    if (!drewCursor) built(undefined, this.caret(""));
     this.rendered = place(this.code, parts, this.rendered ?? new WeakMap());
     this.drawStatus();
   }

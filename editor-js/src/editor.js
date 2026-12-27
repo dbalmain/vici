@@ -39,6 +39,7 @@ import {
   shiftSpans,
   decorationPieces,
   displayDiagnostics,
+  DIAG_SELECTOR,
 } from "./host.js";
 
 const encoder = new TextEncoder();
@@ -92,6 +93,9 @@ const PLAIN_NATIVE_EDIT = Object.freeze({
   historyUndo: "undo",
   historyRedo: "redo",
 });
+
+/** The characters a new line can start with that vici's key notation spells out. */
+const TYPED = new Map([["\t", "<Tab>"], ["\n", "<CR>"], ["<", "<lt>"]]);
 
 const PLAIN_COMPLETION_KEYS = new Map([
   ["Tab", "<Tab>"], ["Enter", "<CR>"], ["Esc", "<Esc>"],
@@ -230,6 +234,8 @@ export class VimEditor {
    * @param {number} [options.indent]
    * @param {string|null} [options.lineComment]
    * @param {boolean} [options.continueComments=true] a new line after a comment starts as one too
+   * @param {string} [options.label] what a screen reader calls the view
+   * @param {(line: { text: string, offset: number, above: boolean }) => string|null} [options.newLine] what a new line starts with
    * @param {(text: string) => Promise<string>|string} [options.format] what `:w` and `<leader>F` run
    * @param {(text: string) => void} [options.onWrite] called after a successful `:w`
    * @param {(text: string) => void} [options.onChange] called whenever the buffer changes
@@ -303,6 +309,7 @@ export class VimEditor {
       '<span class="vici-message"></span><span class="vici-ex"></span>' +
       '<span class="vici-pending"></span></div>';
     this.view = host.querySelector(".vici-view");
+    if (this.options.label) this.view.ariaLabel = this.options.label;
     this.code = host.querySelector(".vici-code");
     this.langEl = host.querySelector(".vici-lang");
     this.modeEl = host.querySelector(".vici-mode");
@@ -330,7 +337,21 @@ export class VimEditor {
         this.#plainPreeditPress = null;
       });
     }
+    this.view.addEventListener("click", (event) => this.#onClick(event));
     this.guardEditable();
+  }
+
+  /** Report a click on an underlined range, unless it ended a drag. */
+  #onClick(event) {
+    if (event.button !== 0 || this.composing || !this.#nativeSelection().isCollapsed) return;
+    if (this.#plain !== null && this.editor.plainSelection() !== null) return;
+    const drawn = event.target.closest?.(DIAG_SELECTOR);
+    if (!drawn || !this.code.contains(drawn)) return;
+    const range = {
+      start: this.#byteAtDomPoint(drawn, 0),
+      end: this.#byteAtDomPoint(drawn, drawn.childNodes.length),
+    };
+    for (const hook of [...this.#hooks]) hook.onDiagnosticClick?.(range, this);
   }
 
   /**
@@ -649,6 +670,11 @@ export class VimEditor {
     return this.ex !== null || this.editor.mode !== NORMAL || this.editor.pendingKeys().length > 0;
   }
 
+  /** Whether the list of keys is open, and so has the keyboard. */
+  get showsKeys() {
+    return this.#keyPanel?.open ?? false;
+  }
+
   /** Open the list of keys, with a host's `extra` rows, or draw it again. */
   showKeys(extra = []) {
     this.#keyPanel ??= new KeyPanel(this.host);
@@ -666,7 +692,7 @@ export class VimEditor {
       kind,
       recording: this.editor.recording !== null,
       comments: this.#comments(),
-      formats: Boolean(this.options.format),
+      formats: this.format !== null,
       formatId: this.#formatId,
       extra,
     }));
@@ -837,6 +863,28 @@ export class VimEditor {
 
   focus() {
     this.view.focus();
+    this.#reveal();
+  }
+
+  get #focused() {
+    return this.view.getRootNode().activeElement === this.view;
+  }
+
+  /**
+   * Bring the caret into sight. Only someone typing here gets the page
+   * scrolled to it; otherwise the view scrolls and the page stays put.
+   */
+  #reveal() {
+    const caret = this.#plain === null ? this.cursorEl : this.cursorEl?.firstElementChild;
+    if (!caret) return;
+    if (this.#focused) {
+      caret.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return;
+    }
+    const seen = this.view.getBoundingClientRect();
+    const at = caret.getBoundingClientRect();
+    this.view.scrollTop += Math.max(0, at.bottom - seen.bottom) || Math.min(0, at.top - seen.top);
+    this.view.scrollLeft += Math.max(0, at.right - seen.right) || Math.min(0, at.left - seen.left);
   }
 
   /** Release focus for a deliberate host handoff, bypassing the Escape fallback. */
@@ -850,12 +898,16 @@ export class VimEditor {
     }
   }
 
-  /** Vi's block cursor covers a character; Plain's caret sits between them. */
+  /**
+   * Vi's block cursor covers the character `under` it, or a space that isn't
+   * in the text when that is empty. Plain's caret sits between characters.
+   */
   caret(under) {
     const node = document.createElement("span");
     if (this.#plain === null) {
       node.className = "vici-cursor";
-      node.textContent = under;
+      node.textContent = under || " ";
+      if (!under) node.dataset.blank = "";
     } else {
       node.className = "vici-insertion-caret";
       const stroke = node.appendChild(document.createElement("span"));
@@ -907,7 +959,7 @@ export class VimEditor {
     // At end of text, and on an empty line, there is none -- draw a space, so
     // the block still has something to be.
     const atBreak = rest === "" || rest.startsWith("\n");
-    const under = atBreak ? " " : [...rest][0];
+    const under = atBreak ? "" : [...rest][0];
     if (before) this.#appendText(into, before, selected);
     into.append(this.caret(under));
     // The block already fills the cell a selected line ending would paint.
@@ -930,8 +982,7 @@ export class VimEditor {
     this.pendingEl.textContent = vi && search === null
       ? this.editor.pendingKeys().join("")
       : "";
-    const scrollTarget = vi ? this.cursorEl : this.cursorEl?.firstElementChild;
-    if (revealCaret) scrollTarget?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (revealCaret) this.#reveal();
     for (const hook of this.#hooks) hook.onRender?.(this);
   }
 
@@ -1032,7 +1083,7 @@ export class VimEditor {
       const mark = document.createElement("span");
       mark.className = `vici-diag-mark ${diagClass(markAt.get(at))}`;
       if (cursor === at) {
-        if (this.#plain === null) mark.append(this.caret(" "));
+        if (this.#plain === null) mark.append(this.caret(""));
         else frag.append(this.caret(""));
       }
       frag.append(mark);
@@ -1056,7 +1107,7 @@ export class VimEditor {
       }
       this.drawText(target, texts[i], here ? cursor - start : null, selected);
     }
-    if (!drawMark(bytes.length) && cursor !== null && cursor === bytes.length) frag.append(this.caret(" "));
+    if (!drawMark(bytes.length) && cursor !== null && cursor === bytes.length) frag.append(this.caret(""));
     into.append(frag);
   }
 
@@ -1077,7 +1128,7 @@ export class VimEditor {
     const doc = this.view.ownerDocument;
     // The root's, not the document's: inside a shadow root the document
     // reports the host as active.
-    if (this.view.getRootNode().activeElement !== this.view || !this.cursorEl) return;
+    if (!this.#focused || !this.cursorEl) return;
     // IMEs need a DOM insertion point. The buffer still owns the selection,
     // so give the browser only a collapsed range at the drawn caret.
     const range = doc.createRange();
@@ -1093,7 +1144,7 @@ export class VimEditor {
   }
 
   #plainNativeRange() {
-    if (this.composing || this.view.getRootNode().activeElement !== this.view) return null;
+    if (this.composing || !this.#focused) return null;
     const selection = this.#nativeSelection();
     if (selection === null || selection.isCollapsed ||
         !this.view.contains(selection.anchorNode) || !this.view.contains(selection.focusNode)) return null;
@@ -1136,7 +1187,7 @@ export class VimEditor {
     this.#plainPreeditPress = null;
     this.render();
     // Hit-test the redrawn buffer once the browser's preedit is gone.
-    if (press !== null && this.view.getRootNode().activeElement === this.view) {
+    if (press !== null && this.#focused) {
       this.#selectPlainPoint(press.x, press.y, press.extend);
     }
   }
@@ -1160,7 +1211,7 @@ export class VimEditor {
       return;
     }
     const anchor = this.#selectPlainPoint(x, y, extend);
-    if (anchor === null || this.view.getRootNode().activeElement !== this.view) return;
+    if (anchor === null || !this.#focused) return;
 
     const doc = this.view.ownerDocument;
     const listeners = new AbortController();
@@ -1255,7 +1306,10 @@ export class VimEditor {
       return before.comparePoint(node, offset) < 0 ? 0 : this.editor.buffer.length;
     }
     before.setEnd(node, offset);
-    return encoder.encode(before.toString()).length;
+    const { length } = encoder.encode(before.toString());
+    // The space of a caret with nothing under it is drawn, but not in the text.
+    const blank = this.cursorEl?.dataset.blank === undefined ? null : this.cursorEl.firstChild;
+    return blank !== null && before.comparePoint(blank, 1) === 0 ? length - 1 : length;
   }
 
   /**
@@ -1589,8 +1643,8 @@ export class VimEditor {
   }
 
   /**
-   * Continue the previous line's indentation and comment marker into a line
-   * an edit has just opened.
+   * Start a line an edit has just opened with what the host's `newLine` says,
+   * or else with the previous line's indentation and comment marker.
    *
    * A keyboard edit that adds a row in insert mode comes from `<CR>`, `o`
    * or `O`. Feeding the indentation as keys keeps it in the insert session's
@@ -1606,12 +1660,15 @@ export class VimEditor {
     const previous = before.slice(0, start);
     const line = previous.slice(previous.lastIndexOf("\n") + 1);
     const { indent, lineComment } = this.syntax();
-    const prefix = continuation(line, { indent, lineComment: this.options.continueComments ? lineComment : null });
+    // `O` leaves the caret before the line break it adds; `o` and `<CR>` after theirs.
+    const above = this.editor.cursor === edit.startByte;
+    const prefix = this.options.newLine?.({ text, offset: this.editor.cursor, above })
+      ?? continuation(line, { indent, lineComment: this.options.continueComments ? lineComment : null });
     if (prefix === "") return;
     this.replaying = true;
     try {
       for (const ch of prefix) {
-        for (const e of this.editor.handleKey(ch === "\t" ? "<Tab>" : ch)) {
+        for (const e of this.editor.handleKey(TYPED.get(ch) ?? ch)) {
           if (e.type === "edit") {
             this.#shiftDecorations(e.edit);
             edits?.push(e.edit);
@@ -1709,6 +1766,15 @@ export class VimEditor {
 
   // -- formatting ------------------------------------------------------
 
+  /** What `:w` and `<leader>F` run, or null. */
+  get format() {
+    return this.options.format ?? null;
+  }
+
+  set format(format) {
+    this.options.format = format ?? undefined;
+  }
+
   /**
    * Run the host's formatter over the buffer and put the result back.
    *
@@ -1717,7 +1783,8 @@ export class VimEditor {
    * and a save that skipped the format would be a different feature.
    *
    * `format(text)` returns the formatted text, or `{ text, message }` to add
-   * a note to the status line ("formatted -- 2 tables realigned").
+   * a note to the status line ("formatted -- 2 tables realigned"). A formatter
+   * that knows what it changed can return `{ edits }`, `applyEdits` edits.
    *
    * The formatter is awaited, and keys keep arriving meanwhile. If the
    * buffer or the mode changed during the await, the result is for a text
@@ -1727,8 +1794,8 @@ export class VimEditor {
    * does not fire. A cursor that merely moved is not a change.
    */
   async runFormat({ write = false } = {}) {
-    const format = this.options.format;
-    if (!format) {
+    const { format } = this;
+    if (format === null) {
       this.message = "no formatter attached";
       return this.render();
     }
@@ -1747,8 +1814,9 @@ export class VimEditor {
       this.message = `${write ? "not written" : "not formatted"}: the buffer changed while formatting`;
       return this.render();
     }
-    const after = typeof result === "string" ? result : result.text;
-    if (after !== before) this.#putFormatted(after);
+    const { text, edits, message: note } = typeof result === "string" ? { text: result } : result;
+    this.applyEdits(edits ?? editsBetween(before, text));
+    const after = this.editor.text();
     const status = write
       ? after === before
         ? "written (no change)"
@@ -1756,19 +1824,9 @@ export class VimEditor {
       : after === before
         ? "already formatted"
         : "formatted";
-    const note = typeof result === "string" ? "" : (result.message ?? "");
     this.message = note ? `${status} -- ${note}` : status;
     if (write) this.options.onWrite?.(after);
     this.render();
-  }
-
-  /**
-   * Put the formatter's output back as line edits, so marks, the jump list
-   * and decorations ride through it, `u` undoes it alone, and the caret
-   * stays on its character (`applyEdits` splits the edit over it).
-   */
-  #putFormatted(after) {
-    this.applyEdits(editsBetween(this.editor.text(), after));
   }
 
   // -- host access -----------------------------------------------------
@@ -1806,6 +1864,24 @@ export class VimEditor {
     this.render();
   }
 
+  /**
+   * Make `text` the whole buffer as one undo step, changing only the lines
+   * that differ, so that the mode, marks and the caret's character stay.
+   */
+  replaceText(text) {
+    this.applyEdits(editsBetween(this.editor.text(), text));
+    this.render();
+  }
+
+  /**
+   * One object for each undo step that made the text, oldest first, after one
+   * for the text the editor opened with. An open insert session that has
+   * typed something is the last step.
+   */
+  undoPath() {
+    return this.editor.undoPath();
+  }
+
   /** The cursor's byte offset -- what the markdown surface asks the tree about. */
   get cursor() {
     return this.editor.cursor;
@@ -1830,6 +1906,33 @@ export class VimEditor {
     const beforePosition = this.#plain === null ? null : this.#plainPosition();
     this.editor.jumpTo(offset);
     this.#afterPlainMove(beforePosition);
+    this.render();
+  }
+
+  /**
+   * Select the bytes from `start` to `end`: in vi's visual mode with the caret
+   * on the last character, or with Plain's caret at the end. An empty range
+   * only moves the caret there.
+   */
+  select(start, end) {
+    if (this.#plain !== null) {
+      this.#selectPlain(start, end);
+      this.render();
+      return;
+    }
+    this.ex = null;
+    // Not dispatched from visual mode, so that selecting again isn't reported
+    // as leaving it.
+    while (this.needsEscape) {
+      if (this.editor.mode === NORMAL || this.editor.mode === INSERT || this.editor.mode === REPLACE) this.dispatch("<Esc>");
+      else this.editor.handleKey("<Esc>");
+    }
+    this.editor.jumpTo(start);
+    if (end > start) {
+      this.editor.handleKey("v");
+      this.editor.jumpTo(end - 1);
+    }
+    this.#reportMode();
     this.render();
   }
 }

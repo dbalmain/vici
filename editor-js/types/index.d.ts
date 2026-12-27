@@ -55,10 +55,12 @@ export interface ByteEdit {
 }
 
 /**
- * What a formatter returns: the formatted text, or the text plus a note
- * appended to the status line.
+ * What a formatter returns: the formatted text, or the edits that format it.
+ * `message` is a note for the status line.
  */
-export type FormatResult = string | { text: string; message?: string };
+export type FormatResult = string | { text: string; message?: string } | { edits: readonly ByteEdit[]; message?: string };
+
+export type Formatter = (text: string) => FormatResult | Promise<FormatResult>;
 
 export interface EditContext {
   /** Where the logical edit came from. A mixed batch reports `host`. */
@@ -71,7 +73,9 @@ export interface VimEditorOptions {
   /** Initial buffer text. */
   text?: string;
   /** Supply a fresh Plain interpreter for non-modal editing. Defaults to vi. */
-  input?: import("@dbalmain/vici").Plain;
+  input?: Plain;
+  /** What a screen reader calls the view, such as `"Query"`. */
+  label?: string;
   /** Shown in the status line, and the default LSP `languageId`. */
   language?: string | null;
   /** Indent width for `>>`, `<<` and autoindent. Default 4. */
@@ -81,11 +85,19 @@ export interface VimEditorOptions {
   /** Whether a new line after a comment starts with the marker too. Default true. */
   continueComments?: boolean;
   /**
+   * What a line opened by `<CR>`, `o` or `O` starts with, in place of the
+   * indentation and comment marker of the line before; null for those. `text`
+   * holds the new line, still empty, at the byte `offset`. `above` is true for
+   * `O`. It is typed, so `.` repeats it and `u` takes it with the line.
+   */
+  newLine?: (line: { readonly text: string; readonly offset: number; readonly above: boolean }) => string | null;
+  /**
    * What `:w` and `<leader>F` run over the whole buffer. If the buffer or the
    * mode changes while it is awaited, the result is not applied. It goes
    * back through `applyEdits`: one undo step, the caret on its character.
+   * `attachLsp` fills it in when the server formats and the host has none.
    */
-  format?: (text: string) => FormatResult | Promise<FormatResult>;
+  format?: Formatter;
   /** Called after a successful `:w`, with the formatted text. */
   onWrite?: (text: string) => void;
   /** Called whenever the buffer changes, once per logical edit. */
@@ -142,7 +154,13 @@ export interface VimEditorHook {
   onRender?(editor: VimEditor): void;
   /** Once per actual change of `mode`, whatever caused it (a key, a popup's `<Esc>`, `setText`). */
   onModeChange?(mode: Mode, previous: Mode, editor: VimEditor): void;
+  /** A click on a diagnostic's underline, with the bytes that it covers. A click that ends a drag isn't one. */
+  onDiagnosticClick?(range: { readonly start: number; readonly end: number }, editor: VimEditor): void;
 }
+
+/** vici's non-modal interpreter, for `VimEditorOptions#input`. */
+export { Plain } from "@dbalmain/vici";
+import type { Plain } from "@dbalmain/vici";
 
 export class VimEditor {
   /** Builds the editor inside `host`, replacing its contents. */
@@ -173,6 +191,25 @@ export class VimEditor {
   /** Replace the whole buffer and redraw. With vi input, return to normal mode. */
   setText(text: string): void;
   /**
+   * Make `text` the whole buffer as one undo step and redraw. Only the lines
+   * that differ change, so the mode, marks and the caret's character stay.
+   */
+  replaceText(text: string): void;
+  /**
+   * Select the bytes from `start` to `end` and redraw: in vi's visual mode with
+   * the caret on the last character, or with Plain's caret at `end`. An empty
+   * range only moves the caret. Does not take focus.
+   */
+  select(start: number, end: number): void;
+  /**
+   * What made the text: one object for each undo step now applied, oldest
+   * first, after one for the text the editor opened with. Undo takes the last
+   * away and redo brings the same object back, so a `WeakMap` can hold what a
+   * host knows about each step. An open insert session that has typed
+   * something is the last step.
+   */
+  undoPath(): readonly object[];
+  /**
    * Move the cursor to a byte offset and redraw. Clamped to the buffer and to
    * a character boundary, and recorded in the jump list (`<C-o>` returns).
    * Does not take focus.
@@ -197,10 +234,14 @@ export class VimEditor {
   applyEdits(edits: readonly ByteEdit[], options?: { cursorAfter?: number; joinInsert?: boolean }): Edit[];
   /** In vi mode, feed one key in vici's spelling (`"i"`, `"<Esc>"`, `"<C-n>"`), as if typed. */
   handle(key: string): void;
+  /** Take the keyboard, and scroll the page to the caret. */
   focus(): void;
   /** Release focus deliberately, without triggering the Escape fallback. */
   blur(): void;
-  /** Redraw from the buffer. Deferred while `composing`. */
+  /**
+   * Redraw from the buffer. Deferred while `composing`. The view scrolls to the
+   * caret; the page does too, but only while the editor has focus.
+   */
   render(): void;
   /**
    * Run a function of the host's when `keys`, in vici's spelling, are typed. It
@@ -220,6 +261,10 @@ export class VimEditor {
    * command, a search or a `:` line half typed.
    */
   readonly needsEscape: boolean;
+  /** What `:w` and `<leader>F` run, or null: the `format` option until it is set. */
+  format: Formatter | null;
+  /** Whether the list of keys is open, and so has the keyboard. */
+  readonly showsKeys: boolean;
   /**
    * Open the list of the mode's keys, as `g?` does, or draw it again. `extra`
    * adds rows for keys the page answers outside the editor. With Plain input
@@ -379,6 +424,19 @@ export interface AttachLspOptions {
   formatOnInsertLeave?: boolean;
 }
 
+/** LSP `CodeAction`, or a `Command`, which has no `edit`. */
+export interface CodeAction {
+  title: string;
+  kind?: string;
+  isPreferred?: boolean;
+  disabled?: { reason: string };
+  edit?: {
+    changes?: Record<string, TextEdit[]>;
+    documentChanges?: Array<{ textDocument: { uri: string; version: number | null }; edits: TextEdit[] }>;
+  };
+  [field: string]: unknown;
+}
+
 export interface LspBinding {
   readonly completion: CompletionHandle;
   readonly diagnostics: DiagnosticsHandle;
@@ -389,6 +447,12 @@ export interface LspBinding {
 
 export function attachCompletion(editor: VimEditor, options: CompletionOptions): CompletionHandle;
 export function attachDiagnostics(editor: VimEditor): DiagnosticsHandle;
+/**
+ * Wire the editor to a server. What the server can do decides what it gets:
+ * completion, diagnostics, semantic tokens, `:w` when the host has no `format`,
+ * and quick fixes. `gra`, or a click on an underline, applies the fix that the
+ * server prefers there, else its first, as one undo step.
+ */
 export function attachLsp(editor: VimEditor, client: LspClient, options?: AttachLspOptions): Promise<LspBinding>;
 
 // -- the LSP client ----------------------------------------------------
@@ -456,6 +520,12 @@ export class LspClient {
   semanticTokensFull(uri: string): Promise<{ resultId?: string; data: number[] } | null>;
   /** `textDocument/formatting`: the server's edits over the text it last saw; `[]` for none. */
   formatting(uri: string, options: FormattingOptions): Promise<TextEdit[]>;
+  /** `textDocument/codeAction`: what the server can do about `range`; `[]` for nothing. */
+  codeActions(
+    uri: string,
+    range: Range,
+    context: { diagnostics: readonly LspDiagnostic[]; only?: readonly string[] },
+  ): Promise<CodeAction[]>;
   shutdown(): Promise<void>;
   dispose(): void;
 }
@@ -464,6 +534,10 @@ export const DEFAULT_TOKEN_TYPES: readonly string[];
 export const DEFAULT_TOKEN_MODIFIERS: readonly string[];
 export const DEFAULT_SEMANTIC_SCOPES: Readonly<Record<string, string>>;
 
+/** The index in the string `text` of a UTF-8 byte offset, clamped to it and to a character. */
+export function byteOffsetToIndex(text: string, byteOffset: number): number;
+/** The UTF-8 byte offset of an index in the string `text`, clamped to it and to a character. */
+export function indexToByteOffset(text: string, index: number): number;
 export function byteOffsetToPosition(text: string, byteOffset: number): Position;
 export function positionToByteOffset(text: string, position: Position): number;
 export function rangeToByteSpan(text: string, range: Range): { start: number; end: number };
@@ -482,3 +556,8 @@ export function diagnosticsToByteSpans(
   text: string,
   diagnostics: readonly LspDiagnostic[],
 ): Array<Diagnostic & { severity: number; message: string; source?: string; code?: number | string; range: Range }>;
+/**
+ * `text` cut where its highlight changes, each part with the classes the
+ * editor paints it with, or `""` for none. For a page's own code blocks.
+ */
+export function highlightRuns(text: string, spans: readonly Span[]): Array<{ text: string; className: string }>;

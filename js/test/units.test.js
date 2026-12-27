@@ -1579,3 +1579,28 @@ test('commenting is limited by what it writes, and uncommenting is not', () => {
   commented.typeKeys('gcG');
   assert.equal(commented.text(), 'a\nb\nc');
 });
+
+test('undoPath gives each applied undo step one object, and redo brings the same one back', () => {
+  const editor = new Editor('one two');
+  const [opened, ...none] = editor.undoPath();
+  assert.deepEqual(none, []);
+  editor.handleKey('x');
+  const [, first] = editor.undoPath();
+  editor.handleKey('i');
+  assert.equal(editor.undoPath().length, 2, 'an insert session that has typed nothing is no step');
+  editor.handleKey('a');
+  const typing = editor.undoPath().at(-1);
+  editor.handleKey('b');
+  editor.handleKey('<Esc>');
+  const path = editor.undoPath();
+  assert.equal(path.length, 3);
+  assert.ok(path[0] === opened && path[1] === first && path[2] === typing, 'closing the session keeps its object');
+  editor.handleKey('u');
+  assert.deepEqual(editor.undoPath().map((step, at) => step === path[at]), [true, true]);
+  editor.handleKey('<C-r>');
+  assert.ok(editor.undoPath().at(-1) === typing);
+  editor.handleKey('u');
+  editor.handleKey('x');
+  assert.ok(editor.undoPath().at(-1) !== typing, 'another change is another step');
+  assert.ok(new Editor('one two').undoPath()[0] !== opened);
+});

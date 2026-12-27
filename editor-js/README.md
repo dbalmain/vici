@@ -74,11 +74,10 @@ paths into the repository's `editor-js/src/` and `js/src/`.
 ### Non-modal input
 
 The editor defaults to vi. For Plain keyboard bindings, give each editor a
-fresh interpreter from the same vici package.
+fresh interpreter.
 
 ```js
-import { Plain } from "@dbalmain/vici";
-import { VimEditor } from "@dbalmain/vici-editor";
+import { Plain, VimEditor } from "@dbalmain/vici-editor";
 
 const editor = new VimEditor(host, { input: new Plain(), text: "Hello" });
 ```
@@ -104,29 +103,45 @@ apart. **Anything it does not declare is internal**, whatever the JavaScript
 happens to expose.
 
 Offsets (`cursor`, `start`, `end`, `offset`) are UTF-8 byte offsets, as vici
-counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
-`positionToByteOffset` and `rangeToByteSpan` convert between them.
+counts them. JavaScript string indexes and LSP positions are UTF-16;
+`byteOffsetToIndex` and `indexToByteOffset` convert the first, and
+`byteOffsetToPosition`, `positionToByteOffset` and `rangeToByteSpan` the second.
 
-| Export                                                                      | What it is                                                                   |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `VimEditor`                                                                 | The editor: `new VimEditor(host, options)` builds it inside `host`           |
-| `attachCompletion(editor, { complete })`                                    | A completion popup fed by your function                                     |
-| `attachDiagnostics(editor)`                                                 | Diagnostic underlines and the bar that shows the one under the cursor        |
-| `attachLsp(editor, client, options)`                                        | Both of the above plus semantic tokens, wired to an `LspClient`              |
-| `LspClient`                                                                 | A JSON-RPC 2.0 LSP client over `postMessage` (a Web Worker or `MessagePort`) |
-| `byteOffsetToPosition`, `positionToByteOffset`, `rangeToByteSpan`           | Coordinate conversion                                                        |
-| `textEditsToByteEdits(text, edits)`                                         | LSP `TextEdit`s as `applyEdits` edits                                        |
-| `decodeSemanticTokens`, `diagnosticsToByteSpans`                            | LSP payloads to the editor's spans                                           |
-| `DEFAULT_TOKEN_TYPES`, `DEFAULT_TOKEN_MODIFIERS`, `DEFAULT_SEMANTIC_SCOPES` | The client's semantic-token legend and scope map                             |
+| Export                                                                                                      | What it is                                                                              |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `VimEditor`                                                                                                 | The editor: `new VimEditor(host, options)` builds it inside `host`                      |
+| `Plain`                                                                                                     | Non-modal keys, for the `input` option                                                  |
+| `attachCompletion(editor, { complete })`                                                                    | A completion popup fed by your function                                                 |
+| `attachDiagnostics(editor)`                                                                                 | Diagnostic underlines and the bar that shows the one under the cursor                   |
+| `attachLsp(editor, client, options)`                                                                        | Both of the above plus semantic tokens, formatting and quick fixes, from an `LspClient` |
+| `LspClient`                                                                                                 | A JSON-RPC 2.0 LSP client over `postMessage` (a Web Worker or `MessagePort`)            |
+| `byteOffsetToIndex`, `indexToByteOffset`, `byteOffsetToPosition`, `positionToByteOffset`, `rangeToByteSpan` | Coordinate conversion                                                                   |
+| `textEditsToByteEdits(text, edits)`                                                                         | LSP `TextEdit`s as `applyEdits` edits                                                   |
+| `decodeSemanticTokens`, `diagnosticsToByteSpans`                                                            | LSP payloads to the editor's spans                                                      |
+| `highlightRuns(text, spans)`                                                                                | Text cut into runs with the editor's `.hl-*` classes, for a page's own code blocks      |
+| `DEFAULT_TOKEN_TYPES`, `DEFAULT_TOKEN_MODIFIERS`, `DEFAULT_SEMANTIC_SCOPES`                                 | The client's semantic-token legend and scope map                                        |
 
-`VimEditor` members: `text()`, `setText(text)`, `cursor`, `mode`, `message`,
-`composing`, `jumpTo(offset)`, `applyEdits(edits, options)`, `handle(key)`,
-`focus()`, `blur()`, `render()`, `bind(keys, binding)`, `keysAfter()`,
-`needsEscape`, `showKeys(extra)`, `addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
-and the read-only `host`, `view` and `language`. Its options are in the
-declarations: `text`, `input`, `language`, `indent`, `lineComment` (what `gc` writes and a
-new line continues, unless `continueComments` is false), `format` (what `:w` and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
-`leader`, `yankToClipboard` and `extensionEscapeFallback`.
+`VimEditor` members:
+
+- text: `text()`, `setText(text)`, `replaceText(text)`, `applyEdits(edits, options)`,
+  `undoPath()`;
+- caret and mode: `cursor`, `mode`, `composing`, `jumpTo(offset)`,
+  `select(start, end)`, `needsEscape`;
+- keys: `handle(key)`, `bind(keys, binding)`, `keysAfter()`, `showKeys(extra)`,
+  `showsKeys`;
+- drawing: `render()`, `message`, `setSpans` / `getSpans`, `setDiagnostics` /
+  `getDiagnostics`;
+- the page: `focus()`, `blur()`, `addHook(hook)`, `format`, and the read-only
+  `host`, `view` and `language`.
+
+Its options are in the declarations: `text`, `input`, `label`, `language`,
+`indent`, `lineComment` (what `gc` writes and a new line continues, unless
+`continueComments` is false), `newLine`, `format`, `onWrite`, `onChange`,
+`spans`, `diagnostics`, `highlight`, `leader`, `yankToClipboard` and
+`extensionEscapeFallback`.
+
+A redraw scrolls the page to the caret only while the editor has focus. At other
+times it scrolls only the view.
 
 `message` is the status line's one message: set it and call `render()` to show
 it; the next key clears it. `composing` is true while an IME composition is open
@@ -138,7 +153,7 @@ needs no guard of its own.
 
 ### Hooks
 
-`addHook` takes an object with any of four callbacks and returns a function that
+`addHook` takes an object with any of five callbacks and returns a function that
 removes it:
 
 - `onKey(key, editor)` sees each vi key, in vici's spelling, before core
@@ -150,6 +165,8 @@ removes it:
 - `onRender(editor)` runs after each redraw.
 - `onModeChange(mode, previous, editor)` runs once per actual change of mode,
   whatever caused it.
+- `onDiagnosticClick(range, editor)` runs after a click on an underline, with the
+  bytes underlined.
 
 A hook may call back into the editor synchronously, including `handle`,
 `setText` and `jumpTo` from `onModeChange`. Mode reports are queued and
@@ -189,6 +206,41 @@ buffer and to a character boundary, and the move goes on the jump list, so
 // Jump to an error the server reported as an LSP position.
 editor.jumpTo(positionToByteOffset(editor.text(), error.position));
 editor.focus();
+```
+
+### `select(start, end)` and `replaceText(text)`
+
+`select` makes a visual selection of a byte range, or Plain's, whatever the
+editor was doing. `replaceText` makes `text` the whole buffer as one undo step.
+It changes only the lines that differ, so the mode, the marks and the caret's
+character stay; `setText` opens a new text instead, and forgets them.
+
+### `undoPath()`
+
+One object for each undo step that made the text, after one for the text the
+editor opened with. Undo drops the last and redo brings the same object back, so
+a page can keep something about a step without seeing every edit:
+
+```js
+const origin = new WeakMap();
+editor.replaceText(solution);
+origin.set(editor.undoPath().at(-1), "solution");
+// Later, wherever undo and redo have gone:
+const from = editor.undoPath().findLast((step) => origin.has(step));
+```
+
+### `newLine({ text, offset, above })`
+
+This option says what a line opened by `<CR>`, `o` or `O` starts with. `text`
+already holds the new line, empty, at the byte `offset`; `above` is true for `O`.
+Return null for the default, the indentation and comment marker of the line
+before. What you return is typed, so `.` repeats it and `u` takes it away with
+the line.
+
+```js
+new VimEditor(host, {
+  newLine: ({ text, offset }) => (isInsideList(text, offset) ? "- " : null),
+});
 ```
 
 ### `applyEdits(edits, options)`
@@ -353,7 +405,9 @@ empty line it is a marker one cell wide. Only the drawing is widened:
 
 `options.format(text)` is what `:w` and `<leader>F` run over the whole buffer.
 It returns the formatted text, or `{ text, message }` to add a note to the
-status (`formatted -- 2 tables realigned`), directly or as a promise.
+status (`formatted -- 2 tables realigned`), directly or as a promise. A
+formatter that knows what it changed can return `{ edits }`, as `applyEdits`
+takes them. `editor.format` reads or replaces it later.
 
 Keys keep arriving while the formatter is awaited. If they changed the buffer or
 the mode, the result is for a text the user has moved past, so it is **not
@@ -388,7 +442,9 @@ the server last saw. `textEditsToByteEdits` turns them into edits for
 replacement at the same start, as VS Code does, because servers may list the
 replacement first.
 
-`attachLsp(editor, client, { formatOnInsertLeave: true })` does this on every
+`attachLsp` sets `editor.format` to this when the server has
+`documentFormattingProvider` and the host gave no `format`.
+`attachLsp(editor, client, { formatOnInsertLeave: true })` also formats on every
 return to normal mode from insert or Replace mode (Vim's InsertLeave), as one
 undo step after the typing's. `.` repeating an insert never leaves insert mode,
 so its text is not formatted until the next Esc. An
@@ -401,6 +457,15 @@ const edits = await client.formatting("file:///cart.query", {
   insertSpaces: true,
 });
 ```
+
+### Quick fixes
+
+When the server has `codeActionProvider`, `attachLsp` binds `gra` in normal mode
+and listens for clicks on underlines. Either asks for the `quickfix` code actions
+there and applies the one marked `isPreferred`, or else the first that has an
+`edit` for this document, as one undo step. An action that is only a command is
+passed over. With none, the status says `no fix here`. `LspClient#codeActions`
+sends the request alone.
 
 ### Styling: `editor.css` and its variables
 

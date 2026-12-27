@@ -198,6 +198,9 @@ const DIAG_CLASSES = new Map([
   [4, "vici-diag-hint"],
 ]);
 
+/** What finds an underlined range, or an empty line's marker, in the view. */
+export const DIAG_SELECTOR = [...DIAG_CLASSES.values()].map((name) => `.${name}`).join(", ");
+
 /** CSS class for an LSP DiagnosticSeverity (1=Error, 2=Warning, 3=Info, 4=Hint). */
 export function diagClass(severity) {
   return DIAG_CLASSES.get(severity) ?? "vici-diag-info";
@@ -344,4 +347,19 @@ export function decorationPieces(byteLength, spans = [], diagnostics = []) {
     }
   }
   return pieces;
+}
+
+/**
+ * `text` cut where its highlight changes, each part with the classes the view
+ * paints it with, or "" for none. For a host's own code blocks.
+ */
+export function highlightRuns(text, spans) {
+  const bytes = encoder.encode(text);
+  const sorted = [...spans].sort((a, b) => a.start - b.start || a.end - b.end);
+  const pieces = decorationPieces(bytes.length, sorted);
+  if (pieces === null) return text === "" ? [] : [{ text, className: "" }];
+  return pieces.map(({ start, end, scope }) => ({
+    text: decoder.decode(bytes.subarray(start, end)),
+    className: scopeClass(scope),
+  }));
 }
