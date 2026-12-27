@@ -246,10 +246,17 @@ you add `"visual"`; visual mode doesn't inherit the binding. Calling `remove`
 gives back whatever had the keys. The `leader` option's `F` is bound this way,
 so your own keys can start with the leader too.
 
+`run` comes after the key is drawn, so call `editor.render()` if it edits or
+sets `editor.message`. A browser's Alt and function keys never reach vi, and a
+digit from 1 to 9 starts a count, so keys can't begin with those. `bind` starts
+from vici's own keymap each time: a change made to `editor.editor.keymap`
+directly is lost.
+
 `g?` lists the keys that work in the current mode, yours first. For a button, or
 to add keys your page answers outside the editor, call
 `editor.showKeys([{ keys: "<C-CR>", does: "run the query", group: "Page" }])`.
-To add them to `g?` itself, bind `g?` to that call.
+To add them to `g?` itself, bind `g?` to that call, with
+`modes: ["normal", "visual"]`. With Plain input only your own rows are shown.
 
 `editor.keysAfter()` says what can follow a half-typed `g`, so that a page can
 label its buttons; read it in an `onRender` hook. `editor.needsEscape` says

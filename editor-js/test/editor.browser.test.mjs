@@ -5109,7 +5109,8 @@ test("g? lists the mode's keys, and closes back to the editor", async () => {
   const row = (does) => panel(`[...[...dialog.querySelectorAll("dl > div")].find((row) =>
     row.lastChild.textContent === ${JSON.stringify(does)})?.querySelectorAll("kbd") ?? []].map((kbd) => kbd.textContent)`);
   assert.deepEqual(await row("left"), ["h", "←"]);
-  assert.deepEqual(await row("half a page down"), ["Ctrl-d"]);
+  assert.deepEqual(await row("half a page down"), [], "vi's keys for the screen do nothing here");
+  assert.equal(await panel("dialog.ariaLabel"), "Keys in normal mode");
   assert.deepEqual(await row("format the text"), ["\\F"]);
   assert.deepEqual(await row("show these keys"), ["g?"]);
   assert.deepEqual(await row("format the text and save it"), [":w"]);
@@ -5156,4 +5157,52 @@ test("the key list follows the mode, takes a host's rows, and redraws while open
   await page(`editor.handle("<Esc>"); window.asked = 0; editor.bind("g?", { does: "show all keys", group: "Commands", run: () => { asked += 1; } })`);
   await typed("g", "?");
   assert.deepEqual([await page("asked"), await panel("dialog.open")], [1, false]);
+});
+
+test("Space is a key like any other: a motion, a leader, and the start of a binding", async () => {
+  await page(`window.ran = []; mount({ text: "a  b", leader: " ", format: (text) => text.replace("  ", " ") }); editor.focus();
+    editor.bind("<Space>a", { does: "a", group: "Code", run: () => ran.push("a") })`);
+  const space = () => key(" ", "Space", 32, " ");
+  await space();
+  await key("a", "KeyA", 65, "a");
+  await space();
+  await key("F", "KeyF", 70, "F", 8);
+  await waitFor("editor.text() === 'a b'");
+  assert.deepEqual(await page("ran"), ["a"]);
+  await page(`mount({ text: "ab" }); editor.focus()`);
+  await space();
+  assert.equal(await page("editor.cursor"), 1);
+  await page(`mount({ text: "ab ab", leader: "" }); editor.focus()`);
+  await typed("$", "F", "a");
+  assert.equal(await page("editor.cursor"), 3, "no leader, and F is vi's");
+});
+
+test("a half-typed key whose binding goes is dropped, and a hook that throws leaves nothing to run", async () => {
+  await page(`window.ran = 0; mount({ text: "one\\ntwo" });
+    window.off = editor.bind("gra", { does: "fix", group: "Code", run: () => { ran += 1; } })`);
+  await typed("g", "r");
+  await page("off()");
+  assert.equal(await page("editor.needsEscape"), false);
+  await typed("j");
+  assert.equal(await page("editor.editor.cursorPoint().row"), 1);
+  await page(`editor.bind("gra", { does: "fix", group: "Code", run: () => { ran += 1; } })`);
+  await typed(..."qaxgraq");
+  await page(`ran = 0; window.unhook = editor.addHook({ onEdit: () => { throw new Error("no"); } })`);
+  await page(`(() => { try { editor.handle("@"); editor.handle("a"); } catch {} unhook(); })()`);
+  await typed("k");
+  assert.equal(await page("ran"), 0);
+});
+
+test("the key list keeps its keys from the page, and closes on Ctrl-[", async () => {
+  await page(`mount({ text: "one two" }); editor.focus(); window.heard = [];
+    window.listen = (event) => heard.push(event.key); window.addEventListener("keydown", listen);
+    editor.bind(":", { does: "open…", group: "Commands", run() {} }); editor.showKeys()`);
+  await key("h", "KeyH", 72, "h");
+  await key("[", "BracketLeft", 219, undefined, 2);
+  assert.equal(await panel("dialog.open"), false);
+  assert.deepEqual(await page("(removeEventListener('keydown', listen), heard)"), []);
+  assert.equal(await panel("dialog.querySelector('h3').textContent"), "Move", "a host's row under our heading stays there");
+  assert.equal(await panel("dialog.textContent.includes(':s/old')"), false);
+  assert.equal(await panel("dialog.textContent.includes('format')"), false, "there is no formatter");
+  assert.equal(await panel("[...dialog.querySelectorAll('kbd')].some((kbd) => kbd.textContent === ':')"), true);
 });

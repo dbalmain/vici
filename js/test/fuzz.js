@@ -868,7 +868,8 @@ function main() {
       // The wasm oracle takes no bindings, so `gra` is unbound there.
       entry.binds = [
         { layer: 0, keys: 'gra', id: 'fix' },
-        { layer: 2, keys: 'gra', id: 'fix-selection' },
+        // Half the cases leave visual mode to inherit nothing.
+        ...(i % 2 === 0 ? [{ layer: 2, keys: 'gra', id: 'fix-selection' }] : []),
       ];
       generated.push(entry);
       lines.push(formatCase(entry));

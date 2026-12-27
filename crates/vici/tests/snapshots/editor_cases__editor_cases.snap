@@ -12140,16 +12140,18 @@ effects:
   host fix
 
 == host-command-refused-by-an-operator ==
-text: "one two"
-cursor: 4 @ 0:4
-mode: Normal; selection: -
+text: "owne two"
+cursor: 2 @ 0:2
+mode: Insert; selection: -
 register: char ""
 history: undo=0 redo=0
 jumps: []
-marks: []
+marks: [[:1, ]:1]
 pending: ""; last-change: ""; recording: -
 effects:
   bell
+  mode Insert
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
 
 == host-command-replaces-a-built-in ==
 text: "ne two"
@@ -12172,9 +12174,36 @@ register: char ""
 history: undo=0 redo=0
 jumps: []
 marks: []
-pending: ""; last-change: ""; recording: -
+pending: "a"; last-change: ""; recording: -
 effects:
   mode Visual(Char)
+  bell
+
+== host-command-prefix-not-inherited-by-visual ==
+text: "e two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "on"
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:0, [:0, ]:0]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  mode Visual(Char)
+  bell
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+
+== host-command-prefix-not-inherited-after-an-operator ==
+text: "one two"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
   bell
 
 == host-command-keeps-the-selection ==

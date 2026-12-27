@@ -176,7 +176,7 @@ any declared API.
 1. **`MarkdownEditor` uses `VimEditor`'s internals.** It overrides `syntax`,
    `draw`, `dispatch`, `onEdited`, `autoIndent`, `forgetView` and `replaceAll`,
    as well as the public `handle` and `applyEdits`. It also uses `drawText`,
-   `caret`, `drawStatus`, `code`, `ex`, `leaderPending` and the vici `editor`
+   `caret`, `drawStatus`, `code`, `ex` and the vici `editor`
    inside. None of the internal ones are in `types/index.d.ts`.
 2. **`completion.js` uses `VimEditor`'s internals**: `batch`, `dispatch`,
    `replaceRange`, `commitText`, `syntax`, `cursorEl`, the vici `editor` inside,

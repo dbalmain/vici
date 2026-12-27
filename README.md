@@ -99,6 +99,12 @@ fallback, which is how `i` can mean _insert_ in normal mode and _inner_ after an
 operator. Bindings are plain data — no closures — so a keymap can be
 deserialised from config without redesigning anything.
 
+A host adds its own keys as data too: `Binding::Host` holds an id, what the key
+does and a group to list it under. Typing the keys gives `Effect::Host` with the
+id and any count, and the host does the rest. `Keymap::entries` lists what every
+key in a layer does, for a help screen, and `Editor::pending_path` says which
+keys are half typed.
+
 ## What's implemented
 
 Normal, insert, replace and visual (character and line) modes. Motions

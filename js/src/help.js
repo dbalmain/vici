@@ -32,11 +32,11 @@ const MOVES = {
   [M.DOWN]: 'down',
   [M.UP]: 'up',
   [M.FIRST_COLUMN]: 'start of the line',
-  [M.FIRST_NON_BLANK]: 'first character of the line',
+  [M.FIRST_NON_BLANK]: 'first character of the line, after any spaces',
   [M.LAST_COLUMN]: 'end of the line',
   [M.FIND]: 'to a character on the line',
-  [M.GOTO_ROW]: 'last line, or the line counted',
-  [M.GOTO_FIRST_ROW]: 'first line, or the line counted',
+  [M.GOTO_ROW]: 'last line, or the line whose number came first',
+  [M.GOTO_FIRST_ROW]: 'first line, or the line whose number came first',
   [M.MATCH_PAIR]: 'matching bracket or quote',
   [M.SCREEN_TOP]: 'top of the screen',
   [M.SCREEN_MIDDLE]: 'middle of the screen',
@@ -49,21 +49,25 @@ const MOVES = {
 function motionHelp(motion) {
   switch (motion.k) {
     case M.WORD_FORWARD:
-      return help('Move', motion.big ? 'next word after a space' : 'next word');
+      return help('Move', motion.big ? 'next word, counting only spaces as gaps' : 'next word');
     case M.WORD_BACKWARD:
-      return help('Move', motion.big ? 'previous word after a space' : 'previous word');
+      return help('Move', motion.big ? 'previous word, counting only spaces as gaps' : 'previous word');
     case M.WORD_END:
-      return help('Move', motion.big ? 'end of the word, before a space' : 'end of the word');
+      return help('Move', motion.big ? 'end of the word, counting only spaces as gaps' : 'end of the word');
     case M.PARAGRAPH:
       return help('Move', motion.backward ? 'previous blank line' : 'next blank line');
     case M.REPEAT_FIND:
-      return help('Move', `repeat the last f or t${motion.reverse ? ', the other way' : ''}`);
+      return help('Move', `repeat the last search for a character on the line${motion.reverse ? ', the other way' : ''}`);
     case M.SEARCH:
       return help('Search', 'to a match');
     case M.SEARCH_WORD:
       return help('Search', `${motion.backward ? 'previous' : 'next'} use of this ${motion.whole ? 'word' : 'text'}`);
     case M.REPEAT_SEARCH:
       return help('Search', motion.reverse ? 'previous match' : 'next match');
+    case M.SCREEN_TOP:
+    case M.SCREEN_MIDDLE:
+    case M.SCREEN_BOTTOM:
+      return help('Screen', MOVES[motion.k]);
     default:
       return help('Move', MOVES[motion.k]);
   }
@@ -97,7 +101,7 @@ function awaitHelp(binding) {
 const INSERTS = {
   [C.AT_CURSOR]: 'insert before the cursor',
   [C.AT_AFTER]: 'insert after the cursor',
-  [C.AT_FIRST_NON_BLANK]: 'insert at the start of the line',
+  [C.AT_FIRST_NON_BLANK]: "insert before the line's first character",
   [C.AT_END_OF_ROW]: 'insert at the end of the line',
   [C.AT_ROW_BELOW]: 'insert on a new line below',
   [C.AT_ROW_ABOVE]: 'insert on a new line above',
@@ -118,8 +122,8 @@ const COMMANDS = {
   [C.SELECT_OBJECT]: help('Select', 'select a text object'),
   [C.ENTER_REPLACE]: help('Insert', 'type over the text'),
   [C.RESELECT_VISUAL]: help('Select', 'select the last selection again'),
-  [C.ENTER_NORMAL]: help('Modes', 'back to normal mode'),
-  [C.ABORT_INSERT]: help('Modes', 'back to normal mode, without repeating'),
+  [C.ENTER_NORMAL]: help('Modes', 'cancel, or back to normal mode'),
+  [C.ABORT_INSERT]: help('Modes', "back to normal mode, leaving a count's repeats out"),
   [C.REPLACE_CHAR]: help('Change', 'replace the character'),
   [C.CHANGE_SURROUND]: help('Change', 'change the pair around the cursor'),
   [C.DELETE_SURROUND]: help('Change', 'delete the pair around the cursor'),
@@ -134,7 +138,7 @@ const COMMANDS = {
   [C.PLAY_MACRO]: help('Repeat', 'play recorded keys'),
   [C.SET_MARK]: help('Move', 'mark this place'),
   [C.JUMP_BACK]: help('Move', 'back to where you jumped from'),
-  [C.JUMP_FORWARD]: help('Move', 'forward again'),
+  [C.JUMP_FORWARD]: help('Move', 'forward to where you jumped back from'),
   [C.COMMAND_PROMPT]: help('Commands', 'type a command'),
   [C.INSERT_NEWLINE]: help('Insert', 'a new line'),
   [C.DELETE_BACK]: help('Change', 'delete the character before'),
@@ -161,7 +165,7 @@ function commandHelp(command) {
     case C.PUT:
       return help('Change', `paste ${command.before ? 'before' : 'after'} the cursor`);
     case C.SCROLL:
-      return help('Scroll', SCROLLS[command.scroll]);
+      return help('Screen', SCROLLS[command.scroll]);
     case C.INSERT_TEXT:
       return help('Insert', command.text === '\t' ? 'a tab' : 'a character');
     case C.HOST:
@@ -203,7 +207,7 @@ export function bindingHelp(binding) {
 export function objectDoes(object) {
   switch (object.o) {
     case M.OBJ_WORD:
-      return object.big ? 'word, up to a space' : 'word';
+      return object.big ? 'word, counting only spaces as gaps' : 'word';
     case M.OBJ_DELIMITED:
       return `${object.open} ${object.close} pair`;
     case M.OBJ_QUOTED:

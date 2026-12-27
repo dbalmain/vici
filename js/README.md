@@ -191,6 +191,11 @@ editing `buffer` or the document directly, skips the bookkeeping that keeps
 marks, the jump list and undo in step; `jumpTo` and `applyEdits` are the ways
 in.
 
+A host's own keys are bindings of kind `B_HOST`, holding an id, what the key
+does and a group. Typing the keys gives a `{ type: 'host', id, count }` effect.
+`keymap.entries(layer)` lists every binding a layer reaches, `bindingHelp` says
+what one does, and `editor.pendingPath()` gives the keys half typed.
+
 `new Editor(text)` is vi. `Editor.plain(text)` uses non-modal bindings and
 offers `plainSelection()` and `performPlain(action)`. `Vi` and `Plain` are
 driven only through an `Editor`: apart from configuration (`Vi`'s keymap and

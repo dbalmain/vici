@@ -112,8 +112,8 @@ export interface KeyBinding {
   modes?: readonly ("normal" | "visual")[];
   /**
    * Called once the key is dealt with: its edit is reported and drawn, so this
-   * may edit, move the focus or replace the text. A macro runs all its keys
-   * first. `count` is the number typed before the keys, or null.
+   * may edit, move the focus or replace the text; call `render()` if it edits.
+   * A macro runs all its keys first. `count` is the number typed before the keys, or null.
    */
   run(editor: VimEditor, context: { readonly count: number | null }): void;
 }
@@ -203,7 +203,8 @@ export class VimEditor {
   /**
    * Run a function of the host's when `keys`, in vici's spelling, are typed. It
    * replaces whatever had those keys. Returns a function that takes it off
-   * again. `.` never repeats it. Throws for keys that don't parse, and with
+   * again. `.` never repeats it. Throws for keys that are empty or don't parse, a
+   * mode other than those two, a missing `does`, `group` or `run`, and with
    * Plain input.
    */
   bind(keys: string, binding: KeyBinding): () => void;
@@ -219,7 +220,8 @@ export class VimEditor {
   readonly needsEscape: boolean;
   /**
    * Open the list of the mode's keys, as `g?` does, or draw it again. `extra`
-   * adds rows for keys the page answers outside the editor.
+   * adds rows for keys the page answers outside the editor. With Plain input
+   * those are the only rows.
    */
   showKeys(extra?: readonly KeyRow[]): void;
   /** Register an extension hook. Returns an unsubscribe function. */

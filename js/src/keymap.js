@@ -86,6 +86,29 @@ function comparePaths(a, b) {
   return a.length - b.length;
 }
 
+/**
+ * What `path` reaches in a layer that another falls back to.
+ * @param {Map<string, any>} layer
+ * @param {readonly Key[]} path
+ * @param {number} from
+ * @returns {Binding | number}
+ */
+function inherited(layer, path, from) {
+  /** @type {any} */
+  let node = layer;
+  for (let i = from; i < path.length; i += 1) {
+    if (!(node instanceof Map)) return UNBOUND;
+    node = node.get(path[i]);
+  }
+  if (node === undefined || !holdsBuiltIn(node)) return UNBOUND;
+  return node instanceof Map ? PREFIX : node;
+}
+
+/** Whether `node` is, or leads to, a binding that isn't a host's. @param {any} node @returns {boolean} */
+function holdsBuiltIn(node) {
+  return node instanceof Map ? [...node.values()].some(holdsBuiltIn) : node.b !== C.B_HOST;
+}
+
 export class Keymap {
   constructor() {
     /** @type {Map<string, any>[]} */
@@ -134,8 +157,8 @@ export class Keymap {
 
   /**
    * Walk `path` through `layer`, applying its fallback rules. A host binding
-   * is not inherited: a host that asked for normal mode must not be called in
-   * the middle of a selection.
+   * is not inherited, nor a prefix that leads only to those: a host that asked
+   * for normal mode must not be called in the middle of a selection.
    * @param {number} layer
    * @param {readonly Key[]} path
    * @param {number} from first index of `path` to consider
@@ -150,8 +173,7 @@ export class Keymap {
         // fallback, so visual inherits every normal-mode motion while still
         // being able to shadow individual keys.
         if (layer !== L_OPERATOR && layer !== L_VISUAL) return UNBOUND;
-        const found = this.walk(L_NORMAL, path, from);
-        return typeof found === 'object' && found.b === C.B_HOST ? UNBOUND : found;
+        return inherited(this.layers[L_NORMAL], path, from);
       }
       if (!(next instanceof Map)) return i + 1 === path.length ? next : UNBOUND;
       node = next;

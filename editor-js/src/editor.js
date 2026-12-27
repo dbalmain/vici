@@ -23,9 +23,9 @@
 
 import { EditError, Editor, PAGE_DOWN, PAGE_UP, Plain, editsBetween, keys, keyText } from "@dbalmain/vici";
 import { splitAroundCaret } from "./caret-edits.js";
-import { KeyPanel, continuations, extraRows, gather, hostGroups, keyGroups } from "./key-help.js";
+import { KeyPanel, continuations, extraRows, gather, keyGroups } from "./key-help.js";
 import { applyViCompletion } from "./vi-completion.js";
-import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT, B_HOST, vim } from "@dbalmain/vici";
+import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT, B_HOST, PREFIX, vim } from "@dbalmain/vici";
 import {
   keyOf,
   plainInputKeyOf,
@@ -133,13 +133,13 @@ export class VimEditor {
   #diagnostics = [];
   #hooks = new Set();
   /**
-   * What `bind` holds, in the order it was bound: `ours` are the editor's own.
-   * @type {{ id: string, keys: string, layers: number[], does: string, group: string, run: Function, ours: boolean }[]}
+   * What `bind` holds, in the order it was bound.
+   * @type {{ id: string, keys: string, layers: number[], does: string, group: string, run: Function }[]}
    */
   #bindings = [];
   #bindingCount = 0;
-  /** vici's `host` effects whose bindings haven't run yet. */
-  #toRun = [];
+  /** The id of `<leader>F`, which the list leaves out without a formatter. */
+  #formatId = "";
   /** @type {KeyPanel|null} */
   #keyPanel = null;
   /** Ex lines that were run, oldest first, each once. */
@@ -568,18 +568,20 @@ export class VimEditor {
   /** The editor's own, bound as a host's are, so that a host can replace them. */
   #bindOwn() {
     const { leader } = this.options;
-    this.bind(`${leader === "<" ? "<lt>" : leader}F`, {
-      does: "format the text",
-      group: "Commands",
-      run: () => this.runFormat(),
-    });
+    if (leader) {
+      this.bind(`${leader === "<" ? "<lt>" : leader}F`, {
+        does: "format the text",
+        group: "Commands",
+        run: () => this.runFormat(),
+      });
+      this.#formatId = this.#bindings[0].id;
+    }
     this.bind("g?", {
       modes: ["normal", "visual"],
       does: "show these keys",
       group: "Commands",
       run: () => this.showKeys(),
     });
-    for (const binding of this.#bindings) binding.ours = true;
   }
 
   /**
@@ -595,7 +597,7 @@ export class VimEditor {
     }
     if (typeof run !== "function") throw new TypeError("a binding needs a `run` function");
     this.#bindingCount += 1;
-    const added = { id: `host-${this.#bindingCount}`, keys, layers, does, group, run, ours: false };
+    const added = { id: `host-${this.#bindingCount}`, keys, layers, does, group, run };
     // Built first: keys or words that are refused leave the editor as it was.
     this.#useBindings([...this.#bindings, added]);
     return () => {
@@ -611,14 +613,17 @@ export class VimEditor {
     }
     const current = this.editor.keymap;
     current.layers = keymap.layers;
-    current.objects = keymap.objects;
     this.#bindings = bindings;
+    // Keys half typed may lead nowhere now, and would swallow the next one.
+    const path = this.editor.pendingPath();
+    if (path.length > 0 && current.walk(this.#layer(), path, 0) !== PREFIX) {
+      this.dispatch("<Esc>");
+      this.render();
+    }
   }
 
   /** Run the bindings vici reported, unless one before it removed it. */
-  #runBindings() {
-    const effects = this.#toRun;
-    this.#toRun = [];
+  #runBindings(effects) {
     for (const { id, count } of effects) {
       this.#bindings.find((binding) => binding.id === id)?.run(this, { count });
     }
@@ -647,14 +652,13 @@ export class VimEditor {
     const layer = this.#layer();
     const kind = mode === NORMAL ? "normal" : layer === L_VISUAL ? "visual" : "insert";
     const { keymap } = this.editor;
-    const hosts = this.#bindings.filter((binding) => !binding.ours).map((binding) => binding.id);
     this.#keyPanel.show(`Keys in ${mode === REPLACE ? "replace" : kind} mode`, keyGroups({
       keymap,
       layer,
       kind,
       recording: this.editor.recording !== null,
       formats: Boolean(this.options.format),
-      first: hostGroups(keymap, layer, hosts),
+      formatId: this.#formatId,
       extra,
     }));
   }
@@ -915,7 +919,7 @@ export class VimEditor {
     const search = vi ? this.editor.pendingSearch() : null;
     this.exEl.textContent = this.ex === null ? (search ?? "") : `:${this.ex}`;
     this.pendingEl.textContent = vi && search === null
-      ? this.editor.pendingKeys().map((k) => (k === " " ? "<Space>" : k)).join("")
+      ? this.editor.pendingKeys().join("")
       : "";
     const scrollTarget = vi ? this.cursorEl : this.cursorEl?.firstElementChild;
     if (revealCaret) scrollTarget?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -1442,15 +1446,15 @@ export class VimEditor {
     for (const hook of this.#hooks) {
       if (hook.onKey?.(key, this) === true) return;
     }
-    this.dispatch(key);
+    const effects = this.dispatch(key);
     this.render();
     // Last, with the edit reported and drawn: it may edit, or take the focus.
-    this.#runBindings();
+    this.#runBindings(effects);
   }
 
   /**
-   * `handleKey` plus the host-side behaviours its effects imply. The host's own
-   * bindings wait in `#toRun` for `handle`.
+   * `handleKey` plus the host-side behaviours its effects imply. Returns the
+   * effects of the host's own bindings, for `handle` to run.
    */
   dispatch(key, { autoIndent = true } = {}) {
     // Before the key, not after: `>>` shifts by the width in force where the
@@ -1461,9 +1465,10 @@ export class VimEditor {
     const { register } = this.editor;
     const effects = this.editor.handleKey(key);
     const edits = [];
+    const toRun = [];
     for (const effect of effects) {
       if (effect.type === "host") {
-        this.#toRun.push(effect);
+        toRun.push(effect);
       } else if (effect.type === "prompt") {
         this.ex = effect.text;
         this.#exRecall = null;
@@ -1493,6 +1498,7 @@ export class VimEditor {
     // Finding 1.1); decorations above already shifted by a zero delta.
     this.#afterEdit(edits, beforeText, "typed");
     this.#reportMode();
+    return toRun;
   }
 
   /**

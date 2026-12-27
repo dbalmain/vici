@@ -209,3 +209,22 @@ entry what they show.
   rule that text from a host is checked at the façade `substitute` first missed.
 - **Verdict:** no action. Watch the prompt boundary if `:s` inside macros, or
   more ex commands, are wanted.
+
+## 2026-12-27: host key bindings and key help
+
+- **Range:** 8ad0dca to this entry. Gemini reviewed the plan and the code.
+- **What changed:** a keymap can hold a host's keys (`Binding::Host`), typing
+  them gives an effect with the host's id, and every binding can say what it
+  does. The browser editor adds `bind`, a `g?` list and `keysAfter`. A host that
+  used to hold keys back and replay them no longer needs to.
+- **Friction:** fallback between layers. Visual mode and operators inherit from
+  normal mode, and a host's key must not be, so first the binding and then the
+  prefix that leads to it needed an exception in both cores. The browser spelled
+  a space differently from the keymap, which no test had caught because tests
+  fed keys in the keymap's spelling.
+- **Would another design have made it easier?** Partly. If a layer named what it
+  inherits, instead of falling back to all of normal mode, there would be no
+  exception. One spelling for a key at every door would have avoided the other
+  bug.
+- **Verdict:** no action. If a second kind of binding needs to opt out of the
+  fallback, make inheritance explicit.

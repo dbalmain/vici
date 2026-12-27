@@ -168,18 +168,25 @@ impl Keymap {
     /// A layer that produces neither a binding nor a prefix defers to its
     /// fallback, so `Layer::Visual` inherits every normal-mode motion while still
     /// being able to shadow individual keys. It does not inherit a
-    /// [`Binding::Host`]: a host that asked for normal mode must not be called in
-    /// the middle of a selection.
+    /// [`Binding::Host`], nor a prefix that leads only to those: a host that asked
+    /// for normal mode must not be called in the middle of a selection.
     #[must_use]
     pub fn walk(&self, layer: Layer, path: &[Key]) -> Walk {
         match walk(self.layer(layer), path) {
             Walk::Unbound if self.runs_before_end(layer, path) => Walk::Unbound,
-            Walk::Unbound => match layer.fallback().map(|next| self.walk(next, path)) {
-                None | Some(Walk::Bound(Binding::Host(_))) => Walk::Unbound,
-                Some(found) => found,
+            Walk::Unbound => match layer.fallback() {
+                Some(next) if self.leads_to_built_in(next, path) => self.walk(next, path),
+                _ => Walk::Unbound,
             },
             found => found,
         }
+    }
+
+    /// Whether `layer` binds `path`, or keys after it, to something of vi's own.
+    fn leads_to_built_in(&self, layer: Layer, path: &[Key]) -> bool {
+        self.layer(layer)
+            .iter()
+            .any(|(keys, binding)| keys.starts_with(path) && !matches!(binding, Binding::Host(_)))
     }
 
     /// Whether `layer` binds the start of `path`, so its end is never reached.

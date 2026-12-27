@@ -790,8 +790,9 @@ export class MarkdownEditor extends VimEditor {
     const before = this.editor.text();
     this.patched = before;
     try {
-      super.dispatch(key, options);
+      const toRun = super.dispatch(key, options);
       this.catchUp();
+      return toRun;
     } finally {
       this.patched = undefined;
     }

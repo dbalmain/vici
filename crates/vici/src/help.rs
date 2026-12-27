@@ -47,7 +47,7 @@ impl TextObject {
     pub fn does(&self) -> String {
         match self {
             Self::Word { big: false } => "word".to_owned(),
-            Self::Word { big: true } => "word, up to a space".to_owned(),
+            Self::Word { big: true } => "word, counting only spaces as gaps".to_owned(),
             Self::Delimited { open, close } => format!("{open} {close} pair"),
             Self::Quoted(quote) => format!("{quote} {quote} quotes"),
             Self::Paragraph => "paragraph".to_owned(),
@@ -78,25 +78,29 @@ impl Motion {
             Self::Down => "down",
             Self::Up => "up",
             Self::FirstColumn => "start of the line",
-            Self::FirstNonBlank => "first character of the line",
+            Self::FirstNonBlank => "first character of the line, after any spaces",
             Self::LastColumn => "end of the line",
             Self::WordForward { big: false } => "next word",
-            Self::WordForward { big: true } => "next word after a space",
+            Self::WordForward { big: true } => "next word, counting only spaces as gaps",
             Self::WordBackward { big: false } => "previous word",
-            Self::WordBackward { big: true } => "previous word after a space",
+            Self::WordBackward { big: true } => "previous word, counting only spaces as gaps",
             Self::WordEnd { big: false } => "end of the word",
-            Self::WordEnd { big: true } => "end of the word, before a space",
+            Self::WordEnd { big: true } => "end of the word, counting only spaces as gaps",
             Self::Paragraph { backward: false } => "next blank line",
             Self::Paragraph { backward: true } => "previous blank line",
             Self::Find(_) => "to a character on the line",
-            Self::RepeatFind { reverse: false } => "repeat the last f or t",
-            Self::RepeatFind { reverse: true } => "repeat the last f or t, the other way",
-            Self::GotoRow => "last line, or the line counted",
-            Self::GotoFirstRow => "first line, or the line counted",
+            Self::RepeatFind { reverse: false } => {
+                "repeat the last search for a character on the line"
+            }
+            Self::RepeatFind { reverse: true } => {
+                "repeat the last search for a character on the line, the other way"
+            }
+            Self::GotoRow => "last line, or the line whose number came first",
+            Self::GotoFirstRow => "first line, or the line whose number came first",
             Self::MatchPair => "matching bracket or quote",
-            Self::ScreenTop => "top of the screen",
-            Self::ScreenMiddle => "middle of the screen",
-            Self::ScreenBottom => "bottom of the screen",
+            Self::ScreenTop => return help("Screen", "top of the screen"),
+            Self::ScreenMiddle => return help("Screen", "middle of the screen"),
+            Self::ScreenBottom => return help("Screen", "bottom of the screen"),
             Self::Mark { .. } => "to a mark",
             Self::ToOffset { .. } => "to a place in the text",
             Self::Search { .. } => return help("Search", "to a match"),
@@ -160,7 +164,7 @@ impl InsertAt {
         match self {
             Self::Cursor => "insert before the cursor",
             Self::After => "insert after the cursor",
-            Self::FirstNonBlank => "insert at the start of the line",
+            Self::FirstNonBlank => "insert before the line's first character",
             Self::EndOfRow => "insert at the end of the line",
             Self::RowBelow => "insert on a new line below",
             Self::RowAbove => "insert on a new line above",
@@ -208,8 +212,11 @@ impl Command {
             Self::EnterVisual(VisualKind::Char) => help("Select", "select characters"),
             Self::EnterVisual(VisualKind::Line) => help("Select", "select lines"),
             Self::ReselectVisual => help("Select", "select the last selection again"),
-            Self::EnterNormal => help("Modes", "back to normal mode"),
-            Self::AbortInsert => help("Modes", "back to normal mode, without repeating"),
+            Self::EnterNormal => help("Modes", "cancel, or back to normal mode"),
+            Self::AbortInsert => help(
+                "Modes",
+                "back to normal mode, leaving a count's repeats out",
+            ),
             Self::DeleteChar { before: false } => help("Change", "delete the character"),
             Self::DeleteChar { before: true } | Self::DeleteBack => {
                 help("Change", "delete the character before")
@@ -230,8 +237,8 @@ impl Command {
             Self::PlayMacro(_) => help("Repeat", "play recorded keys"),
             Self::SetMark(_) => help("Move", "mark this place"),
             Self::JumpBack => help("Move", "back to where you jumped from"),
-            Self::JumpForward => help("Move", "forward again"),
-            Self::Scroll(scroll) => help("Scroll", scroll.does()),
+            Self::JumpForward => help("Move", "forward to where you jumped back from"),
+            Self::Scroll(scroll) => help("Screen", scroll.does()),
             Self::CommandPrompt => help("Commands", "type a command"),
             Self::InsertText('\t') => help("Insert", "a tab"),
             Self::InsertText(_) => help("Insert", "a character"),
