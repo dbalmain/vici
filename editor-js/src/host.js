@@ -9,6 +9,10 @@
 import { viKey } from "@dbalmain/vici";
 
 const encoder = new TextEncoder();
+
+/** How many bytes `text` is, as vici counts. */
+export const utf8Length = (text) => encoder.encode(text).length;
+
 // `ignoreBOM` keeps a leading U+FEFF in `text` when `offset` lands past it --
 // otherwise `sliceToByte` would return a string one character short of what a
 // byte offset into the re-encoded `text` should slice.
@@ -271,8 +275,8 @@ export function displayDiagnostics(bytes, diagnostics) {
       const upto = decoder.decode(line.subarray(0, at - lineStart)).length;
       const index = inside ? Math.min(upto, Math.max(0, text.length - 1)) : Math.max(0, upto - 1);
       const grapheme = segmenter.segment(text).containing(index);
-      start = encoder.encode(text.slice(0, grapheme.index)).length;
-      size = encoder.encode(grapheme.segment).length;
+      start = utf8Length(text.slice(0, grapheme.index));
+      size = utf8Length(grapheme.segment);
     }
     // Invalid UTF-8 re-encodes longer than the line. Stay on this line.
     if (start > line.length) start = line.length;

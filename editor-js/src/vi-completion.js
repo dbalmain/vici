@@ -1,10 +1,8 @@
-import { sliceToByte } from "./host.js";
+import { sliceToByte, utf8Length } from "./host.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 let segmenter = null;
-
-const utf8Length = (text) => encoder.encode(text).length;
 
 /** Shift inserted-byte ranges across one edit, dropping what it removed. */
 function shiftInserted(ranges, startByte, oldEndByte, newEndByte) {
@@ -79,8 +77,8 @@ function graphemeEndingAt(buf, at) {
   segmenter ??= new Intl.Segmenter();
   const grapheme = segmenter.segment(line).containing(index - 1);
   if (!grapheme) return null;
-  const start = rowStart + encoder.encode(line.slice(0, grapheme.index)).length;
-  const end = start + encoder.encode(grapheme.segment).length;
+  const start = rowStart + utf8Length(line.slice(0, grapheme.index));
+  const end = start + utf8Length(grapheme.segment);
   if (end !== at) return null;
   return { start, end };
 }

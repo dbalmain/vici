@@ -9,8 +9,7 @@
 // rule carries the caret through them and it stays on its `o`.
 
 import { editsBetween } from "@dbalmain/vici";
-
-const encoder = new TextEncoder();
+import { utf8Length } from "./host.js";
 
 // A character diff is O((N + M) * D). Past either bound the covering hunk is
 // applied whole and the caller falls back to the caret's row and column.
@@ -140,7 +139,7 @@ function charChanges(a, b) {
   // Byte offset of each code point in `a`.
   const at = new Array(n + 1);
   at[0] = 0;
-  for (let p = 0; p < n; p += 1) at[p + 1] = at[p] + encoder.encode(x[p]).length;
+  for (let p = 0; p < n; p += 1) at[p + 1] = at[p] + utf8Length(x[p]);
 
   const changes = [];
   let ai = 0;

@@ -1,58 +1,26 @@
-// Opt-in completion popup for `VimEditor`.
+// Opt-in completion for `VimEditor`: when to ask for a list, what the keys do
+// while there is one or one is on its way, and accepting an item. Editors that
+// don't import this module pay nothing for it.
 //
-// Editors that do not import this module never load it and pay nothing.
-// The UI lives outside `.vici-view` so `contenteditable`, native copy, and
-// IME preedit stay untouched.
+// `completion-list.js` holds the items and the selection, `completion-popup.js`
+// draws them, and each interpreter's side is `completionInput` in `editor.js`.
 
-import { isEscape, sliceToByte } from "./host.js";
+import { CompletionList, startsWith } from "./completion-list.js";
+import { CompletionPopup } from "./completion-popup.js";
 import { completionInput } from "./editor.js";
+import { isEscape, sliceToByte, utf8Length } from "./host.js";
 import { byteOffsetToPosition, rangeToByteSpan } from "./lsp-text.js";
 
 const DEFAULT_WORD_PATTERN = /[A-Za-z0-9_@$]+$/;
 /** What opens the popup when neither the host nor a server says. */
 export const DEFAULT_TRIGGER_CHARS = [".", ":"];
 
-const COMPLETION_KINDS = new Map([
-  [1, "text"],
-  [2, "method"],
-  [3, "fn"],
-  [4, "ctor"],
-  [5, "field"],
-  [6, "var"],
-  [7, "class"],
-  [8, "iface"],
-  [9, "mod"],
-  [10, "prop"],
-  [11, "unit"],
-  [12, "val"],
-  [13, "enum"],
-  [14, "kw"],
-  [15, "snip"],
-  [16, "color"],
-  [17, "file"],
-  [18, "ref"],
-  [19, "dir"],
-  [20, "member"],
-  [21, "const"],
-  [22, "struct"],
-  [23, "event"],
-  [24, "op"],
-  [25, "tparam"],
-]);
+/** LSP's `CompletionTriggerKind`. */
+const INVOKED = 1;
+const TRIGGER_CHARACTER = 2;
 
-/** Extract the text on the cursor's current line up to the cursor byte offset. */
-function linePrefixAtCursor(editor) {
-  const buf = editor.editor.buffer;
-  const cursor = editor.cursor;
-  const row = buf.rowOf(cursor);
-  const rowStart = buf.rowStart(row);
-  const rowEnd = buf.rowContentEnd(row);
-  const line = buf.textIn(rowStart, rowEnd);
-  return sliceToByte(line, Math.max(0, cursor - rowStart));
-}
-
-const encoder = new TextEncoder();
-const utf8Length = (text) => encoder.encode(text).length;
+/** Keys that close the list and then do what they always do. */
+const MOVES_AWAY = new Set(["<Left>", "<Right>", "<Home>", "<End>"]);
 
 /**
  * Attach a completion popup to a `VimEditor`.
@@ -101,629 +69,446 @@ export function attachCompletion(editor, options) {
   if (typeof options?.complete !== "function") {
     throw new TypeError("attachCompletion requires an options.complete function");
   }
-  const input = completionInput(editor);
-  const triggerCharacters = new Set(options.triggerCharacters ?? DEFAULT_TRIGGER_CHARS);
-  const debounceMs = options.debounceMs ?? 80;
-  const minPrefix = options.minPrefix ?? 1;
-  const wordPattern = options.wordPattern ?? DEFAULT_WORD_PATTERN;
-  const filterItems = options.filter ?? true;
+  return new Completion(editor, options);
+}
 
-  const popupEl = document.createElement("div");
-  popupEl.className = "vici-completion";
-  popupEl.setAttribute("role", "listbox");
-  popupEl.hidden = true;
-  editor.host.append(popupEl);
+/**
+ * One question to the host's `complete`: the text and caret it was about, and
+ * what to do with the answer.
+ * @typedef {object} Asked
+ * @property {string} text
+ * @property {number} cursor
+ * @property {unknown} state Plain's, which a change by the host replaces
+ * @property {number} triggerKind
+ * @property {string|null} triggerCharacter
+ * @property {"first"|"last"|null} pick the item to select
+ * @property {number[]} steps made with the arrows while the answer was still out
+ * @property {boolean} sent
+ * @property {boolean} accepts take the first item as soon as it comes
+ * @property {boolean} isTab a Tab asked, so with no items it is a literal tab
+ */
 
-  let items = [];
-  let selectedIndex = -1;
-  let open = false;
-  let stale = false;
-  let requestId = 0;
-  let timer = null;
-  let pendingRequest = null;
-  // The newest request can belong to a different editor state from the list
-  // still on screen while the answer is pending.
-  let asked = { text: "", cursor: 0, state: null };
-  let listState = null;
-  function prefixInfo() {
-    const before = linePrefixAtCursor(editor);
-    const match = wordPattern.exec(before);
-    const prefix = match ? match[0] : "";
-    // By code point, not code unit: an astral trigger character must match
-    // whole, not as its trailing low surrogate (review Finding 2.1.3).
-    const lastChar = before.length > 0 ? ([...before].at(-1) ?? "") : "";
-    return { before, prefix, lastChar };
+class Completion {
+  #editor;
+  #input;
+  #complete;
+  #triggers;
+  #debounceMs;
+  #minPrefix;
+  #wordPattern;
+  #filters;
+  #list = new CompletionList();
+  #popup;
+  #timer = null;
+  /**
+   * The newest question. It can be about a different text from the list still
+   * on screen, which `#listState` is for.
+   * @type {Asked|{ text: string, cursor: number, state: null }}
+   */
+  #asked = { text: "", cursor: 0, state: null };
+  /** @type {Asked|null} the newest question, until it is answered */
+  #pending = null;
+  #listState = null;
+  /** What undoes each part of attaching. */
+  #parts = [];
+
+  constructor(editor, options) {
+    this.#editor = editor;
+    this.#input = completionInput(editor);
+    this.#complete = options.complete;
+    this.#triggers = new Set(options.triggerCharacters ?? DEFAULT_TRIGGER_CHARS);
+    this.#debounceMs = options.debounceMs ?? 80;
+    // Typing never asks at an empty prefix: a space must keep the list closed.
+    this.#minPrefix = Math.max(1, options.minPrefix ?? 1);
+    this.#wordPattern = options.wordPattern ?? DEFAULT_WORD_PATTERN;
+    this.#filters = options.filter ?? true;
+    this.#popup = new CompletionPopup(editor.host, (index) => this.#onPress(index));
+    this.#attach();
   }
 
-  function close() {
-    clearTimeout(timer);
-    timer = null;
-    requestId += 1;
-    pendingRequest = null;
-    hideList();
-  }
-
-  function hideList() {
-    listState = null;
-    stale = false;
-    delete popupEl.dataset.stale;
-    if (!open && items.length === 0) return;
-    open = false;
-    items = [];
-    selectedIndex = -1;
-    popupEl.hidden = true;
-    popupEl.textContent = "";
-  }
-
-  function markStale() {
-    if (!open) return;
-    stale = true;
-    selectedIndex = -1;
-    popupEl.dataset.stale = "true";
-    for (const row of popupEl.children) {
-      if (row.getAttribute("aria-selected") === "true") {
-        row.setAttribute("aria-selected", "false");
-      }
-    }
-  }
-
-  function isCurrent({ text, cursor }) {
-    return input.eligible() && editor.cursor === cursor && editor.text() === text;
-  }
-
-  function hasCurrentPending() {
-    return pendingRequest !== null && isCurrent(pendingRequest);
-  }
-
-  /** Anything but the awaited answer takes back a Tab or <C-y> still waiting for it. */
-  function cancelDeferred() {
-    if (pendingRequest === null) return;
-    pendingRequest.acceptOnArrive = false;
-    pendingRequest.tabFallback = false;
-  }
-
-  /** Synchronously drop open items that no longer match the buffer (Findings 2.2.3, 2.4). */
-  function refilterOpenItems(willRequest) {
-    const { prefix, lastChar } = prefixInfo();
-    if (!filterItems) {
-      // With server-side filtering (`filter: false`), keep the popup visible
-      // but marked stale while the fresh request is pending so typing does not
-      // flicker the popup closed on every keystroke. Stale items can never be
-      // committed.
-      if (willRequest) markStale();
-      else close();
-      return;
-    }
-    if (
-      prefix.length === 0 ||
-      prefix.length < minPrefix ||
-      (lastChar && triggerCharacters.has(lastChar))
-    ) {
-      close();
-      return;
-    }
-    const needle = prefix.toLowerCase();
-    const kept = items.filter((item) => {
-      if (item.textEdit) return false;
-      return (item.filterText ?? item.label ?? "").toLowerCase().startsWith(needle);
+  #attach() {
+    const { view } = this.#editor;
+    const listen = (target, type, run) => {
+      target.addEventListener(type, run);
+      this.#parts.push(() => target.removeEventListener(type, run));
+    };
+    this.#parts.push(
+      () => this.#popup.remove(),
+      this.#input.hookKey((key) => this.#onKey(key)),
+      this.#input.hookHostMutation(() => this.close()),
+      this.#editor.addHook({
+        onEdit: (text, edits, _editor, context) => this.#onEdit(text, edits, context),
+        onRender: () => this.#onRender(),
+        onDestroy: () => this.destroy(),
+      }),
+    );
+    // `position: fixed` is relative to the viewport. A page scroll moves the caret
+    // and would leave the popup behind; the view's own scroll already follows.
+    // The viewport's scroll event is fired at the document, and at the window
+    // as well where the browser does that.
+    for (const target of [view, document, window]) listen(target, "scroll", () => this.#place());
+    listen(view, "blur", () => this.#closeIfActive());
+    // Input that never reaches `#onKey` and need not edit: a click, a paste of
+    // nothing, the start of an IME composition.
+    for (const type of ["mousedown", "paste"]) listen(view, type, () => this.#takeBackAccept());
+    listen(view, "compositionstart", () => {
+      if (this.#input.eligible()) this.#takeBackAccept();
+      else this.close();
     });
-    if (kept.length === 0) {
-      close();
-      return;
-    }
-    items = kept;
-    listState = input.state();
-    // Reset to noselect immediately on narrowing so typing behaves the same
-    // before and after the debounced request resolves (Finding 2.4).
-    selectedIndex = -1;
-    renderPopup();
   }
 
-  function positionPopup() {
-    if (!open || !editor.cursorEl) return;
-    const rect = editor.cursorEl.getBoundingClientRect();
-    // `clientWidth` excludes a classic page scrollbar. `100vw` and `innerWidth` include it,
-    // and moving `left` cannot pull a popup back once it is already at the 4px margin.
-    const vw = document.documentElement.clientWidth || window.innerWidth || 800;
-    const vh = window.innerHeight || document.documentElement.clientHeight || 600;
-    const cap = Math.max(0, vw - 8);
-    popupEl.style.maxWidth = `min(28rem, ${cap}px)`;
-    popupEl.style.minWidth = `min(12rem, ${cap}px)`;
-    const width = Math.min(popupEl.offsetWidth, cap);
-    popupEl.style.left = `${Math.max(4, Math.min(rect.left, vw - width - 4))}px`;
-    const belowTop = rect.bottom + 2;
-    const popupHeight = popupEl.offsetHeight || 160;
-    if (belowTop + popupHeight > vh - 8 && rect.top - popupHeight - 2 > 4) {
-      popupEl.style.top = `${rect.top - popupHeight - 2}px`;
-    } else {
-      popupEl.style.top = `${belowTop}px`;
-    }
+  destroy() {
+    this.close();
+    for (const end of this.#parts.splice(0)) end();
   }
 
-  function renderPopup() {
-    if (!open || items.length === 0) {
-      popupEl.hidden = true;
-      popupEl.textContent = "";
-      return;
-    }
-    popupEl.textContent = "";
-    const frag = document.createDocumentFragment();
-    items.forEach((item, index) => {
-      const row = document.createElement("div");
-      row.className = "vici-completion-item";
-      row.setAttribute("role", "option");
-      const active = index === selectedIndex;
-      row.setAttribute("aria-selected", String(active));
-
-      const label = document.createElement("span");
-      label.className = "vici-completion-label";
-      label.textContent = item.label ?? "";
-      row.append(label);
-
-      const kindLabel = typeof item.kind === "number" ? COMPLETION_KINDS.get(item.kind) : item.kind;
-      if (kindLabel) {
-        const kind = document.createElement("span");
-        kind.className = "vici-completion-kind";
-        kind.textContent = String(kindLabel);
-        row.append(kind);
-      }
-
-      if (item.detail) {
-        const detail = document.createElement("span");
-        detail.className = "vici-completion-detail";
-        detail.textContent = item.detail;
-        row.append(detail);
-      }
-
-      row.addEventListener("mousedown", (event) => {
-        // Keep focus inside `.vici-view` so clicking an item never fires a blur.
-        event.preventDefault();
-        if (stale) return;
-        selectedIndex = index;
-        accept();
-      });
-      frag.append(row);
-    });
-    popupEl.append(frag);
-    popupEl.hidden = false;
-    positionPopup();
-    popupEl.children[selectedIndex]?.scrollIntoView?.({ block: "nearest" });
+  get isOpen() {
+    return this.#list.open;
   }
 
-  function select(delta) {
-    if (!open || stale || items.length === 0) return;
-    // From the no-selection state, forward selects the first item and
-    // backward the last (Finding 3.3); otherwise step with wraparound.
-    selectedIndex =
-      selectedIndex < 0
-        ? delta > 0
-          ? 0
-          : items.length - 1
-        : (selectedIndex + delta + items.length) % items.length;
-    renderPopup();
+  get items() {
+    return this.#list.items;
   }
 
-  function accept() {
-    if (!open || stale || items.length === 0) return false;
-    if (!isCurrent(asked)) {
-      close();
+  get selectedIndex() {
+    return this.#list.selected;
+  }
+
+  get popupEl() {
+    return this.#popup.element;
+  }
+
+  setTriggerCharacters(chars) {
+    this.#triggers = new Set(chars ?? []);
+  }
+
+  open({ triggerKind = INVOKED, triggerCharacter = null } = {}) {
+    this.#request({ triggerKind, triggerCharacter, pick: "first", now: true });
+  }
+
+  close() {
+    clearTimeout(this.#timer);
+    this.#pending = null;
+    this.#hideList();
+  }
+
+  select(delta) {
+    if (!this.#list.open || this.#list.stale) return;
+    this.#list.step(delta);
+    this.#draw();
+  }
+
+  accept() {
+    const list = this.#list;
+    if (!list.open || list.stale) return false;
+    if (!this.#isCurrent(this.#asked)) {
+      this.close();
       return false;
     }
-    // No explicit selection means item 0 for Tab/C-y/click/programmatic
-    // accepts; <CR> never reaches here in that state (see onKey).
-    const item = items[selectedIndex >= 0 ? selectedIndex : 0];
-    if (!item) return false;
-    const text = editor.text();
-    const cursor = editor.cursor;
-
-    let startByte;
-    let endByte;
-    let newText;
-    if (item.textEdit?.range) {
-      ({ start: startByte, end: endByte } = rangeToByteSpan(text, item.textEdit.range));
-      newText = item.textEdit.newText ?? "";
-    } else {
-      const { prefix } = prefixInfo();
-      const prefixBytes = utf8Length(prefix);
-      startByte = Math.max(0, cursor - prefixBytes);
-      endByte = cursor;
-      newText = item.insertText ?? item.label ?? "";
-    }
-
-    close();
-    input.apply(startByte, endByte, newText);
-    editor.render();
-    // If the accepted completion ends in a trigger character (e.g. `stream:`),
-    // request completions again as if that character had just been typed.
-    const acceptedLast = newText.length > 0 ? ([...newText].at(-1) ?? "") : "";
-    if (
-      input.eligible() &&
-      acceptedLast &&
-      triggerCharacters.has(acceptedLast) &&
-      prefixInfo().lastChar === acceptedLast
-    ) {
-      request({ triggerKind: 2, triggerCharacter: acceptedLast });
+    const { chosen } = list;
+    const { start, end, text } = this.#replacement(chosen);
+    this.close();
+    this.#input.apply(start, end, text);
+    this.#editor.render();
+    // An accepted `stream:` asks for what follows it, as typing the `:` would.
+    const last = [...text].at(-1);
+    if (this.#triggers.has(last) && this.#input.eligible() && this.#typed().last === last) {
+      this.#request({ triggerKind: TRIGGER_CHARACTER, triggerCharacter: last });
     }
     return true;
   }
 
-  function request({
-    triggerKind = 1,
-    triggerCharacter = null,
-    selectLast = false,
-    selectFirst = false,
-    immediate = false,
-    tabFallback = false,
-  } = {}) {
-    if (!input.eligible()) return close();
-    clearTimeout(timer);
-    timer = null;
-    const id = ++requestId;
-    asked = { text: editor.text(), cursor: editor.cursor, state: input.state() };
-    const req = {
-      id,
-      ...asked,
-      sent: false,
-      acceptOnArrive: false,
-      selectFirst,
-      selectLast,
-      /** Steps taken with Up/Down while this answer was still out. Replayed from nothing-selected. */
-      nav: [],
-      tabFallback,
-      sendNow() {
-        if (req.sent || req.id !== requestId) return;
-        req.sent = true;
-        clearTimeout(timer);
-        timer = null;
-        run();
-      },
-    };
-    pendingRequest = req;
-    const run = async () => {
-      const { text, cursor } = req;
-      const current = () => isCurrent(req);
-      if (id !== requestId) return;
-      // Closed, not merely dropped: with no answer to come, a stale list
-      // would stay on screen for good.
-      if (!current()) return close();
-      const position = byteOffsetToPosition(text, cursor);
-      const { prefix } = prefixInfo();
-      let raw;
-      try {
-        raw = await options.complete({ text, cursor, position, prefix, triggerKind, triggerCharacter });
-      } catch {
-        if (id === requestId) {
-          const canFallBack = req.tabFallback && current();
-          close();
-          if (canFallBack) {
-            editor.dispatch("<Tab>", { autoIndent: false });
-            editor.render();
-          }
-        }
-        return;
-      }
-      if (id !== requestId) return;
-      if (!current()) return close();
-      pendingRequest = null;
-      let list = Array.isArray(raw) ? raw : (raw?.items ?? []);
-      if (filterItems && prefix.length > 0) {
-        const needle = prefix.toLowerCase();
-        list = list.filter((item) => {
-          if (item.textEdit) return true;
-          const hay = (item.filterText ?? item.label ?? "").toLowerCase();
-          return hay.startsWith(needle);
-        });
-      }
-      if (list.length === 0) {
-        // A Tab that asked for completions and found none is a literal
-        // tab, not a swallowed keystroke (review Finding 3.4) -- but only
-        // when nothing has been typed over it in the meantime.
-        close();
-        if (req.tabFallback) {
-          editor.dispatch("<Tab>", { autoIndent: false });
-          editor.render();
-        }
-        return;
-      }
-      listState = req.state;
-      if (req.acceptOnArrive) {
-        items = list;
-        open = true;
-        stale = false;
-        delete popupEl.dataset.stale;
-        selectedIndex = 0;
-        accept();
-        return;
-      }
-      const prevSelected =
-        !req.selectLast && !req.selectFirst && open && !stale && selectedIndex >= 0
-          ? items[selectedIndex]
-          : undefined;
-      // Identity among duplicate labels is the nth occurrence in the list
-      // the user navigated (possibly refiltered), not the first match.
-      let prevOccurrence = -1;
-      if (prevSelected !== undefined) {
-        prevOccurrence = 0;
-        for (let i = 0; i < selectedIndex; i += 1) {
-          if (items[i]?.label === prevSelected.label) prevOccurrence += 1;
-        }
-      }
-      items = list;
-      open = true;
-      stale = false;
-      delete popupEl.dataset.stale;
-      // Manual triggers select; auto-opened (typing) popups select
-      // nothing until the user navigates (Finding 3.3). If the user
-      // navigated during a pending debounce window, preserve that choice.
-      // If that item (or its occurrence) is gone in the refreshed list,
-      // fall back to noselect (-1) rather than clamping onto an unseen
-      // item, so <CR> inserts a newline (report-03 Finding 2.1).
-      if (req.nav.length > 0) {
-        // The same rule as `select`, from nothing selected. A net count is
-        // wrong: Down lands on the first item, and Up from there wraps.
-        selectedIndex = -1;
-        for (const delta of req.nav) {
-          selectedIndex =
-            selectedIndex < 0
-              ? delta > 0
-                ? 0
-                : items.length - 1
-              : (selectedIndex + delta + items.length) % items.length;
-        }
-      } else if (req.selectLast) {
-        selectedIndex = items.length - 1;
-      } else if (req.selectFirst) {
-        selectedIndex = 0;
-      } else if (prevSelected !== undefined) {
-        selectedIndex = -1;
-        let seen = -1;
-        for (let i = 0; i < items.length; i += 1) {
-          if (items[i]?.label !== prevSelected.label) continue;
-          seen += 1;
-          if (seen === prevOccurrence) {
-            selectedIndex = i;
-            break;
-          }
-        }
-      } else {
-        selectedIndex = -1;
-      }
-      renderPopup();
-    };
-    if (immediate || debounceMs <= 0) {
-      Promise.resolve().then(() => req.sendNow());
-    } else {
-      timer = setTimeout(() => req.sendNow(), debounceMs);
+  /** What accepting `item` writes, over which bytes. */
+  #replacement(item) {
+    const { cursor } = this.#editor;
+    if (item.textEdit?.range) {
+      return { ...rangeToByteSpan(this.#editor.text(), item.textEdit.range), text: item.textEdit.newText ?? "" };
     }
+    const start = Math.max(0, cursor - utf8Length(this.#typed().prefix));
+    return { start, end: cursor, text: item.insertText ?? item.label ?? "" };
   }
 
-  function onKey(key) {
-    if (!input.eligible()) {
-      if (open || pendingRequest) close();
-      return false;
-    }
-    if (key !== "<Tab>" && key !== "<C-y>") cancelDeferred();
-    if ((isEscape(key) || key === "<C-c>") && (open || pendingRequest !== null)) {
-      const consume = input.escapeConsumes && key === "<Esc>" && open;
-      close();
-      return consume;
-    }
-    if (key === "<C-e>" && (open || pendingRequest !== null)) {
-      close();
-      return true;
-    }
-    if (open && !stale && isCurrent(asked)) {
-      if (key === "<C-n>" || key === "<Down>") {
-        select(1);
-        return true;
-      }
-      if (key === "<C-p>" || key === "<Up>") {
-        select(-1);
-        return true;
-      }
-      if (key === "<CR>") {
-        // With nothing selected (auto-opened popup), Enter is a newline
-        // as the user typed it, not an acceptance of item 0 (Finding 3.3).
-        if (selectedIndex < 0) {
-          close();
-          return false;
-        }
-        accept();
-        return true;
-      }
-      if (key === "<Tab>" || key === "<C-y>") {
-        accept();
-        return true;
-      }
-      if (key === "<Left>" || key === "<Right>" || key === "<Home>" || key === "<End>") {
-        close();
-        return false;
-      }
-      return false;
-    }
+  // -- the list --------------------------------------------------------
 
+  /** The caret's line up to the caret, the word it ends in, and its last character. */
+  #typed() {
+    const { editor, cursor } = this.#editor;
+    const { buffer } = editor;
+    const row = buffer.rowOf(cursor);
+    const start = buffer.rowStart(row);
+    const before = sliceToByte(buffer.textIn(start, buffer.rowContentEnd(row)), Math.max(0, cursor - start));
+    // By code point: an astral trigger character must match whole.
+    return { before, prefix: this.#wordPattern.exec(before)?.[0] ?? "", last: [...before].at(-1) ?? "" };
+  }
+
+  /** Whether the text and caret are still those a question was about. */
+  #isCurrent({ text, cursor }) {
+    return this.#input.eligible() && this.#editor.cursor === cursor && this.#editor.text() === text;
+  }
+
+  #awaitsCurrent() {
+    return this.#pending !== null && this.#isCurrent(this.#pending);
+  }
+
+  #closeIfActive() {
+    if (this.#list.open || this.#pending !== null) this.close();
+  }
+
+  #hideList() {
+    this.#listState = null;
+    this.#list.clear();
+    this.#popup.hide();
+  }
+
+  #draw() {
+    this.#popup.draw(this.#list, this.#editor.cursorEl);
+  }
+
+  #place() {
+    if (this.#list.open) this.#popup.place(this.#editor.cursorEl);
+  }
+
+  #onPress(index) {
+    if (index !== null && !this.#list.stale) {
+      this.#list.selected = index;
+      this.accept();
+    }
+    this.#takeBackAccept();
+  }
+
+  // -- asking ----------------------------------------------------------
+
+  /**
+   * Ask for items, once typing pauses or `now`. `now` still leaves the key that
+   * asked to finish first.
+   */
+  #request({ triggerKind = INVOKED, triggerCharacter = null, pick = null, isTab = false, now = false }) {
+    if (!this.#input.eligible()) return this.close();
+    clearTimeout(this.#timer);
+    /** @type {Asked} */
+    const asked = {
+      text: this.#editor.text(),
+      cursor: this.#editor.cursor,
+      state: this.#input.state(),
+      triggerKind,
+      triggerCharacter,
+      pick,
+      steps: [],
+      sent: false,
+      accepts: false,
+      isTab,
+    };
+    this.#asked = asked;
+    this.#pending = asked;
+    if (now || this.#debounceMs <= 0) queueMicrotask(() => this.#send(asked));
+    else this.#timer = setTimeout(() => this.#send(asked), this.#debounceMs);
+  }
+
+  async #send(asked) {
+    if (asked.sent || asked !== this.#pending) return;
+    asked.sent = true;
+    clearTimeout(this.#timer);
+    // Closed, not merely dropped: with no answer to come, a stale list
+    // would stay on screen for good.
+    if (!this.#isCurrent(asked)) return this.close();
+    const { text, cursor, triggerKind, triggerCharacter } = asked;
+    const { prefix } = this.#typed();
+    const position = byteOffsetToPosition(text, cursor);
+    let items = [];
+    try {
+      const answer = await this.#complete({ text, cursor, position, prefix, triggerKind, triggerCharacter });
+      items = Array.isArray(answer) ? answer : (answer?.items ?? []);
+    } catch {
+      // A service that fails has nothing to offer.
+    }
+    if (asked !== this.#pending) return;
+    if (!this.#isCurrent(asked)) return this.close();
+    if (this.#filters) items = items.filter((item) => item.textEdit || startsWith(item, prefix));
+    this.#answer(asked, items);
+  }
+
+  #answer(asked, items) {
+    if (items.length === 0) {
+      this.close();
+      // A Tab that found nothing is a literal tab, not a swallowed key.
+      if (asked.isTab) {
+        this.#editor.dispatch("<Tab>", { autoIndent: false });
+        this.#editor.render();
+      }
+      return;
+    }
+    this.#pending = null;
+    this.#listState = asked.state;
+    this.#list.show(items, asked);
+    if (asked.accepts) this.accept();
+    else this.#draw();
+  }
+
+  /** Anything but the awaited answer takes back a Tab or `<C-y>` still waiting for it. */
+  #takeBackAccept() {
+    if (this.#pending === null) return;
+    this.#pending.accepts = false;
+    this.#pending.isTab = false;
+  }
+
+  // -- keys ------------------------------------------------------------
+
+  /** Whether `key` was for the list; null is one that Plain has modifiers for. */
+  #onKey(key) {
+    if (!this.#input.eligible()) {
+      this.#closeIfActive();
+      return false;
+    }
+    const list = this.#list;
+    if (key !== "<Tab>" && key !== "<C-y>") this.#takeBackAccept();
+    if (list.open || this.#pending !== null) {
+      if (isEscape(key) || key === "<C-c>") {
+        const consumed = this.#input.escapeConsumes && key === "<Esc>" && list.open;
+        this.close();
+        return consumed;
+      }
+      if (key === "<C-e>") {
+        this.close();
+        return true;
+      }
+    }
+    if (list.open && !list.stale && this.#isCurrent(this.#asked)) return this.#onListKey(key);
     // Plain keeps focus while a visible list refreshes. A fresh item needs
     // another Tab, so an answer the user has not seen cannot be committed.
-    if (key === "<Tab>" && open && !input.tabRequests) return true;
-
-    if ((key === "<C-y>" || (input.tabRequests && key === "<Tab>")) && hasCurrentPending()) {
-      if (pendingRequest.acceptOnArrive) {
-        // A second Tab stops waiting and is a literal tab. A second <C-y>
-        // stops waiting and types nothing, so the unseen item never lands.
-        close();
-        return key === "<C-y>";
-      }
-      pendingRequest.acceptOnArrive = true;
-      if (!open && key === "<Tab>") pendingRequest.tabFallback = true;
-      pendingRequest.sendNow();
-      return true;
-    }
-    if (open && stale) {
-      if (key === "<CR>") {
-        close();
+    if (key === "<Tab>" && list.open && !this.#input.tabRequests) return true;
+    const accepts = key === "<C-y>" || (key === "<Tab>" && this.#input.tabRequests);
+    if (accepts && this.#awaitsCurrent()) return this.#acceptAwaited(key);
+    if (list.open && list.stale) {
+      if (key === "<CR>" || MOVES_AWAY.has(key)) {
+        this.close();
         return false;
       }
-      if (key === "<Left>" || key === "<Right>" || key === "<Home>" || key === "<End>") {
-        close();
+      if (this.#awaitsCurrent() && this.#steerAwaited(key)) return true;
+    }
+    return this.#onAskingKey(key);
+  }
+
+  /** A key while a fresh list is open. */
+  #onListKey(key) {
+    switch (key) {
+      case "<C-n>":
+      case "<Down>":
+        this.select(1);
+        return true;
+      case "<C-p>":
+      case "<Up>":
+        this.select(-1);
+        return true;
+      case "<Tab>":
+      case "<C-y>":
+        this.accept();
+        return true;
+      case "<CR>":
+        if (this.#list.selected >= 0) {
+          this.accept();
+          return true;
+        }
+        this.close();
         return false;
-      }
-      // Arrows on a list that is being refreshed count, even after the
-      // request was sent, and select that far into the fresh list.
-      // Ctrl-N and Ctrl-P still mean its first and last item.
-      if ((key === "<Down>" || key === "<Up>") && hasCurrentPending()) {
-        pendingRequest.selectFirst = false;
-        pendingRequest.selectLast = false;
-        pendingRequest.nav.push(key === "<Down>" ? 1 : -1);
-        pendingRequest.sendNow();
-        return true;
-      }
-      if ((key === "<C-n>" || key === "<C-p>") && hasCurrentPending()) {
-        pendingRequest.nav = [];
-        pendingRequest.selectFirst = key === "<C-n>";
-        pendingRequest.selectLast = key === "<C-p>";
-        pendingRequest.sendNow();
-        return true;
-      }
+      default:
+        if (MOVES_AWAY.has(key)) this.close();
+        return false;
     }
-
-    // Popup closed in insert mode: vi completion triggers.
-    if (key === "<C-n>") {
-      request({ triggerKind: 1, selectFirst: true, immediate: true });
-      return true;
-    }
-    if (key === "<C-p>") {
-      request({ triggerKind: 1, selectLast: true, immediate: true });
-      return true;
-    }
-    if (input.tabRequests && key === "<Tab>") {
-      const { before } = prefixInfo();
-      if (before.length > 0 && !/\s$/.test(before)) {
-        request({ triggerKind: 1, selectFirst: true, immediate: true, tabFallback: true });
-        return true;
-      }
-      return false;
-    }
-    return false;
   }
 
-  const removeKeyHook = input.hookKey(onKey);
-  const removeMutationHook = input.hookHostMutation(close);
-  const removeHook = editor.addHook({
-    onEdit(text, edits, _editor, context) {
-      const { origin } = context;
-      const refreshes = input.refreshes(origin);
-      if (!input.isCurrentEdit(context) || (!refreshes && input.state() !== null)) {
-        // Plain host changes have already invalidated the old popup. A
-        // request started after the last mutation can survive this report.
-        const state = input.state();
-        if (asked.state !== state || !isCurrent(asked)) close();
-        else if (open && listState !== state) hideList();
-        return;
-      }
-      if (text !== editor.text()) return;
-      if (origin === "completion" && isCurrent(asked)) return;
-      if (edits === null || !refreshes || !input.eligible()) {
-        close();
-        return;
-      }
-      const { prefix, lastChar } = prefixInfo();
-      const isTrigger = Boolean(lastChar && triggerCharacters.has(lastChar));
-      const shouldRequest = isTrigger || (prefix.length > 0 && prefix.length >= minPrefix);
-      // While a debounced re-request is pending, the open items are stale
-      // against the new buffer: accepting one now would commit the wrong
-      // item (or apply a textEdit range computed before this keystroke).
-      // With `filter: true`, re-filter synchronously (dropping textEdit items).
-      // With `filter: false`, keep the popup visible as stale until the fresh
-      // response arrives, never letting a stale item be committed.
-      if (open) refilterOpenItems(shouldRequest);
-      if (isTrigger) {
-        request({ triggerKind: 2, triggerCharacter: lastChar });
-      } else if (prefix.length > 0 && prefix.length >= minPrefix) {
-        // Never auto-request at empty prefix, even with minPrefix: 0: a
-        // space (or backspace to empty) must keep the popup closed once
-        // the debounce fires instead of reopening the unfiltered list.
-        // Trigger characters above, and manual <C-n>/<Tab>/open(), still
-        // request explicitly at empty prefix (report-03 Finding 2.2).
-        request({ triggerKind: 1 });
-      } else {
-        close();
-      }
-    },
-
-    onRender() {
-      if (!input.eligible()) {
-        if (open || pendingRequest) close();
-        return;
-      }
-      // A host's jumpTo moves the caret with no key and no edit. (A changed
-      // text is an edit drawn before its `onEdit`, which deals with it.)
-      if ((open || pendingRequest) && editor.cursor !== asked.cursor && editor.text() === asked.text) close();
-      if (open) positionPopup();
-    },
-
-    onDestroy: () => destroy(),
-  });
-
-  const onScroll = () => {
-    if (open) positionPopup();
-  };
-  const onBlur = () => {
-    if (open || pendingRequest) close();
-  };
-  const onCompositionStart = () => {
-    if (input.eligible()) cancelDeferred();
-    else close();
-  };
-  editor.view.addEventListener("scroll", onScroll);
-  // `position: fixed` is relative to the viewport. A page scroll moves the caret
-  // and would leave the popup behind; the view's own scroll already follows.
-  // The viewport's scroll event is fired at the document, and at the window
-  // as well where the browser does that.
-  document.addEventListener("scroll", onScroll);
-  window.addEventListener("scroll", onScroll);
-  editor.view.addEventListener("blur", onBlur);
-  // Input that never reaches `onKey` and need not edit: a click, the start of
-  // an IME composition, a paste of nothing.
-  const DEFERRED_CANCELS = ["mousedown", "paste"];
-  for (const type of DEFERRED_CANCELS) editor.view.addEventListener(type, cancelDeferred);
-  editor.view.addEventListener("compositionstart", onCompositionStart);
-  popupEl.addEventListener("mousedown", cancelDeferred);
-
-  function destroy() {
-    close();
-    removeKeyHook();
-    removeMutationHook();
-    removeHook();
-    editor.view.removeEventListener("scroll", onScroll);
-    document.removeEventListener("scroll", onScroll);
-    window.removeEventListener("scroll", onScroll);
-    editor.view.removeEventListener("blur", onBlur);
-    for (const type of DEFERRED_CANCELS) editor.view.removeEventListener(type, cancelDeferred);
-    editor.view.removeEventListener("compositionstart", onCompositionStart);
-    popupEl.remove();
+  /** Tab or `<C-y>` before the answer: it is sent for now and its first item accepted. */
+  #acceptAwaited(key) {
+    const asked = this.#pending;
+    if (asked.accepts) {
+      // A second Tab stops waiting and is a literal tab. A second <C-y>
+      // stops waiting and types nothing, so the unseen item never lands.
+      this.close();
+      return key === "<C-y>";
+    }
+    asked.accepts = true;
+    if (!this.#list.open && key === "<Tab>") asked.isTab = true;
+    this.#send(asked);
+    return true;
   }
 
-  return {
-    get isOpen() {
-      return open;
-    },
-    get items() {
-      return items;
-    },
-    get selectedIndex() {
-      return selectedIndex;
-    },
-    popupEl,
-    open(opts) {
-      request({ triggerKind: 1, selectFirst: true, immediate: true, ...opts });
-    },
-    close,
-    select,
-    accept,
-    setTriggerCharacters(chars) {
-      triggerCharacters.clear();
-      for (const ch of chars ?? []) triggerCharacters.add(ch);
-    },
-    destroy,
-  };
+  /**
+   * Whether `key` chose from a list that is being refreshed. The arrows select
+   * that far into the fresh list; `<C-n>` and `<C-p>` are its first and last item.
+   */
+  #steerAwaited(key) {
+    const asked = this.#pending;
+    if (key === "<Down>" || key === "<Up>") {
+      asked.pick = null;
+      asked.steps.push(key === "<Down>" ? 1 : -1);
+    } else if (key === "<C-n>" || key === "<C-p>") {
+      asked.steps = [];
+      asked.pick = key === "<C-n>" ? "first" : "last";
+    } else return false;
+    this.#send(asked);
+    return true;
+  }
+
+  /** A key that asks for a list. */
+  #onAskingKey(key) {
+    if (key === "<C-n>" || key === "<C-p>") {
+      this.#request({ pick: key === "<C-n>" ? "first" : "last", now: true });
+      return true;
+    }
+    if (key !== "<Tab>" || !this.#input.tabRequests || !/\S$/.test(this.#typed().before)) return false;
+    this.#request({ pick: "first", now: true, isTab: true });
+    return true;
+  }
+
+  // -- the editor's news -------------------------------------------------
+
+  #onEdit(text, edits, context) {
+    const { origin } = context;
+    const refreshes = this.#input.refreshes(origin);
+    const state = this.#input.state();
+    if (!this.#input.isCurrentEdit(context) || (!refreshes && state !== null)) {
+      // Plain host changes have already invalidated the old popup. A
+      // request started after the last mutation can survive this report.
+      if (this.#asked.state !== state || !this.#isCurrent(this.#asked)) this.close();
+      else if (this.#listState !== state) this.#hideList();
+      return;
+    }
+    if (text !== this.#editor.text()) return;
+    if (origin === "completion" && this.#isCurrent(this.#asked)) return;
+    if (edits === null || !refreshes || !this.#input.eligible()) return this.close();
+    this.#onTyped();
+  }
+
+  /** Ask again after typing, and until the answer comes offer nothing that no longer fits. */
+  #onTyped() {
+    const { prefix, last } = this.#typed();
+    const isTrigger = this.#triggers.has(last);
+    if (!isTrigger && prefix.length < this.#minPrefix) return this.close();
+    if (this.#list.open && !this.#filters) {
+      // The host filters, so what is up stays until it has answered, rather
+      // than closing and opening at every key.
+      this.#list.markStale();
+      this.#popup.markStale();
+    } else if (this.#list.open) this.#narrow(isTrigger ? "" : prefix);
+    if (isTrigger) this.#request({ triggerKind: TRIGGER_CHARACTER, triggerCharacter: last });
+    else this.#request({});
+  }
+
+  /** Keep the items `prefix` could still become; a trigger character leaves no prefix, and none. */
+  #narrow(prefix) {
+    if (prefix === "") return this.#hideList();
+    this.#list.narrow(prefix);
+    if (!this.#list.open) return this.close();
+    this.#listState = this.#input.state();
+    this.#draw();
+  }
+
+  #onRender() {
+    if (!this.#list.open && this.#pending === null) return;
+    // A host's jumpTo moves the caret with no key and no edit. (A changed
+    // text is an edit drawn before its `onEdit`, which deals with it.)
+    const { text, cursor } = this.#asked;
+    const moved = this.#editor.cursor !== cursor && this.#editor.text() === text;
+    if (moved || !this.#input.eligible()) this.close();
+    else this.#place();
+  }
 }

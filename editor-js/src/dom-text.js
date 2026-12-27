@@ -1,7 +1,7 @@
 // Where the browser is in the text an editor has drawn: whether it types here,
 // what it has selected, and which byte a point or a place in the DOM is.
 
-const encoder = new TextEncoder();
+import { utf8Length } from "./host.js";
 
 /** Whether `view` has the keyboard, inside a shadow root too. */
 export function isFocused(view) {
@@ -37,7 +37,7 @@ export function byteAtDomPoint({ view, code, cursorEl, editor }, node, offset) {
     return before.comparePoint(node, offset) < 0 ? 0 : editor.buffer.length;
   }
   before.setEnd(node, offset);
-  const { length } = encoder.encode(before.toString());
+  const length = utf8Length(before.toString());
   // The space of a caret with nothing under it is drawn, but not in the text.
   const blank = cursorEl?.dataset.blank === undefined ? null : cursorEl.firstChild;
   return blank !== null && before.comparePoint(blank, 1) === 0 ? length - 1 : length;

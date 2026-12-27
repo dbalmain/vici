@@ -78,7 +78,9 @@ reads. `index.js` lists the exports; the rest of `src/` is:
 | `page-keys.js`                              | A page's keys, inside its editor and outside                           |
 | `vi-clipboard.js`, `extension-escape.js`    | Copy and paste in vi; Escape taken by a browser extension              |
 | `requests.js`                               | Whether an answer that comes late is still wanted                      |
-| `completion.js`, `vi-completion.js`         | The popup, and putting an item in so that `.` repeats it               |
+| `completion.js`                             | When to ask for items, the popup's keys, and accepting one            |
+| `completion-list.js`, `completion-popup.js` | The items and what is selected, and drawing them                       |
+| `vi-completion.js`                          | Putting an item in so that `.` repeats it                              |
 | `diagnostics.js`                            | The underlines and the diagnostics bar                                 |
 | `attach-lsp.js`, `quick-fixes.js`           | An editor joined to a language server                                  |
 | `lsp-client.js`                             | `LspClient`, the protocol alone                                        |
