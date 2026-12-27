@@ -6,7 +6,7 @@
 
 import { isEscape, sliceToByte } from "./host.js";
 import { completionInput } from "./editor.js";
-import { byteOffsetToPosition, rangeToByteSpan } from "./lsp-client.js";
+import { byteOffsetToPosition, rangeToByteSpan } from "./lsp-text.js";
 
 const DEFAULT_WORD_PATTERN = /[A-Za-z0-9_@$]+$/;
 /** What opens the popup when neither the host nor a server says. */

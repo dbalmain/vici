@@ -2319,7 +2319,7 @@ test("LspClient + attachLsp drive a real browser Web Worker for semantic tokens,
   // Strip `export ` so the worker runs as a classic Blob Worker even from a file:// page.
   const classicWorkerSrc = workerSrc.replace(/^export\s+/gm, "");
   await page(`(async () => {
-    const { LspClient } = window.modules.lspClient;
+    const { LspClient } = window.modules.index;
     const { attachLsp } = window.modules.index;
     mount({ text: 'def q = status:500 # TODO\\n' });
     const blob = new Blob([${JSON.stringify(classicWorkerSrc)}], { type: "text/javascript" });
@@ -2361,7 +2361,7 @@ test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.
   // `{ type: "module" }` Worker (the shipped page over HTTP is also covered
   // below via loopback HTTP).
   await page(`(async () => {
-    const { LspClient } = window.modules.lspClient;
+    const { LspClient } = window.modules.index;
     const { attachLsp } = window.modules.index;
     mount({ text: 'def q = status:500 # TODO\\n' });
     const src = await (await fetch("../../../languages/web/js/lsp-demo-worker.js")).text();
@@ -2624,7 +2624,7 @@ test("an imperative setSpans is not overwritten by an in-flight highlight (Findi
 
 test("a mid-surrogate zero-width diagnostic does not wipe out every decoration (Finding 2.1.2)", async () => {
   await page(`(async () => {
-    const { diagnosticsToByteSpans } = window.modules.lspClient;
+    const { diagnosticsToByteSpans } = window.modules.index;
     mount({ text: "a😀b" });
     editor.setSpans([{ start: 0, end: 1, scope: "keyword" }]);
     editor.setDiagnostics(diagnosticsToByteSpans(editor.text(), [{
@@ -2705,7 +2705,7 @@ test("an astral trigger character opens completion (Finding 2.1.3)", async () =>
 
 test("delayed publishDiagnostics for an older version are dropped (Finding 2.2.1)", async () => {
   await page(`(async () => {
-    const { LspClient } = window.modules.lspClient;
+    const { LspClient } = window.modules.index;
     const { attachLsp } = window.modules.index;
     mount({ text: "unknown" });
     const ch = new MessageChannel();

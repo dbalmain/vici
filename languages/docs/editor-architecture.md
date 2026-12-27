@@ -32,7 +32,7 @@ editor. Only their tests and the web pages use both.
 All layers count offsets in UTF-8 bytes. Positions shaped like LSP's
 (`{ line, character }`) count UTF-16 units wherever they appear, including the
 `position` that `attachCompletion` passes to your `complete` function beside the
-byte `cursor`. `lsp-client.js` converts between them.
+byte `cursor`. `lsp-text.js` converts between them.
 
 ## vici: the editing core
 
@@ -79,8 +79,10 @@ reads. `index.js` lists the exports; the rest of `src/` is:
 | `vi-clipboard.js`, `extension-escape.js`    | Copy and paste in vi; Escape taken by a browser extension              |
 | `requests.js`                               | Whether an answer that comes late is still wanted                      |
 | `completion.js`, `vi-completion.js`         | The popup, and putting an item in so that `.` repeats it               |
-| `diagnostics.js`, `attach-lsp.js`           | The diagnostics bar; an editor joined to a language server             |
-| `lsp-client.js`                             | `LspClient`, and conversions between its positions and bytes           |
+| `diagnostics.js`                            | The underlines and the diagnostics bar                                 |
+| `attach-lsp.js`, `quick-fixes.js`           | An editor joined to a language server                                  |
+| `lsp-client.js`                             | `LspClient`, the protocol alone                                        |
+| `lsp-text.js`, `semantic-tokens.js`         | A server's positions, edits and tokens as the editor's bytes           |
 | `host.js`, `caret-edits.js`                 | Pure rules: key names, indentation, span arithmetic, the caret's edits |
 | `editor.css`                                | Layout and colours, set through `--editor-*` variables                 |
 

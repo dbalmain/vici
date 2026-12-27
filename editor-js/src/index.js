@@ -8,17 +8,19 @@ export { attachCompletion } from "./completion.js";
 export { attachDiagnostics } from "./diagnostics.js";
 export { attachLsp } from "./attach-lsp.js";
 export { PageKeys } from "./page-keys.js";
+export { LspClient } from "./lsp-client.js";
 export {
-  LspClient,
   DEFAULT_TOKEN_TYPES,
   DEFAULT_TOKEN_MODIFIERS,
   DEFAULT_SEMANTIC_SCOPES,
+  decodeSemanticTokens,
+} from "./semantic-tokens.js";
+export {
   byteOffsetToIndex,
   indexToByteOffset,
   byteOffsetToPosition,
   positionToByteOffset,
   rangeToByteSpan,
   textEditsToByteEdits,
-  decodeSemanticTokens,
   diagnosticsToByteSpans,
-} from "./lsp-client.js";
+} from "./lsp-text.js";

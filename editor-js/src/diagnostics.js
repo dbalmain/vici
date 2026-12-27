@@ -1,7 +1,7 @@
 // Opt-in diagnostics for `VimEditor`: underlines in the text, and a bar with the
 // message of the one on the cursor's line.
 
-import { diagnosticsToByteSpans } from "./lsp-client.js";
+import { diagnosticsToByteSpans } from "./lsp-text.js";
 
 const SEVERITY_META = new Map([
   [1, { cls: "vici-diag-error", label: "error" }],

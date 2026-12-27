@@ -25,5 +25,5 @@ rows.forEach(([text, inn, out, msg, dir], i) => {
 d.box(1060, 100, 200, 800, "LspClient\n\nJSON-RPC over\npostMessage", { fill: "green" });
 d.box(1400, 100, 240, 800, "Language server\n\nin a Web Worker,\nstarted by the\nhost page", { fill: "amber" });
 d.arrow([1266, 500], [1394, 500], { tail: "arrow" });
-d.text(0, 930, "Late answers are dropped: tokens and formatting if the text has changed, diagnostics if their version is old.\nThe server counts in UTF-16 positions and the editor in UTF-8 bytes. lsp-client.js converts.", { size: 17 });
+d.text(0, 930, "Late answers are dropped: tokens and formatting if the text has changed, diagnostics if their version is old.\nThe server counts in UTF-16 positions and the editor in UTF-8 bytes. lsp-text.js converts.", { size: 17 });
 d.save("lsp-loop.excalidraw");

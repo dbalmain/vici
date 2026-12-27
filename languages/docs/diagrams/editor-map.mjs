@@ -17,7 +17,7 @@ d.zone(0, 470, 820, 400, "", { fill: "green" });
 d.text(16, 832, "editor-js/, the package @dbalmain/editor-tools", { size: 20, colour: "#15803d" });
 const comp = d.box(110, 500, 270, 130, "completion.js\nattachCompletion\nattachDiagnostics\nattachLsp", { fill: "white", size: 17 });
 const ed = d.box(490, 500, 290, 130, "editor.js\nVimEditor\n\nview, ex line, hooks", { fill: "white", size: 17 });
-const client = d.box(40, 715, 290, 90, "lsp-client.js\nLspClient, offset conversion", { fill: "white", size: 16 });
+const client = d.box(40, 715, 290, 90, "lsp-client.js\nLspClient", { fill: "white", size: 16 });
 const host = d.box(400, 715, 180, 90, "host.js\nkey, indent and\nspan rules", { fill: "white", size: 16 });
 const caret = d.box(610, 715, 180, 90, "caret-edits.js\nkeeps the caret on\nits character", { fill: "white", size: 16 });
 

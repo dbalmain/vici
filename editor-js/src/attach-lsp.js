@@ -3,47 +3,71 @@
 
 import { attachCompletion, DEFAULT_TRIGGER_CHARS } from "./completion.js";
 import { attachDiagnostics } from "./diagnostics.js";
-import { displayDiagnostics } from "./host.js";
-import {
-  byteOffsetToPosition,
-  decodeSemanticTokens,
-  diagnosticsToByteSpans,
-  textEditsToByteEdits,
-  DEFAULT_SEMANTIC_SCOPES,
-} from "./lsp-client.js";
-import { applyAnswer, Requests } from "./requests.js";
-
-const encoder = new TextEncoder();
+import { textEditsToByteEdits } from "./lsp-text.js";
+import { attachQuickFixes } from "./quick-fixes.js";
+import { Requests } from "./requests.js";
+import { decodeSemanticTokens, DEFAULT_SEMANTIC_SCOPES } from "./semantic-tokens.js";
 
 /**
- * The edits to `uri` of the action to take: the one the server prefers, or
- * else its first. None when no action has any; a command alone isn't run.
+ * Highlight an editor from its server's tokens. `schedule()` asks again soon,
+ * and `refresh()` now.
  */
-function quickFixEdits(actions, uri) {
-  const editsOf = ({ edit }) =>
-    edit?.documentChanges?.filter((change) => change.textDocument?.uri === uri).flatMap(({ edits }) => edits ?? [])
-    ?? edit?.changes?.[uri]
-    ?? [];
-  const usable = actions.filter((action) => !action.disabled && editsOf(action).length > 0);
-  const chosen = usable.find((action) => action.isPreferred) ?? usable[0];
-  return chosen === undefined ? [] : editsOf(chosen);
+function attachSemanticTokens(editor, client, uri, { scopeMap, debounceMs, wanted }) {
+  // `full` may be an options object. A server with only `range` isn't asked.
+  const offered = wanted && Boolean(client.capabilities?.semanticTokensProvider?.full);
+  const requests = new Requests(editor);
+  let gone = false;
+  let timer;
+
+  async function refresh() {
+    if (gone || !offered) return;
+    const request = requests.start();
+    const { text } = request;
+    let answer;
+    try {
+      answer = await client.semanticTokensFull(uri);
+    } catch {
+      return;
+    }
+    if (!request.newest() || editor.text() !== text) return;
+    editor.setSpans(answer?.data ? decodeSemanticTokens(text, answer.data, client.semanticTokensLegend, scopeMap) : []);
+  }
+
+  return {
+    refresh,
+    schedule() {
+      clearTimeout(timer);
+      if (offered) timer = setTimeout(refresh, debounceMs);
+    },
+    destroy() {
+      gone = true;
+      clearTimeout(timer);
+      requests.cancel();
+    },
+  };
 }
 
-/** `gra`, as in Neovim, fixes what is under the caret, and a click what it underlines. */
-function attachFixes(editor, fix) {
+/**
+ * Format with the server, unless the host gave the editor a formatter of its
+ * own. Returns a function that takes this away.
+ */
+function attachFormatting(editor, client, uri, { onInsertLeave }) {
+  const format = async (text) => {
+    const edits = await client.formatting(uri, { tabSize: editor.syntax().indent, insertSpaces: true });
+    return { edits: textEditsToByteEdits(text, edits) };
+  };
+  if (editor.format === null) editor.format = format;
+  // The answer applies as one undo step of its own, after the insert session's,
+  // unless a `:w` got in first. Vim's InsertLeave fires for replace mode too.
   const removeHook = editor.addHook({
-    // A click also places the caret, so one that finds no fix says nothing.
-    onDiagnosticClick: ({ start, end }) => fix(start, end, { quiet: true }),
-  });
-  if (editor.mode === "plain") return removeHook;
-  const unbind = editor.bind("gra", {
-    does: "apply the quick fix",
-    group: "Code",
-    run: () => fix(editor.cursor, editor.cursor),
+    onModeChange(mode, previous) {
+      const typed = previous === "insert" || previous === "replace";
+      if (onInsertLeave && typed && mode === "normal") editor.runFormat({ quiet: true });
+    },
   });
   return () => {
     removeHook();
-    unbind();
+    if (editor.format === format) editor.format = null;
   };
 }
 
@@ -68,189 +92,86 @@ function attachFixes(editor, fix) {
  */
 export async function attachLsp(editor, client, options = {}) {
   const uri = options.uri ?? "file:///buffer";
-  const languageId = options.languageId ?? editor.language ?? "plaintext";
-  const useSemanticTokens = options.semanticTokens ?? true;
-  const scopeMap = options.scopeMap ?? DEFAULT_SEMANTIC_SCOPES;
-  const tokenDebounceMs = options.tokenDebounceMs ?? 80;
-
-  // The editor may go while the server starts; what is attached then goes at once.
-  let editorGone = false;
-  let detach = () => {
-    editorGone = true;
+  // What takes each part away again. The last attached goes first.
+  const parts = [];
+  let gone = false;
+  const destroy = () => {
+    gone = true;
+    for (const end of parts.splice(0).reverse()) end();
   };
-  const unsubDestroy = editor.addHook({ onDestroy: () => detach() });
+  parts.push(editor.addHook({ onDestroy: destroy }));
 
-  if (!client.initialized) {
-    await client.initialize(options.initializeParams);
-  }
+  try {
+    if (!client.initialized) await client.initialize(options.initializeParams);
 
-  const triggerChars =
-    options.triggerCharacters ??
-    client.capabilities?.completionProvider?.triggerCharacters ??
-    DEFAULT_TRIGGER_CHARS;
-
-  let tokenGen = 0;
-  let tokenTimer = null;
-  let destroyed = false;
-  let published = { text: "", list: [] };
-
-  async function refreshTokens() {
-    // `full` specifically: a range-only provider must never be sent
-    // `semanticTokens/full` (review Finding 2.3.4). (`full` may be an
-    // options object such as `{ delta: true }`, hence Boolean().)
-    if (destroyed || !useSemanticTokens || !client.capabilities?.semanticTokensProvider?.full) return;
-    const gen = ++tokenGen;
-    const text = editor.text();
-    let res;
-    try {
-      res = await client.semanticTokensFull(uri);
-    } catch {
-      return;
-    }
-    if (destroyed || gen !== tokenGen || editor.text() !== text) return;
-    const spans = res?.data
-      ? decodeSemanticTokens(text, res.data, client.semanticTokensLegend, scopeMap)
-      : [];
-    editor.setSpans(spans);
-  }
-
-  function scheduleTokens() {
-    if (!useSemanticTokens || !client.capabilities?.semanticTokensProvider?.full) return;
-    clearTimeout(tokenTimer);
-    tokenTimer = setTimeout(refreshTokens, tokenDebounceMs);
-  }
-
-  // First, so that a client which refuses the document leaves nothing attached.
-  client.didOpen(uri, languageId, editor.text());
-
-  // Register didChange before attachCompletion so edits always post to the
-  // worker ahead of any completion request.
-  const unsubEdit = editor.addHook({
-    onEdit(text) {
-      if (destroyed) return;
-      client.didChange(uri, text);
-      scheduleTokens();
-    },
-  });
-
-  const formats = Boolean(client.capabilities?.documentFormattingProvider);
-  const requestFormat = async (text) => {
-    const edits = await client.formatting(uri, { tabSize: editor.syntax().indent, insertSpaces: true });
-    return { edits: textEditsToByteEdits(text, edits) };
-  };
-  // A formatter of the host's own stays what `:w` runs.
-  const givesFormat = formats && editor.format === null;
-  if (givesFormat) editor.format = requestFormat;
-
-  // Leaving insert mode formats the buffer. The answer applies as one undo
-  // step of its own, after the insert session's, unless a `:w` got in first.
-  const unsubMode =
-    options.formatOnInsertLeave && formats
-      ? editor.addHook({
-          onModeChange(mode, previous) {
-            // Replace mode is insert mode's sibling, and Vim's InsertLeave
-            // fires for both.
-            const typed = previous === "insert" || previous === "replace";
-            if (!destroyed && typed && mode === "normal") editor.runFormat({ quiet: true });
-          },
-        })
-      : () => {};
-
-  const diagnostics = attachDiagnostics(editor);
-  const completion = attachCompletion(editor, {
-    triggerCharacters: triggerChars,
-    debounceMs: options.debounceMs ?? 80,
-    minPrefix: options.minPrefix ?? 1,
-    wordPattern: options.wordPattern,
-    filter: options.filter ?? true,
-    complete: async ({ position, triggerKind, triggerCharacter }) => {
-      const ctx = triggerCharacter ? { triggerKind, triggerCharacter } : { triggerKind };
-      return client.completion(uri, position, ctx);
-    },
-  });
-
-  const unsubDiag = client.onDiagnostics((params) => {
-    if (params?.uri !== uri) return;
-    // A delayed publish for a version this client has already moved past
-    // describes a buffer that no longer exists; drop it rather than
-    // painting it over the newer text (review Finding 2.2.1).
-    const latest =
-      typeof client.documentVersion === "function" ? client.documentVersion(uri) : undefined;
-    if (typeof params.version === "number" && typeof latest === "number" && params.version < latest) return;
-    published = { text: editor.text(), list: params.diagnostics ?? [] };
-    diagnostics.setDiagnostics(published.list);
-  });
-
-  /** The server's last diagnostics that are drawn over any of the bytes `start` to `end`. */
-  const drawnAt = (text, start, end) => {
-    if (published.text !== text) return [];
-    const bytes = encoder.encode(text);
-    return published.list.filter((diagnostic) => {
-      const { ranges, marks } = displayDiagnostics(bytes, diagnosticsToByteSpans(text, [diagnostic]));
-      return (
-        ranges.some((range) => range.start < Math.max(end, start + 1) && start < range.end) ||
-        marks.some(({ at }) => start <= at && at < Math.max(end, start + 1))
-      );
+    client.didOpen(uri, options.languageId ?? editor.language ?? "plaintext", editor.text());
+    parts.push(() => {
+      try {
+        client.didClose(uri);
+      } catch {
+        // The client may already be disposed.
+      }
     });
-  };
 
-  const fixes = new Requests(editor);
+    const tokens = attachSemanticTokens(editor, client, uri, {
+      scopeMap: options.scopeMap ?? DEFAULT_SEMANTIC_SCOPES,
+      debounceMs: options.tokenDebounceMs ?? 80,
+      wanted: options.semanticTokens ?? true,
+    });
+    parts.push(() => tokens.destroy());
 
-  /** Apply the server's preferred fix for what is drawn over the bytes `start` to `end`. */
-  const fix = async (start, end, { quiet = false } = {}) => {
-    const request = fixes.start();
-    const { text } = request;
-    const say = (message) => {
-      editor.message = message;
-      editor.render();
-    };
-    const found = drawnAt(text, start, end);
-    // A diagnostic can be drawn beside the point it is about, so ask at its own place.
-    const range = found[0]?.range ?? { start: byteOffsetToPosition(text, start), end: byteOffsetToPosition(text, end) };
-    let edits;
-    try {
-      const actions = await client.codeActions(uri, range, { diagnostics: found, only: ["quickfix"] });
-      edits = textEditsToByteEdits(text, quickFixEdits(actions, uri));
-    } catch (error) {
-      if (request.current()) say(`not fixed: ${error?.message ?? error}`);
-      return;
+    // Before completion's hook: the server hears of an edit before it is asked about it.
+    parts.push(
+      editor.addHook({
+        onEdit(text) {
+          client.didChange(uri, text);
+          tokens.schedule();
+        },
+      }),
+    );
+
+    if (client.capabilities?.documentFormattingProvider) {
+      parts.push(attachFormatting(editor, client, uri, { onInsertLeave: options.formatOnInsertLeave ?? false }));
     }
-    if (!request.current()) return;
-    if (edits.length === 0) {
-      if (!quiet) say("no fix here");
-      return;
-    }
-    try {
-      const wrong = applyAnswer(editor, edits);
-      if (wrong !== null) editor.message = `not fixed: ${wrong}`;
-    } finally {
-      editor.render();
-    }
-  };
-  const unfix = client.capabilities?.codeActionProvider ? attachFixes(editor, fix) : () => {};
 
-  detach = () => {
-    if (destroyed) return;
-    destroyed = true;
-    clearTimeout(tokenTimer);
-    fixes.cancel();
-    unsubDestroy();
-    unsubEdit();
-    unsubMode();
-    unfix();
-    if (givesFormat && editor.format === requestFormat) editor.format = null;
-    unsubDiag();
-    completion.destroy();
-    diagnostics.destroy();
-    try {
-      client.didClose(uri);
-    } catch {
-      // client may already be disposed
+    const diagnostics = attachDiagnostics(editor);
+    parts.push(() => diagnostics.destroy());
+    const completion = attachCompletion(editor, {
+      triggerCharacters:
+        options.triggerCharacters ??
+        client.capabilities?.completionProvider?.triggerCharacters ??
+        DEFAULT_TRIGGER_CHARS,
+      debounceMs: options.debounceMs,
+      minPrefix: options.minPrefix,
+      wordPattern: options.wordPattern,
+      filter: options.filter,
+      complete: ({ position, triggerKind, triggerCharacter }) =>
+        client.completion(uri, position, triggerCharacter ? { triggerKind, triggerCharacter } : { triggerKind }),
+    });
+    parts.push(() => completion.destroy());
+
+    let published = { text: "", list: [] };
+    parts.push(
+      client.onDiagnostics((params) => {
+        if (params?.uri !== uri) return;
+        // One for a version the text has moved past is about a buffer that is gone.
+        const latest = client.documentVersion?.(uri);
+        if (typeof params.version === "number" && typeof latest === "number" && params.version < latest) return;
+        published = { text: editor.text(), list: params.diagnostics ?? [] };
+        diagnostics.setDiagnostics(published.list);
+      }),
+    );
+
+    if (client.capabilities?.codeActionProvider) {
+      parts.push(attachQuickFixes(editor, client, uri, (text) => (published.text === text ? published.list : [])));
     }
-  };
-  if (editorGone) detach();
 
-  await refreshTokens();
-
-  return { completion, diagnostics, refreshTokens, destroy: () => detach() };
+    // The editor may have gone while the server started.
+    if (gone) destroy();
+    await tokens.refresh();
+    return { completion, diagnostics, refreshTokens: tokens.refresh, destroy };
+  } catch (error) {
+    destroy();
+    throw error;
+  }
 }
