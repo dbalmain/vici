@@ -198,6 +198,20 @@ impl Editor {
         self.input.substitute(&mut self.surface, line)
     }
 
+    /// Make the bytes from `start` to `end` the visual selection, with the caret
+    /// at `end`: put `end` first for one that runs backwards. Both are clamped,
+    /// and with nothing between them only the caret moves.
+    ///
+    /// Keys half typed are dropped and an insert session ends, whatever the
+    /// keymap binds, and a macro being recorded sees none of it. The position
+    /// left behind goes on the jump list, and `.` repeats an operator on this
+    /// selection as it does after `gv`.
+    ///
+    /// Returns the change of mode, if there was one.
+    pub fn select(&mut self, start: usize, end: usize) -> Vec<Effect> {
+        self.input.select(&mut self.surface, start, end)
+    }
+
     /// Feed several keys.
     pub fn handle_keys(&mut self, sequence: &[Key]) -> Vec<Effect> {
         sequence
@@ -998,6 +1012,65 @@ mod tests {
         still.jump_to(1);
         still.type_keys("<Esc>").expect("valid keys");
         assert_eq!(still.buffer().to_string(), "xxxabc");
+    }
+
+    /// The JS package has the same table.
+    #[test]
+    fn a_host_selects_from_any_mode() {
+        for (before, start, end, want, caret, visual) in [
+            ("", 4, 8, Some(4..8), 6, true),
+            ("i", 4, 8, Some(4..8), 6, true),
+            ("R", 4, 8, Some(4..8), 6, true),
+            ("V", 4, 8, Some(4..8), 6, true),
+            ("vj", 4, 8, Some(4..8), 6, true),
+            ("2d", 4, 8, Some(4..8), 6, true),
+            ("/on", 4, 8, Some(4..8), 6, true),
+            // Backwards, past the end, and with nothing in between.
+            ("", 8, 4, Some(4..8), 4, true),
+            ("", 9, 99, Some(9..14), 13, true),
+            ("", 14, 20, None, 13, false),
+            ("i", 4, 4, None, 4, false),
+            ("v", 4, 4, None, 4, false),
+        ] {
+            let mut editor = Editor::from_text("one twé three");
+            editor.type_keys(before).expect("valid keys");
+            let mode = editor.mode();
+            let effects = editor.select(start, end);
+            let now = editor.mode();
+            assert_eq!(editor.selection(), want, "{before} {start} {end}");
+            assert_eq!(editor.cursor(), caret, "{before} {start} {end}");
+            assert_eq!(now.is_visual(), visual, "{before} {start} {end}");
+            let reported = (now != mode).then_some(Effect::ModeChanged(now));
+            assert_eq!(effects, Vec::from_iter(reported), "{before} {start} {end}");
+            assert!(editor.pending_keys().is_empty());
+        }
+        let mut empty = Editor::from_text("");
+        assert!(empty.select(0, 5).is_empty());
+        assert_eq!(empty.mode(), Mode::Normal);
+    }
+
+    #[test]
+    fn a_host_selection_leaves_keys_macros_and_dot_alone() {
+        let mut editor = Editor::from_text("one two three");
+        editor.type_keys("qq3ix").expect("valid keys");
+        editor.select(1, 4);
+        // The count's copies were not made, but `.` still makes them.
+        assert_eq!(editor.buffer().to_string(), "xone two three");
+        editor.type_keys("dq").expect("valid keys");
+        assert_eq!(editor.buffer().to_string(), "x two three");
+        editor.type_keys("w.").expect("valid keys");
+        assert_eq!(editor.buffer().to_string(), "x  three");
+        editor.type_keys("uu").expect("valid keys");
+        assert_eq!(editor.buffer().to_string(), "xone two three");
+        editor.type_keys("u").expect("valid keys");
+        assert_eq!(editor.buffer().to_string(), "one two three");
+
+        let mut typed = Editor::from_text("a");
+        typed.type_keys("3ix").expect("valid keys");
+        typed.select(0, 0);
+        typed.type_keys("$.").expect("valid keys");
+        assert_eq!(typed.buffer().to_string(), "xxxxa");
+        assert_eq!(typed.mode(), Mode::Normal);
     }
 
     #[test]

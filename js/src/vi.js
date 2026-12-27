@@ -194,6 +194,8 @@ export let viHandleKey;
 export let viSelection;
 /** @type {(vi: Vi, surface: Surface, line: string) => import('./editor.js').Substituted | { error: string } | null} */
 export let viSubstitute;
+/** @type {(vi: Vi, surface: Surface, start: number, end: number) => Effect[]} */
+export let viSelect;
 /** @type {(vi: Vi, surface: Surface) => number | null} */
 export let viUndoGroupId;
 /** @type {(vi: Vi, surface: Surface) => readonly import('./document.js').ReadonlyEdit[]} */
@@ -260,6 +262,7 @@ export class Vi {
     viDriver = (vi) => vi.#driver;
     viHandleKey = (vi, surface, key) => vi.#handleKey(surface, key);
     viSubstitute = (vi, surface, line) => vi.#substituteLine(surface, line);
+    viSelect = (vi, surface, start, end) => vi.#selectBytes(surface, start, end);
     viSelection = (vi, surface) => {
       const outer = vi.#surface;
       vi.#surface = surface;
@@ -1349,6 +1352,52 @@ export class Vi {
       effects.push({ type: 'searchFailed', message: last === null ? 'no previous search' : `no match: ${last[0]}` });
     }
     effects.push(BELL);
+  }
+
+  // -- a host's selection ----------------------------------------------
+
+  /**
+   * `Editor.select`, on the surface it pairs with this vi.
+   * @param {Surface} surface
+   * @param {number} start
+   * @param {number} end
+   * @returns {Effect[]}
+   */
+  #selectBytes(surface, start, end) {
+    const outer = this.#enter(surface);
+    try {
+      const before = this.#mode;
+      this.#endForHost();
+      this.#surface.pushJump();
+      const from = M.clamp(this.#buffer, Math.min(start, end), M.PAST_END);
+      const to = Math.min(Math.max(start, end), this.#buffer.length);
+      if (to > from) {
+        const last = Math.max(from, this.#previousGrapheme(to));
+        const [anchor, caret] = start <= end ? [from, last] : [last, from];
+        this.#mode = C.VISUAL;
+        this.#surface.placeSelection(anchor, caret, M.ON_CHAR);
+        // No keys made it, so `.` repeats its shape, as after `gv`.
+        this.visualOrigin = VISUAL_RESELECTED;
+        this.visualKeys = [];
+      } else {
+        this.#place(from);
+      }
+      return this.#mode === before ? [] : [{ type: 'mode', mode: this.#mode }];
+    } finally {
+      this.#surface = outer;
+    }
+  }
+
+  /**
+   * Go to normal mode for a host, dropping keys half typed. An insert session
+   * ends as with `<Esc>`, but makes no more copies of a count: the host's
+   * offsets are into the text as it is.
+   */
+  #endForHost() {
+    this.pending.reset();
+    this.#leaveMode(false, []);
+    this.changeKeys?.push('<Esc>');
+    this.#noteChange({ c: C.ENTER_NORMAL }, [], null);
   }
 
   // -- `:s` ------------------------------------------------------------

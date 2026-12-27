@@ -181,6 +181,7 @@ editor.setLineComment("#"); // what gc writes, or null; RangeError when empty or
 editor.pendingKeys(); // keys of a half-typed command, for a showcmd indicator
 editor.buffer; // TextBuffer: length, rowCount, rowStart(row), rowContentEnd(row), pointAt(offset), textIn(start, end), byteAt(offset)
 editor.setText(text); // resets caret, marks, jumps and mode; one undo step, history kept
+editor.select(start, end); // vi's visual selection, with the caret at `end`
 editor.jumpTo(offset); // host-side navigation, clamped; throws TypeError unless a non-negative integer
 editor.applyEdits([{ from, to, text }], { cursorAfter, joinInsert }); // → Effect[]; throws EditError
 editor.substitute("%s/a/b/g"); // a `:s` line → { effects, count, rows } | { error } | null when it is another command

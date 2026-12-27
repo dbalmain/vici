@@ -28,7 +28,7 @@ use crate::ex::{self, Address, Substitute, Substituted, Template};
 use crate::history::{Checkpoint, GroupToken, HistoryStep};
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
-use crate::key::{Key, Mods};
+use crate::key::{Key, KeyCode, Mods};
 use crate::keymap::Keymap;
 use crate::motion::{self, Bound, Find, STICKY_END, Span};
 use crate::pending::{Pending, Resolution};
@@ -335,6 +335,22 @@ impl Vi {
     ) -> Option<Result<Substituted, String>> {
         let command = ex::parse(line)?;
         Some(command.and_then(|command| Cx::new(self, surface).substitute(&command)))
+    }
+
+    /// [`crate::Editor::select`], on the surface it pairs with this vi.
+    pub(crate) fn select(
+        &mut self,
+        surface: &mut Surface,
+        start: usize,
+        end: usize,
+    ) -> Vec<Effect> {
+        let before = self.mode;
+        Cx::new(self, surface).select(start, end);
+        if self.mode == before {
+            Vec::new()
+        } else {
+            vec![Effect::ModeChanged(self.mode)]
+        }
     }
 
     /// Where the caret may sit: on a character in normal and visual mode,
@@ -1522,6 +1538,41 @@ impl<'a> Cx<'a> {
     }
 
     /// The caret was placed: `start..cursor` must stay a range.
+    fn select(&mut self, start: usize, end: usize) {
+        self.end_for_host();
+        self.surface.push_jump();
+        let from = motion::clamp(self.buffer(), start.min(end), Bound::PastEnd);
+        let to = start.max(end).min(self.buffer().len_bytes());
+        if to > from {
+            let last = self.previous_grapheme(to).max(from);
+            let (anchor, caret) = if start <= end {
+                (from, last)
+            } else {
+                (last, from)
+            };
+            self.vi.mode = Mode::Visual(VisualKind::Char);
+            self.surface
+                .place_selection(Some(anchor), caret, Bound::OnChar, false);
+            // No keys made it, so `.` repeats its shape, as after `gv`.
+            self.vi.visual_origin = VisualOrigin::Reselected;
+            self.vi.visual_keys.clear();
+        } else {
+            self.place_cursor(from);
+        }
+    }
+
+    /// Go to normal mode for a host, dropping keys half typed. An insert
+    /// session ends as with `<Esc>`, but makes no more copies of a count: the
+    /// host's offsets are into the text as it is.
+    fn end_for_host(&mut self) {
+        self.vi.pending.reset();
+        self.leave_mode(false, &mut Vec::new());
+        if let Some(keys) = &mut self.vi.change_keys {
+            keys.push(Key::new(KeyCode::Esc, Mods::NONE));
+        }
+        self.note_change(&Command::EnterNormal, &[], None);
+    }
+
     fn note_caret(&mut self) {
         if let Some(session) = &mut self.vi.session {
             session.start = session.start.min(self.surface.cursor);

@@ -147,6 +147,20 @@ export class Editor {
      */
     jumpTo(offset: number): void;
     /**
+     * Make the bytes from `start` to `end` vi's visual selection, with the caret
+     * at `end`: put `end` first for one that runs backwards. Both are clamped,
+     * and with nothing between them only the caret moves.
+     *
+     * Keys half typed are dropped and an insert session ends, whatever the keymap
+     * binds, and a macro being recorded sees none of it. The position left behind
+     * goes on the jump list, and `.` repeats an operator on this selection as it
+     * does after `gv`.
+     * @param {number} start
+     * @param {number} end
+     * @returns {Effect[]} the change of mode, if there was one
+     */
+    select(start: number, end: number): Effect[];
+    /**
      * Replace the whole buffer, resetting cursor and history-independent state.
      *
      * This is an undo step of its own. An open insert session ends here: what it

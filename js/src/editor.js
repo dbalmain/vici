@@ -12,7 +12,7 @@ import { checkedText } from './buffer.js';
 import { keys as parseKeys } from './keys.js';
 import { HostView, Surface, applyHostBatch, assertBound, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedLineComment, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
 import { Plain, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
-import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viSubstitute, viUndoGroupId } from './vi.js';
+import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelect, viSelection, viSubstitute, viUndoGroupId } from './vi.js';
 
 export { EditError } from './surface.js';
 
@@ -394,6 +394,25 @@ export class Editor {
     placeSurface(this.#surface, offset, bound, eofCr);
     if (bound === M.PAST_END && this.#surface.anchor === this.#surface.cursor) this.#surface.anchor = null;
     this.#drive.onJump?.(new HostView(this.#surface), before, this.#surface.cursor);
+  }
+
+  /**
+   * Make the bytes from `start` to `end` vi's visual selection, with the caret
+   * at `end`: put `end` first for one that runs backwards. Both are clamped,
+   * and with nothing between them only the caret moves.
+   *
+   * Keys half typed are dropped and an insert session ends, whatever the keymap
+   * binds, and a macro being recorded sees none of it. The position left behind
+   * goes on the jump list, and `.` repeats an operator on this selection as it
+   * does after `gv`.
+   * @param {number} start
+   * @param {number} end
+   * @returns {Effect[]} the change of mode, if there was one
+   */
+  select(start, end) {
+    assertByteOffset(start);
+    assertByteOffset(end);
+    return viSelect(this.#vi, this.#surface, start, end);
   }
 
   /**

@@ -28,6 +28,8 @@ export let viSelection: (vi: Vi, surface: Surface) => [number, number] | null;
 export let viSubstitute: (vi: Vi, surface: Surface, line: string) => import("./editor.js").Substituted | {
     error: string;
 } | null;
+/** @type {(vi: Vi, surface: Surface, start: number, end: number) => Effect[]} */
+export let viSelect: (vi: Vi, surface: Surface, start: number, end: number) => Effect[];
 /** @type {(vi: Vi, surface: Surface) => number | null} */
 export let viUndoGroupId: (vi: Vi, surface: Surface) => number | null;
 /** @type {(vi: Vi, surface: Surface) => readonly import('./document.js').ReadonlyEdit[]} */

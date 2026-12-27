@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 
-import { bindingHelp, objectDoes, B_HOST, L_VISUAL, Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL_LINE } from '../src/index.js';
+import { bindingHelp, objectDoes, B_HOST, L_VISUAL, Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL, VISUAL_LINE } from '../src/index.js';
 import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
@@ -888,6 +888,61 @@ test('a host jump ends an insert count, and what it left behind was not entered'
   still.jumpTo(1);
   still.typeKeys('<Esc>');
   assert.equal(still.text(), 'xxxabc');
+});
+
+// The Rust crate has the same table.
+test('a host selects from any mode', () => {
+  for (const [before, start, end, want, caret] of /** @type {[string, number, number, [number, number] | null, number][]} */ ([
+    ['', 4, 8, [4, 8], 6],
+    ['i', 4, 8, [4, 8], 6],
+    ['R', 4, 8, [4, 8], 6],
+    ['V', 4, 8, [4, 8], 6],
+    ['vj', 4, 8, [4, 8], 6],
+    ['2d', 4, 8, [4, 8], 6],
+    ['/on', 4, 8, [4, 8], 6],
+    // Backwards, past the end, and with nothing in between.
+    ['', 8, 4, [4, 8], 4],
+    ['', 9, 99, [9, 14], 13],
+    ['', 14, 20, null, 13],
+    ['i', 4, 4, null, 4],
+    ['v', 4, 4, null, 4],
+  ])) {
+    const editor = new Editor('one twé three');
+    editor.typeKeys(before);
+    const { mode } = editor;
+    const effects = editor.select(start, end);
+    const message = `${before} ${start} ${end}`;
+    assert.deepEqual([editor.selection(), editor.cursor], [want, caret], message);
+    assert.equal(editor.mode, want === null ? NORMAL : VISUAL, message);
+    assert.deepEqual(effects, editor.mode === mode ? [] : [{ type: 'mode', mode: editor.mode }], message);
+    assert.deepEqual(editor.pendingKeys(), [], message);
+  }
+  const empty = new Editor('');
+  assert.deepEqual([empty.select(0, 5), empty.mode], [[], NORMAL]);
+  assert.throws(() => empty.select(-1, 0), TypeError);
+  assert.throws(() => Editor.plain('a').select(0, 1), TypeError);
+});
+
+test('a host selection leaves keys, macros and `.` alone', () => {
+  const editor = new Editor('one two three');
+  editor.typeKeys('qq3ix');
+  editor.select(1, 4);
+  // The count's copies were not made, but `.` still makes them.
+  assert.equal(editor.text(), 'xone two three');
+  editor.typeKeys('dq');
+  assert.equal(editor.text(), 'x two three');
+  editor.typeKeys('w.');
+  assert.equal(editor.text(), 'x  three');
+  editor.typeKeys('uu');
+  assert.equal(editor.text(), 'xone two three');
+  editor.typeKeys('u');
+  assert.equal(editor.text(), 'one two three');
+
+  const typed = new Editor('a');
+  typed.typeKeys('3ix');
+  typed.select(0, 0);
+  typed.typeKeys('$.');
+  assert.deepEqual([typed.text(), typed.mode], ['xxxxa', NORMAL]);
 });
 
 test('replaying the edits of a counted insert rebuilds the buffer', () => {
