@@ -28,13 +28,11 @@ export function runEach(items, run) {
 export class InOrder {
   /** @type {(() => void)[]} */
   #news = [];
-  /** @type {(() => void)[]} */
-  #after = [];
   #holds = 0;
   #telling = false;
   #failed;
 
-  /** @param {() => void} [failed] runs before an error of what was told is thrown */
+  /** @param {() => void} [failed] runs before an error of an operation or a report is thrown */
   constructor(failed = () => {}) {
     this.#failed = failed;
   }
@@ -42,13 +40,7 @@ export class InOrder {
   /** @param {() => void} run */
   tell(run) {
     this.#news.push(run);
-    this.#drain();
-  }
-
-  /** Run `run` once everything has been told: now, if nothing waits. @param {() => void} run */
-  whenTold(run) {
-    this.#after.push(run);
-    this.#drain();
+    this.#finish([() => this.#drain()]);
   }
 
   /**
@@ -62,7 +54,7 @@ export class InOrder {
     /** @type {T[]} */
     const result = [];
     this.#holds += 1;
-    runEach([
+    this.#finish([
       () => {
         try {
           result.push(run());
@@ -71,8 +63,18 @@ export class InOrder {
         }
       },
       () => this.#drain(),
-    ], (step) => step());
+    ]);
     return result[0];
+  }
+
+  /** @param {(() => void)[]} steps */
+  #finish(steps) {
+    try {
+      runEach(steps, (step) => step());
+    } catch (error) {
+      this.#failed();
+      throw error;
+    }
   }
 
   #drain() {
@@ -80,21 +82,13 @@ export class InOrder {
     this.#telling = true;
     try {
       runEach(this.#waiting(), (next) => next());
-    } catch (error) {
-      this.#telling = false;
-      this.#failed();
-      throw error;
     } finally {
       this.#telling = false;
     }
   }
 
   *#waiting() {
-    for (;;) {
-      const next = this.#news.shift() ?? this.#after.shift();
-      if (next === undefined) return;
-      yield next;
-    }
+    for (let next = this.#news.shift(); next !== undefined; next = this.#news.shift()) yield next;
   }
 }
 

@@ -33,13 +33,11 @@ test("everything ends though some of it throws, and the first error comes out", 
   assert.deepEqual(told, ["a"]);
 });
 
-test("an operation is told of once it is over, and what waits for that comes last", () => {
+test("an operation is told of once it is over, and what it is told of keeps its order", () => {
   const told = [];
   const news = new InOrder(() => told.push("failed"));
   const say = (word) => () => void told.push(word);
-  news.whenTold(say("now"));
   assert.equal(news.hold(() => {
-    news.whenTold(say("last"));
     news.tell(() => {
       told.push("first");
       news.hold(() => news.tell(say("third")));
@@ -48,7 +46,7 @@ test("an operation is told of once it is over, and what waits for that comes las
     told.push("done");
     return 7;
   }), 7);
-  assert.deepEqual(told, ["now", "done", "first", "second", "third", "last"]);
+  assert.deepEqual(told, ["done", "first", "second", "third"]);
   // An error keeps nothing from being told, and the operation's own comes out.
   told.length = 0;
   const fail = (message) => () => {

@@ -1,6 +1,5 @@
 // Quick fixes: what a language server offers to do about a diagnostic.
 
-import { whenTold } from "./editor.js";
 import { displayDiagnostics } from "./host.js";
 import { byteOffsetToPosition, diagnosticsToByteSpans, textEditsToByteEdits } from "./lsp-text.js";
 import { applyAnswer, Requests } from "./requests.js";
@@ -46,9 +45,10 @@ function drawnAt(text, diagnostics, start, end) {
 /**
  * Offer the server's quick fixes: `gra`, as in Neovim, fixes what is under the
  * caret, and a click what it underlines. `diagnosticsOf(text)` is the server's
- * own list for that text. It lasts as long as `life`.
+ * own list for that text, and `sync` sees that it has the text. It lasts as
+ * long as `life`.
  */
-export function attachQuickFixes(life, editor, client, uri, diagnosticsOf) {
+export function attachQuickFixes(life, editor, client, uri, sync, diagnosticsOf) {
   const requests = new Requests(editor);
 
   /** Apply the server's preferred fix for what is drawn over the bytes `start` to `end`. */
@@ -64,6 +64,7 @@ export function attachQuickFixes(life, editor, client, uri, diagnosticsOf) {
     const range = found[0]?.range ?? { start: byteOffsetToPosition(text, start), end: byteOffsetToPosition(text, end) };
     let edits;
     try {
+      sync();
       const actions = await client.codeActions(uri, range, { diagnostics: found, only: ["quickfix"] });
       edits = textEditsToByteEdits(text, quickFixEdits(actions, uri, client.documentVersion?.(uri)));
     } catch (error) {
@@ -90,9 +91,6 @@ export function attachQuickFixes(life, editor, client, uri, diagnosticsOf) {
   life.add(editor.bind("gra", {
     does: "apply the quick fix",
     group: "Code",
-    // The server is asked once it has been told of every edit.
-    run: () => whenTold(editor, () => {
-      if (!life.over) void fix(editor.cursor, editor.cursor);
-    }),
+    run: () => fix(editor.cursor, editor.cursor),
   }));
 }

@@ -174,10 +174,9 @@ one is being delivered, every hook gets the current report first and the new one
 after it. So no hook is left with an older text, or believing the editor is in a
 mode it has left. A hook that throws doesn't keep the others from hearing.
 
-`runFormat` called in a hook starts once every report has been delivered, so a
-language server that one of the hooks keeps up to date knows of the newest text.
-A hook of your own that asks a server something should wait as well, for
-instance with `queueMicrotask`.
+`attachLsp` sends the server the newest text before it asks for anything, even in
+a hook. A hook of your own that asks a server something should wait until the
+reports are delivered, for instance with `queueMicrotask`.
 
 ```js
 const stop = editor.addHook({

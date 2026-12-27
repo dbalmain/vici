@@ -5928,10 +5928,10 @@ test("a key that edits and changes the mode is told of as a whole, whatever a li
       const off = editor.addHook({ onEdit: () => { throw new Error("no"); } });
       try { run(); } catch ({ message }) { told.push(message); }
       off();
-      told.push(editor.code.textContent.trim());
+      told.push(editor.code.textContent);
     }
     return told;
-  })()`), ["insert", "no", "abc", "normal", "no", "new"]);
+  })()`), ["insert", "no", "abc\n ", "normal", "no", "new"]);
 });
 
 test("a report's edits are its own, and one list whoever applied them", async () => {
@@ -5966,11 +5966,13 @@ test("an edit newLine makes is reported after the line it was asked about", asyn
     editor.addHook({ onEdit: (text) => told.push(text), onModeChange: (mode) => told.push(mode) })`);
   assert.equal(await page('(() => { try { editor.handle("o"); } catch ({ message }) { return message; } })()'), "no");
   assert.deepEqual(await page("told"), ["abc\n", "insert"]);
+  assert.deepEqual(await page("[editor.code.textContent, document.querySelector('.vici-mode').textContent]"), ["abc\n ", "-- INSERT --"]);
 });
 
-test("a server is asked to format once it knows of every edit, by the newest to ask", async () => {
-  // Each edit made by a hook waits its turn. A request sent before it was told
-  // got an answer about the text before, which then replaced the new one.
+test("a server knows of every edit before it is asked anything, and a command is about the text it was given on", async () => {
+  // The report of an edit made by a hook waits its turn. A request sent before
+  // the server was told got an answer about the text before, which then
+  // replaced the new one.
   const run = (setup, keys) => page(`(async () => {
     window.wire = [];
     let held = "";
@@ -5978,10 +5980,13 @@ test("a server is asked to format once it knows of every edit, by the newest to 
       initialized: true,
       capabilities: { documentFormattingProvider: true, codeActionProvider: true },
       didOpen: (uri, language, text) => { held = text; },
-      didChange: (uri, text) => { held = text; wire.push("change " + text); },
+      didChange: (uri, text) => {
+        if (window.failing) { failing -= 1; wire.push("lost " + text); throw new Error("no worker"); }
+        held = text; wire.push("change " + text);
+      },
       didClose() {},
       onDiagnostics: () => () => {},
-      codeActions: async () => { wire.push("fix " + held); return []; },
+      codeActions: async (uri, { start }) => { wire.push("fix " + held + " at " + start.character); return []; },
       formatting: async () => {
         wire.push("format " + held);
         const line = held.length;
@@ -6002,16 +6007,26 @@ test("a server is asked to format once it knows of every edit, by the newest to 
   assert.deepEqual(await run(left('editor.setText("dog"); editor.runFormat()'), press),
     ["change dog", "format dog", "change DOG", "DOG"]);
   assert.deepEqual(await run(left('editor.setText("dog"); for (const key of ["g", "r", "a"]) editor.handle(key)'), press),
-    ["change dog", "fix dog", "format dog", "change DOG", "DOG"]);
+    ["change dog", "fix dog at 0", "format dog", "change DOG", "DOG"]);
   // Back in insert mode, nobody wants it.
   assert.deepEqual(await run(left('editor.handle("i")'), press), ["cat"]);
   assert.deepEqual(await run("", 'editor.batch(() => { for (const key of ["i", "a", "<Esc>"]) editor.handle(key); });'),
     ["change acat", "format acat", "change ACAT", "ACAT"]);
+  // A command is about the text and the place it was given at.
+  const write = 'for (const key of [":", "w", "<CR>"]) editor.handle(key);';
+  assert.deepEqual(await run("", `editor.batch(() => { ${write} editor.setText("dog"); });`), ["format cat", "change dog", "dog"]);
+  assert.deepEqual(await run(left(`${write} editor.setText("dog");`), press), ["format cat", "change dog", "format dog", "change DOG", "DOG"]);
+  assert.deepEqual(await run("", 'editor.batch(() => { for (const key of "gral") editor.handle(key); });'), ["fix cat at 0", "cat"]);
+  // The server may miss an edit. It is told again before it is asked, or not asked.
+  const lose = (times) => run(`window.failing = 0; ${left('editor.setText("dog")')}`,
+    `editor.handle("i"); failing = ${times}; try { editor.handle("<Esc>"); } catch ({ message }) { wire.push(message); } failing = 0;`);
+  assert.deepEqual(await lose(1), ["lost dog", "change dog", "dog"]);
+  assert.deepEqual(await lose(2), ["lost dog", "lost dog", "no worker", "dog"]);
   // `:w` has its turn, whether it was asked for before the hook or after.
   assert.deepEqual(await run(left('for (const key of [":", "w", "<CR>"]) editor.handle(key)'), press),
     ["format cat", "change CAT", "write CAT", "CAT"]);
   assert.deepEqual(await run("", `${left('for (const key of [":", "w", "<CR>"]) editor.handle(key)')} ${press}`),
-    ["format cat", "change CAT", "write CAT", "CAT"]);
+    ["format cat", "format cat", "change CAT", "write CAT", "CAT"]);
 });
 
 test("a document opened in a closed one's place gets none of its diagnostics", async () => {

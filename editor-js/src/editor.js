@@ -95,8 +95,6 @@ function normalizeRanges(list) {
 // Private to this package. The popup gets the browser interpreter's policy,
 // rather than branching on vi modes or reaching into its history.
 export let completionInput;
-// Runs something once the editor's hooks know of every edit.
-export let whenTold;
 
 export class VimEditor {
   /** @type {Input} */
@@ -111,7 +109,7 @@ export class VimEditor {
   #life = new Lifetime();
   /** Reports to the host, of edits and of the mode, in the order that they happened. */
   #news = new InOrder(() => this.render());
-  #formatting = new Formatting(this, (run) => this.#news.whenTold(run));
+  #formatting = new Formatting(this);
   /** @type {KeyPanel|null} */
   #keyPanel = null;
   /**
@@ -130,7 +128,6 @@ export class VimEditor {
   });
 
   static {
-    whenTold = (editor, run) => editor.#news.whenTold(run);
     completionInput = (editor) => {
       const input = editor.#input.completionInput();
       const apply = (...edit) =>

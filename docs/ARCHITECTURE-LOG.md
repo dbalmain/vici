@@ -250,7 +250,8 @@ entry what they show.
   the rest from going. A `Lifetime` holds what to take away, `editor.onDestroy`
   adds to the editor's, and the `onDestroy` hook is gone. The same review found
   an edit made inside a report reaching later hooks first, so edits and modes now
-  share one queue. That queue then needed two more things: an operation holds it
-  until it is over, so that a key's edit and its mode are one report, and what
-  asks a server waits until it is empty, since the server learns of edits from a
-  hook.
+  share one queue. An operation holds that queue until it is over, so that a key's
+  edit and its mode are one report. A server that learned of edits only from a
+  hook was then behind for whatever a hook asked it. Waiting for the queue made a
+  command act on a later text, so the attachment brings the server up to date
+  before each question instead.

@@ -13,7 +13,7 @@ import { decodeSemanticTokens, DEFAULT_SEMANTIC_SCOPES } from "./semantic-tokens
  * Highlight an editor from its server's tokens. `schedule()` asks again soon,
  * and `refresh()` now, until `life` ends.
  */
-function attachSemanticTokens(life, editor, client, uri, { scopeMap, debounceMs, wanted }) {
+function attachSemanticTokens(life, editor, client, uri, sync, { scopeMap, debounceMs, wanted }) {
   // `full` may be an options object. A server with only `range` isn't asked.
   const offered = wanted && Boolean(client.capabilities?.semanticTokensProvider?.full);
   const requests = new Requests(editor);
@@ -29,6 +29,7 @@ function attachSemanticTokens(life, editor, client, uri, { scopeMap, debounceMs,
     const { text } = request;
     let answer;
     try {
+      sync();
       answer = await client.semanticTokensFull(uri);
     } catch {
       return;
@@ -50,8 +51,9 @@ function attachSemanticTokens(life, editor, client, uri, { scopeMap, debounceMs,
  * Format with the server, unless the host gave the editor a formatter of its
  * own.
  */
-function attachFormatting(life, editor, client, uri, { onInsertLeave }) {
+function attachFormatting(life, editor, client, uri, sync, { onInsertLeave }) {
   const format = async (text) => {
+    sync();
     const edits = await client.formatting(uri, { tabSize: editor.syntax().indent, insertSpaces: true });
     return { edits: textEditsToByteEdits(text, edits) };
   };
@@ -87,7 +89,9 @@ export async function attachLsp(editor, client, options = {}) {
     if (!life.over && !client.initialized) await client.initialize(options.initializeParams);
     if (life.over) return null;
 
-    client.didOpen(uri, options.languageId ?? editor.language ?? "plaintext", editor.text());
+    /** The text the server has, or null when it may not have what it was sent. @type {string|null} */
+    let sent = editor.text();
+    client.didOpen(uri, options.languageId ?? editor.language ?? "plaintext", sent);
     life.add(() => {
       try {
         client.didClose(uri);
@@ -96,7 +100,17 @@ export async function attachLsp(editor, client, options = {}) {
       }
     });
 
-    const tokens = attachSemanticTokens(life, editor, client, uri, {
+    // Before anything is asked too: a hook can ask while the edit's own report
+    // still waits its turn, or after the server could not be told of one.
+    const sync = () => {
+      const text = editor.text();
+      if (sent === text) return;
+      sent = null;
+      client.didChange(uri, text);
+      sent = text;
+    };
+
+    const tokens = attachSemanticTokens(life, editor, client, uri, sync, {
       scopeMap: options.scopeMap ?? DEFAULT_SEMANTIC_SCOPES,
       debounceMs: options.tokenDebounceMs ?? 80,
       wanted: options.semanticTokens ?? true,
@@ -105,15 +119,15 @@ export async function attachLsp(editor, client, options = {}) {
     // Before completion's hook: the server hears of an edit before it is asked about it.
     life.add(
       editor.addHook({
-        onEdit(text) {
-          client.didChange(uri, text);
+        onEdit() {
+          sync();
           tokens.schedule();
         },
       }),
     );
 
     if (client.capabilities?.documentFormattingProvider) {
-      attachFormatting(life, editor, client, uri, { onInsertLeave: options.formatOnInsertLeave ?? false });
+      attachFormatting(life, editor, client, uri, sync, { onInsertLeave: options.formatOnInsertLeave ?? false });
     }
 
     const diagnostics = attachDiagnostics(editor);
@@ -127,8 +141,10 @@ export async function attachLsp(editor, client, options = {}) {
       minPrefix: options.minPrefix,
       wordPattern: options.wordPattern,
       filter: options.filter,
-      complete: ({ position, triggerKind, triggerCharacter }) =>
-        client.completion(uri, position, triggerCharacter ? { triggerKind, triggerCharacter } : { triggerKind }),
+      complete: ({ position, triggerKind, triggerCharacter }) => {
+        sync();
+        return client.completion(uri, position, triggerCharacter ? { triggerKind, triggerCharacter } : { triggerKind });
+      },
     });
     life.add(() => completion.destroy());
 
@@ -145,7 +161,7 @@ export async function attachLsp(editor, client, options = {}) {
     );
 
     if (client.capabilities?.codeActionProvider) {
-      attachQuickFixes(life, editor, client, uri, (text) => (published.text === text ? published.list : []));
+      attachQuickFixes(life, editor, client, uri, sync, (text) => (published.text === text ? published.list : []));
     }
 
     await tokens.refresh();
