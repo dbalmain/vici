@@ -45,6 +45,7 @@ mod edit;
 mod editor;
 mod ex;
 pub mod fixtures;
+mod help;
 mod history;
 mod host;
 mod input;
@@ -68,12 +69,13 @@ pub use document::{Document, GroupEdits};
 pub use edit::{Change, Edit, EditError, Point, TextEdit};
 pub use editor::{Editor, Effect};
 pub use ex::Substituted;
+pub use help::Help;
 pub use history::{GroupToken, LinearHistory, Step};
 pub use host::{Indent, IndentError, MAX_INDENT_WIDTH, Viewport};
 pub use input::{HostEdit, HostView, Input, Status};
 pub use input_key::{InputKey, vi_key};
 pub use key::{Key, KeyCode, Mods, ParseError, key, keys, render};
-pub use keymap::{Binding, Keymap, Layer, Walk, is_count_digit};
+pub use keymap::{Binding, HostCommand, Keymap, Layer, Walk, is_count_digit};
 pub use motion::{
     Bound, Find, Span, clamp, delimiters, grapheme_col, object_span, resolve as resolve_motion,
     row_span,

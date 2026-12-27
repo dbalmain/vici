@@ -32,14 +32,17 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use crate::{
-    ApplyOptions, EditError, Editor, Effect, Indent, InputKey, KeyCode, Mods, ParseError, Plain,
-    PlainOp, Substituted, TextEdit, Viewport, edits_between, keys, render,
+    ApplyOptions, Binding, EditError, Editor, Effect, HostCommand, Indent, InputKey, KeyCode,
+    Layer, Mods, ParseError, Plain, PlainOp, Substituted, TextEdit, Viewport, edits_between, keys,
+    render,
 };
 
 #[derive(Default, Clone, Debug)]
 pub struct Settings {
     pub viewport: Option<Viewport>,
     pub indent: Option<Indent>,
+    /// Host commands: the layer, the keys and the id of each.
+    pub binds: Vec<(Layer, String, String)>,
 }
 
 #[derive(Clone, Debug)]
@@ -229,7 +232,8 @@ pub fn parse_apply(value: &str, name: &str) -> Step {
 }
 
 /// Settings are space-separated, their values comma-separated:
-/// `with viewport=0,6 indent=4,8,spaces`.
+/// `with viewport=0,6 indent=4,8,spaces`. `bind=normal:gra:fix` binds keys to
+/// a host command, and may be given more than once.
 #[must_use]
 pub fn parse_settings(value: &str, name: &str) -> Settings {
     let mut settings = Settings::default();
@@ -237,6 +241,10 @@ pub fn parse_settings(value: &str, name: &str) -> Settings {
         let (key, values) = setting
             .split_once('=')
             .unwrap_or_else(|| panic!("{name}: setting needs a value: {setting}"));
+        if key == "bind" {
+            settings.binds.push(parse_bind(values, name));
+            continue;
+        }
         match (key, values.split(',').collect::<Vec<_>>().as_slice()) {
             ("viewport", [top_row, height]) => {
                 assert!(settings.viewport.is_none(), "{name}: duplicate viewport");
@@ -265,6 +273,22 @@ pub fn parse_settings(value: &str, name: &str) -> Settings {
         }
     }
     settings
+}
+
+/// `layer:keys:id`. The keys may hold a `:`, and the id may not.
+fn parse_bind(value: &str, name: &str) -> (Layer, String, String) {
+    let (layer, keys, id) = value
+        .split_once(':')
+        .and_then(|(layer, rest)| rest.rsplit_once(':').map(|(keys, id)| (layer, keys, id)))
+        .unwrap_or_else(|| panic!("{name}: bind needs layer:keys:id: {value}"));
+    let layer = match layer {
+        "normal" => Layer::Normal,
+        "operator" => Layer::Operator,
+        "visual" => Layer::Visual,
+        "insert" => Layer::Insert,
+        _ => panic!("{name}: no such layer: {layer}"),
+    };
+    (layer, keys.to_owned(), id.to_owned())
 }
 
 fn number(value: &str, name: &str) -> usize {
@@ -339,6 +363,16 @@ pub fn run_case(case: &Case) -> Result<String, ParseError> {
         editor
             .set_indent(indent)
             .expect("parse_settings checked the indent");
+    }
+    for (layer, spec, id) in &case.settings.binds {
+        let command = HostCommand {
+            id: id.clone(),
+            does: id.clone(),
+            group: "Host".to_owned(),
+        };
+        editor
+            .keymap_mut()
+            .bind(*layer, &keys(spec)?, Binding::Host(command));
     }
     let mut host = Host::default();
     let mut events = host.type_keys(&mut editor, &case.keys)?;
@@ -450,6 +484,11 @@ pub fn render_effect(effect: &Effect) -> String {
             "invalid pattern".to_owned()
         }
         Effect::SearchFailed(message) => message.clone(),
+        Effect::Host { id, count: None } => format!("host {id}"),
+        Effect::Host {
+            id,
+            count: Some(count),
+        } => format!("host {id} x{count}"),
         Effect::Bell => "bell".to_owned(),
         Effect::RecordingStarted(register) => format!("recording @{register}"),
         Effect::RecordingStopped(register) => format!("recorded @{register}"),

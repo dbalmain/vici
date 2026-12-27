@@ -293,6 +293,14 @@ impl Vi {
         self.pending.keys()
     }
 
+    /// The keys of a half-typed binding, without its count: `g` once `2g` is
+    /// typed. Empty when the next key is something else, such as an operator's
+    /// target, the character `f` looks for, or part of a search.
+    #[must_use]
+    pub fn pending_path(&self) -> &[Key] {
+        self.pending.path()
+    }
+
     #[must_use]
     pub fn register(&self) -> &Register {
         &self.register
@@ -557,7 +565,9 @@ impl<'a> Cx<'a> {
                     };
                 self.vi.refused = false;
                 let effects = self.run(command.clone(), count);
-                if self.vi.refused {
+                // What the host does is not the editor's to repeat, so its keys
+                // are kept out of what `.` replays.
+                if self.vi.refused || matches!(command, Command::Host(_)) {
                     return effects;
                 }
                 // Everything typed since the selection opened, so that `.` can
@@ -1036,6 +1046,8 @@ impl<'a> Cx<'a> {
                 };
                 effects.push(Effect::CommandPrompt { text });
             }
+
+            Command::Host(id) => effects.push(Effect::Host { id, count }),
 
             Command::InsertText(ch) => {
                 let text = ch.to_string();

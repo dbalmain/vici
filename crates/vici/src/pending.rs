@@ -94,6 +94,20 @@ impl Pending {
             && self.search.is_none()
     }
 
+    /// The keys of a half-typed binding: see [`crate::Vi::pending_path`].
+    #[must_use]
+    pub fn path(&self) -> &[Key] {
+        let elsewhere = self.operator.is_some()
+            || self.scope.is_some()
+            || self.awaiting.is_some()
+            || self.search.is_some();
+        if elsewhere {
+            &[]
+        } else {
+            &self.keys[self.path_start..]
+        }
+    }
+
     /// Keys consumed so far, for a `showcmd` indicator.
     #[must_use]
     pub fn keys(&self) -> &[Key] {
@@ -216,6 +230,12 @@ impl Pending {
                     return self.reject();
                 }
                 self.finish(command)
+            }
+            Binding::Host(host) => {
+                if self.operator.is_some() {
+                    return self.reject();
+                }
+                self.finish(Command::Host(host.id))
             }
             Binding::Motion(motion) => self.finish(self.with_motion(motion)),
             Binding::Operator(operator) => {

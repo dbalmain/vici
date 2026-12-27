@@ -354,6 +354,9 @@ pub enum Command {
     DeleteWordBack,
     /// `<C-u>` in insert mode.
     DeleteLineBack,
+
+    /// The host's own, by the id it chose: see [`crate::Binding::Host`].
+    Host(String),
 }
 
 /// A binding that needs one further key as a literal character argument.

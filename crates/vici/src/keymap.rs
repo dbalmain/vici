@@ -65,6 +65,21 @@ pub enum Binding {
     Await(AwaitChar),
     /// Awaits a literal search pattern terminated by `<CR>`.
     Search { backward: bool },
+    /// The host's own command. Typing it returns [`crate::Effect::Host`].
+    Host(HostCommand),
+}
+
+/// A command the host carries out, and the words its key is listed with.
+///
+/// It is data, not a callback, so a keymap can be read from a config file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostCommand {
+    /// Handed back in [`crate::Effect::Host`]; it means nothing to the core.
+    pub id: String,
+    /// What it does, as a short phrase: `apply the quick fix`.
+    pub does: String,
+    /// The heading to list it under: `Code`.
+    pub group: String,
 }
 
 /// The result of walking a key path through one layer.
@@ -152,16 +167,57 @@ impl Keymap {
     ///
     /// A layer that produces neither a binding nor a prefix defers to its
     /// fallback, so `Layer::Visual` inherits every normal-mode motion while still
-    /// being able to shadow individual keys.
+    /// being able to shadow individual keys. It does not inherit a
+    /// [`Binding::Host`]: a host that asked for normal mode must not be called in
+    /// the middle of a selection.
     #[must_use]
     pub fn walk(&self, layer: Layer, path: &[Key]) -> Walk {
         match walk(self.layer(layer), path) {
-            Walk::Unbound => match layer.fallback() {
-                Some(next) => self.walk(next, path),
-                None => Walk::Unbound,
+            Walk::Unbound if self.runs_before_end(layer, path) => Walk::Unbound,
+            Walk::Unbound => match layer.fallback().map(|next| self.walk(next, path)) {
+                None | Some(Walk::Bound(Binding::Host(_))) => Walk::Unbound,
+                Some(found) => found,
             },
             found => found,
         }
+    }
+
+    /// Whether `layer` binds the start of `path`, so its end is never reached.
+    fn runs_before_end(&self, layer: Layer, path: &[Key]) -> bool {
+        (1..path.len()).any(|end| self.layer(layer).contains_key(&path[..end]))
+    }
+
+    /// Every key sequence that [`Self::walk`] finds a binding for in `layer`,
+    /// its fallback's included, ordered by how the keys are written.
+    ///
+    /// This is what the keymap holds. [`Layer::Operator`] includes commands that
+    /// an operator refuses as a target.
+    #[must_use]
+    pub fn entries(&self, layer: Layer) -> Vec<(Vec<Key>, Binding)> {
+        let inherited = layer.fallback().map(|next| self.layer(next));
+        let mut found: Vec<_> = self
+            .layer(layer)
+            .keys()
+            .chain(inherited.into_iter().flat_map(BTreeMap::keys))
+            .collect();
+        found.sort_by_cached_key(|sequence| written(sequence));
+        found.dedup();
+        found
+            .into_iter()
+            .filter_map(|sequence| match self.walk(layer, sequence) {
+                Walk::Bound(binding) => Some((sequence.clone(), binding)),
+                Walk::Prefix | Walk::Unbound => None,
+            })
+            .collect()
+    }
+
+    /// The text objects, by the key that selects each after `i` or `a`, ordered
+    /// by how the key is written.
+    #[must_use]
+    pub fn objects(&self) -> Vec<(Key, TextObject)> {
+        let mut found: Vec<_> = self.objects.iter().map(|(k, o)| (*k, *o)).collect();
+        found.sort_by_cached_key(|(key, _)| key.to_string());
+        found
     }
 
     /// The text object a key selects after `i` or `a`.
@@ -417,6 +473,10 @@ impl Keymap {
     }
 }
 
+fn written(sequence: &[Key]) -> Vec<String> {
+    sequence.iter().map(Key::to_string).collect()
+}
+
 fn walk(map: &BTreeMap<Vec<Key>, Binding>, path: &[Key]) -> Walk {
     if path.is_empty() {
         return Walk::Prefix;
@@ -441,6 +501,7 @@ pub fn is_count_digit(key: Key) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::key::render;
 
     fn walk(map: &Keymap, layer: Layer, spec: &str) -> Walk {
         map.walk(layer, &keys(spec).expect("valid test notation"))
@@ -511,6 +572,43 @@ mod tests {
         map.unbind(Layer::Normal, &keys("d").expect("valid test notation"));
         assert_eq!(walk(&map, Layer::Normal, "d"), Walk::Unbound);
         assert_eq!(walk(&map, Layer::Normal, "dd"), Walk::Unbound);
+    }
+
+    fn host(id: &str) -> Binding {
+        Binding::Host(HostCommand {
+            id: id.to_owned(),
+            does: "something".to_owned(),
+            group: "Host".to_owned(),
+        })
+    }
+
+    #[test]
+    fn a_layer_does_not_reach_past_its_own_binding() {
+        let mut map = Keymap::vim();
+        map.bind_spec(Layer::Visual, "g", host("a"));
+        assert_eq!(walk(&map, Layer::Visual, "g"), Walk::Bound(host("a")));
+        assert_eq!(walk(&map, Layer::Visual, "gg"), Walk::Unbound);
+        let listed = map.entries(Layer::Visual);
+        assert!(!listed.iter().any(|(path, _)| render(path) == "gg"));
+    }
+
+    #[test]
+    fn a_host_binding_stays_in_its_layer() {
+        let mut map = Keymap::vim();
+        map.bind_spec(Layer::Normal, "gra", host("a"));
+        assert_eq!(walk(&map, Layer::Normal, "gra"), Walk::Bound(host("a")));
+        assert_eq!(walk(&map, Layer::Visual, "gra"), Walk::Unbound);
+        let listed = map.entries(Layer::Visual);
+        assert!(!listed.iter().any(|(_, binding)| *binding == host("a")));
+    }
+
+    #[test]
+    fn a_longer_binding_hides_the_inherited_one_on_its_way() {
+        let mut map = Keymap::vim();
+        map.bind_spec(Layer::Visual, "py", host("a"));
+        let listed = map.entries(Layer::Visual);
+        assert!(listed.iter().any(|(path, _)| render(path) == "py"));
+        assert!(!listed.iter().any(|(path, _)| render(path) == "p"));
     }
 
     #[test]

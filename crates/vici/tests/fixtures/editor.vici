@@ -3520,3 +3520,67 @@ keys i:s/a/b/<Esc>
 case substitute-searched-not-run
 text a :s b
 keys /:s<CR>x
+---
+# Host commands
+case host-command-without-and-with-a-count
+text one two
+keys gra3gra
+with bind=normal:gra:fix
+---
+case host-command-shares-a-prefix
+text one\ntwo\nthree
+keys Gggg
+keys r
+keys x
+keys gra
+with bind=normal:gra:fix
+---
+case host-command-refused-by-an-operator
+text one two
+keys dgraw
+with bind=normal:gra:fix
+---
+case host-command-replaces-a-built-in
+text one two
+keys :x
+with bind=normal:::prompt
+---
+case host-command-not-inherited-by-visual
+text one two
+keys vlgra
+with bind=normal:gra:fix
+---
+case host-command-keeps-the-selection
+text one two
+keys vlgra
+with bind=normal:gra:fix bind=visual:gra:fix-selection
+---
+case host-command-refused-while-inserting
+text one two
+keys ia<C-k>b<Esc>
+with bind=insert:<C-k>:fix
+---
+case host-command-is-not-repeated-by-dot
+text one two three
+keys xgraw.
+with bind=normal:gra:fix
+---
+case host-command-left-out-of-a-repeated-selection
+text one two three
+keys vlgradw.
+with bind=visual:gra:fix
+---
+case host-command-left-out-after-a-visual-repeat
+text one two three four five
+keys vlxwvlgra.w.
+with bind=visual:gra:fix
+---
+case host-command-in-a-macro-played-twice
+text one\ntwo\nthree\nfour
+keys qagraxjq2@a
+with bind=normal:gra:fix
+---
+case host-command-over-an-inherited-prefix
+text one\ntwo
+keys jvgg
+with bind=visual:g:fix

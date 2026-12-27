@@ -179,7 +179,8 @@ impl App {
                 // An invalid pattern has said more than this would.
                 Effect::Bell if !self.message.is_empty() => {}
                 Effect::Bell => self.say("bell"),
-                Effect::ModeChanged(_)
+                Effect::Host { .. }
+                | Effect::ModeChanged(_)
                 | Effect::RecordingStarted(_)
                 | Effect::RecordingStopped(_) => {}
             }
@@ -523,6 +524,7 @@ impl App {
             Effect::Scroll(scroll) => (format!("scroll {scroll:?}"), Color::Cyan),
             Effect::CommandPrompt { text } => (format!("command prompt :{text}"), Color::Yellow),
             Effect::SearchFailed(message) => (message.clone(), Color::Red),
+            Effect::Host { id, count } => (format!("host {id} {count:?}"), Color::Cyan),
             Effect::Bell => ("bell".to_owned(), Color::Red),
             Effect::RecordingStarted(reg) => (format!("recording @{reg}"), Color::Red),
             Effect::RecordingStopped(reg) => (format!("recorded  @{reg}"), Color::Red),

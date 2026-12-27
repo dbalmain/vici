@@ -12112,3 +12112,182 @@ marks: [[:2, ]:1]
 pending: ""; last-change: "x"; recording: -
 effects:
   edit 2..3 -> 2; (0,2)..(0,3) -> (0,2)
+
+== host-command-without-and-with-a-count ==
+text: "one two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  host fix
+  host fix x3
+
+== host-command-shares-a-prefix ==
+text: "one\ntwo\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: [0, 8]
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  bell
+  host fix
+
+== host-command-refused-by-an-operator ==
+text: "one two"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  bell
+
+== host-command-replaces-a-built-in ==
+text: "ne two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "o"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  host prompt
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== host-command-not-inherited-by-visual ==
+text: "one two"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  bell
+
+== host-command-keeps-the-selection ==
+text: "one two"
+cursor: 1 @ 0:1
+mode: Visual(Char); selection: 0..2
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  host fix-selection
+
+== host-command-refused-while-inserting ==
+text: "abone two"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:1, ^:1]
+pending: ""; last-change: "ia<C-k>b<Esc>"; recording: -
+effects:
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  bell
+  edit 1..1 -> 2; (0,1)..(0,1) -> (0,2)
+  mode Normal
+
+== host-command-is-not-repeated-by-dot ==
+text: "ne wo three"
+cursor: 3 @ 0:3
+mode: Normal; selection: -
+register: char "t"
+history: undo=2 redo=0
+jumps: []
+marks: [[:3, ]:2]
+pending: ""; last-change: "x"; recording: -
+effects:
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  host fix
+  edit 3..4 -> 3; (0,3)..(0,4) -> (0,3)
+
+== host-command-left-out-of-a-repeated-selection ==
+text: "e o three"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char "tw"
+history: undo=2 redo=0
+jumps: []
+marks: [<:2, >:2, [:2, ]:1]
+pending: ""; last-change: "vld"; recording: -
+effects:
+  mode Visual(Char)
+  host fix
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  mode Visual(Char)
+  edit 2..4 -> 2; (0,2)..(0,4) -> (0,2)
+  mode Normal
+
+== host-command-left-out-after-a-visual-repeat ==
+text: "e o ree four five"
+cursor: 4 @ 0:4
+mode: Normal; selection: -
+register: char "th"
+history: undo=3 redo=0
+jumps: []
+marks: [<:4, >:4, [:4, ]:3]
+pending: ""; last-change: "vlx"; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  mode Normal
+  mode Visual(Char)
+  host fix
+  edit 2..4 -> 2; (0,2)..(0,4) -> (0,2)
+  mode Normal
+  mode Visual(Char)
+  edit 4..6 -> 4; (0,4)..(0,6) -> (0,4)
+  mode Normal
+
+== host-command-in-a-macro-played-twice ==
+text: "ne\nwo\nhree\nfour"
+cursor: 11 @ 3:0
+mode: Normal; selection: -
+register: char "t"
+history: undo=2 redo=0
+jumps: []
+marks: [[:3, ]:5]
+pending: ""; last-change: "x"; recording: -
+effects:
+  recording @a
+  host fix
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+  recorded @a
+  host fix
+  edit 3..4 -> 3; (1,0)..(1,1) -> (1,0)
+  host fix
+  edit 6..7 -> 6; (2,0)..(2,1) -> (2,0)
+
+== host-command-over-an-inherited-prefix ==
+text: "one\ntwo"
+cursor: 4 @ 1:0
+mode: Visual(Char); selection: 4..5
+register: char ""
+history: undo=0 redo=0
+jumps: []
+marks: []
+pending: ""; last-change: ""; recording: -
+effects:
+  mode Visual(Char)
+  host fix
+  host fix

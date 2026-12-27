@@ -45,6 +45,13 @@ pub enum Effect {
     /// the pattern is not one. The message is for the user.
     /// [`Self::Bell`] follows it.
     SearchFailed(String),
+    /// The keys of a [`crate::Binding::Host`] were typed. `count` is the number
+    /// typed before them, if one was. A macro reports its commands together, once
+    /// all its keys have run.
+    Host {
+        id: String,
+        count: Option<usize>,
+    },
     /// Input was not a valid sequence.
     Bell,
     RecordingStarted(char),
@@ -116,6 +123,12 @@ impl Editor {
     #[must_use]
     pub fn pending_keys(&self) -> &[Key] {
         self.input.pending_keys()
+    }
+
+    /// The keys of a half-typed binding: see [`Vi::pending_path`].
+    #[must_use]
+    pub fn pending_path(&self) -> &[Key] {
+        self.input.pending_path()
     }
 
     #[must_use]
