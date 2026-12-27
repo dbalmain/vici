@@ -287,6 +287,7 @@ export class VimEditor {
 
   /** Open the list of keys, with a host's `extra` rows, or draw it again. */
   showKeys(extra = []) {
+    if (this.destroyed) return;
     this.#keyPanel ??= new KeyPanel(this.host);
     this.#keyPanel.show(...this.#input.keyList(extra));
   }

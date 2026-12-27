@@ -565,16 +565,23 @@ export class MarkdownEditor extends VimEditor {
     const generation = ++this.generation;
     this.reparseTimer = setTimeout(async () => {
       const text = this.editor.text();
+      // Every await below can outlast an edit, a newer reparse or the editor.
+      // A result for text the buffer no longer holds would be sliced against
+      // the wrong bytes, so only the newest parse of the current text goes on.
+      const stale = () => generation !== this.generation || this.editor.text() !== text;
       let blocks = null; // fall back to plain text rather than to a wrong shape
       let guests = [];
       let spans = [];
       try {
         const tree = await this.#languages.parse(text, "markdown");
+        if (stale()) return;
         blocks = flatten(tree.root);
         guests = guestsOf(tree.root);
         for (const guest of guests) {
           if (this.syntaxes.has(guest.language)) continue;
-          this.syntaxes.set(guest.language, await this.#languages.syntaxOf(guest.language));
+          const syntax = await this.#languages.syntaxOf(guest.language);
+          if (stale()) return;
+          this.syntaxes.set(guest.language, syntax);
         }
         // Only guests a draw paints -- inside a top-level code block -- need
         // colour rules; an HTML block's guest is routed for syntax but never
@@ -587,11 +594,8 @@ export class MarkdownEditor extends VimEditor {
         guests = [];
         spans = [];
       }
-      // Every await above can outlast an edit or a newer reparse. A result for
-      // text the buffer no longer holds would be sliced against the wrong
-      // bytes, so only the newest parse of the current text is installed, all
-      // three lists at once (Neon paint review P1.1).
-      if (generation !== this.generation || this.editor.text() !== text) return;
+      if (stale()) return;
+      // All three lists at once, so that each fits the others.
       this.blocks = blocks;
       this.guests = guests;
       this.spans = spans;

@@ -114,8 +114,8 @@ export class NativeEdits {
     const correct = this.#correction;
     this.#correction = null;
     if (event.isComposing) return;
-    if (event.inputType === "insertReplacementText") correct?.();
     this.#owner.forgetView();
+    if (event.inputType === "insertReplacementText") correct?.();
     this.#owner.render();
   }
 

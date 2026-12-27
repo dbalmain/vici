@@ -605,8 +605,8 @@ with the TypeScript compiler, it checks that the runtime agrees on:
 - each declared function's, constructor's and method's required parameter count
   (`Function#length`) and parameter names in order, so an added, dropped or
   swapped parameter fails; an optional runtime parameter needs a default;
-- the names that cross as strings: the hooks `editor.js` calls, the options it
-  reads, and the `Mode` names it reports.
+- the names that cross as strings: the hooks the editor's sources call, the
+  options they read, and the `Mode` names they report.
 
 It also runs `tsc --noEmit` over `test/types/consumer.ts`, which uses every
 export and assigns every return value to a typed local, so a changed return type

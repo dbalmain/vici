@@ -306,7 +306,7 @@ test("Ctrl+> reaches a hook as <C->> and still fires a <C-gt> binding", async ()
   await page(`(() => {
     const { vici } = window.modules;
     mount({ text: "abc" });
-    const moveRight = editor.editor.keymap.layers[vici.L_NORMAL].get("l");
+    const moveRight = editor.editor.keymap.walk(vici.L_NORMAL, ["l"]);
     editor.editor.keymap.bind(vici.L_NORMAL, "<C-gt>", moveRight);
     window.hooked = [];
     editor.addHook({ onKey(key) { hooked.push(key); } });
@@ -1817,7 +1817,7 @@ test("Ctrl+V is left to the browser when vici has no binding for <C-v> in the cu
   // If vici binds <C-v> in normal mode, onKeyDown claims it there while still leaving insert mode to the browser.
   await page(`(async () => {
     const { L_NORMAL } = await import("@dbalmain/vici");
-    const moveRight = editor.editor.keymap.layers[L_NORMAL].get("l");
+    const moveRight = editor.editor.keymap.walk(L_NORMAL, ["l"]);
     editor.editor.keymap.bind(L_NORMAL, "<C-v>", moveRight);
     window.keydowns = [];
   })()`);
@@ -2453,16 +2453,32 @@ test("the editor demo switches from vi to Plain and back with the same text and 
   }
 });
 
-test("Markdown opts out of Plain before rebuilding the host", async () => {
-  assert.deepEqual(await page(`(() => {
-    const view = editor.view;
-    try {
-      mount({ markdown: true, input: new window.modules.vici.Plain() });
-      return null;
-    } catch (error) {
-      return [error.name, error.message, editor.view === view && view.isConnected];
-    }
-  })()`), ["TypeError", "MarkdownEditor requires vi input", true]);
+test("Markdown refuses Plain, and no languages, before rebuilding the host", async () => {
+  for (const [options, message] of [
+    ["input: new window.modules.vici.Plain()", "MarkdownEditor requires vi input"],
+    ["languages: undefined", "MarkdownEditor requires options.languages, a LanguageService"],
+  ]) {
+    assert.deepEqual(await page(`(() => {
+      const view = editor.view;
+      try {
+        mount({ markdown: true, ${options} });
+        return null;
+      } catch (error) {
+        return [error.name, error.message, editor.view === view && view.isConnected];
+      }
+    })()`), ["TypeError", message, true]);
+  }
+});
+
+test("a view that keeps its DOM drops it before a composition's commit reaches a hook", async () => {
+  await page(`mount(); editor.focus(); editor.handle("i");
+    window.order = [];
+    editor.forgetView = () => order.push("forget");
+    editor.addHook({ onEdit: () => { order.push("edit"); } });`);
+  await preedit("漢");
+  await page("order.length = 0");
+  await command("Input.insertText", { text: "x" });
+  assert.deepEqual(await page("order.slice(0, 2)"), ["forget", "edit"]);
 });
 
 test("the shipped lsp.html demo runs over HTTP in a real module Web Worker without loading lang.js or blobs (Findings 4.1.1, 4.1.2)", async () => {
@@ -5340,7 +5356,7 @@ test("an editor destroyed by its host's own code tells and asks nothing more", a
   assert.deepEqual(await told(`mount({ text: "one", format: () => { told.push("format"); return "two"; } });
     editor.addHook({ onRender: () => editor.destroy() }); editor.runFormat()`), []);
   assert.deepEqual(await told(`mount({ newLine: () => { editor.destroy(); return ""; }, ${onChange} }); editor.handle("o")`), []);
-  assert.deepEqual(await told(`mount(); editor.showKeys(); editor.destroy(); told.push(editor.showsKeys)`), [false]);
+  assert.deepEqual(await told(`mount(); editor.showKeys(); editor.destroy(); editor.showKeys(); told.push(editor.showsKeys, editor.host.children.length)`), [false, 0]);
   // Diagnostics already taken away have nothing more to clear.
   assert.deepEqual(await told(`mount(); const marks = window.modules.index.attachDiagnostics(editor);
     marks.destroy(); editor.setDiagnostics([{ start: 0, end: 1 }]); marks.destroy(); told.push(editor.getDiagnostics().length)`), [1]);
@@ -5405,6 +5421,22 @@ test("destroy ends what Plain and markdown have under way", async () => {
     // Parsed again, " one" would be a paragraph.
     return editor.blocks[0].type;
   })()`), "atx_heading");
+  // A parse still running when the editor goes asks for nothing more.
+  assert.deepEqual(await page(`(async () => {
+    const asked = [];
+    let answer;
+    const node = (type, start, end, children = []) => ({ type, start, end, children });
+    mount({ markdown: true, text: "# one\\n", languages: {
+      parse: () => new Promise((done) => { answer = done; }),
+      syntaxOf: (name) => { asked.push(name); return null; },
+      guestSpans: () => { asked.push("spans"); return []; },
+    } });
+    await later(20);
+    editor.destroy();
+    answer({ root: node("document", 0, 6) });
+    await later(20);
+    return [typeof answer, asked, editor.blocks];
+  })()`), ["function", [], null]);
   await page("mount()");
 });
 
