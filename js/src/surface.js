@@ -505,8 +505,9 @@ export function holdsGroup(surface, token) {
  */
 export function placeSurface(surface, byte, bound, includeEofCr) {
   const buffer = bufferOf(surface);
-  surface.cursor = M.clamp(buffer, byte, bound, includeEofCr);
-  surface.sticky = M.graphemeCol(buffer, surface.cursor, includeEofCr);
+  const at = caretOf(surface);
+  at.cursor = M.clamp(buffer, byte, bound, includeEofCr);
+  at.sticky = M.graphemeCol(buffer, at.cursor, includeEofCr);
 }
 
 /**
@@ -519,16 +520,17 @@ export function placeSurface(surface, byte, bound, includeEofCr) {
  * @param {boolean} includeEofCr
  */
 export function carrySurface(surface, byte, before, bound, includeEofCr) {
-  const sticky = surface.sticky;
+  const at = caretOf(surface);
+  const { sticky } = at;
   placeSurface(surface, byte, bound, includeEofCr);
   const buffer = bufferOf(surface);
-  const row = buffer.rowOf(surface.cursor);
+  const row = buffer.rowOf(at.cursor);
   const rowEnd = M.clamp(buffer, M.rowEnd(buffer, row, includeEofCr), bound, includeEofCr);
   if (
-    M.graphemeCol(buffer, surface.cursor, includeEofCr) === before ||
-    (sticky === M.STICKY_END && surface.cursor === rowEnd)
+    M.graphemeCol(buffer, at.cursor, includeEofCr) === before ||
+    (sticky === M.STICKY_END && at.cursor === rowEnd)
   ) {
-    surface.sticky = sticky;
+    at.sticky = sticky;
   }
 }
 
@@ -541,9 +543,10 @@ export function carrySurface(surface, byte, before, bound, includeEofCr) {
  * @param {boolean} includeEofCr
  */
 export function clampAnchor(surface, bound, includeEofCr) {
-  if (surface.anchor === null) return;
-  const clamped = M.clamp(bufferOf(surface), surface.anchor, bound, includeEofCr);
-  surface.anchor = bound === M.ON_CHAR || clamped !== surface.cursor ? clamped : null;
+  const at = caretOf(surface);
+  if (at.anchor === null) return;
+  const clamped = M.clamp(bufferOf(surface), at.anchor, bound, includeEofCr);
+  at.anchor = bound === M.ON_CHAR || clamped !== at.cursor ? clamped : null;
 }
 
 /**
@@ -554,6 +557,24 @@ export function clampAnchor(surface, bound, includeEofCr) {
  * @type {(surface: Surface) => Document}
  */
 let documentOf;
+
+/**
+ * Where the caret and the selection are.
+ *
+ * - `cursor`: the caret, as a byte offset.
+ * - `sticky`: the column vertical movement aims for, in graphemes. `STICKY_END` means "row end".
+ * - `anchor`: the selection's other end; the caret is the end that moves.
+ *
+ * @typedef {{ cursor: number, sticky: number, anchor: number | null }} Caret
+ */
+
+/**
+ * `surface`'s caret, to write as well as read: vi and Plain put it at offsets
+ * they have worked out, without `place`'s clamping. Package-private, as the
+ * same fields are crate-private in Rust.
+ * @type {(surface: Surface) => Caret}
+ */
+export let caretOf;
 
 /** @param {Surface} surface */
 function bufferOf(surface) {
@@ -584,8 +605,21 @@ export let applyHostBatch;
  */
 export class Surface {
   #doc;
+  /** @type {Caret} */
+  #caret = { cursor: 0, sticky: 0, anchor: null };
+  /** Places left by far moves and host jumps, oldest first. @type {number[]} */
+  #jumps = [];
+  /** An entry being visited, or `#jumps.length` when the caret is at the present. */
+  #jumpAt = 0;
+  /** @type {Readonly<Indent>} */
+  #indent = Object.freeze({ shiftWidth: 4, tabWidth: 8, useTabs: false });
+  /** @type {string | null} */
+  #lineComment = null;
+  /** @type {Readonly<{ topRow: number, height: number }>} */
+  #viewport = Object.freeze({ topRow: 0, height: 0 });
 
   static {
+    caretOf = (surface) => surface.#caret;
     documentOf = (surface) => surface.#doc;
     walkHistory = (surface, direction, walk) =>
       surface.#carryThrough(walkDocumentHistory(surface.#doc, direction, walk));
@@ -600,26 +634,6 @@ export class Surface {
   /** @param {string} [text] */
   constructor(text = '') {
     this.#doc = new Document(text);
-    /**
-     * Host-supplied indentation policy. Shift width, tab width, and whether to
-     * render tabs. An editor's is frozen and changes through `setIndent`.
-     * @type {Readonly<Indent>}
-     */
-    this.indent = Object.freeze({ shiftWidth: 4, tabWidth: 8, useTabs: false });
-    /** @type {string | null} What starts a line comment, when the host has said. Changes through `setLineComment`. */
-    this.lineComment = null;
-    /** Host-supplied viewport facts. Height zero means no host has reported one. */
-    this.viewport = { topRow: 0, height: 0 };
-    /** The caret, as a byte offset. */
-    this.cursor = 0;
-    /** The column vertical movement aims for, in graphemes. `STICKY_END` means "row end". */
-    this.sticky = 0;
-    /** @type {number | null} The selection's other end; the caret is the end that moves. */
-    this.anchor = null;
-    /** @type {number[]} Places left by far moves and host jumps, oldest first. */
-    this.jumps = [];
-    /** An entry being visited, or `jumps.length` when the caret is at the present. */
-    this.jumpAt = 0;
   }
 
   /**
@@ -630,7 +644,67 @@ export class Surface {
     return this.#doc;
   }
 
+  // -- what a host supplies ----------------------------------------------
+
+  /** Shift width, tab width, and whether to render tabs. @returns {Readonly<Indent>} */
+  get indent() {
+    return this.#indent;
+  }
+
+  /**
+   * Replace the indentation policy shift operators use. Throws a
+   * `RangeError`, changing nothing, unless both widths are integers from 0 to
+   * `MAX_INDENT_WIDTH`. The surface keeps a frozen copy.
+   * @param {Indent} indent
+   */
+  setIndent(indent) {
+    this.#indent = checkedIndent(indent);
+  }
+
+  /** What starts a line comment, when the host has said. @returns {string | null} */
+  get lineComment() {
+    return this.#lineComment;
+  }
+
+  /**
+   * Say what starts a line comment (`#`, `//`). Throws a `RangeError`,
+   * changing nothing, when the marker is empty or holds ASCII whitespace.
+   * @param {string | null} marker
+   */
+  setLineComment(marker) {
+    this.#lineComment = checkedLineComment(marker);
+  }
+
+  /** The rows on screen. Height zero means no host has reported them. @returns {Readonly<{ topRow: number, height: number }>} */
+  get viewport() {
+    return this.#viewport;
+  }
+
+  /**
+   * Replace the viewport facts. Throws a `RangeError`, changing nothing,
+   * unless both are nonnegative integers. The surface keeps a frozen copy.
+   * @param {{ topRow: number, height: number }} viewport
+   */
+  setViewport(viewport) {
+    this.#viewport = checkedViewport(viewport);
+  }
+
   // -- the caret -------------------------------------------------------
+
+  /** The caret, as a byte offset. @returns {number} */
+  get cursor() {
+    return this.#caret.cursor;
+  }
+
+  /** The column vertical movement aims for, in graphemes. `STICKY_END` means "row end". @returns {number} */
+  get sticky() {
+    return this.#caret.sticky;
+  }
+
+  /** The selection's other end; the caret is the end that moves. @returns {number | null} */
+  get anchor() {
+    return this.#caret.anchor;
+  }
 
   /**
    * Put the caret at `byte`, clamped by `bound` to the buffer and a grapheme
@@ -659,7 +733,7 @@ export class Surface {
     assertByteOffset(caret);
     assertBound(bound);
     placeSurface(this, caret, bound, includeEofCr);
-    this.anchor = anchor;
+    this.#caret.anchor = anchor;
     clampAnchor(this, bound, includeEofCr);
   }
 
@@ -682,16 +756,21 @@ export class Surface {
 
   // -- the jump list ---------------------------------------------------
 
+  /** Places left by far moves and host jumps, oldest first. @returns {number[]} */
+  get jumps() {
+    return [...this.#jumps];
+  }
+
   /** Remember the caret and discard destinations beyond it. */
   pushJump() {
     this.#pushJump();
   }
 
   #pushJump() {
-    this.jumps.length = this.jumpAt;
-    this.jumps.push(this.cursor);
-    if (this.jumps.length > MAX_JUMPS) this.jumps.shift();
-    this.jumpAt = this.jumps.length;
+    this.#jumps.length = this.#jumpAt;
+    this.#jumps.push(this.#caret.cursor);
+    if (this.#jumps.length > MAX_JUMPS) this.#jumps.shift();
+    this.#jumpAt = this.#jumps.length;
   }
 
   /**
@@ -701,18 +780,18 @@ export class Surface {
    * @returns {number | null}
    */
   jumpBack() {
-    if (this.jumps.length === 0) return null;
-    if (this.jumpAt === this.jumps.length) {
+    if (this.#jumps.length === 0) return null;
+    if (this.#jumpAt === this.#jumps.length) {
       // Add the present, then skip it to reach the position before the jump
       // that started this traversal.
       this.#pushJump();
-      this.jumpAt = this.jumps.length - 2;
-    } else if (this.jumpAt === 0) {
+      this.#jumpAt = this.#jumps.length - 2;
+    } else if (this.#jumpAt === 0) {
       return null;
     } else {
-      this.jumpAt -= 1;
+      this.#jumpAt -= 1;
     }
-    return this.jumps[this.jumpAt];
+    return this.#jumps[this.#jumpAt];
   }
 
   /**
@@ -721,11 +800,11 @@ export class Surface {
    * @returns {number | null}
    */
   jumpForward() {
-    const next = this.jumpAt + 1;
-    if (next >= this.jumps.length) return null;
+    const next = this.#jumpAt + 1;
+    if (next >= this.#jumps.length) return null;
     // Landing on the last entry means we are back at the present.
-    this.jumpAt = next + 1 === this.jumps.length ? this.jumps.length : next;
-    return this.jumps[next];
+    this.#jumpAt = next + 1 === this.#jumps.length ? this.#jumps.length : next;
+    return this.#jumps[next];
   }
 
   /**
@@ -734,8 +813,8 @@ export class Surface {
    * @param {Edit} edit
    */
   #shiftPositions(edit) {
-    for (let i = 0; i < this.jumps.length; i += 1) this.jumps[i] = shift(edit, this.jumps[i]);
-    if (this.anchor !== null) this.anchor = stayOnChar(edit, this.anchor);
+    for (let i = 0; i < this.#jumps.length; i += 1) this.#jumps[i] = shift(edit, this.#jumps[i]);
+    if (this.#caret.anchor !== null) this.#caret.anchor = stayOnChar(edit, this.#caret.anchor);
   }
 
   /** @returns {import('./buffer.js').TextBuffer} */
@@ -773,11 +852,9 @@ export class Surface {
    */
   reset(text) {
     const edit = this.#doc.replace(0, this.#doc.buffer.length, text);
-    this.cursor = 0;
-    this.sticky = 0;
-    this.anchor = null;
-    this.jumps = [];
-    this.jumpAt = 0;
+    Object.assign(this.#caret, { cursor: 0, sticky: 0, anchor: null });
+    this.#jumps = [];
+    this.#jumpAt = 0;
     return edit;
   }
 
@@ -958,7 +1035,7 @@ export class Surface {
    * @returns {import('./document.js').Selection | null}
    */
   #selectionAt(caret) {
-    return this.anchor === null ? null : { anchor: this.anchor, cursor: caret };
+    return this.#caret.anchor === null ? null : { anchor: this.#caret.anchor, cursor: caret };
   }
 
   /**
@@ -1009,7 +1086,7 @@ export class Surface {
     const last = step.changes.at(-1);
     if (last !== undefined) {
       placeSurface(this, step.cursor ?? last.edit.startByte, bound, includeEofCr);
-      this.anchor = step.selection?.anchor ?? null;
+      this.#caret.anchor = step.selection?.anchor ?? null;
       clampAnchor(this, bound, includeEofCr);
     }
     return step;

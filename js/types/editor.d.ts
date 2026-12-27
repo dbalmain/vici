@@ -60,10 +60,10 @@ export class Editor {
     /** Remembered jump positions, oldest first. @returns {number[]} */
     get jumps(): number[];
     /** Host-supplied viewport facts. */
-    get viewport(): {
+    get viewport(): Readonly<{
         topRow: number;
         height: number;
-    };
+    }>;
     /** Host-supplied indentation policy, frozen; see `setIndent`. */
     get indent(): Readonly<import("./surface.js").Indent>;
     /** What the host says starts a line comment, or null; see `setLineComment`. */

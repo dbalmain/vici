@@ -10,7 +10,7 @@
 import * as M from './motion.js';
 import { checkedText } from './buffer.js';
 import { keys as parseKeys } from './keys.js';
-import { HostView, Surface, applyHostBatch, assertBound, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedLineComment, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
+import { HostView, Surface, applyHostBatch, assertBound, assertByteOffset, beginGroupAt, caretOf, carrySurface, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
 import { Plain, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
 import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelect, viSelection, viSubstitute, viUndoGroupId } from './vi.js';
 
@@ -391,8 +391,9 @@ export class Editor {
     this.#surface.pushJump();
     const before = this.#surface.cursor;
     placeSurface(this.#surface, offset, bound, eofCr);
-    if (bound === M.PAST_END && this.#surface.anchor === this.#surface.cursor) this.#surface.anchor = null;
-    this.#drive.onJump?.(new HostView(this.#surface), before, this.#surface.cursor);
+    const at = caretOf(this.#surface);
+    if (bound === M.PAST_END && at.anchor === at.cursor) at.anchor = null;
+    this.#drive.onJump?.(new HostView(this.#surface), before, at.cursor);
   }
 
   /**
@@ -517,7 +518,7 @@ export class Editor {
    * @param {{ topRow: number, height: number }} viewport
    */
   setViewport(viewport) {
-    this.#surface.viewport = checkedViewport(viewport);
+    this.#surface.setViewport(viewport);
   }
 
   /**
@@ -527,7 +528,7 @@ export class Editor {
    * @param {{ shiftWidth: number, tabWidth: number, useTabs: boolean }} indent
    */
   setIndent(indent) {
-    this.#surface.indent = checkedIndent(indent);
+    this.#surface.setIndent(indent);
   }
 
   /**
@@ -537,7 +538,7 @@ export class Editor {
    * @param {string | null} marker
    */
   setLineComment(marker) {
-    this.#surface.lineComment = checkedLineComment(marker);
+    this.#surface.setLineComment(marker);
   }
 
   // -- input -----------------------------------------------------------

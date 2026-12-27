@@ -1191,6 +1191,15 @@ test('a group call whose selection throws changes nothing', () => {
   assert.equal(document.undo().changes.length, 1);
 });
 
+/**
+ * Have `surface` answer `indent`, getters and all, where `setIndent` keeps a
+ * copy: a throw from inside a command. Returns what puts its own back.
+ */
+function fakeIndent(surface, indent) {
+  Object.defineProperty(surface, 'indent', { configurable: true, value: indent });
+  return () => delete surface.indent;
+}
+
 // Astra round 7, #2: a replayed key that threw left vi one level deep in
 // replay, so `q` no longer stopped a recording and nothing was recorded.
 test('a replay that throws comes back out of replay', () => {
@@ -1201,14 +1210,14 @@ test('a replay that throws comes back out of replay', () => {
     { type: 'recordingStopped', register: 'b' },
   ]);
   editor.typeKeys('qa>>q');
-  editor.surface.indent = { useTabs: false, tabWidth: 8, get shiftWidth() { throw new Error('host'); } };
+  const restore = fakeIndent(editor.surface, { useTabs: false, tabWidth: 8, get shiftWidth() { throw new Error('host'); } });
   assert.throws(() => editor.typeKeys('@a'), /host/);
   assertRecords();
-  editor.setIndent({ shiftWidth: 2, tabWidth: 8, useTabs: false });
+  restore();
   // A visual `.` replays through its own path.
   editor.typeKeys('vl<Esc>gv>');
   let reads = 0;
-  editor.surface.indent = {
+  fakeIndent(editor.surface, {
     useTabs: false,
     tabWidth: 8,
     get shiftWidth() {
@@ -1216,7 +1225,7 @@ test('a replay that throws comes back out of replay', () => {
       if (reads > 1) throw new Error('host');
       return 2;
     },
-  };
+  });
   assert.throws(() => editor.typeKeys('2.'), /host/);
   editor.typeKeys('<Esc>');
   assertRecords();
@@ -1234,7 +1243,7 @@ test('a shaped repeat that throws keeps its edit and shape', () => {
     editor.typeKeys('Vj<Esc>gv>2j');
     const change = editor.lastChange;
     let read = 0;
-    editor.surface.indent = {
+    const restore = fakeIndent(editor.surface, {
       useTabs: false,
       tabWidth: 8,
       get shiftWidth() {
@@ -1242,10 +1251,10 @@ test('a shaped repeat that throws keeps its edit and shape', () => {
         if (read > reads) throw new Error('host');
         return 2;
       },
-    };
+    });
     if (reads === Infinity) editor.typeKeys('2.');
     else assert.throws(() => editor.typeKeys('2.'), /host/);
-    editor.setIndent({ shiftWidth: 2, tabWidth: 8, useTabs: false });
+    restore();
     const rows = editor.text().split('\n');
     assert.ok(rows[2].startsWith('  ') && rows[3].startsWith('  '), `${reads}: the first application landed`);
     assert.deepEqual(editor.lastChange, change, String(reads));

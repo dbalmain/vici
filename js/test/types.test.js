@@ -65,6 +65,10 @@ editor.vi.buffer;
 // @ts-expect-error
 editor.vi.keymap = editor.vi.keymap;
 // @ts-expect-error
+editor.surface.cursor = 0;
+// @ts-expect-error
+editor.surface.indent = editor.indent;
+// @ts-expect-error
 editor.doc.open.push(change);
 // @ts-expect-error
 editor.insertGroupEdits()[0].newEndByte = 0;

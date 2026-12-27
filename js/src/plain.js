@@ -6,7 +6,7 @@ import * as C from './command.js';
 import * as M from './motion.js';
 import { BLANK, classOf } from './unicode.js';
 import { checkedText, shift } from './buffer.js';
-import { assertByteOffset, beginGroupAt, endGroupAt, holdsGroup, indentGrowth, placeSurface, renderIndent, rowIndent, surfaceOf, walkWithSelection } from './surface.js';
+import { assertByteOffset, beginGroupAt, caretOf, clampAnchor, endGroupAt, holdsGroup, indentGrowth, placeSurface, renderIndent, rowIndent, surfaceOf, walkWithSelection } from './surface.js';
 import { MAX_REPEATED } from './vi.js';
 import { checkedName } from './input-key.js';
 
@@ -358,7 +358,7 @@ export class Plain {
     const end = surface.buffer.length;
     const { cursor, anchor } = surface;
     placePlain(surface, end);
-    surface.anchor = end > 0 ? 0 : null;
+    caretOf(surface).anchor = end > 0 ? 0 : null;
     if (cursor !== surface.cursor || anchor !== surface.anchor) this.#breakGroup(surface);
   }
 
@@ -427,19 +427,12 @@ export class Plain {
    * @param {number | null} sticky
    */
   #moveTo(surface, target, extend, sticky) {
-    const { cursor, anchor } = surface;
-    if (extend) {
-      if (surface.anchor === null || surface.anchor === surface.cursor) {
-        surface.anchor = surface.cursor;
-      }
-      surface.cursor = target;
-      if (surface.anchor === surface.cursor) surface.anchor = null;
-    } else {
-      surface.anchor = null;
-      surface.cursor = target;
-    }
-    surface.sticky = sticky ?? plainGraphemeCol(surface.buffer, target);
-    if (cursor !== surface.cursor || anchor !== surface.anchor) this.#breakGroup(surface);
+    const at = caretOf(surface);
+    const { cursor, anchor } = at;
+    at.anchor = extend && (anchor ?? cursor) !== target ? anchor ?? cursor : null;
+    at.cursor = target;
+    at.sticky = sticky ?? plainGraphemeCol(surface.buffer, target);
+    if (cursor !== at.cursor || anchor !== at.anchor) this.#breakGroup(surface);
   }
 
   // -- edits -----------------------------------------------------------
@@ -622,12 +615,8 @@ export class Plain {
       effects.push({ type: 'edit', edit });
     }
     placePlain(surface, cursor);
-    if (anchor !== null) {
-      const clamped = clampPlain(surface.buffer, anchor);
-      surface.anchor = clamped !== surface.cursor ? clamped : null;
-    } else {
-      surface.anchor = null;
-    }
+    caretOf(surface).anchor = anchor;
+    clampAnchor(surface, M.PAST_END, true);
     this.#noteGroupEnd(surface);
     return effects;
   }
@@ -688,7 +677,7 @@ export class Plain {
       // Keep typing after the inserted text.
       caret = graphemeRightAcross(surface.buffer, clusterStart);
     }
-    surface.anchor = null;
+    caretOf(surface).anchor = null;
     placePlain(surface, caret);
     this.#noteGroupEnd(surface);
     return [{ type: 'edit', edit }];

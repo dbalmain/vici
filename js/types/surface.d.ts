@@ -320,6 +320,22 @@ export class HostView {
     #private;
 }
 /**
+ * Where the caret and the selection are.
+ *
+ * - `cursor`: the caret, as a byte offset.
+ * - `sticky`: the column vertical movement aims for, in graphemes. `STICKY_END` means "row end".
+ * - `anchor`: the selection's other end; the caret is the end that moves.
+ *
+ * @typedef {{ cursor: number, sticky: number, anchor: number | null }} Caret
+ */
+/**
+ * `surface`'s caret, to write as well as read: vi and Plain put it at offsets
+ * they have worked out, without `place`'s clamping. Package-private, as the
+ * same fields are crate-private in Rust.
+ * @type {(surface: Surface) => Caret}
+ */
+export let caretOf: (surface: Surface) => Caret;
+/**
  * Walk `surface`'s history one step for an interpreter, sharing the
  * history's records rather than copying them for a host.
  * @type {(surface: Surface, direction: 'undo' | 'redo', walk: import('./document.js').Walk) => import('./document.js').Step}
@@ -349,33 +365,47 @@ export class Surface {
     /** @param {string} [text] */
     constructor(text?: string);
     /**
-     * Host-supplied indentation policy. Shift width, tab width, and whether to
-     * render tabs. An editor's is frozen and changes through `setIndent`.
-     * @type {Readonly<Indent>}
-     */
-    indent: Readonly<Indent>;
-    /** @type {string | null} What starts a line comment, when the host has said. Changes through `setLineComment`. */
-    lineComment: string | null;
-    /** Host-supplied viewport facts. Height zero means no host has reported one. */
-    viewport: {
-        topRow: number;
-        height: number;
-    };
-    /** The caret, as a byte offset. */
-    cursor: number;
-    /** The column vertical movement aims for, in graphemes. `STICKY_END` means "row end". */
-    sticky: number;
-    /** @type {number | null} The selection's other end; the caret is the end that moves. */
-    anchor: number | null;
-    /** @type {number[]} Places left by far moves and host jumps, oldest first. */
-    jumps: number[];
-    /** An entry being visited, or `jumps.length` when the caret is at the present. */
-    jumpAt: number;
-    /**
      * The document and its history, fixed for the surface's life: an
      * interpreter's open undo group belongs to it.
      */
     get doc(): Document;
+    /** Shift width, tab width, and whether to render tabs. @returns {Readonly<Indent>} */
+    get indent(): Readonly<Indent>;
+    /**
+     * Replace the indentation policy shift operators use. Throws a
+     * `RangeError`, changing nothing, unless both widths are integers from 0 to
+     * `MAX_INDENT_WIDTH`. The surface keeps a frozen copy.
+     * @param {Indent} indent
+     */
+    setIndent(indent: Indent): void;
+    /** What starts a line comment, when the host has said. @returns {string | null} */
+    get lineComment(): string | null;
+    /**
+     * Say what starts a line comment (`#`, `//`). Throws a `RangeError`,
+     * changing nothing, when the marker is empty or holds ASCII whitespace.
+     * @param {string | null} marker
+     */
+    setLineComment(marker: string | null): void;
+    /** The rows on screen. Height zero means no host has reported them. @returns {Readonly<{ topRow: number, height: number }>} */
+    get viewport(): Readonly<{
+        topRow: number;
+        height: number;
+    }>;
+    /**
+     * Replace the viewport facts. Throws a `RangeError`, changing nothing,
+     * unless both are nonnegative integers. The surface keeps a frozen copy.
+     * @param {{ topRow: number, height: number }} viewport
+     */
+    setViewport(viewport: {
+        topRow: number;
+        height: number;
+    }): void;
+    /** The caret, as a byte offset. @returns {number} */
+    get cursor(): number;
+    /** The column vertical movement aims for, in graphemes. `STICKY_END` means "row end". @returns {number} */
+    get sticky(): number;
+    /** The selection's other end; the caret is the end that moves. @returns {number | null} */
+    get anchor(): number | null;
     /**
      * Put the caret at `byte`, clamped by `bound` to the buffer and a grapheme
      * boundary, and aim vertical movement at its new column. Throws a
@@ -405,6 +435,8 @@ export class Surface {
      * @param {number} bound
      */
     carry(byte: number, before: number, bound: number): void;
+    /** Places left by far moves and host jumps, oldest first. @returns {number[]} */
+    get jumps(): number[];
     /** Remember the caret and discard destinations beyond it. */
     pushJump(): void;
     /**
@@ -540,4 +572,16 @@ export type EditBatch = {
  * types cannot express (not an array, not an edit, not integer offsets).
  */
 export type EditErrorKind = "Malformed" | "Reversed" | "PastEnd" | "SplitsChar" | "Overlap" | "NoSuchEdit";
+/**
+ * Where the caret and the selection are.
+ *
+ * - `cursor`: the caret, as a byte offset.
+ * - `sticky`: the column vertical movement aims for, in graphemes. `STICKY_END` means "row end".
+ * - `anchor`: the selection's other end; the caret is the end that moves.
+ */
+export type Caret = {
+    cursor: number;
+    sticky: number;
+    anchor: number | null;
+};
 import { Document } from './document.js';

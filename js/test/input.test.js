@@ -843,6 +843,19 @@ test('a command entering insert still hands its group to the session', () => {
 
 // Astra round 5, #7: vi's mode and session are vi's to change; its buffer
 // exists only during a call.
+test('a surface is written only through its methods', () => {
+  const surface = new Surface('  ab');
+  for (const field of ['cursor', 'sticky', 'anchor', 'indent', 'lineComment', 'viewport', 'jumps']) {
+    assert.throws(() => { /** @type {any} */ (surface)[field] = NaN; }, TypeError, field);
+  }
+  assert.throws(() => surface.setIndent({ shiftWidth: NaN, tabWidth: 8, useTabs: false }), RangeError);
+  assert.throws(() => surface.setViewport({ topRow: -1, height: 2 }), RangeError);
+  assert.throws(() => surface.setLineComment(''), RangeError);
+  surface.pushJump();
+  surface.jumps.length = 0;
+  assert.deepEqual(surface.jumps, [0]);
+});
+
 test("vi's document state is read-only from outside", () => {
   const editor = new Editor('a');
   editor.typeKeys('ia');
