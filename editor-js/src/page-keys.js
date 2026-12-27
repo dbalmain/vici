@@ -54,22 +54,19 @@ export class PageKeys {
   attach(editor, own = {}) {
     this.#detach();
     this.#editor = editor;
-    const parts = [editor.addHook({
-      onRender: () => this.#tell("editor", next()),
-      onDestroy: () => this.#detach(),
-    })];
+    const parts = [editor.addHook({ onDestroy: () => this.#detach() })];
     this.#detach = () => {
       for (const end of parts.splice(0)) end();
       this.#editor = null;
       this.#tell("editor", []);
     };
+    if (editor.mode === "plain") return;
     const bindings = [...this.#bindings.filter(({ where }) => where !== "page"), ...this.#parse(own)];
     const next = () => {
       const path = editor.editor.pendingPath();
       const ours = new Set(rests(starting(bindings, path).filter((each) => worksIn(each, editor.mode)), path.length));
       return path.length === 0 ? [] : editor.keysAfter().map(({ keys }) => keys).filter((keys) => ours.has(keys));
     };
-    if (editor.mode === "plain") return;
     for (const { keys, does, group, modes, run } of bindings) {
       parts.push(editor.bind(keys, { does, group, modes, run }));
     }
@@ -78,6 +75,7 @@ export class PageKeys {
     };
     editor.view.addEventListener("focusout", onFocusOut);
     parts.push(() => editor.view.removeEventListener("focusout", onFocusOut));
+    parts.push(editor.addHook({ onRender: () => this.#tell("editor", next()) }));
   }
 
   /**

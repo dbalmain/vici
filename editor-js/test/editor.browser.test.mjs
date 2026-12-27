@@ -5360,6 +5360,7 @@ test("PageKeys answers a page's keys outside the editor and in it, and says what
     // Plain has no such keys inside it, so the list shows them all.
     await page(`mount({ text: "two", input: new window.modules.vici.Plain() }); pageKeys.attach(editor, { "g.": binding("own") }); editor.focus()`);
     assert.deepEqual(await after("g", "n"), [[], [], ["g", "n"]]);
+    assert.equal(await page("editor.render(); editor.text()"), "gntwo");
     await page("document.activeElement.blur()");
     assert.deepEqual((await after("g", "n"))[0], ran("next"));
     await press("g", "?");
