@@ -36,7 +36,7 @@ export class CompletionPopup {
     element.setAttribute("role", "listbox");
     element.hidden = true;
     element.addEventListener("mousedown", (event) => {
-      const row = event.target.closest(".vici-completion-item");
+      const row = /** @type {Element} */ (event.target).closest(".vici-completion-item");
       // The view keeps the focus, so pressing an item never blurs it.
       if (row !== null) event.preventDefault();
       onPress(row === null ? null : [...element.children].indexOf(row));

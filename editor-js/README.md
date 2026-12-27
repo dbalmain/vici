@@ -584,12 +584,17 @@ project shouldn't.
 pnpm install                                                     # at the repo root
 cd editor-js
 node --test 'test/*.test.js'                                     # Node suites, including the d.ts checks
+pnpm check                                                       # types of the source, then of a consumer
 node --test --test-isolation=none test/editor.browser.test.mjs   # needs Chromium and generated data
 ```
 
 The browser suite launches headless Chromium (`chromium` on `PATH`, or
 `CHROMIUM` set to its path). It also opens the demo pages, so it needs
 `../languages/web/data/` from `languages/web/gen.py`.
+
+`pnpm check` type-checks `src` from its JSDoc, strictly except that a parameter
+may go without a type. It holds `ViView` and `PlainView` to the one `Input`
+interface that `editor.js` asks for.
 
 `test/types.test.js` is the d.ts staleness check. Reading `types/index.d.ts`
 with the TypeScript compiler, it checks that the runtime agrees on:

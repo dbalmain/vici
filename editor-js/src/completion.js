@@ -100,7 +100,8 @@ class Completion {
   #filters;
   #list = new CompletionList();
   #popup;
-  #timer = null;
+  /** @type {ReturnType<typeof setTimeout>|undefined} */
+  #timer;
   /**
    * The newest question. It can be about a different text from the list still
    * on screen, which `#listState` is for.
@@ -109,6 +110,7 @@ class Completion {
   #asked = { text: "", cursor: 0, state: null };
   /** @type {Asked|null} the newest question, until it is answered */
   #pending = null;
+  /** @type {unknown} */
   #listState = null;
   /** What undoes each part of attaching. */
   #parts = [];
@@ -185,6 +187,7 @@ class Completion {
     this.#triggers = new Set(chars ?? []);
   }
 
+  /** @param {{ triggerKind?: number, triggerCharacter?: string|null }} [options] */
   open({ triggerKind = INVOKED, triggerCharacter = null } = {}) {
     this.#request({ triggerKind, triggerCharacter, pick: "first", now: true });
   }
@@ -284,6 +287,7 @@ class Completion {
   /**
    * Ask for items, once typing pauses or `now`. `now` still leaves the key that
    * asked to finish first.
+   * @param {Partial<Asked> & { now?: boolean }} question
    */
   #request({ triggerKind = INVOKED, triggerCharacter = null, pick = null, isTab = false, now = false }) {
     if (this.#destroyed || !this.#input.eligible()) return this.close();
@@ -307,6 +311,7 @@ class Completion {
     else this.#timer = setTimeout(() => this.#send(asked), this.#debounceMs);
   }
 
+  /** @param {Asked} asked */
   async #send(asked) {
     if (asked.sent || asked !== this.#pending) return;
     asked.sent = true;
@@ -421,7 +426,7 @@ class Completion {
 
   /** Tab or `<C-y>` before the answer: it is sent for now and its first item accepted. */
   #acceptAwaited(key) {
-    const asked = this.#pending;
+    const asked = /** @type {Asked} */ (this.#pending);
     if (asked.accepts) {
       // A second Tab stops waiting and is a literal tab. A second <C-y>
       // stops waiting and types nothing, so the unseen item never lands.
@@ -439,7 +444,7 @@ class Completion {
    * that far into the fresh list; `<C-n>` and `<C-p>` are its first and last item.
    */
   #steerAwaited(key) {
-    const asked = this.#pending;
+    const asked = /** @type {Asked} */ (this.#pending);
     if (key === "<Down>" || key === "<Up>") {
       asked.pick = null;
       asked.steps.push(key === "<Down>" ? 1 : -1);

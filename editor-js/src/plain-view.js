@@ -31,7 +31,9 @@ const COMPLETION_KEYS = new Map([
   ["Left", "<Left>"], ["Right", "<Right>"], ["Home", "<Home>"], ["End", "<End>"],
 ]);
 
-/** @implements {import("./editor.js").Input} */
+/** @typedef {import("./editor.js").Input} Input */
+
+/** @implements {Input} */
 export class PlainView {
   /** Its caret sits between characters. */
   covers = false;
@@ -41,7 +43,8 @@ export class PlainView {
   #reports;
   #shift;
   #clicked;
-  #idleTimer = null;
+  /** @type {ReturnType<typeof setTimeout>|undefined} */
+  #idleTimer;
   /** @type {(() => void)|null} */
   #endDrag = null;
   /** @type {{ x: number, y: number, extend: boolean }|null} */
@@ -50,8 +53,12 @@ export class PlainView {
   #completionInvalidators = new Set();
   // Identity changes on edits and moves, even if the text and caret return
   // to where they started. Completion uses it to order reentrant work.
+  /** @type {{ cursor: number, anchor: number|null }|null} */
   #state = null;
-  /** The edit being reported, and the state it left. */
+  /**
+   * The edit being reported, and the state it left.
+   * @type {{ context: object, state: object }|null}
+   */
   #reported = null;
 
   /**
@@ -80,6 +87,7 @@ export class PlainView {
 
   handle() {}
 
+  /** @returns {never} */
   bind() {
     throw new TypeError("Plain input has no keymap to bind keys in");
   }
@@ -88,6 +96,7 @@ export class PlainView {
     return [];
   }
 
+  /** @type {Input["keyList"]} */
   keyList(extra) {
     return ["Keys", gather(extraRows(extra), [])];
   }
@@ -125,13 +134,13 @@ export class PlainView {
   #watchIdle(edited) {
     const group = this.#core.undoGroupId;
     if (group === null || edited) {
-      if (this.#idleTimer !== null) clearTimeout(this.#idleTimer);
-      this.#idleTimer = null;
+      if (this.#idleTimer !== undefined) clearTimeout(this.#idleTimer);
+      this.#idleTimer = undefined;
     }
     if (group === null || !edited) return;
     const timer = setTimeout(() => {
       if (this.#idleTimer !== timer) return;
-      this.#idleTimer = null;
+      this.#idleTimer = undefined;
       this.#core.breakPlainIdleGroup(group);
     }, IDLE_MS);
     this.#idleTimer = timer;
@@ -535,7 +544,7 @@ export class PlainView {
       tabRequests: false,
       escapeConsumes: true,
       refreshes: (origin) => origin === "typed",
-      isCurrentEdit: (context) => this.#reported?.context === context && this.#reported.state === state(),
+      isCurrentEdit: (context) => this.#reported !== null && this.#reported.context === context && this.#reported.state === state(),
       hookKey: (onKey) => hook(this.#completionKeys, ({ key, ctrl, shift, alt, meta }) =>
         onKey(ctrl || shift || alt || meta ? null : COMPLETION_KEYS.get(key) ?? null)),
       hookHostMutation: (invalidate) => hook(this.#completionInvalidators, invalidate),

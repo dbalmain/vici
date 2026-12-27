@@ -1477,7 +1477,7 @@ export class Vi {
    * changed. The caret is placed before the step closes, so redo returns there
    * too.
    * @param {import('./surface.js').TextEdit[]} edits
-   * @returns {Effect[]}
+   * @returns {import('./editor.js').EditEffect[]}
    */
   #applySubstitution(edits) {
     const batch = prepareHostBatch(this.#surface, edits, {});

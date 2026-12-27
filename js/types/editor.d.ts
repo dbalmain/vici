@@ -201,13 +201,13 @@ export class Editor {
      *
      * @param {readonly TextEdit[]} edits
      * @param {{ cursorAfter?: number, joinInsert?: boolean }} [options]
-     * @returns {Effect[]} one edit effect per changed edit, applied last to
+     * @returns {EditEffect[]} one edit effect per changed edit, applied last to
      *   first, so each is in the coordinates of the buffer it was applied to
      */
     applyEdits(edits: readonly TextEdit[], options?: {
         cursorAfter?: number;
         joinInsert?: boolean;
-    }): Effect[];
+    }): EditEffect[];
     /**
      * Replace the viewport facts. Throws a `RangeError`, changing nothing,
      * unless both are nonnegative integers. The editor keeps a frozen copy.
@@ -286,10 +286,14 @@ export type Key = import("./keys.js").Key;
 export type Edit = import("./buffer.js").Edit;
 export type TextEdit = import("./surface.js").TextEdit;
 export type Input = import("./input.js").Input;
-export type Effect = {
+/**
+ * What an edit is told as.
+ */
+export type EditEffect = {
     type: "edit";
     edit: Edit;
-} | {
+};
+export type Effect = EditEffect | {
     type: "mode";
     mode: number;
 } | {
@@ -320,7 +324,7 @@ export type Effect = {
  * how many rows those were on.
  */
 export type Substituted = {
-    effects: Effect[];
+    effects: EditEffect[];
     count: number;
     rows: number;
 };

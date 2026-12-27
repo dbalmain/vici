@@ -3,10 +3,11 @@
 
 import { diagnosticsToByteSpans } from "./lsp-text.js";
 
+const INFO = { cls: "vici-diag-info", label: "info" };
 const SEVERITY_META = new Map([
   [1, { cls: "vici-diag-error", label: "error" }],
   [2, { cls: "vici-diag-warning", label: "warning" }],
-  [3, { cls: "vici-diag-info", label: "info" }],
+  [3, INFO],
   [4, { cls: "vici-diag-hint", label: "hint" }],
 ]);
 
@@ -53,7 +54,7 @@ export function attachDiagnostics(editor) {
     }
     onLine.sort((a, b) => (a.severity ?? 1) - (b.severity ?? 1));
     const primary = onLine[0];
-    const meta = SEVERITY_META.get(primary.severity ?? 1) ?? SEVERITY_META.get(3);
+    const meta = SEVERITY_META.get(primary.severity ?? 1) ?? INFO;
     barEl.className = `vici-diag-bar ${meta.cls}-bar`;
     barEl.textContent = "";
 

@@ -173,10 +173,10 @@ export function sliceToByte(text, offset) {
  * it with `<leader>F` anyway.
  */
 export function continuation(previousLine, { indent, lineComment, openers = "([{" }) {
-  const leading = /^[ \t]*/.exec(previousLine)[0];
+  const leading = /^[ \t]*/.exec(previousLine)?.[0] ?? "";
   const body = previousLine.slice(leading.length);
   if (lineComment && body.startsWith(lineComment)) {
-    const gap = /^\s*/.exec(body.slice(lineComment.length))[0];
+    const gap = /^\s*/.exec(body.slice(lineComment.length))?.[0] ?? "";
     return leading + lineComment + (gap.startsWith(" ") ? " " : "");
   }
   const trimmed = body.trimEnd();
@@ -384,7 +384,7 @@ export function highlightRuns(text, spans) {
   const bytes = encoder.encode(text);
   const sorted = [...spans].sort((a, b) => a.start - b.start || a.end - b.end);
   const pieces = decorationPieces(bytes.length, sorted);
-  const texts = pieces && pieceTexts(text, bytes, pieces);
-  if (texts === null) return text === "" ? [] : [{ text, className: "" }];
+  const texts = pieces === null ? null : pieceTexts(text, bytes, pieces);
+  if (pieces === null || texts === null) return text === "" ? [] : [{ text, className: "" }];
   return pieces.map(({ scope }, i) => ({ text: texts[i], className: scopeClass(scope) }));
 }

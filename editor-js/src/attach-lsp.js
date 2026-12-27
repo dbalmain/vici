@@ -79,17 +79,7 @@ function attachFormatting(editor, client, uri, { onInsertLeave }) {
  *
  * @param {import('./editor.js').VimEditor} editor
  * @param {import('./lsp-client.js').LspClient} client
- * @param {object} options
- * @param {string} options.uri
- * @param {string} [options.languageId="plaintext"]
- * @param {boolean} [options.semanticTokens=true]
- * @param {object|Function} [options.scopeMap]
- * @param {number} [options.debounceMs=80]
- * @param {number} [options.tokenDebounceMs=80]
- * @param {boolean} [options.filter=true]
- * @param {string[]} [options.triggerCharacters]
- * @param {RegExp} [options.wordPattern]
- * @param {boolean} [options.formatOnInsertLeave=false]
+ * @param {import('../types/index.d.ts').AttachLspOptions} [options]
  */
 export async function attachLsp(editor, client, options = {}) {
   const uri = options.uri ?? "file:///buffer";

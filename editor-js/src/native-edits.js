@@ -20,6 +20,7 @@ export class NativeEdits {
   /** Whether that composition's text is already in the buffer. */
   #committed = false;
   /** A correction that couldn't be cancelled, to make once the browser has. */
+  /** @type {(() => void)|null} */
   #correction = null;
   #owner;
   #input;

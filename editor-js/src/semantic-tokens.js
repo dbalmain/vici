@@ -76,6 +76,10 @@ export const DEFAULT_SEMANTIC_SCOPES = {
  *
  * `scopeMap` may be a plain `{ [lspTokenType]: scope }` object or a function
  * `(tokenType, modifiers, typeIndex, modBits) => scope | null`.
+ * @param {string} text
+ * @param {readonly number[]} data
+ * @param {{ tokenTypes?: string[], tokenModifiers?: string[] }|null} legend
+ * @param {import("../types/index.d.ts").ScopeMap} [scopeMap]
  */
 export function decodeSemanticTokens(text, data, legend, scopeMap = DEFAULT_SEMANTIC_SCOPES) {
   if (!Array.isArray(data) || data.length < 5) return [];

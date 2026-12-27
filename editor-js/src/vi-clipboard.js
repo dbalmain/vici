@@ -35,7 +35,7 @@ export function normalPasteAt(buf, cursor) {
   const last = starts.length > 0 ? starts[starts.length - 1] : 0;
   let byte = start;
   for (let i = 0; i < last; ) {
-    const cp = text.codePointAt(i);
+    const cp = /** @type {number} */ (text.codePointAt(i));
     byte += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
     i += cp > 0xffff ? 2 : 1;
   }
@@ -45,7 +45,10 @@ export function normalPasteAt(buf, cursor) {
 export class ViClipboard {
   #core;
   #view;
-  /** What `put` is copying, for the `copy` event it causes. */
+  /**
+   * What `put` is copying, for the `copy` event it causes.
+   * @type {string|null}
+   */
   #putting = null;
 
   constructor(core, view) {

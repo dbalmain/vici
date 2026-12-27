@@ -109,11 +109,11 @@ const NORMAL_ROWS = [
  */
 export function keyGroups({ keymap, layer, kind, recording, comments, formats, formatId, extra }) {
   const isVis = (key) => {
-    const found = keymap.walk(layer, [key], 0);
+    const found = keymap.walk(layer, [key]);
     return typeof found === "object" && found.b !== B_HOST;
   };
   // A host may have taken `gc` or `c` for itself, which leaves no `gcc`.
-  const comment = keymap.walk(layer, ["g", "c"], 0);
+  const comment = keymap.walk(layer, ["g", "c"]);
   const doublesComment = comments && typeof comment === "object" && comment.operator === COMMENT && isVis("c");
   const typed = [
     ...NORMAL_ROWS,
@@ -142,10 +142,9 @@ export function gather(rows, order) {
   /** @type {Map<string, Map<string, string[]>>} */
   const groups = new Map(order.map((name) => [name, new Map()]));
   for (const { label, does, group } of rows) {
-    if (!groups.has(group)) groups.set(group, new Map());
-    const found = groups.get(group);
-    if (!found.has(does)) found.set(does, []);
-    found.get(does).push(label);
+    const found = groups.get(group) ?? new Map();
+    groups.set(group, found);
+    found.set(does, [...(found.get(does) ?? []), label]);
   }
   return [...groups]
     .filter(([, found]) => found.size > 0)

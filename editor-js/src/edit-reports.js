@@ -1,13 +1,21 @@
 // When the edits made to a buffer are told to the host: once for each change,
 // once for a whole batch, and not at all when the text comes back the same.
 
+/** @typedef {{ before: string, edits: object[], origin: string|null }} Batch */
+
 export class EditReports {
   #text;
   #edited;
   #report;
-  /** The open batch: its text before, its edits so far, and what made them. */
+  /**
+   * The open batch: its text before, its edits so far, and what made them.
+   * @type {Batch|null}
+   */
   #batch = null;
-  /** What makes the edits at the moment, when that isn't what the caller says. */
+  /**
+   * What makes the edits at the moment, when that isn't what the caller says.
+   * @type {string|null}
+   */
   #origin = null;
 
   /**
@@ -55,16 +63,22 @@ export class EditReports {
     }
   }
 
-  /** Run `run` as one edit. Batches nest, and only the outermost reports. */
+  /**
+   * Run `run` as one edit. Batches nest, and only the outermost reports.
+   * @template T
+   * @param {() => T} run
+   * @returns {T}
+   */
   batch(run) {
     if (this.#batch !== null) return run();
     this.#batch = { before: this.#text(), edits: [], origin: null };
     try {
       return run();
     } finally {
-      const { before, edits, origin } = this.#batch;
+      // `restart` may have put another in the first one's place.
+      const { before, edits, origin } = /** @type {Batch} */ (this.#batch);
       this.#batch = null;
-      if (edits.length > 0 && this.#text() !== before) this.#report(edits, origin);
+      if (origin !== null && this.#text() !== before) this.#report(edits, origin);
     }
   }
 

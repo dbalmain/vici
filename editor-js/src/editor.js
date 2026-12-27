@@ -113,7 +113,10 @@ export class VimEditor {
   #formatting = new Formatting(this);
   /** @type {KeyPanel|null} */
   #keyPanel = null;
-  /** The shift width vici holds, which `syntax()` may since have changed. */
+  /**
+   * The shift width vici holds, which `syntax()` may since have changed.
+   * @type {number|null}
+   */
   #shiftWidth = null;
   /** The status line's parts. */
   #status;
@@ -318,6 +321,8 @@ export class VimEditor {
    * first). Throws vici's `EditError`, having changed nothing, when an edit
    * is malformed, reversed, past the end, splits a character or overlaps
    * another.
+   * @param {readonly import("../types/index.d.ts").ByteEdit[]} edits
+   * @param {{ cursorAfter?: number, joinInsert?: boolean }} [options]
    */
   applyEdits(edits, options = undefined) {
     const before = this.text();
@@ -408,6 +413,10 @@ export class VimEditor {
    * A method because the markdown surface draws the same run of text inside a
    * per-block wrapper, and a second copy of the byte-offset arithmetic is
    * exactly the kind of thing that drifts.
+   * @param {Node & ParentNode} into
+   * @param {string} text
+   * @param {number|null} [cursorByte]
+   * @param {boolean} [selected]
    */
   drawText(into, text, cursorByte = null, selected = false) {
     drawText(into, text, {

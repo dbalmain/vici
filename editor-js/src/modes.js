@@ -1,10 +1,11 @@
 // vici's modes as this package names them, and the reports of one changing.
 
-import {
-  INSERT, L_INSERT, L_NORMAL, L_VISUAL, NORMAL, REPLACE, VISUAL, VISUAL_LINE,
-} from "@dbalmain/vici";
+import { INSERT, NORMAL, REPLACE, VISUAL, VISUAL_LINE } from "@dbalmain/vici";
 
-/** vici's mode constants as the public names `VimEditor#mode` reports. */
+/**
+ * vici's mode constants as the public names `VimEditor#mode` reports.
+ * @type {Map<number, string>}
+ */
 export const MODE_KEY = new Map([
   [NORMAL, "normal"],
   [INSERT, "insert"],
@@ -13,7 +14,13 @@ export const MODE_KEY = new Map([
   [VISUAL_LINE, "visual-line"],
 ]);
 
-/** What the status line says of each. */
+/** @param {number} mode @returns {string} */
+export const modeKey = (mode) => MODE_KEY.get(mode) ?? "";
+
+/**
+ * What the status line says of each.
+ * @type {Map<number, string>}
+ */
 export const MODE_NAME = new Map([
   [NORMAL, ""],
   [INSERT, "-- INSERT --"],
@@ -21,12 +28,6 @@ export const MODE_NAME = new Map([
   [VISUAL, "-- VISUAL --"],
   [VISUAL_LINE, "-- VISUAL LINE --"],
 ]);
-
-/** The keymap layer a mode reads. */
-export function layerOf(mode) {
-  if (mode === NORMAL) return L_NORMAL;
-  return mode === VISUAL || mode === VISUAL_LINE ? L_VISUAL : L_INSERT;
-}
 
 /**
  * Reports each change of mode once, in order.
@@ -40,7 +41,10 @@ export function layerOf(mode) {
  */
 export class ModeReports {
   #last = NORMAL;
-  /** Reports not yet delivered to every listener; [0] is being delivered. */
+  /**
+   * Reports not yet delivered to every listener; [0] is being delivered.
+   * @type {[mode: string, previous: string][]}
+   */
   #queue = [];
   #deliver;
 
@@ -52,7 +56,7 @@ export class ModeReports {
   /** Report `mode`, unless it is the one last reported. */
   report(mode) {
     if (mode === this.#last) return;
-    this.#queue.push([MODE_KEY.get(mode), MODE_KEY.get(this.#last)]);
+    this.#queue.push([modeKey(mode), modeKey(this.#last)]);
     this.#last = mode;
     if (this.#queue.length > 1) return; // a drain further up the stack delivers it
     try {

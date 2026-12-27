@@ -56,7 +56,11 @@ export const L_INSERT = 3;
 export const UNBOUND = 0;
 export const PREFIX = 1;
 
-/** The layer a mode uses when no operator is pending. Replace shares insert. */
+/**
+ * The layer a mode uses when no operator is pending. Replace shares insert.
+ * @param {number} mode
+ * @returns {number}
+ */
 export const layerOf = (mode) =>
   mode === C.NORMAL ? L_NORMAL : mode >= C.VISUAL ? L_VISUAL : L_INSERT;
 
@@ -161,10 +165,10 @@ export class Keymap {
    * for normal mode must not be called in the middle of a selection.
    * @param {number} layer
    * @param {readonly Key[]} path
-   * @param {number} from first index of `path` to consider
+   * @param {number} [from] first index of `path` to consider
    * @returns {Binding | number} a binding, or `PREFIX` / `UNBOUND`
    */
-  walk(layer, path, from) {
+  walk(layer, path, from = 0) {
     let node = this.layers[layer];
     for (let i = from; i < path.length; i += 1) {
       const next = node.get(path[i]);
@@ -197,7 +201,7 @@ export class Keymap {
     for (const path of paths.sort(comparePaths)) {
       const last = found.at(-1);
       if (last !== undefined && comparePaths(last.keys, path) === 0) continue;
-      const binding = this.walk(layer, path, 0);
+      const binding = this.walk(layer, path);
       if (typeof binding === 'object') found.push({ keys: path, binding });
     }
     return found;

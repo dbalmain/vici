@@ -29,7 +29,7 @@ const MAX_STEPS = 4_000_000;
  * @param {number} caret byte offset
  * @param {(from: number, to: number) => string} textIn the buffer's text in a byte range
  * @param {number} size the buffer's length in bytes
- * @returns {{ edits: {from: number, to: number, text: string}[], exact: boolean }}
+ * @returns {{ edits: readonly {from: number, to: number, text: string}[], exact: boolean }}
  */
 export function splitAroundCaret(edits, caret, textIn, size) {
   if (!Array.isArray(edits)) return { edits, exact: true };

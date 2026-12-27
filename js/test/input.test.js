@@ -667,8 +667,8 @@ const spans = (editor) =>
 // repeats. Mirrors Rust's insert_group_edits_include_typing_restored_by_redo.
 test('insert group edits include typing restored by redo', () => {
   const editor = new Editor('a\nb');
-  const undo = editor.keymap.walk(L_NORMAL, ['u'], 0);
-  const redo = editor.keymap.walk(L_NORMAL, ['<C-r>'], 0);
+  const undo = editor.keymap.walk(L_NORMAL, ['u']);
+  const redo = editor.keymap.walk(L_NORMAL, ['<C-r>']);
   editor.keymap.bind(L_INSERT, '<C-z>', undo).bind(L_INSERT, '<C-y>', redo);
   editor.typeKeys('A s<C-z>');
   assert.deepEqual(spans(editor), []);

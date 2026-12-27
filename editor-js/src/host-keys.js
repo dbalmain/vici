@@ -1,9 +1,8 @@
 // The keys a host binds. vici's keymap holds them as data and hands back an id;
 // the function that goes with each is kept here.
 
-import { B_HOST, L_NORMAL, L_VISUAL, NORMAL, PREFIX, REPLACE, vim } from "@dbalmain/vici";
+import { B_HOST, L_NORMAL, L_VISUAL, NORMAL, PREFIX, REPLACE, layerOf, vim } from "@dbalmain/vici";
 import { continuations, keyGroups } from "./key-help.js";
-import { layerOf } from "./modes.js";
 
 const LAYERS = { normal: L_NORMAL, visual: L_VISUAL };
 
@@ -73,7 +72,7 @@ export class HostKeys {
     this.#bindings = bindings;
     // Keys half typed may lead nowhere now, and would swallow the next one.
     const path = core.pendingPath();
-    if (path.length > 0 && core.keymap.walk(layerOf(core.mode), path, 0) !== PREFIX) this.#cancel();
+    if (path.length > 0 && core.keymap.walk(layerOf(core.mode), path) !== PREFIX) this.#cancel();
   }
 
   /** Run the bindings vici reported, unless one before it removed it. */
@@ -89,7 +88,10 @@ export class HostKeys {
     return continuations(core.keymap, layerOf(core.mode), core.pendingPath(), comments);
   }
 
-  /** The title and the groups of the list of keys, with a host's `extra` rows. */
+  /**
+   * The title and the groups of the list of keys, with a host's `extra` rows.
+   * @returns {[title: string, groups: object[]]}
+   */
   list(extra, { comments, formats }) {
     const { keymap, mode, recording } = this.#owner.editor;
     const layer = layerOf(mode);

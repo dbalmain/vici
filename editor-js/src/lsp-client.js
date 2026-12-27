@@ -27,7 +27,9 @@ export class LspClient {
   #onAnyNotification;
   #onServerRequest;
   #disposed = false;
+  /** @type {Promise<any>|null} */
   #initPromise = null;
+  /** @type {Promise<void>|null} */
   #shutdownPromise = null;
 
   /**
@@ -67,10 +69,8 @@ export class LspClient {
       if (!entry) return;
       this.#pending.delete(msg.id);
       if (msg.error) {
-        const err = new Error(msg.error.message ?? `LSP error ${msg.error.code}`);
-        err.code = msg.error.code;
-        err.data = msg.error.data;
-        entry.reject(err);
+        const { code, data, message } = msg.error;
+        entry.reject(Object.assign(new Error(message ?? `LSP error ${code}`), { code, data }));
       } else {
         entry.resolve(msg.result);
       }
@@ -80,12 +80,13 @@ export class LspClient {
     // Server -> client request (a real id: present and not null)
     if (typeof msg.method === "string" && msg.id !== undefined && msg.id !== null) {
       if (this.#disposed) return;
-      if (this.#onServerRequest) {
+      const answer = this.#onServerRequest;
+      if (answer) {
         // Every callback re-checks disposal: if dispose() runs while the
         // handler is in flight, posting the settled result would throw
         // inside the promise chain as an unhandled rejection (Finding 2.3.1).
         Promise.resolve()
-          .then(() => (this.#disposed ? null : this.#onServerRequest(msg.method, msg.params)))
+          .then(() => (this.#disposed ? null : answer(msg.method, msg.params)))
           .then(
             (result) => {
               if (this.#disposed) return;
@@ -126,7 +127,12 @@ export class LspClient {
     this.#transport.postMessage(message);
   }
 
-  /** Send a JSON-RPC request and resolve with its `result`. */
+  /**
+   * Send a JSON-RPC request and resolve with its `result`.
+   * @param {string} method
+   * @param {object} [params]
+   * @returns {Promise<any>}
+   */
   request(method, params = undefined) {
     if (this.#disposed) return Promise.reject(new Error("LspClient is disposed"));
     const id = this.#nextId++;
@@ -136,9 +142,7 @@ export class LspClient {
         // `params` is omitted entirely when not supplied: JSON-RPC 2.0
         // allows only Structured values there, never null/undefined
         // (review Finding 2.3.3).
-        const message = { jsonrpc: "2.0", id, method };
-        if (params !== undefined) message.params = params;
-        this.#post(message);
+        this.#post({ jsonrpc: "2.0", id, method, ...(params !== undefined && { params }) });
       } catch (error) {
         this.#pending.delete(id);
         reject(error);
@@ -146,11 +150,13 @@ export class LspClient {
     });
   }
 
-  /** Send a JSON-RPC notification (no response expected). */
+  /**
+   * Send a JSON-RPC notification (no response expected).
+   * @param {string} method
+   * @param {object} [params]
+   */
   notify(method, params = undefined) {
-    const message = { jsonrpc: "2.0", method };
-    if (params !== undefined) message.params = params;
-    this.#post(message);
+    this.#post({ jsonrpc: "2.0", method, ...(params !== undefined && { params }) });
   }
 
   /** Subscribe to a server notification by method name. Returns an unsubscribe function. */
@@ -263,10 +269,14 @@ export class LspClient {
     this.notify("textDocument/didClose", { textDocument: { uri } });
   }
 
-  /** Request completions at `position` (`{ line, character }`). Always returns `{ isIncomplete, items }`. */
+  /**
+   * Request completions at `position` (`{ line, character }`). Always returns `{ isIncomplete, items }`.
+   * @param {string} uri
+   * @param {import("../types/index.d.ts").Position} position
+   * @param {{ triggerKind: number, triggerCharacter?: string }} [context]
+   */
   async completion(uri, position, context = undefined) {
-    const params = { textDocument: { uri }, position };
-    if (context) params.context = context;
+    const params = { textDocument: { uri }, position, ...(context && { context }) };
     const result = await this.request("textDocument/completion", params);
     if (Array.isArray(result)) return { isIncomplete: false, items: result };
     if (result && Array.isArray(result.items)) {

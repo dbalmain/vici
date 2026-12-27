@@ -3,20 +3,22 @@
 //
 // `VimEditor` makes one unless it is given a Plain, which has `plain-view.js`.
 
-import { INSERT, NORMAL, REPLACE, keys } from "@dbalmain/vici";
+import { INSERT, NORMAL, REPLACE, keys, layerOf } from "@dbalmain/vici";
 import { splitAroundCaret } from "./caret-edits.js";
 import { blockCaret } from "./draw.js";
 import { ExLine } from "./ex-line.js";
 import { continuation, keyOf, sliceToByte, unixLines } from "./host.js";
 import { HostKeys } from "./host-keys.js";
-import { MODE_KEY, MODE_NAME, ModeReports, layerOf } from "./modes.js";
+import { MODE_NAME, ModeReports, modeKey } from "./modes.js";
 import { ViClipboard, normalPasteAt, visualSelection } from "./vi-clipboard.js";
 import { applyViCompletion } from "./vi-completion.js";
 
 /** The characters a new line can start with that vici's key notation spells out. */
 const TYPED = new Map([["\t", "<Tab>"], ["\n", "<CR>"], ["<", "<lt>"]]);
 
-/** @implements {import("./editor.js").Input} */
+/** @typedef {import("./editor.js").Input} Input */
+
+/** @implements {Input} */
 export class ViView {
   /** Its caret sits on a character. */
   covers = true;
@@ -71,7 +73,7 @@ export class ViView {
   // -- what is drawn ---------------------------------------------------
 
   get mode() {
-    return MODE_KEY.get(this.#core.mode);
+    return modeKey(this.#core.mode);
   }
 
   /** A `/` pattern shows on the line `:` has, and not again with the pending keys. */
@@ -107,7 +109,7 @@ export class ViView {
 
   /** Whether vici's keymap binds `key` in the current mode's layer. */
   #hasBinding(key) {
-    return Boolean(this.#core.keymap.walk(layerOf(this.#core.mode), [key], 0));
+    return Boolean(this.#core.keymap.walk(layerOf(this.#core.mode), [key]));
   }
 
   onKeyDown(event) {
@@ -138,7 +140,7 @@ export class ViView {
   #copies() {
     if (this.#ex !== null || this.#core.pendingKeys().length > 0) return false;
     if (this.#hasBinding("<C-c>")) return false;
-    return this.#clipboard.copies;
+    return this.#clipboard?.copies ?? false;
   }
 
   handle(key) {
@@ -186,7 +188,7 @@ export class ViView {
     // puts there stays out of the clipboard, so it can't replace what the user
     // copied from elsewhere to paste here.
     if (this.#owner.options.yankToClipboard && this.#core.register !== register && edits.length === 0) {
-      this.#clipboard.put(this.#core.register.text);
+      this.#clipboard?.put(this.#core.register.text);
     }
     if (autoIndent && (wasInsert || this.#core.mode === INSERT)) {
       // The core applied all the key's edits before returning. The host's
@@ -252,6 +254,7 @@ export class ViView {
     return this.#ex === null ? this.#keys.after(this.#comments) : [];
   }
 
+  /** @type {Input["keyList"]} */
   keyList(extra) {
     return this.#keys.list(extra, { comments: this.#comments, formats: this.#owner.format !== null });
   }

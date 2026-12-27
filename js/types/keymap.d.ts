@@ -13,7 +13,7 @@ export const L_INSERT: 3;
 /** Walk outcomes. */
 export const UNBOUND: 0;
 export const PREFIX: 1;
-export function layerOf(mode: any): 0 | 2 | 3;
+export function layerOf(mode: number): number;
 export class Keymap {
     /** @type {Map<string, any>[]} */
     layers: Map<string, any>[];
@@ -35,10 +35,10 @@ export class Keymap {
      * for normal mode must not be called in the middle of a selection.
      * @param {number} layer
      * @param {readonly Key[]} path
-     * @param {number} from first index of `path` to consider
+     * @param {number} [from] first index of `path` to consider
      * @returns {Binding | number} a binding, or `PREFIX` / `UNBOUND`
      */
-    walk(layer: number, path: readonly Key[], from: number): Binding | number;
+    walk(layer: number, path: readonly Key[], from?: number): Binding | number;
     /**
      * Every key sequence that `walk` finds a binding for in `layer`, its
      * fallback's included, ordered by how the keys are written. This is what the

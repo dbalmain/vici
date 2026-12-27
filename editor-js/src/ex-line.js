@@ -7,11 +7,20 @@ import { isEscape } from "./host.js";
 const REMEMBERED = 100;
 
 export class ExLine {
-  /** What has been typed after the `:`, or null while the line is closed. */
+  /**
+   * What has been typed after the `:`, or null while the line is closed.
+   * @type {string|null}
+   */
   text = null;
-  /** Lines that were run, oldest first, each once. */
+  /**
+   * Lines that were run, oldest first, each once.
+   * @type {string[]}
+   */
   #lines = [];
-  /** While `<Up>` walks them: what was typed first, and the index shown. */
+  /**
+   * While `<Up>` walks them: what was typed first, and the index shown.
+   * @type {{ typed: string, at: number }|null}
+   */
   #recall = null;
 
   open(text) {
@@ -30,7 +39,7 @@ export class ExLine {
       return null;
     }
     this.#recall = null;
-    const line = this.text;
+    const line = this.text ?? "";
     if (isEscape(key)) this.close();
     else if (key === "<CR>") {
       this.close();
@@ -42,7 +51,7 @@ export class ExLine {
       // By code point: a printable key outside the BMP appends two UTF-16
       // units, and removing one would leave a lone surrogate behind.
       this.text = line === "" ? null : Array.from(line).slice(0, -1).join("");
-    } else this.text += keyText(key) ?? "";
+    } else this.text = line + (keyText(key) ?? "");
     return null;
   }
 
@@ -52,7 +61,7 @@ export class ExLine {
    */
   #walk(step) {
     const lines = this.#lines;
-    const typed = this.#recall?.typed ?? this.text;
+    const typed = this.#recall?.typed ?? this.text ?? "";
     let at = (this.#recall?.at ?? lines.length) + step;
     while (at >= 0 && at < lines.length && !lines[at].startsWith(typed)) at += step;
     if (at < 0 || at > lines.length) return;

@@ -45,8 +45,13 @@ function appendText(into, text, selected) {
 
 /**
  * Append `text`, and the caret at byte `cursor` unless that is null.
- * @param {boolean} covers whether the caret covers a character, as vi's does
- * @param {(under: string) => HTMLElement} caret
+ * @param {Node & ParentNode} into
+ * @param {string} text
+ * @param {object} how
+ * @param {number|null} how.cursor
+ * @param {boolean} [how.selected]
+ * @param {boolean} how.covers whether the caret covers a character, as vi's does
+ * @param {(under: string) => HTMLElement} how.caret
  */
 export function drawText(into, text, { cursor, selected, covers, caret }) {
   if (cursor === null) {
@@ -102,6 +107,8 @@ function piecesOf(text, bytes, { spans, diagnostics, selection }) {
 /**
  * `text` with highlight spans, diagnostics and the selection merged in one
  * pass, or null when it needs none of them. `editor` draws the text itself.
+ * @param {import('./editor.js').VimEditor} editor
+ * @param {string} text
  * @param {{ cursor: number|null, selection: [number, number]|null, spans: object[], diagnostics: object[], covers: boolean }} what
  */
 export function decorated(editor, text, { cursor, selection, spans, diagnostics, covers }) {
@@ -110,7 +117,7 @@ export function decorated(editor, text, { cursor, selection, spans, diagnostics,
   const cut = piecesOf(text, bytes, { spans, diagnostics, selection });
   if (cut === null) return null;
   const frag = document.createDocumentFragment();
-  const markAt = new Map(cut.marks.map(({ at, severity }) => [at, severity]));
+  const markAt = new Map(cut.marks.map(({ at, severity }) => /** @type {const} */ ([at, severity])));
   // Vi's block cursor takes the marker's cell. Plain's zero-width caret
   // sits in front, leaving the marker visible.
   const drawMark = (at) => {
@@ -130,11 +137,12 @@ export function decorated(editor, text, { cursor, selection, spans, diagnostics,
     const selected = selection !== null && start >= selection[0] && end <= selection[1];
     const cls = [scopeClass(scope), severity === null ? "" : diagClass(severity),
       selected ? "vici-selection" : ""].filter(Boolean).join(" ");
-    let target = frag;
+    let target = /** @type {DocumentFragment|HTMLElement} */ (frag);
     if (cls) {
-      target = document.createElement("span");
-      target.className = cls;
-      frag.append(target);
+      const span = document.createElement("span");
+      span.className = cls;
+      frag.append(span);
+      target = span;
     }
     editor.drawText(target, part, here ? cursor - start : null, selected);
   }

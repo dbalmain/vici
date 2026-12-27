@@ -2927,8 +2927,8 @@ test("dot-repeat replays a completion accepted after undo and redo in insert mod
     const { index: { attachCompletion }, vici } = window.modules;
     mount({ text: "a\\nb" });
     const keymap = editor.editor.keymap;
-    const undo = keymap.walk(vici.L_NORMAL, ["u"], 0);
-    const redo = keymap.walk(vici.L_NORMAL, ["<C-r>"], 0);
+    const undo = keymap.walk(vici.L_NORMAL, ["u"]);
+    const redo = keymap.walk(vici.L_NORMAL, ["<C-r>"]);
     keymap.bind(vici.L_INSERT, "<C-z>", undo).bind(vici.L_INSERT, "<C-y>", redo);
     window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "Status" }] });
     editor.focus();

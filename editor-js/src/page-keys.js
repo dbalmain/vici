@@ -8,7 +8,7 @@ import { inputKeyOf } from "./host.js";
 /** Whether keys typed at `target` are text, or choose something. */
 function takesText(target) {
   if (!(target instanceof Element)) return false;
-  return target.isContentEditable || target.closest("input, select, textarea, [role=textbox]") !== null;
+  return /** @type {HTMLElement} */ (target).isContentEditable || target.closest("input, select, textarea, [role=textbox]") !== null;
 }
 
 /** Whether `binding` works in the editor's `mode`. */

@@ -21,7 +21,11 @@ export { EditError } from './surface.js';
 /** @typedef {import('./surface.js').TextEdit} TextEdit */
 /** @typedef {import('./input.js').Input} Input */
 /**
- * @typedef {{ type: 'edit', edit: Edit } | { type: 'mode', mode: number } |
+ * What an edit is told as.
+ * @typedef {{ type: 'edit', edit: Edit }} EditEffect
+ */
+/**
+ * @typedef {EditEffect | { type: 'mode', mode: number } |
  *   { type: 'scroll', scroll: number } | { type: 'prompt', text: string } | { type: 'bell' } |
  *   { type: 'searchFailed', message: string } |
  *   { type: 'host', id: string, count: number | null } |
@@ -32,7 +36,7 @@ export { EditError } from './surface.js';
  * What a `:s` did: one edit effect per changed match, applied last to first;
  * how many matches were replaced, ones replaced by the same text included; and
  * how many rows those were on.
- * @typedef {{ effects: Effect[], count: number, rows: number }} Substituted
+ * @typedef {{ effects: EditEffect[], count: number, rows: number }} Substituted
  */
 
 /**
@@ -465,7 +469,7 @@ export class Editor {
    *
    * @param {readonly TextEdit[]} edits
    * @param {{ cursorAfter?: number, joinInsert?: boolean }} [options]
-   * @returns {Effect[]} one edit effect per changed edit, applied last to
+   * @returns {EditEffect[]} one edit effect per changed edit, applied last to
    *   first, so each is in the coordinates of the buffer it was applied to
    */
   applyEdits(edits, options = {}) {
@@ -509,7 +513,7 @@ export class Editor {
     // the host gets, so a hook must not be able to rewrite them.
     const done = { edits: Object.freeze(applied.map(frozenEdit)), placed: batch.placed !== null, carried };
     this.#drive.afterHostEdit?.(new HostView(this.#surface), Object.freeze(done));
-    return applied.map((edit) => /** @type {Effect} */ ({ type: 'edit', edit }));
+    return applied.map((edit) => /** @type {EditEffect} */ ({ type: 'edit', edit }));
   }
 
   /**
