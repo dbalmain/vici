@@ -74,6 +74,7 @@ export function attachDiagnostics(editor) {
     onRender() {
       updateBar();
     },
+    onDestroy: () => destroy(),
   });
 
   function setDiagnostics(list) {
@@ -90,16 +91,18 @@ export function attachDiagnostics(editor) {
 
   updateBar();
 
+  function destroy() {
+    removeHook();
+    editor.setDiagnostics([]);
+    barEl.remove();
+  }
+
   return {
     barEl,
     setDiagnostics,
     clear() {
       setDiagnostics([]);
     },
-    destroy() {
-      removeHook();
-      editor.setDiagnostics([]);
-      barEl.remove();
-    },
+    destroy,
   };
 }

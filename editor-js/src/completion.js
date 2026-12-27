@@ -660,6 +660,8 @@ export function attachCompletion(editor, options) {
       if ((open || pendingRequest) && editor.cursor !== asked.cursor && editor.text() === asked.text) close();
       if (open) positionPopup();
     },
+
+    onDestroy: () => destroy(),
   });
 
   const onScroll = () => {
@@ -687,6 +689,20 @@ export function attachCompletion(editor, options) {
   editor.view.addEventListener("compositionstart", onCompositionStart);
   popupEl.addEventListener("mousedown", cancelDeferred);
 
+  function destroy() {
+    close();
+    removeKeyHook();
+    removeMutationHook();
+    removeHook();
+    editor.view.removeEventListener("scroll", onScroll);
+    document.removeEventListener("scroll", onScroll);
+    window.removeEventListener("scroll", onScroll);
+    editor.view.removeEventListener("blur", onBlur);
+    for (const type of DEFERRED_CANCELS) editor.view.removeEventListener(type, cancelDeferred);
+    editor.view.removeEventListener("compositionstart", onCompositionStart);
+    popupEl.remove();
+  }
+
   return {
     get isOpen() {
       return open;
@@ -708,18 +724,6 @@ export function attachCompletion(editor, options) {
       triggerCharacters.clear();
       for (const ch of chars ?? []) triggerCharacters.add(ch);
     },
-    destroy() {
-      close();
-      removeKeyHook();
-      removeMutationHook();
-      removeHook();
-      editor.view.removeEventListener("scroll", onScroll);
-      document.removeEventListener("scroll", onScroll);
-      window.removeEventListener("scroll", onScroll);
-      editor.view.removeEventListener("blur", onBlur);
-      for (const type of DEFERRED_CANCELS) editor.view.removeEventListener(type, cancelDeferred);
-      editor.view.removeEventListener("compositionstart", onCompositionStart);
-      popupEl.remove();
-    },
+    destroy,
   };
 }

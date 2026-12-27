@@ -87,6 +87,7 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
   pageKeys.attach(editor, { "g.": { does: "run", modes: ["visual"], run: () => undefined } });
   pageKeys.list();
   pageKeys.destroy();
+  editor.addHook({ onDestroy: (gone) => void gone.text() });
   editor.replaceText("| where cart.total > 200");
   editor.select(0, 7);
   const steps: readonly object[] = editor.undoPath();

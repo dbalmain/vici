@@ -64,6 +64,11 @@ export class PageKeys {
       onRender: () => {
         if (editor === this.#editor) this.#tell("editor", next());
       },
+      onDestroy: () => {
+        if (editor !== this.#editor) return;
+        this.#editor = null;
+        this.#tell("editor", []);
+      },
     });
   }
 

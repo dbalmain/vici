@@ -161,6 +161,8 @@ export interface VimEditorHook {
    * empty line. A click that ends a drag isn't one.
    */
   onDiagnosticClick?(range: { readonly start: number; readonly end: number }, editor: VimEditor): void;
+  /** Once, when `destroy()` takes the editor off the page. No hook is called after it. */
+  onDestroy?(editor: VimEditor): void;
 }
 
 /** vici's non-modal interpreter, for `VimEditorOptions#input`. */
@@ -279,6 +281,12 @@ export class VimEditor {
   showKeys(extra?: readonly KeyRow[]): void;
   /** Register an extension hook. Returns an unsubscribe function. */
   addHook(hook: VimEditorHook): () => void;
+  /**
+   * Take the editor off the page, with whatever was attached to it: completion,
+   * diagnostics, a language server's document, a page's keys. For a page that
+   * makes another in its place. Don't use the editor after this.
+   */
+  destroy(): void;
   /** Replace the highlight spans. */
   setSpans(spans: Span[]): void;
   getSpans(): readonly Span[];
@@ -476,7 +484,7 @@ export interface LspBinding {
   readonly completion: CompletionHandle;
   readonly diagnostics: DiagnosticsHandle;
   refreshTokens(): Promise<void>;
-  /** Detach everything and send `didClose`. */
+  /** Detach everything and send `didClose`. The editor's own `destroy()` does this too. */
   destroy(): void;
 }
 

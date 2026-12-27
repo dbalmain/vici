@@ -333,6 +333,13 @@ editor. `onNext` hears what can follow a half-typed `g`, wherever it was typed.
 label its buttons; read it in an `onRender` hook. `editor.needsEscape` says
 whether vi has a use for `<Esc>`.
 
+### Taking it away
+
+`editor.destroy()` empties the host element and ends whatever was attached to
+the editor: completion, diagnostics, a language server's document, a formatter
+still at work. Call it before making another editor in its place. Your own
+additions can end with it through an `onDestroy` hook.
+
 ### Drawing the text your own way
 
 Subclass `VimEditor` and override `draw`. The members meant for this are marked

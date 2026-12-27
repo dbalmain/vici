@@ -5238,6 +5238,58 @@ test("gc comments a selection with the host's marker, and is listed only when th
   await panel("dialog.close()");
 });
 
+test("destroy takes away the editor and everything attached to it", async () => {
+  const gone = await page(`(async () => {
+    const { attachLsp, LspClient, PageKeys } = window.modules.index;
+    const { attachToyLspServer } = window.modules.toyLsp;
+    const channel = new MessageChannel();
+    attachToyLspServer(channel.port2);
+    const client = new LspClient(channel.port1);
+    const sent = [];
+    const { didOpen, didClose } = client;
+    client.didOpen = (uri, ...rest) => { sent.push("open " + uri); return didOpen.call(client, uri, ...rest); };
+    client.didClose = (uri) => { sent.push("close " + uri); return didClose.call(client, uri); };
+    const told = [];
+    const nexts = [];
+    const keys = new PageKeys({ group: "Shop", onNext: (next) => nexts.push(next.join(" ")),
+      keys: { gn: { does: "next", run: (at) => told.push(at === null ? "no editor" : "editor") } } });
+    let answer;
+    mount({ text: "one", format: () => new Promise((done) => { answer = done; }), onWrite: () => told.push("written") });
+    const first = editor;
+    keys.attach(first);
+    const lsp = await attachLsp(first, client, { uri: "file:///a" });
+    first.addHook({ onEdit: () => told.push("edit"), onRender: () => {}, onDestroy: (at) => told.push(at === first ? "destroy" : "?") });
+    first.runFormat({ write: true });
+    first.handle("g");
+    first.destroy();
+    first.destroy();
+    lsp.destroy();
+    answer("two");
+    await new Promise((done) => setTimeout(done, 20));
+    const left = { host: first.host.childNodes.length, classes: first.host.className, popups: document.querySelectorAll(".vici-completion").length };
+    // One that goes while the server is still starting.
+    const slow = new LspClient(new MessageChannel().port1);
+    slow.initialize = async () => { editor.destroy(); };
+    slow.didOpen = (uri) => sent.push("open " + uri);
+    slow.didClose = (uri) => sent.push("close " + uri);
+    mount({ text: "one" });
+    await attachLsp(editor, slow, { uri: "file:///b" });
+    left.popups += document.querySelectorAll(".vici-completion").length;
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "g", bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true }));
+    keys.destroy();
+    client.dispose();
+    mount();
+    return { told, nexts, sent, left };
+  })()`);
+  assert.deepEqual(gone, {
+    told: ["destroy", "no editor"],
+    nexts: ["n", "", "n", ""],
+    sent: ["open file:///a", "close file:///a", "open file:///b", "close file:///b"],
+    left: { host: 0, classes: "", popups: 0 },
+  });
+});
+
 test("PageKeys answers a page's keys outside the editor and in it, and says what may follow", async () => {
   await page(`document.body.insertAdjacentHTML("beforeend", "<input id='box'>");
     window.ran = []; window.nexts = []; window.seen = []; window.on = true;

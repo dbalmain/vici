@@ -69,6 +69,12 @@ export class PlainView {
     return this.#owner.editor;
   }
 
+  /** Stop what goes on without the view: a drag, and the wait for typing to stop. */
+  destroy() {
+    this.#endDrag?.();
+    clearTimeout(this.#idleTimer);
+  }
+
   // -- typing ----------------------------------------------------------
 
   /** Run a Plain operation: `performPlain`, or a key it claims. */

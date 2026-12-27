@@ -73,6 +73,13 @@ export async function attachLsp(editor, client, options = {}) {
   const scopeMap = options.scopeMap ?? DEFAULT_SEMANTIC_SCOPES;
   const tokenDebounceMs = options.tokenDebounceMs ?? 80;
 
+  // The editor may go while the server starts; what is attached then goes at once.
+  let editorGone = false;
+  let detach = () => {
+    editorGone = true;
+  };
+  const unsubDestroy = editor.addHook({ onDestroy: () => detach() });
+
   if (!client.initialized) {
     await client.initialize(options.initializeParams);
   }
@@ -222,28 +229,28 @@ export async function attachLsp(editor, client, options = {}) {
   };
   const unfix = client.capabilities?.codeActionProvider ? attachFixes(editor, fix) : () => {};
 
+  detach = () => {
+    if (destroyed) return;
+    destroyed = true;
+    clearTimeout(tokenTimer);
+    fixes.cancel();
+    unsubDestroy();
+    unsubEdit();
+    unsubMode();
+    unfix();
+    if (givesFormat && editor.format === requestFormat) editor.format = null;
+    unsubDiag();
+    completion.destroy();
+    diagnostics.destroy();
+    try {
+      client.didClose(uri);
+    } catch {
+      // client may already be disposed
+    }
+  };
+  if (editorGone) detach();
+
   await refreshTokens();
 
-  return {
-    completion,
-    diagnostics,
-    refreshTokens,
-    destroy() {
-      destroyed = true;
-      clearTimeout(tokenTimer);
-      fixes.cancel();
-      unsubEdit();
-      unsubMode();
-      unfix();
-      if (givesFormat && editor.format === requestFormat) editor.format = null;
-      unsubDiag();
-      completion.destroy();
-      diagnostics.destroy();
-      try {
-        client.didClose(uri);
-      } catch {
-        // client may already be disposed
-      }
-    },
-  };
+  return { completion, diagnostics, refreshTokens, destroy: () => detach() };
 }

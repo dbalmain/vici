@@ -540,6 +540,10 @@ export class MarkdownEditor extends VimEditor {
         if (edits === null) this.forgetParse();
         this.scheduleReparse(edits === null ? 0 : undefined);
       },
+      onDestroy: () => {
+        clearTimeout(this.reparseTimer);
+        this.generation += 1;
+      },
     });
     this.scheduleReparse(0);
   }

@@ -63,6 +63,7 @@ export class VimEditor {
   #hooks = new Set();
   #hostKeys = new HostKeys(this);
   #formats = new Requests(this);
+  #destroyed = false;
   #exLine = new ExLine();
   /** The shift width vici holds, which `syntax()` may since have changed. */
   #shiftWidth = null;
@@ -605,7 +606,7 @@ export class VimEditor {
 
   /**
    * Register an opt-in extension hook (`{ onKey?, onEdit?, onRender?,
-   * onModeChange? }`). Returns an unsubscribe function.
+   * onModeChange?, onDiagnosticClick?, onDestroy? }`). Returns an unsubscribe function.
    *
    * `onModeChange(mode, previous, editor)` fires once per actual change of
    * `mode`, whatever caused it: a key, a completion popup's `<Esc>`, or
@@ -995,6 +996,23 @@ export class VimEditor {
   }
 
   // -- host access -----------------------------------------------------
+
+  /**
+   * Take the editor off the page. Everything attached to it goes too, through
+   * `onDestroy`, and an answer still to come from a service is dropped.
+   */
+  destroy() {
+    if (this.#destroyed) return;
+    this.#destroyed = true;
+    this.#formats.cancel();
+    this.#highlightGen += 1;
+    const hooks = [...this.#hooks];
+    this.#hooks.clear();
+    for (const hook of hooks) hook.onDestroy?.(this);
+    this.#plain?.destroy();
+    this.host.replaceChildren();
+    this.host.classList.remove("vici");
+  }
 
   text() {
     return this.editor.text();
