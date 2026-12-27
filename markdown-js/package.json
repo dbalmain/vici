@@ -11,8 +11,12 @@
   },
   "homepage": "https://github.com/dbalmain/vici/tree/main/markdown-js#readme",
   "bugs": "https://github.com/dbalmain/vici/issues",
+  "types": "./types/index.d.ts",
   "exports": {
-    ".": "./src/markdown.js",
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/markdown.js"
+    },
     "./markdown.css": "./src/markdown.css",
     "./package.json": "./package.json"
   },
@@ -21,6 +25,7 @@
   ],
   "files": [
     "src",
+    "types",
     "README.md",
     "LICENSE-MIT",
     "LICENSE-APACHE"
@@ -33,6 +38,10 @@
     "@dbalmain/vici-lang": "workspace:*"
   },
   "scripts": {
-    "test": "node --test 'test/*.test.js'"
+    "test": "node --test 'test/*.test.js'",
+    "check": "tsc -p jsconfig.json && tsc -p test/types/tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
   }
 }

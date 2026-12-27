@@ -70,6 +70,7 @@ a `LanguageService` at it.
 ```sh
 cargo build --profile release-lang -p vici-lang-tools   # the Rust executables the suites compare against
 pnpm --dir lang-js test
+pnpm --dir lang-js check   # type-checks a consumer of types/, which is written by hand
 ```
 
 `test/` reads packages, corpus trees and fixtures from `languages/`; it is not

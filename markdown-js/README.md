@@ -93,6 +93,7 @@ them (`catchUp`), so no edit needs to tell it anything.
 
 ```sh
 pnpm --dir markdown-js test
+pnpm --dir markdown-js check   # types: the source, and a consumer of types/
 ```
 
 The editor's browser suite (`editor-js/test/editor.browser.test.mjs`) also

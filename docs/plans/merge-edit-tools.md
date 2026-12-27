@@ -363,18 +363,12 @@ step 9 needs step 7.
 
 ## Left for after the move
 
-- **Types for `lang-js` and `markdown-js`.** Neither ships declarations, so a
-  strict TypeScript host gets `TS7016` on import. The core and the editor do,
-  and check them against their runtime exports; the same check should come
-  with these. Not done in the move because the adapter's surface is still
-  changing (the language-service interface replaces part of it).
 - **The Rust parity tests `require()` the formatter**, which is now an ES
   module. Node 24 allows that (`require(esm)`); they could import it instead.
 
 ### From the design review (Astra, 2026-12-20)
 
-These are design changes, not to-dos, and they decide what the declarations
-for `lang-js` and `markdown-js` should say, so they come before those.
+These are design changes, not to-dos.
 
 - **The keymap split replaces the input interpreter, not the tries.** Today
   the mode lives in the core `Editor`, `Pending` uses it to pick a grammar,

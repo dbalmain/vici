@@ -1,11 +1,12 @@
-// What `types/index.d.ts` declares, read with the TypeScript compiler rather
+// What a hand-written declaration file declares, read with the TypeScript compiler rather
 // than by pattern-matching the file, so a declaration that only *looks* right
 // cannot satisfy the staleness checks.
 
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-export const DTS = fileURLToPath(new URL("../types/index.d.ts", import.meta.url));
+/** This package's; `lang-js`'s tests give their own. */
+const EDITOR = new URL("../types/index.d.ts", import.meta.url);
 
 /** Parameters a caller must pass: not optional, not defaulted, not rest. */
 function required(declaration) {
@@ -64,19 +65,20 @@ export function paramNames(fn) {
  * `unions`: for each exported type alias that is a union of string literals,
  * its members.
  */
-export function declared() {
-  const program = ts.createProgram([DTS], { noEmit: true, lib: ["lib.es2022.d.ts", "lib.dom.d.ts"] });
+export function declared(url = EDITOR) {
+  const file = fileURLToPath(url);
+  const program = ts.createProgram([file], { noEmit: true, lib: ["lib.es2022.d.ts", "lib.dom.d.ts"] });
   const checker = program.getTypeChecker();
-  const module = checker.getSymbolAtLocation(program.getSourceFile(DTS));
+  const module = checker.getSymbolAtLocation(program.getSourceFile(file));
   const values = [];
   const members = {};
   const arity = {};
   const params = {};
   const unions = {};
   for (const symbol of checker.getExportsOfModule(module)) {
-    // Re-exported from another package, whose own tests hold its shape.
+    // Re-exported from another file or package, whose own tests hold its shape.
     if (symbol.flags & ts.SymbolFlags.Alias) {
-      values.push(symbol.name);
+      if (checker.getAliasedSymbol(symbol).flags & ts.SymbolFlags.Value) values.push(symbol.name);
       continue;
     }
     if (symbol.flags & ts.SymbolFlags.Value) values.push(symbol.name);

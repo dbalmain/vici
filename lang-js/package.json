@@ -11,16 +11,30 @@
   },
   "homepage": "https://github.com/dbalmain/vici/tree/main/lang-js#readme",
   "bugs": "https://github.com/dbalmain/vici/issues",
+  "types": "./types/index.d.ts",
   "exports": {
-    ".": "./src/lang.js",
-    "./format": "./src/bundle.js",
-    "./highlight": "./src/highlight.js",
-    "./parse": "./src/ts_doc.mjs",
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/lang.js"
+    },
+    "./format": {
+      "types": "./types/format.d.ts",
+      "default": "./src/bundle.js"
+    },
+    "./highlight": {
+      "types": "./types/highlight.d.ts",
+      "default": "./src/highlight.js"
+    },
+    "./parse": {
+      "types": "./types/parse.d.ts",
+      "default": "./src/ts_doc.mjs"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,
   "files": [
     "src",
+    "types",
     "README.md",
     "LICENSE-MIT",
     "LICENSE-APACHE"
@@ -29,6 +43,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test 'test/*.test.js'"
+    "test": "node --test 'test/*.test.js'",
+    "check": "tsc -p test/types/tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
   }
 }

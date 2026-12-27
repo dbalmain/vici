@@ -40,6 +40,8 @@ export const TEST_EDGES = {
     // The Node and browser suites both drive the toy language server.
     paths: ['languages/web/js/lsp-demo-worker.js'],
   },
+  // Both hold a hand-written declaration file to its source.
+  'lang-js': { paths: ['editor-js/test/declared.mjs'] },
 };
 
 /** Crates: directory under crates/, and the crates it may depend on by path. */
