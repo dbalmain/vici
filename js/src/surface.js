@@ -187,6 +187,19 @@ export function renderIndent(buf, shifted, indent) {
   return { start, end, text: rendered };
 }
 
+/**
+ * `marker` when it can start a line comment: something, with no ASCII
+ * whitespace in it. `gc` writes the space after it. Throws a `RangeError`
+ * otherwise. Mirrors Rust's `is_line_comment`.
+ * @param {string | null} marker
+ */
+export function checkedLineComment(marker) {
+  if (marker !== null && (typeof marker !== 'string' || marker === '' || /[ \t\n\f\r]/.test(marker))) {
+    throw new RangeError(`a line-comment marker must be something without whitespace, not ${JSON.stringify(marker)}`);
+  }
+  return marker;
+}
+
 /** The widest shift or tab stop an indent may ask for, in columns. Mirrors Rust's `MAX_INDENT_WIDTH`. */
 export const MAX_INDENT_WIDTH = 1 << 20;
 
@@ -593,6 +606,8 @@ export class Surface {
      * @type {Readonly<Indent>}
      */
     this.indent = Object.freeze({ shiftWidth: 4, tabWidth: 8, useTabs: false });
+    /** @type {string | null} What starts a line comment, when the host has said. Changes through `setLineComment`. */
+    this.lineComment = null;
     /** Host-supplied viewport facts. Height zero means no host has reported one. */
     this.viewport = { topRow: 0, height: 0 };
     /** The caret, as a byte offset. */

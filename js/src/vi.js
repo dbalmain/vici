@@ -84,6 +84,8 @@ const VISUAL_KEYS = 0, VISUAL_RESELECTED = 1, VISUAL_REPEATED = 2;
 /** @typedef {{ anchor: Point, cursor: Point, linewise: boolean }} VisualMarks */
 /** @typedef {import('./motion.js').Span} Span */
 /** @typedef {import('./editor.js').Effect} Effect */
+/** What `gc` does: the same text put over each range, one per row with text in it, top to bottom. */
+/** @typedef {{ ranges: [number, number][], text: string }} CommentToggle */
 
 /** @typedef {import('./surface.js').TextEdit} TextEdit */
 
@@ -1706,10 +1708,17 @@ export class Vi {
       this.#refuse(effects);
       return;
     }
+    const comment = operator === C.COMMENT ? this.#commentToggle(span.a, span.b) : null;
+    if (comment !== null && !this.#mayRepeat(byteLength(comment.text), comment.ranges.length)) {
+      this.#refuse(effects);
+      return;
+    }
     const wasVisual = C.isVisual(this.#mode);
     if (wasVisual) this.#rememberVisualSelection();
     const empty = span.lines ? this.#buffer.length === 0 : span.a === span.b;
-    if (empty && operator !== C.CHANGE && !C.forcesLinewise(operator)) {
+    const doesNothing =
+      operator === C.COMMENT ? comment === null : empty && operator !== C.CHANGE && !C.forcesLinewise(operator);
+    if (doesNothing) {
       effects.push(BELL);
       // Still drop the selection: a no-op operator must not strand the editor
       // in visual mode, or the next keystroke is interpreted against a
@@ -1723,6 +1732,13 @@ export class Vi {
       case C.SHIFT_RIGHT:
       case C.SHIFT_LEFT: {
         this.#shiftRows(span.a, span.b, operator === C.SHIFT_RIGHT, amount, effects);
+        this.#surface.cursor = this.#step(this.#buffer.rowStart(span.a), FIRST_NON_BLANK, 1, M.ON_CHAR);
+        break;
+      }
+      case C.COMMENT: {
+        const { ranges, text } = /** @type {CommentToggle} */ (comment);
+        // Bottom to top, so that no edit moves a range still to come.
+        for (const [start, end] of ranges.reverse()) this.#edit(start, end, text, effects);
         this.#surface.cursor = this.#step(this.#buffer.rowStart(span.a), FIRST_NON_BLANK, 1, M.ON_CHAR);
         break;
       }
@@ -1766,6 +1782,43 @@ export class Vi {
 
     if (wasVisual && C.isVisual(this.#mode)) this.#leaveVisual(false, effects);
     this.#surface.sticky = M.graphemeCol(this.#buffer, this.#surface.cursor);
+  }
+
+  /**
+   * How `gc` changes rows `first` to `last`: uncomment them when every row
+   * with text in it is commented, and otherwise comment each at the least
+   * indentation among them, so the markers line up. Blank rows count for
+   * nothing and are left alone. Null when no row has text, or the host has
+   * given no marker.
+   * @param {number} first
+   * @param {number} last
+   * @returns {CommentToggle | null}
+   */
+  #commentToggle(first, last) {
+    const marker = this.#surface.lineComment;
+    if (marker === null) return null;
+    /** @type {{ start: number, indent: number, commented: number }[]} */
+    const found = [];
+    for (let row = first; row <= last; row += 1) {
+      const start = this.#buffer.rowStart(row);
+      const text = this.#buffer.textIn(start, this.#buffer.rowContentEnd(row));
+      const body = text.replace(/^[ \t]+/, '');
+      if (body === '') continue;
+      // The marker's length and the space after it, or zero without one.
+      const commented = body.startsWith(marker)
+        ? byteLength(marker) + Number(body.startsWith(' ', marker.length))
+        : 0;
+      found.push({ start, indent: text.length - body.length, commented });
+    }
+    if (found.length === 0) return null;
+    if (found.every(({ commented }) => commented > 0)) {
+      return {
+        ranges: found.map(({ start, indent, commented }) => [start + indent, start + indent + commented]),
+        text: '',
+      };
+    }
+    const least = found.reduce((most, { indent }) => Math.min(most, indent), Infinity);
+    return { ranges: found.map(({ start }) => [start + least, start + least]), text: `${marker} ` };
   }
 
   /**

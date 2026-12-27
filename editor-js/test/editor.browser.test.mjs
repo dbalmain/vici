@@ -5206,3 +5206,24 @@ test("the key list keeps its keys from the page, and closes on Ctrl-[", async ()
   assert.equal(await panel("dialog.textContent.includes('format')"), false, "there is no formatter");
   assert.equal(await panel("[...dialog.querySelectorAll('kbd')].some((kbd) => kbd.textContent === ':')"), true);
 });
+
+test("gc comments a selection with the host's marker, and is listed only when there is one", async () => {
+  const listsComment = "[...dialog.querySelectorAll('kbd')].filter((kbd) => /^gcc?$/.test(kbd.textContent)).length";
+  await page(`mount({ text: "one\\n  two\\nthree", lineComment: "#" }); editor.focus()`);
+  await typed("V", "j", "g", "c");
+  await assertState("editor", "normal", "# one\n#   two\nthree");
+  await typed("j", "g", "c", "c");
+  await assertState("editor", "normal", "# one\n  two\nthree");
+  await page("editor.showKeys()");
+  assert.equal(await panel(listsComment), 2);
+  await panel("dialog.close()");
+  await page(`editor.bind("gc", { does: "count", group: "Code", run() {} }); editor.showKeys()`);
+  assert.equal(await panel(listsComment), 1, "gc is the host's now, so vici's gcc goes");
+  await panel("dialog.close()");
+  await page(`mount({ text: "one" }); editor.focus()`);
+  await typed("g", "c", "c");
+  await assertState("editor", "normal", "one");
+  await page("editor.showKeys()");
+  assert.equal(await panel(listsComment), 0);
+  await panel("dialog.close()");
+});

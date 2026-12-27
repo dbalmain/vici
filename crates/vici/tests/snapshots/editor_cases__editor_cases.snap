@@ -12320,3 +12320,412 @@ effects:
   mode Visual(Char)
   host fix
   host fix
+
+== comment-row ==
+text: "# one\ntwo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:1]
+pending: ""; last-change: "gcc"; recording: -
+effects:
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== comment-row-again-uncomments ==
+text: "one\ntwo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "gcc"; recording: -
+effects:
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+
+== comment-counted-rows ==
+text: "# one\n# two\n# three\nfour"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:13]
+pending: ""; last-change: "3gcc"; recording: -
+effects:
+  edit 8..8 -> 10; (2,0)..(2,0) -> (2,2)
+  edit 4..4 -> 6; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== comment-doubled-in-full ==
+text: "# one\ntwo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:1]
+pending: ""; last-change: "gcgc"; recording: -
+effects:
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== comment-motion ==
+text: "# one\n# two\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:7]
+pending: ""; last-change: "gcj"; recording: -
+effects:
+  edit 4..4 -> 6; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== comment-characterwise-motion-takes-the-row ==
+text: "# one two three"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:1]
+pending: ""; last-change: "gcw"; recording: -
+effects:
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== comment-object ==
+text: "# one\n# two\n\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:7]
+pending: ""; last-change: "gcip"; recording: -
+effects:
+  edit 4..4 -> 6; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== comment-selection ==
+text: "# one\n# two\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:11, [:0, ]:7]
+pending: ""; last-change: "Vjgc"; recording: -
+effects:
+  mode Visual(Line)
+  edit 4..4 -> 6; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Normal
+
+== comment-part-of-a-row-comments-it ==
+text: "# one two\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [<:6, >:7, [:0, ]:1]
+pending: ""; last-change: "vlgc"; recording: -
+effects:
+  mode Visual(Char)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Normal
+
+== comment-lines-up-at-the-least-indent ==
+text: "  #   one\n  # two\n  #     three"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:21]
+pending: ""; last-change: "gcG"; recording: -
+effects:
+  edit 16..16 -> 18; (2,2)..(2,2) -> (2,4)
+  edit 10..10 -> 12; (1,2)..(1,2) -> (1,4)
+  edit 2..2 -> 4; (0,2)..(0,2) -> (0,4)
+
+== comment-mixed-indent ==
+text: "\t# \tone\n #  two\n\t# three"
+cursor: 1 @ 0:1
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:1, ]:18]
+pending: ""; last-change: "gcG"; recording: -
+effects:
+  edit 13..13 -> 15; (2,1)..(2,1) -> (2,3)
+  edit 7..7 -> 9; (1,1)..(1,1) -> (1,3)
+  edit 1..1 -> 3; (0,1)..(0,1) -> (0,3)
+
+== comment-skips-blank-rows ==
+text: "# one\n\n  \n# two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:11]
+pending: ""; last-change: "gcG"; recording: -
+effects:
+  edit 8..8 -> 10; (3,0)..(3,0) -> (3,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== comment-only-blank-rows-rings ==
+text: "\n  \n"
+cursor: 4 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=0
+jumps: [0]
+marks: [<:0, >:3]
+pending: ""; last-change: "VGgc"; recording: -
+effects:
+  mode Visual(Line)
+  bell
+  mode Normal
+
+== comment-some-commented-comments-all ==
+text: "# # one\n# two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:9]
+pending: ""; last-change: "gcj"; recording: -
+effects:
+  edit 6..6 -> 8; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== comment-round-trip-over-commented-rows ==
+text: "# one\ntwo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:0, ]:5]
+pending: ""; last-change: "gcj"; recording: -
+effects:
+  edit 6..6 -> 8; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 8..10 -> 8; (1,0)..(1,2) -> (1,0)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+
+== uncomment-keeps-the-indent ==
+text: "  one\n    two"
+cursor: 2 @ 0:2
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:2, ]:9]
+pending: ""; last-change: "gcj"; recording: -
+effects:
+  edit 12..14 -> 12; (1,4)..(1,6) -> (1,4)
+  edit 2..4 -> 2; (0,2)..(0,4) -> (0,2)
+
+== uncomment-without-a-space ==
+text: "one\n two\n"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:8]
+pending: ""; last-change: "gcG"; recording: -
+effects:
+  edit 12..13 -> 12; (2,0)..(2,1) -> (2,0)
+  edit 5..7 -> 5; (1,0)..(1,2) -> (1,0)
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== comment-longer-marker ==
+text: "one\ntwo\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:0, ]:7]
+pending: ""; last-change: "gcG"; recording: -
+effects:
+  edit 0..0 -> 3; (0,0)..(0,0) -> (0,3)
+  edit 14..16 -> 14; (2,0)..(2,2) -> (2,0)
+  edit 7..10 -> 7; (1,0)..(1,3) -> (1,0)
+  edit 0..3 -> 0; (0,0)..(0,3) -> (0,0)
+
+== comment-multibyte-marker ==
+text: "one\ntwo"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=3 redo=0
+jumps: []
+marks: [[:4, ]:3]
+pending: ""; last-change: "gcc"; recording: -
+effects:
+  edit 4..4 -> 8; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+  edit 8..12 -> 8; (1,0)..(1,4) -> (1,0)
+  edit 0..4 -> 0; (0,0)..(0,4) -> (0,0)
+  edit 4..8 -> 4; (1,0)..(1,4) -> (1,0)
+
+== comment-crlf-rows ==
+text: "# one\r\n\r\n# two\r\n"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:10]
+pending: ""; last-change: "gcG"; recording: -
+effects:
+  edit 7..7 -> 9; (2,0)..(2,0) -> (2,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+
+== comment-leaves-the-register ==
+text: "one\n# two\none"
+cursor: 10 @ 2:0
+mode: Normal; selection: -
+register: line "one\n"
+history: undo=2 redo=0
+jumps: []
+marks: [[:9, ]:12]
+pending: ""; last-change: "p"; recording: -
+effects:
+  edit 4..4 -> 6; (1,0)..(1,0) -> (1,2)
+  edit 9..9 -> 13; (1,5)..(1,5) -> (2,3)
+
+== comment-undoes-as-one ==
+text: "one\ntwo\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=0 redo=1
+jumps: []
+marks: [[:0, ]:7]
+pending: ""; last-change: "gcG"; recording: -
+effects:
+  edit 8..8 -> 10; (2,0)..(2,0) -> (2,2)
+  edit 4..4 -> 6; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 0..2 -> 0; (0,0)..(0,2) -> (0,0)
+  edit 4..6 -> 4; (1,0)..(1,2) -> (1,0)
+  edit 8..10 -> 8; (2,0)..(2,2) -> (2,0)
+
+== comment-repeats ==
+text: "# one\n# two\nthree"
+cursor: 6 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [[:6, ]:7]
+pending: ""; last-change: "gcc"; recording: -
+effects:
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  edit 6..6 -> 8; (1,0)..(1,0) -> (1,2)
+
+== comment-selection-repeats ==
+text: "# one\n# two\n# three\n# four"
+cursor: 12 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: []
+marks: [<:11, >:25, [:12, ]:21]
+pending: ""; last-change: "Vjgc"; recording: -
+effects:
+  mode Visual(Line)
+  edit 4..4 -> 6; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Normal
+  mode Visual(Line)
+  edit 18..18 -> 20; (3,0)..(3,0) -> (3,2)
+  edit 12..12 -> 14; (2,0)..(2,0) -> (2,2)
+  mode Normal
+
+== comment-then-reselect ==
+text: "three"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: line "# one\n# two\n"
+history: undo=2 redo=0
+jumps: []
+marks: [<:0, >:0, [:0, ]:0]
+pending: ""; last-change: "gvd"; recording: -
+effects:
+  mode Visual(Line)
+  edit 4..4 -> 6; (1,0)..(1,0) -> (1,2)
+  edit 0..0 -> 2; (0,0)..(0,0) -> (0,2)
+  mode Normal
+  mode Visual(Line)
+  edit 0..12 -> 0; (0,0)..(2,0) -> (0,0)
+  mode Normal
+
+== change-row-still-doubles ==
+text: "x\ntwo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: line "one\n"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0, ^:0]
+pending: ""; last-change: "ccx<Esc>"; recording: -
+effects:
+  edit 0..3 -> 0; (0,0)..(0,3) -> (0,0)
+  mode Insert
+  edit 0..0 -> 1; (0,0)..(0,0) -> (0,1)
+  mode Normal
+
+== change-then-comment-is-refused ==
+text: "ne two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "o"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  bell
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== comment-then-delete-is-refused ==
+text: "ne two"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "o"
+history: undo=1 redo=0
+jumps: []
+marks: [[:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  bell
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)
+
+== comment-without-a-marker-rings ==
+text: "ne\ntwo"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char "o"
+history: undo=1 redo=0
+jumps: []
+marks: [<:0, >:2, [:0, ]:0]
+pending: ""; last-change: "x"; recording: -
+effects:
+  bell
+  mode Visual(Line)
+  bell
+  mode Normal
+  edit 0..1 -> 0; (0,0)..(0,1) -> (0,0)

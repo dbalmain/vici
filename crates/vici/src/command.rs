@@ -212,12 +212,14 @@ pub enum Operator {
     Upper,
     /// `g~`, and `~` over a visual selection.
     SwapCase,
+    /// `gc`: comment rows, or uncomment them when every one is commented.
+    Comment,
 }
 
 impl Operator {
     /// Whether this operator fills the register.
     ///
-    /// Case-changing and shift operators do not: `gUW` or `>>` leave whatever
+    /// Case-changing, shift and comment operators do not: `gUW` or `>>` leave whatever
     /// you last yanked alone, so a `p` afterwards still pastes it.
     #[must_use]
     pub const fn yanks(self) -> bool {
@@ -228,9 +230,10 @@ impl Operator {
     ///
     /// Shifting is linewise even over a characterwise motion or visual
     /// selection: `>w` shifts the row containing the word, not just the word.
+    /// So is commenting, as a line comment runs to the end of its row.
     #[must_use]
     pub const fn forces_linewise(self) -> bool {
-        matches!(self, Self::ShiftRight | Self::ShiftLeft)
+        matches!(self, Self::ShiftRight | Self::ShiftLeft | Self::Comment)
     }
 }
 
@@ -451,6 +454,7 @@ mod tests {
             (Operator::ShiftRight, false, true),
             (Operator::ShiftLeft, false, true),
             (Operator::Upper, false, false),
+            (Operator::Comment, false, true),
         ] {
             assert_eq!(operator.yanks(), yanks, "{operator:?}");
             assert_eq!(operator.forces_linewise(), forces_linewise, "{operator:?}");

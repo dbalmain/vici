@@ -14,7 +14,7 @@ use crate::command::{Mode, Scroll};
 use crate::document::Document;
 use crate::edit::{Edit, EditError, Point, TextEdit};
 use crate::ex::Substituted;
-use crate::host::{Indent, IndentError, Viewport};
+use crate::host::{Indent, IndentError, LineCommentError, Viewport};
 use crate::input::{HostEdit, HostView, Input, Status};
 use crate::input_key::InputKey;
 use crate::key::{Key, ParseError, keys};
@@ -331,6 +331,23 @@ impl<I: Input> Editor<I> {
     /// [`crate::MAX_INDENT_WIDTH`].
     pub fn set_indent(&mut self, indent: Indent) -> Result<(), IndentError> {
         self.surface.set_indent(indent)
+    }
+
+    /// What the host says starts a line comment, or `None`.
+    #[must_use]
+    pub fn line_comment(&self) -> Option<&str> {
+        self.surface.line_comment()
+    }
+
+    /// Say what starts a line comment (`#`, `//`), for `gc`. Without one, `gc`
+    /// rings the bell.
+    ///
+    /// # Errors
+    ///
+    /// [`LineCommentError`], changing nothing, if the marker is empty or holds
+    /// ASCII whitespace.
+    pub fn set_line_comment(&mut self, marker: Option<&str>) -> Result<(), LineCommentError> {
+        self.surface.set_line_comment(marker)
     }
 
     /// The viewport facts most recently supplied by the host.
@@ -741,6 +758,19 @@ mod tests {
         }
         editor.type_keys("<lt><lt>").expect("valid");
         assert_eq!(editor.buffer().to_string(), "    x");
+    }
+
+    #[test]
+    fn a_line_comment_marker_that_is_empty_or_holds_space_is_refused() {
+        let mut editor = Editor::from_text("one");
+        editor.set_line_comment(Some("#")).expect("a marker");
+        for marker in ["", " ", "# ", "/ /", "#\n"] {
+            let error = editor.set_line_comment(Some(marker)).expect_err(marker);
+            assert_eq!(error.marker, marker);
+            assert_eq!(editor.line_comment(), Some("#"), "{marker:?}");
+        }
+        editor.set_line_comment(None).expect("no marker");
+        assert_eq!(editor.line_comment(), None);
     }
 
     /// Re-rendering a row's indentation expands its tabs, so a left shift can

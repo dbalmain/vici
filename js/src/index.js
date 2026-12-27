@@ -32,6 +32,7 @@ export {
   LOWER,
   UPPER,
   SWAP,
+  COMMENT,
   HALF_PAGE_DOWN,
   HALF_PAGE_UP,
   PAGE_DOWN,

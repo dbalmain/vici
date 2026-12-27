@@ -41,6 +41,8 @@ use crate::{
 pub struct Settings {
     pub viewport: Option<Viewport>,
     pub indent: Option<Indent>,
+    /// What starts a line comment, for `gc`.
+    pub comment: Option<String>,
     /// Host commands: the layer, the keys and the id of each.
     pub binds: Vec<(Layer, String, String)>,
 }
@@ -233,7 +235,8 @@ pub fn parse_apply(value: &str, name: &str) -> Step {
 
 /// Settings are space-separated, their values comma-separated:
 /// `with viewport=0,6 indent=4,8,spaces`. `bind=normal:gra:fix` binds keys to
-/// a host command, and may be given more than once.
+/// a host command, and may be given more than once. `comment=#` is what `gc`
+/// writes.
 #[must_use]
 pub fn parse_settings(value: &str, name: &str) -> Settings {
     let mut settings = Settings::default();
@@ -268,6 +271,10 @@ pub fn parse_settings(value: &str, name: &str) -> Settings {
                     .checked()
                     .unwrap_or_else(|error| panic!("{name}: {error}")),
                 );
+            }
+            ("comment", [marker]) => {
+                assert!(settings.comment.is_none(), "{name}: duplicate comment");
+                settings.comment = Some((*marker).to_owned());
             }
             _ => panic!("{name}: unsupported setting {setting}"),
         }
@@ -364,6 +371,9 @@ pub fn run_case(case: &Case) -> Result<String, ParseError> {
             .set_indent(indent)
             .expect("parse_settings checked the indent");
     }
+    editor
+        .set_line_comment(case.settings.comment.as_deref())
+        .unwrap_or_else(|error| panic!("{}: {error}", case.name));
     for (layer, spec, id) in &case.settings.binds {
         let command = HostCommand {
             id: id.clone(),
@@ -525,32 +535,23 @@ pub fn format_case(case: &Case) -> String {
         escape_text(&case.text),
         case.keys
     );
+    let mut settings = Vec::new();
     if let Some(viewport) = case.settings.viewport {
-        write!(
-            out,
-            "\nwith viewport={},{}",
-            viewport.top_row, viewport.height
-        )
-        .expect("writing to a String cannot fail");
-        if let Some(indent) = case.settings.indent {
-            write!(
-                out,
-                " indent={},{},{}",
-                indent.shift_width,
-                indent.tab_width,
-                if indent.use_tabs { "tabs" } else { "spaces" }
-            )
-            .expect("writing to a String cannot fail");
-        }
-    } else if let Some(indent) = case.settings.indent {
-        write!(
-            out,
-            "\nwith indent={},{},{}",
+        settings.push(format!("viewport={},{}", viewport.top_row, viewport.height));
+    }
+    if let Some(indent) = case.settings.indent {
+        settings.push(format!(
+            "indent={},{},{}",
             indent.shift_width,
             indent.tab_width,
             if indent.use_tabs { "tabs" } else { "spaces" }
-        )
-        .expect("writing to a String cannot fail");
+        ));
+    }
+    if let Some(marker) = &case.settings.comment {
+        settings.push(format!("comment={marker}"));
+    }
+    if !settings.is_empty() {
+        write!(out, "\nwith {}", settings.join(" ")).expect("writing to a String cannot fail");
     }
     for step in &case.then {
         match step {

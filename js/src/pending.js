@@ -214,9 +214,13 @@ export class Pending {
           this.operator = binding.operator;
           return PENDING_RESULT;
         }
-        // A doubled operator is linewise: `dd`, `cc`, `yy`.
-        if (this.operator === binding.operator) {
-          return this.#finish({ c: C.OPERATE, operator: binding.operator, target: CURRENT_ROW });
+        // A doubled operator is linewise: `dd`, `cc`, `yy`. The short second
+        // half of `gcgc` is `c`, which is an operator of its own.
+        if (
+          this.operator === binding.operator ||
+          (this.operator === C.COMMENT && binding.operator === C.CHANGE)
+        ) {
+          return this.#finish({ c: C.OPERATE, operator: this.operator, target: CURRENT_ROW });
         }
         return this.#end(REJECTED);
       }

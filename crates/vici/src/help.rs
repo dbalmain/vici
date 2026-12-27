@@ -66,6 +66,7 @@ impl Operator {
             Self::Lower => "make lowercase",
             Self::Upper => "make uppercase",
             Self::SwapCase => "swap case",
+            Self::Comment => "comment or uncomment",
         }
     }
 }

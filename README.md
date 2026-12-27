@@ -109,7 +109,7 @@ keys are half typed.
 
 Normal, insert, replace and visual (character and line) modes. Motions
 `h j k l 0 ^ $ w W b B e E f F t T ; , / ? n N G gg H M L % { }`. Operators
-`d c y > <` over motions, doubled (`dd`, `>>`, `<<`), and text objects
+`d c y > < gc` over motions, doubled (`dd`, `>>`, `<<`), and text objects
 `iw aw i( a( i" a" ip` and friends. Counts, including the multiplication in
 `2d3w`. `x X r ~ J p P`, all six insert entries with their counts, undo, redo,
 dot-repeat and macros — with `J` in visual mode joining every selected row onto

@@ -117,7 +117,7 @@ const OBJECTS = [
   "i'", 'ip', 'ap', 'i[', 'a[', 'i<lt>', 'a<lt>', 'i`', 'a`', 'iB',
 ];
 
-const OPERATORS = ['d', 'c', 'y', '>', '<lt>', 'gu', 'gU', 'g~'];
+const OPERATORS = ['d', 'c', 'y', '>', '<lt>', 'gu', 'gU', 'g~', 'gc'];
 const SIMPLE = [
   'x', 'X', 'J', 'p', 'P', '~', 'u', '<C-r>', '.', 'ra', 'r ', 'r<lt>', 'rX',
   'ma', 'D', 'C', '<C-o>', '<C-i>', 'zz', 'zt', 'zb',
@@ -282,6 +282,7 @@ const CAMPAIGNS = [
   'surround',
   'marks',
   'indent',
+  'comment',
   'pending',
   'replace',
   'unicode',
@@ -458,7 +459,7 @@ function maybeIndent(next) {
 }
 
 /**
- * @typedef {{ name: string, text: string, keys: string, viewport: any, indent: any }} Case
+ * @typedef {{ name: string, text: string, keys: string, viewport: any, indent: any, comment?: string }} Case
  */
 
 /**
@@ -475,6 +476,7 @@ function generateCase(next, campaign, index) {
     keys: '',
     viewport: maybeViewport(next),
     indent: maybeIndent(next),
+    ...(next() < 0.5 ? { comment: pick(next, ['#', '//', '\u2116']) } : {}),
   };
 
   switch (campaign) {
@@ -562,6 +564,19 @@ function generateCase(next, campaign, index) {
       ]);
       entry.keys = pick(next, ['>>', '<<', '3>>', '>j', '>ip', '>i{', 'Vj>', '>w', '>>u', '>>.']);
       break;
+    case 'comment':
+      entry.comment = pick(next, ['#', '//', '\u2116']);
+      entry.text = pick(next, [
+        'one\n  two\n\n\tthree',
+        '# one\n  #two\n\n\t# three',
+        '//one\n// two\nthree',
+        ' \n\t\n',
+        '\u2116 one\r\n  \u2116two\r\n\r\nthree',
+        pick(next, BUFFERS),
+      ]);
+      entry.keys = pick(next, ['gcc', '3gcc', 'gcgc', 'gcj', 'gcip', 'gcG', 'Vjgc', 'vgc', 'gccu', 'gccj.', 'Vjgcgv', 'jgcgg', 'cgc', 'gcd', 'dgc']);
+      if (next() < 0.5) entry.keys += pick(next, ['.', 'u', 'gcc', 'P', 'gcG', 'x']);
+      break;
     case 'pending':
       entry.keys = pick(next, PENDING_SCRIPTS) + (next() < 0.5 ? step(next) : '');
       break;
@@ -600,6 +615,7 @@ function generateCase(next, campaign, index) {
       entry.text = base.text;
       entry.viewport = base.viewport;
       entry.indent = base.indent;
+      if (base.comment) entry.comment = base.comment;
       entry.keys = base.keys + mixedScript(next, 1);
       break;
     }
@@ -629,6 +645,7 @@ function formatCase(entry) {
   if (entry.indent) {
     settings.push(`indent=${entry.indent.shiftWidth},${entry.indent.tabWidth},${entry.indent.useTabs ? 'tabs' : 'spaces'}`);
   }
+  if (entry.comment) settings.push(`comment=${entry.comment}`);
   for (const { layer, keys: spec, id } of entry.binds ?? []) {
     settings.push(`bind=${['normal', 'operator', 'visual', 'insert'][layer]}:${spec}:${id}`);
   }

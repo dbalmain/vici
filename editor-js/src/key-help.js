@@ -4,7 +4,7 @@
 // without anyone writing it down twice. Only what the grammar makes of keys
 // (counts, `dd`, text objects, `:w`) is added here by hand.
 
-import { B_AWAIT, B_HOST, bindingHelp, keys, objectDoes, render } from "@dbalmain/vici";
+import { B_AWAIT, B_HOST, COMMENT, bindingHelp, keys, objectDoes, render } from "@dbalmain/vici";
 
 /** The built-in headings, in the order they are read. A host's come first. */
 const GROUPS = ["Move", "Search", "Select", "Text objects", "Change", "Insert", "Repeat", "Commands", "Modes"];
@@ -54,9 +54,10 @@ const helped = (keymap, layer) =>
     .map(({ keys: path, binding }) => ({ path, binding, ...bindingHelp(binding) }))
     .filter(({ binding, group }) => binding.b === B_HOST || group !== "Screen");
 
-function boundRows(keymap, layer, without) {
+function boundRows(keymap, layer, { comments, without }) {
   return helped(keymap, layer)
     .filter(({ binding }) => binding.b !== B_HOST || binding.id !== without)
+    .filter(({ binding }) => comments || binding.operator !== COMMENT)
     .sort((a, b) => rank(a.binding) - rank(b.binding) || isNamed(a.path) - isNamed(b.path))
     .map(({ path, binding, does, group }) => ({
       // `f` waits for a character, which its words call `…`.
@@ -99,24 +100,30 @@ const NORMAL_ROWS = [
  * @param {number} from.layer
  * @param {"normal"|"visual"|"insert"} from.kind
  * @param {boolean} from.recording
+ * @param {boolean} from.comments whether `gc` has a marker to write
  * @param {boolean} from.formats whether the host has a formatter to run
  * @param {string} from.formatId the binding to leave out when it hasn't
  * @param {{ keys: string, does: string, group: string }[]} from.extra
  * @returns {{ name: string, rows: { labels: string[], does: string }[] }[]}
  */
-export function keyGroups({ keymap, layer, kind, recording, formats, formatId, extra }) {
+export function keyGroups({ keymap, layer, kind, recording, comments, formats, formatId, extra }) {
   const isVis = (key) => {
     const found = keymap.walk(layer, [key], 0);
     return typeof found === "object" && found.b !== B_HOST;
   };
+  // A host may have taken `gc` for itself, which leaves no `gcc`.
+  const doublesComment = comments && keymap.walk(layer, ["g", "c"], 0).operator === COMMENT;
   const typed = [
     ...NORMAL_ROWS,
     ...(formats ? [{ label: ":w", does: "format the text and save it", group: "Commands" }] : []),
   ];
   const rows = [
-    ...boundRows(keymap, layer, formats ? null : formatId),
+    ...boundRows(keymap, layer, { comments, without: formats ? null : formatId }),
     ...(kind === "insert" ? [] : objectRows(keymap, kind)),
     ...(kind === "normal" ? typed.filter(({ label }) => /^\d/.test(label) || isVis(label[0])) : []),
+    ...(kind === "normal" && doublesComment
+      ? [{ label: "gcc", does: "comment or uncomment the line", group: "Change" }]
+      : []),
     ...(kind === "normal" && recording ? [{ label: "q", does: "stop recording", group: "Repeat" }] : []),
   ].filter((row) => !(recording && kind === "normal" && row.label === "q …"));
   const all = [...rows, ...extraRows(extra)];

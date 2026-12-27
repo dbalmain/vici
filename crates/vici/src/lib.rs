@@ -71,7 +71,7 @@ pub use editor::{Editor, Effect};
 pub use ex::Substituted;
 pub use help::Help;
 pub use history::{GroupToken, LinearHistory, Step};
-pub use host::{Indent, IndentError, MAX_INDENT_WIDTH, Viewport};
+pub use host::{Indent, IndentError, LineCommentError, MAX_INDENT_WIDTH, Viewport};
 pub use input::{HostEdit, HostView, Input, Status};
 pub use input_key::{InputKey, vi_key};
 pub use key::{Key, KeyCode, Mods, ParseError, key, keys, render};

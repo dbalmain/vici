@@ -76,7 +76,7 @@ export interface VimEditorOptions {
   language?: string | null;
   /** Indent width for `>>`, `<<` and autoindent. Default 4. */
   indent?: number;
-  /** Line-comment marker continued on `<CR>`, `o` and `O`; null for none. */
+  /** Line-comment marker (`#`, `//`): what `gc` writes, and what `<CR>`, `o` and `O` continue. Null for none. */
   lineComment?: string | null;
   /**
    * What `:w` and `<leader>F` run over the whole buffer. If the buffer or the

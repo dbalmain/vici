@@ -23,6 +23,7 @@ const OPERATORS = {
   [C.LOWER]: 'make lowercase',
   [C.UPPER]: 'make uppercase',
   [C.SWAP]: 'swap case',
+  [C.COMMENT]: 'comment or uncomment',
 };
 
 /** @type {Record<number, string>} */

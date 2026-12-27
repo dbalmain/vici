@@ -89,18 +89,22 @@ struct App {
 
 impl App {
     fn new(path: PathBuf, text: &str, message: String) -> Self {
+        let mut editor = Editor::from_text(text)
+            .with_indent(Indent {
+                shift_width: SHIFTWIDTH,
+                tab_width: TABSTOP,
+                use_tabs: INDENT_WITH_TABS,
+            })
+            .expect("the harness's indent is within MAX_INDENT_WIDTH")
+            .with_viewport(Viewport {
+                top_row: 0,
+                height: 1,
+            });
+        editor
+            .set_line_comment(Some("#"))
+            .expect("`#` is a line-comment marker");
         Self {
-            editor: Editor::from_text(text)
-                .with_indent(Indent {
-                    shift_width: SHIFTWIDTH,
-                    tab_width: TABSTOP,
-                    use_tabs: INDENT_WITH_TABS,
-                })
-                .expect("the harness's indent is within MAX_INDENT_WIDTH")
-                .with_viewport(Viewport {
-                    top_row: 0,
-                    height: 1,
-                }),
+            editor,
             path,
             top: 0,
             height: 1,

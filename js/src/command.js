@@ -25,10 +25,12 @@ export const SHIFT_LEFT = 4;
 export const LOWER = 5;
 export const UPPER = 6;
 export const SWAP = 7;
+/** `gc`: comment rows, or uncomment them when every one is commented. */
+export const COMMENT = 8;
 
 /**
- * Whether an operator fills the register. Case-changing and shift operators do
- * not: `gUW` or `>>` leave whatever you last yanked alone.
+ * Whether an operator fills the register. Case-changing, shift and comment
+ * operators do not: `gUW` or `>>` leave whatever you last yanked alone.
  * @param {number} operator
  * @returns {boolean}
  */
@@ -36,11 +38,13 @@ export const yanks = (operator) => operator <= YANK;
 
 /**
  * Whether an operator widens every target to complete rows. Shifting is
- * linewise even over a characterwise motion: `>w` shifts the row.
+ * linewise even over a characterwise motion: `>w` shifts the row. So is
+ * commenting, as a line comment runs to the end of its row.
  * @param {number} operator
  * @returns {boolean}
  */
-export const forcesLinewise = (operator) => operator === SHIFT_RIGHT || operator === SHIFT_LEFT;
+export const forcesLinewise = (operator) =>
+  operator === SHIFT_RIGHT || operator === SHIFT_LEFT || operator === COMMENT;
 
 /** What an operator acts upon. */
 export const T_MOTION = 0;

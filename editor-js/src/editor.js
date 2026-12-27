@@ -12,7 +12,7 @@
 //   * A binding of the host's own is plain data: vici hands back its id. `bind`
 //     keeps the function that goes with each, and runs it once the key is
 //     dealt with. `<leader>F` and `g?` are bound this way.
-//   * `setIndent` drives `>>` and `<<` only. Autoindent and autocomment on
+//   * `setIndent` drives `>>` and `<<` only, and `setLineComment` `gc`. Autoindent and autocomment on
 //     `<CR>`, `o` and `O` do not exist in vici, and are written here from the
 //     language's indent width and comment marker.
 //   * A view. `handleKey` returns effects; drawing them is the host's job.
@@ -279,9 +279,10 @@ export class VimEditor {
     };
   }
 
-  /** Push the cursor's shift width into vici, which is what `>>` and `<<` use. */
+  /** Push the cursor's shift width into vici, for `>>` and `<<`, and its comment marker, for `gc`. */
   applySyntax() {
-    const { indent } = this.syntax();
+    const { indent, lineComment } = this.syntax();
+    this.editor.setLineComment(lineComment || null);
     if (indent === this.shiftWidth) return;
     this.shiftWidth = indent;
     this.editor.setIndent({ shiftWidth: indent, tabWidth: 8, useTabs: false });
@@ -657,6 +658,7 @@ export class VimEditor {
       layer,
       kind,
       recording: this.editor.recording !== null,
+      comments: Boolean(this.syntax().lineComment),
       formats: Boolean(this.options.format),
       formatId: this.#formatId,
       extra,

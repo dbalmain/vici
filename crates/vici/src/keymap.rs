@@ -337,12 +337,14 @@ impl Keymap {
             .bind_spec(Layer::Normal, "<lt>", Op(Operator::ShiftLeft))
             .bind_spec(Layer::Normal, "gu", Op(Operator::Lower))
             .bind_spec(Layer::Normal, "gU", Op(Operator::Upper))
-            .bind_spec(Layer::Normal, "g~", Op(Operator::SwapCase));
+            .bind_spec(Layer::Normal, "g~", Op(Operator::SwapCase))
+            .bind_spec(Layer::Normal, "gc", Op(Operator::Comment));
 
         // The bare keys, so that the doubled row forms work: an operator is doubled
         // when the same operator arrives twice, and vi accepts the short second half
         // — `gUU` as well as `gUgU`. With an operator pending these keys were a
-        // syntax error anyway, so shadowing `u` here costs nothing.
+        // syntax error anyway, so shadowing `u` here costs nothing. `gcc` has no
+        // binding here, as `c` must stay the second half of `cc`: see `Pending`.
         map.bind_spec(Layer::Operator, "u", Op(Operator::Lower))
             .bind_spec(Layer::Operator, "U", Op(Operator::Upper))
             .bind_spec(Layer::Operator, "~", Op(Operator::SwapCase));

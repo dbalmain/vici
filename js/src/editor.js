@@ -10,7 +10,7 @@
 import * as M from './motion.js';
 import { checkedText } from './buffer.js';
 import { keys as parseKeys } from './keys.js';
-import { HostView, Surface, applyHostBatch, assertBound, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
+import { HostView, Surface, applyHostBatch, assertBound, assertByteOffset, beginGroupAt, carrySurface, checkedIndent, checkedLineComment, checkedViewport, clampAnchor, endGroupAt, placeSurface, prepareHostBatch } from './surface.js';
 import { Plain, performPlain, plainAnchor, plainClaimsKey, plainDriver, plainSelection, plainUndoGroupId } from './plain.js';
 import { Vi, viDriver, viHandleKey, viInsertGroupEdits, viSelection, viSubstitute, viUndoGroupId } from './vi.js';
 
@@ -233,6 +233,11 @@ export class Editor {
   /** Host-supplied indentation policy, frozen; see `setIndent`. */
   get indent() {
     return this.#surface.indent;
+  }
+
+  /** What the host says starts a line comment, or null; see `setLineComment`. */
+  get lineComment() {
+    return this.#surface.lineComment;
   }
 
   /** The document and its history. @returns {import('./document.js').Document} */
@@ -491,6 +496,16 @@ export class Editor {
    */
   setIndent(indent) {
     this.#surface.indent = checkedIndent(indent);
+  }
+
+  /**
+   * Say what starts a line comment (`#`, `//`), for `gc`. With null, `gc`
+   * rings the bell. Throws a `RangeError`, changing nothing, when the marker
+   * is empty or holds ASCII whitespace.
+   * @param {string | null} marker
+   */
+  setLineComment(marker) {
+    this.#surface.lineComment = checkedLineComment(marker);
   }
 
   // -- input -----------------------------------------------------------

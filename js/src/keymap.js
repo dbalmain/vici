@@ -304,6 +304,7 @@ export function vim() {
     ['gu', C.LOWER],
     ['gU', C.UPPER],
     ['g~', C.SWAP],
+    ['gc', C.COMMENT],
   ];
   for (const [spec, operator] of operators) {
     map.bind(L_NORMAL, spec, { b: C.B_OPERATOR, operator });
@@ -311,7 +312,8 @@ export function vim() {
   // The bare keys, so the doubled row forms work: an operator is doubled when
   // the same operator arrives twice, and vi accepts the short second half —
   // `gUU` as well as `gUgU`. With an operator pending these keys were a syntax
-  // error anyway, so shadowing `u` here costs nothing.
+  // error anyway, so shadowing `u` here costs nothing. `gcc` has no binding
+  // here, as `c` must stay the second half of `cc`: see `pending.js`.
   map.bind(L_OPERATOR, 'u', { b: C.B_OPERATOR, operator: C.LOWER });
   map.bind(L_OPERATOR, 'U', { b: C.B_OPERATOR, operator: C.UPPER });
   map.bind(L_OPERATOR, '~', { b: C.B_OPERATOR, operator: C.SWAP });

@@ -26,7 +26,7 @@ export const PLAIN_SNAPSHOT = `${ROOT}snapshots/plain_cases__plain_cases.snap`;
  * new text to diff against, or a full `setText` reset.
  * @typedef {{ keys: string } | { diff: string } | { setText: string } | { edits: import('../src/editor.js').TextEdit[], options: { cursorAfter?: number, joinInsert?: boolean } }} Step
  */
-/** @typedef {{ name: string, text: string, keys: string, then?: Step[], viewport: any, indent: any, binds?: { layer: number, keys: string, id: string }[] }} Case */
+/** @typedef {{ name: string, text: string, keys: string, then?: Step[], viewport: any, indent: any, comment?: string, binds?: { layer: number, keys: string, id: string }[] }} Case */
 
 /**
  * @param {string} value
@@ -111,6 +111,8 @@ function parseSettings(value, into, name) {
     const parts = (values ?? '').split(',');
     if (key === 'viewport' && parts.length === 2) {
       into.viewport = { topRow: Number(parts[0]), height: Number(parts[1]) };
+    } else if (key === 'comment' && parts.length === 1) {
+      into.comment = parts[0];
     } else if (key === 'indent' && parts.length === 3) {
       into.indent = {
         shiftWidth: Number(parts[0]),
@@ -326,6 +328,7 @@ export function runCase(entry) {
   const editor = new Editor(entry.text);
   if (entry.viewport) editor.setViewport(entry.viewport);
   if (entry.indent) editor.setIndent(entry.indent);
+  if (entry.comment) editor.setLineComment(entry.comment);
   for (const { layer, keys: spec, id } of entry.binds ?? []) {
     editor.keymap.bind(layer, spec, { b: C.B_HOST, id, does: id, group: 'Host' });
   }

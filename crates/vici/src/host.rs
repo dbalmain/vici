@@ -73,6 +73,32 @@ impl Indent {
     }
 }
 
+/// Whether `marker` can start a line comment: something, with no ASCII
+/// whitespace in it. `gc` writes the space after it.
+pub(crate) fn is_line_comment(marker: &str) -> bool {
+    !marker.is_empty() && !marker.contains(|c: char| c.is_ascii_whitespace())
+}
+
+/// A line-comment marker that is empty or holds whitespace, refused by
+/// [`crate::Editor::set_line_comment`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineCommentError {
+    /// The marker, as it was given.
+    pub marker: String,
+}
+
+impl core::fmt::Display for LineCommentError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "a line-comment marker must be something without whitespace, not {:?}",
+            self.marker
+        )
+    }
+}
+
+impl std::error::Error for LineCommentError {}
+
 impl Default for Indent {
     fn default() -> Self {
         Self {

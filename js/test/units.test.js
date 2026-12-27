@@ -1554,3 +1554,14 @@ test('the keys of a half-typed binding leave out its count and what follows an o
     assert.equal(render(editor.pendingPath()), path, script);
   }
 });
+
+test('a line-comment marker that is empty or holds space is refused', () => {
+  const editor = new Editor('one');
+  editor.setLineComment('#');
+  for (const marker of ['', ' ', '# ', '/ /', '#\n', undefined]) {
+    assert.throws(() => editor.setLineComment(/** @type {any} */ (marker)), RangeError);
+    assert.equal(editor.lineComment, '#');
+  }
+  editor.setLineComment(null);
+  assert.equal(editor.lineComment, null);
+});

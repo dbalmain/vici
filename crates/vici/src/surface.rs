@@ -17,7 +17,7 @@ use crate::diff::common_ends;
 use crate::document::Document;
 use crate::edit::{Change, Edit, EditError, TextEdit};
 use crate::history::{Checkpoint, GroupToken, HistoryStep, Selection, Step};
-use crate::host::{Indent, IndentError, Viewport};
+use crate::host::{Indent, IndentError, LineCommentError, Viewport, is_line_comment};
 use crate::motion::{self, Bound, STICKY_END};
 
 /// Oldest jump entries are discarded once the list reaches this size.
@@ -260,6 +260,8 @@ fn end_after_edits(edits: &[TextEdit], order: &[usize], index: usize) -> usize {
 pub struct Surface {
     doc: Document,
     pub(crate) indent: Indent,
+    /// What starts a line comment, when the host has said.
+    line_comment: Option<String>,
     pub(crate) viewport: Viewport,
     /// The caret, as a byte offset.
     pub(crate) cursor: usize,
@@ -281,6 +283,7 @@ impl Surface {
         Self {
             doc: Document::from_text(text),
             indent: Indent::default(),
+            line_comment: None,
             viewport: Viewport::default(),
             cursor: 0,
             sticky: 0,
@@ -297,6 +300,7 @@ impl Surface {
         Self {
             doc: self.doc.clone(),
             indent: self.indent,
+            line_comment: self.line_comment.clone(),
             viewport: self.viewport,
             cursor: self.cursor,
             sticky: self.sticky,
@@ -320,6 +324,29 @@ impl Surface {
     /// [`crate::MAX_INDENT_WIDTH`].
     pub fn set_indent(&mut self, indent: Indent) -> Result<(), IndentError> {
         self.indent = indent.checked()?;
+        Ok(())
+    }
+
+    /// What the host says starts a line comment, or `None`.
+    #[must_use]
+    pub fn line_comment(&self) -> Option<&str> {
+        self.line_comment.as_deref()
+    }
+
+    /// Say what starts a line comment, for `gc`; `None` leaves it nothing to
+    /// write.
+    ///
+    /// # Errors
+    ///
+    /// [`LineCommentError`], changing nothing, if the marker is empty or holds
+    /// ASCII whitespace.
+    pub fn set_line_comment(&mut self, marker: Option<&str>) -> Result<(), LineCommentError> {
+        if let Some(marker) = marker.filter(|marker| !is_line_comment(marker)) {
+            return Err(LineCommentError {
+                marker: marker.to_owned(),
+            });
+        }
+        self.line_comment = marker.map(str::to_owned);
         Ok(())
     }
 

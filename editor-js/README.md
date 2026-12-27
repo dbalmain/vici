@@ -124,8 +124,8 @@ counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
 `focus()`, `blur()`, `render()`, `bind(keys, binding)`, `keysAfter()`,
 `needsEscape`, `showKeys(extra)`, `addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
 and the read-only `host`, `view` and `language`. Its options are in the
-declarations: `text`, `input`, `language`, `indent`, `lineComment`, `format` (what `:w`
-and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
+declarations: `text`, `input`, `language`, `indent`, `lineComment` (what `gc` writes and a
+new line continues), `format` (what `:w` and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
 `leader`, `yankToClipboard` and `extensionEscapeFallback`.
 
 `message` is the status line's one message: set it and call `render()` to show

@@ -251,11 +251,18 @@ impl Pending {
                         self.operator = Some(operator);
                         Resolution::Pending
                     }
-                    // A doubled operator is linewise: `dd`, `cc`, `yy`.
-                    Some(active) if active == operator => self.finish(Command::Operate {
-                        operator,
-                        target: Target::CurrentRow,
-                    }),
+                    // A doubled operator is linewise: `dd`, `cc`, `yy`. The
+                    // short second half of `gcgc` is `c`, which is an operator
+                    // of its own.
+                    Some(active)
+                        if active == operator
+                            || (active, operator) == (Operator::Comment, Operator::Change) =>
+                    {
+                        self.finish(Command::Operate {
+                            operator: active,
+                            target: Target::CurrentRow,
+                        })
+                    }
                     Some(_) => self.reject(),
                 }
             }

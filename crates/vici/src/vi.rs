@@ -1728,21 +1728,16 @@ impl<'a> Cx<'a> {
         amount: usize,
         effects: &mut Vec<Effect>,
     ) {
-        if let (Operator::ShiftRight, Span::Lines(rows)) = (operator, &span) {
-            // What every row would get; a row that is empty gets nothing.
-            let width = self
-                .surface
-                .indent
-                .shift_width
-                .saturating_mul(rows.clone().count());
-            if !self.may_repeat(width, amount) {
-                self.refuse(effects);
-                return;
-            }
-        }
-        if let (Operator::ShiftRight | Operator::ShiftLeft, Span::Lines(rows)) = (operator, &span)
-            && !self.may_repeat(self.shift_growth(rows.clone(), operator, amount), 1)
-        {
+        let comment = match &span {
+            Span::Lines(rows) if operator == Operator::Comment => self.comment_toggle(rows.clone()),
+            _ => None,
+        };
+        let allowed = match (&comment, &span) {
+            (Some(toggle), _) => self.may_repeat(toggle.text.len(), toggle.ranges.len()),
+            (None, Span::Lines(rows)) => self.may_shift(rows.clone(), operator, amount),
+            (None, Span::Chars(_)) => true,
+        };
+        if !allowed {
             self.refuse(effects);
             return;
         }
@@ -1754,7 +1749,12 @@ impl<'a> Cx<'a> {
             Span::Chars(range) => range.is_empty(),
             Span::Lines(_) => self.buffer().len_bytes() == 0,
         };
-        if span_is_empty && operator != Operator::Change && !operator.forces_linewise() {
+        let does_nothing = match operator {
+            Operator::Change | Operator::ShiftRight | Operator::ShiftLeft => false,
+            Operator::Comment => comment.is_none(),
+            _ => span_is_empty,
+        };
+        if does_nothing {
             effects.push(Effect::Bell);
             // Still drop the selection: a no-op operator must not strand the
             // editor in visual mode, or the next keystroke is interpreted against
@@ -1772,12 +1772,20 @@ impl<'a> Cx<'a> {
                 let Span::Lines(rows) = span else {
                     unreachable!("shift spans are widened to rows by span_of")
                 };
-                let first = *rows.start();
-                let last = *rows.end();
-                self.shift_rows(first, last, operator, amount, effects);
-                self.surface.cursor = self.buffer().row_content_range(first).start;
-                self.surface.cursor =
-                    self.step(self.surface.cursor, Motion::FirstNonBlank, 1, Bound::OnChar);
+                self.shift_rows(*rows.start(), *rows.end(), operator, amount, effects);
+                self.land_on_row(*rows.start());
+            }
+            Operator::Comment => {
+                let Span::Lines(rows) = span else {
+                    unreachable!("comment spans are widened to rows by span_of")
+                };
+                // Bottom to top, so that no edit moves a range still to come.
+                if let Some(CommentToggle { ranges, text }) = comment {
+                    for range in ranges.into_iter().rev() {
+                        self.edit(range, &text, effects);
+                    }
+                }
+                self.land_on_row(*rows.start());
             }
             Operator::Lower | Operator::Upper | Operator::SwapCase => {
                 let range = span.content_range(self.buffer());
@@ -1827,6 +1835,81 @@ impl<'a> Cx<'a> {
             self.leave_visual(false, effects);
         }
         self.surface.sticky = motion::grapheme_col(self.buffer(), self.surface.cursor);
+    }
+
+    /// Put the caret on `row`'s first character after any indentation.
+    fn land_on_row(&mut self, row: usize) {
+        let start = self.buffer().row_content_range(row).start;
+        self.surface.cursor = self.step(start, Motion::FirstNonBlank, 1, Bound::OnChar);
+    }
+
+    /// How `gc` changes `rows`: uncomment them when every row with text in it
+    /// is commented, and otherwise comment each at the least indentation among
+    /// them, so the markers line up. Blank rows count for nothing and are left
+    /// alone. `None` when no row has text, or the host has given no marker.
+    fn comment_toggle(&self, rows: core::ops::RangeInclusive<usize>) -> Option<CommentToggle> {
+        let marker = self.surface.line_comment()?;
+        // Each row's start, its indentation's length, and, when it is
+        // commented, the length of its marker and the space after that.
+        let mut found: Vec<(usize, usize, Option<usize>)> = Vec::new();
+        for row in rows {
+            let content = self.buffer().row_content_range(row);
+            let text = self.buffer().text_in(content.clone());
+            let body = text.trim_start_matches([' ', '\t']);
+            if body.is_empty() {
+                continue;
+            }
+            let commented = body
+                .strip_prefix(marker)
+                .map(|rest| marker.len() + usize::from(rest.starts_with(' ')));
+            found.push((content.start, text.len() - body.len(), commented));
+        }
+        let least = found.iter().map(|&(_, indent, _)| indent).min()?;
+        let uncommented = found
+            .iter()
+            .map(|&(start, indent, commented)| {
+                commented.map(|length| start + indent..start + indent + length)
+            })
+            .collect::<Option<Vec<_>>>();
+        Some(match uncommented {
+            Some(ranges) => CommentToggle {
+                ranges,
+                text: String::new(),
+            },
+            None => CommentToggle {
+                ranges: found
+                    .iter()
+                    .map(|&(start, ..)| start + least..start + least)
+                    .collect(),
+                text: format!("{marker} "),
+            },
+        })
+    }
+
+    /// Whether the allowance covers shifting `rows`, which it then pays for.
+    /// Any other operator is free.
+    fn may_shift(
+        &mut self,
+        rows: core::ops::RangeInclusive<usize>,
+        operator: Operator,
+        amount: usize,
+    ) -> bool {
+        if !matches!(operator, Operator::ShiftRight | Operator::ShiftLeft) {
+            return true;
+        }
+        if operator == Operator::ShiftRight {
+            // What every row would get; a row that is empty gets nothing.
+            let width = self
+                .surface
+                .indent
+                .shift_width
+                .saturating_mul(rows.clone().count());
+            if !self.may_repeat(width, amount) {
+                return false;
+            }
+        }
+        let growth = self.shift_growth(rows, operator, amount);
+        self.may_repeat(growth, 1)
     }
 
     /// What shifting `rows` renders beyond the indentation they hold and the
@@ -2441,7 +2524,8 @@ impl<'a> Cx<'a> {
                     | Operator::Upper
                     | Operator::SwapCase
                     | Operator::ShiftRight
-                    | Operator::ShiftLeft,
+                    | Operator::ShiftLeft
+                    | Operator::Comment,
                 ..
             }
             | Command::DeleteChar { .. }
@@ -2537,6 +2621,13 @@ const fn mark_index(name: char) -> Option<usize> {
     }
 }
 
+/// What `gc` does to a run of rows: the same text put over each range.
+struct CommentToggle {
+    /// One per row with text in it, top to bottom.
+    ranges: Vec<Range<usize>>,
+    text: String,
+}
+
 /// Apply a case-changing operator to a stretch of text.
 ///
 /// Lowering and raising go through `char::to_lowercase`/`to_uppercase`, which are
@@ -2551,7 +2642,8 @@ fn recase(text: &str, operator: Operator) -> String {
         | Operator::Change
         | Operator::Yank
         | Operator::ShiftRight
-        | Operator::ShiftLeft => unreachable!("recase only receives case operators"),
+        | Operator::ShiftLeft
+        | Operator::Comment => unreachable!("recase only receives case operators"),
     }
 }
 
