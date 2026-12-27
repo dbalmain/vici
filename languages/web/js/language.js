@@ -18,7 +18,8 @@
 // The right pane is the reference formatter's output, frozen, never
 // re-rendered. That is what "correctly formatted" means in this app.
 
-import { casesFor, language, formatText, Refusal } from "./lang.js";
+import { Refusal } from "../../../lang-js/src/lang.js";
+import { casesFor, languages } from "./lang.js";
 import { VimEditor } from "../../../editor-js/src/index.js";
 
 const params = new URLSearchParams(location.search);
@@ -148,7 +149,7 @@ async function main() {
 
   let entry, cases;
   try {
-    [entry, cases] = await Promise.all([language(NAME), casesFor(NAME)]);
+    [entry, cases] = await Promise.all([languages.language(NAME), casesFor(NAME)]);
   } catch (error) {
     listHost.textContent = "";
     listHost.append(el("div", "empty", `Could not load ${NAME} — run ./web/gen.py. (${error.message})`));
@@ -172,7 +173,7 @@ async function main() {
     format: async (text) => {
       const width = state.current?.width ?? entry.widths[0];
       try {
-        return await formatText(text, NAME, width);
+        return await languages.formatText(text, NAME, width);
       } catch (error) {
         throw error instanceof Refusal
           ? new Error(`refused: ${error.message}`)

@@ -397,7 +397,8 @@ for `lang-js` and `markdown-js` should say, so they come before those.
   works around `draw()` running in the base constructor. Let the binding
   invoke `moveCell`, and give renderers a typed mount and draw lifecycle. Do
   not publish the README's list of internals as API.
-- **A language service per asset URL.** Replace the module-level
+- **A language service per asset URL.** (Built 2026-12-28 as `LanguageService`,
+  except for the shared tree per revision.) Replace the module-level
   `setDataUrl` with a service the host constructs and passes to any number
   of editors; keep parse results per document, so highlighting, formatting
   and the LSP share one tree per revision.

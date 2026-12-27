@@ -24,19 +24,21 @@ that package's generated data directory.
 ```
 
 ```js
-import { setDataUrl, formatText } from "@dbalmain/vici-lang";
+import { LanguageService } from "@dbalmain/vici-lang";
 import { MarkdownEditor } from "@dbalmain/vici-markdown";
 
-setDataUrl("/assets/vici-lang/"); // before the editor parses anything
+const languages = new LanguageService("/assets/vici-lang/"); // one for the page
 const editor = new MarkdownEditor(document.getElementById("editor"), {
   language: "markdown",
+  languages,
   text: "# Notes\n",
-  format: (text) => formatText(text, "markdown", 80),
+  format: (text) => languages.formatText(text, "markdown", 80),
   onWrite: (text) => save(text),
 });
 ```
 
-`MarkdownEditor` uses vi input and accepts the other `VimEditor` options.
+`MarkdownEditor` parses with `languages`, which it needs. It uses vi input and
+accepts the other `VimEditor` options.
 Each `new MarkdownEditor` builds one editor.
 
 To try an unreleased commit, pack the four packages from a vici checkout and
@@ -65,7 +67,7 @@ pnpm add /tmp/vici-packs/*.tgz
 ```
 
 Then copy the generated `data` directory, beside `gen.py`, to the URL the
-page passes to `setDataUrl`.
+page gives its `LanguageService`.
 
 ## Styling
 

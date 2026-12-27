@@ -24,11 +24,12 @@ import { promisify } from "node:util";
 import MarkdownIt from "markdown-it";
 import deflist from "markdown-it-deflist";
 import { format } from "../../lang-js/src/bundle.js";
-import * as lang from "../../lang-js/src/lang.js";
+import { LanguageService } from "../../lang-js/src/lang.js";
 
 const ROOT = new URL("../", import.meta.url);
 const HARNESS = new URL("harness/", ROOT);
-lang.setDataUrl(new URL("web/data/", ROOT));
+const DATA = new URL("web/data/", ROOT);
+let service = new LanguageService(DATA);
 
 // `data/packages/` and `data/highlight/` are copies of `packages/`; read the
 // source so a stale copy cannot stand in for it. Everything else under `data/` is generated.
@@ -46,7 +47,7 @@ globalThis.fetch = async (url) => {
 const askedFor = (suffix) => fetches.some((href) => href.endsWith(suffix));
 function prepare() {
   fetches.length = 0;
-  lang.resetAssets();
+  service = new LanguageService(DATA);
 }
 
 // The Go body is the shape the Neon review found: the Go package has no rule
@@ -66,13 +67,13 @@ const LAID_OUT =
 
 test("control: by default the refused Go fence stops the whole document", async () => {
   prepare();
-  await assert.rejects(lang.formatText(DOC, "markdown", 80), /expression_statement/);
+  await assert.rejects(service.formatText(DOC, "markdown", 80), /expression_statement/);
   assert.equal(askedFor("blobs/go.blob.json"), true);
 });
 
 test("injections: false lays out prose and tables and leaves every fence body as written", async () => {
   prepare();
-  const out = await lang.formatText(DOC, "markdown", 80, { injections: false });
+  const out = await service.formatText(DOC, "markdown", 80, { injections: false });
   assert.equal(out, LAID_OUT);
   // No guest was parsed or formatted, so none of their assets was asked for.
   assert.equal(askedFor("injections.json"), false);
@@ -85,10 +86,10 @@ test("injections: false lays out prose and tables and leaves every fence body as
 test("control: by default a fence its guest accepts is formatted, so the option is what kept it", async () => {
   prepare();
   const doc = "Some prose that is\nsplit.\n\n```json\n" + JSON_BODY + "```\n";
-  const out = await lang.formatText(doc, "markdown", 80);
+  const out = await service.formatText(doc, "markdown", 80);
   assert.equal(out, 'Some prose that is split.\n\n```json\n{ "a": 1 }\n```\n');
   prepare();
-  const kept = await lang.formatText(doc, "markdown", 80, { injections: false });
+  const kept = await service.formatText(doc, "markdown", 80, { injections: false });
   assert.equal(kept, "Some prose that is split.\n\n```json\n" + JSON_BODY + "```\n");
 });
 
@@ -114,10 +115,10 @@ for (const [label, fence] of [
     prepare();
     const options = { injections: false };
     const source = "Some prose that is\nsplit.\n\n" + fence;
-    const out = await lang.formatText(source, "markdown", 80, options);
+    const out = await service.formatText(source, "markdown", 80, options);
     assert.equal(out, "Some prose that is split.\n\n" + fence);
-    const before = await lang.parse(source, "markdown", options);
-    const after = await lang.parse(out, "markdown", options);
+    const before = await service.parse(source, "markdown", options);
+    const after = await service.parse(out, "markdown", options);
     assert.equal(fenceRanges(before).length, 1);
     assert.deepEqual(fenceRanges(after), fenceRanges(before));
     assert.equal(askedFor("injections.json"), false);
@@ -131,9 +132,9 @@ test("injections: false lays out the host before a fence open at EOF", async () 
   const options = { injections: false };
   for (const fence of ["```  json  \r\n{\r\n\r\n", "```json\n{", "```json\n{\n\n\n"]) {
     const source = before + fence;
-    const out = await lang.formatText(source, "markdown", 80, options);
+    const out = await service.formatText(source, "markdown", 80, options);
     assert.equal(out, laidOut + fence);
-    assert.deepEqual(fenceRanges(await lang.parse(out, "markdown", options)), [fence]);
+    assert.deepEqual(fenceRanges(await service.parse(out, "markdown", options)), [fence]);
   }
   assert.equal(askedFor("injections.json"), false);
   assert.equal(askedFor("blobs/json.blob.json"), false);
@@ -147,12 +148,12 @@ for (const blanks of ["\n", "\n\n"]) {
     prepare();
     const options = { injections: false };
     const source = "- ```json\n  x\n" + blanks + "Outside prose.\n";
-    const before = await lang.parse(source, "markdown", options);
-    const out = await lang.formatText(source, "markdown", 80, options);
-    const after = await lang.parse(out, "markdown", options);
+    const before = await service.parse(source, "markdown", options);
+    const out = await service.formatText(source, "markdown", 80, options);
+    const after = await service.parse(out, "markdown", options);
     assert.deepEqual(fenceRanges(before), ["```json\n  x\n" + blanks]);
     assert.deepEqual(fenceRanges(after), fenceRanges(before));
-    assert.equal(await lang.formatText(out, "markdown", 80, options), out);
+    assert.equal(await service.formatText(out, "markdown", 80, options), out);
   });
 }
 
@@ -169,12 +170,12 @@ for (const [label, tail] of [
     prepare();
     const options = { injections: false };
     const source = "- ```json\n  x\n" + tail;
-    const before = await lang.parse(source, "markdown", options);
-    const out = await lang.formatText(source, "markdown", 80, options);
-    const after = await lang.parse(out, "markdown", options);
+    const before = await service.parse(source, "markdown", options);
+    const out = await service.formatText(source, "markdown", 80, options);
+    const after = await service.parse(out, "markdown", options);
     assert.equal(fenceRanges(before).length, 1);
     assert.deepEqual(fenceRanges(after), fenceRanges(before));
-    assert.equal(await lang.formatText(out, "markdown", 80, options), out);
+    assert.equal(await service.formatText(out, "markdown", 80, options), out);
   });
 }
 
@@ -183,13 +184,13 @@ for (const [label, tail] of [
 test("indented code keeps the indent of a quote marker that follows it", async () => {
   prepare();
   const source = "    abc\n    xyz\n  >\nOutside prose.\n";
-  assert.equal(await lang.formatText(source, "markdown", 80), source);
+  assert.equal(await service.formatText(source, "markdown", 80), source);
 });
 
 test("an unfinished opener reported as a host syntax error still refuses", async () => {
   prepare();
   await assert.rejects(
-    lang.formatText("Some prose is\nsplit.\n\n```json", "markdown", 80, { injections: false }),
+    service.formatText("Some prose is\nsplit.\n\n```json", "markdown", 80, { injections: false }),
     /no rule for node type `ERROR`/,
   );
 });
@@ -216,7 +217,7 @@ for (const [label, source, width, definitions, wraps = false] of [
   test(`both prose producers preserve rendered definition-list structure: ${label}`, async () => {
     prepare();
     const options = { injections: false };
-    const parsed = await lang.parse(source, "markdown", { ...options, secondaries: true });
+    const parsed = await service.parse(source, "markdown", { ...options, secondaries: true });
     const projection = exec("python3", ["-B", "-c", [
       "import json, sys",
       "from prose import project",
@@ -224,9 +225,9 @@ for (const [label, source, width, definitions, wraps = false] of [
     ].join("\n")], { cwd: fileURLToPath(HARNESS) });
     projection.child.stdin.end(JSON.stringify(parsed));
     const projected = JSON.parse((await projection).stdout);
-    const pkg = await lang.packageFor("markdown");
+    const pkg = await service.packageFor("markdown");
     const python = format(projected, new Map([["markdown", pkg]]), width);
-    const js = await lang.formatText(source, "markdown", width, options);
+    const js = await service.formatText(source, "markdown", width, options);
     const expected = rendered(source);
     assert.equal(expected.match(/<dd>/g)?.length ?? 0, definitions);
     assert.equal(rendered(python), expected, "Python projection");
@@ -250,8 +251,8 @@ function guestRegions(tree) {
 test("guestSpans paints only inside guest fences, and a language without rules stays plain", async () => {
   prepare();
   const text = "Prose with `def` in it.\n\n```python\ndef f():\n    return 1\n```\n\n```go\n" + GO + "```\n";
-  const tree = await lang.parse(text, "markdown");
-  const spans = await lang.guestSpans(tree, guestRegions(tree));
+  const tree = await service.parse(text, "markdown");
+  const spans = await service.guestSpans(tree, guestRegions(tree));
   const bytes = new TextEncoder().encode(text);
   const fence = new TextEncoder().encode(text.slice(0, text.indexOf("```python"))).length;
   const word = (span) => new TextDecoder().decode(bytes.subarray(span.start, span.end));
@@ -260,7 +261,7 @@ test("guestSpans paints only inside guest fences, and a language without rules s
   assert.deepEqual(spans.filter((span) => span.scope === "keyword").map(word).slice(0, 2), ["def", "return"]);
   assert.ok(spans.some((span) => span.scope === "keyword" && word(span) === "package"), "the go fence is painted too");
   assert.ok(askedFor("highlight/python.json") && askedFor("highlight/go.json"));
-  assert.equal(await lang.highlightFor("nosuch"), null);
+  assert.equal(await service.highlightFor("nosuch"), null);
 });
 
 test("guestSpans leaves host errors and the host language alone", async () => {
@@ -268,10 +269,10 @@ test("guestSpans leaves host errors and the host language alone", async () => {
   // An unfinished fence opener at the end is a host ERROR node; the painted
   // python fence before it must not make it paint.
   const text = "```python\ndef f(): pass\n```\n\n```python";
-  const tree = await lang.parse(text, "markdown");
+  const tree = await service.parse(text, "markdown");
   const fenceEnd = new TextEncoder().encode(text.slice(0, text.indexOf("```\n\n") + 3)).length;
   const guests = [...guestRegions(tree), { start: 0, end: fenceEnd, language: "markdown" }];
-  const spans = await lang.guestSpans(tree, guests);
+  const spans = await service.guestSpans(tree, guests);
   assert.ok(spans.length > 0);
   assert.ok(spans.every((span) => span.end <= fenceEnd), JSON.stringify(spans));
   assert.ok(!askedFor("highlight/markdown.json"), "the host language's rules are never fetched");
@@ -297,8 +298,8 @@ test("highlightFor caches a missing or refused package, and retries a failed fet
   };
   try {
     for (const name of ["gone", "bad", "torn", "busy", "offline", "cut"]) {
-      assert.equal(await lang.highlightFor(name), null, name);
-      assert.equal(await lang.highlightFor(name), null, name);
+      assert.equal(await service.highlightFor(name), null, name);
+      assert.equal(await service.highlightFor(name), null, name);
     }
     assert.equal(calls.get("gone.json"), 1, "a 404 is cached");
     assert.equal(calls.get("bad.json"), 1, "a refused package is cached");

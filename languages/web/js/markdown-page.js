@@ -2,11 +2,10 @@
 // document, saved to `sessionStorage` on `:w`.
 //
 // The editor is the `@dbalmain/vici-markdown` package (`markdown-js/` at the
-// repo root), which has no side effects at import. `./lang.js` is this page's
-// host setup: it points the language adapter at `data/` before the editor
-// loads anything.
+// repo root), which has no side effects at import. `./lang.js` makes
+// the language service that it parses with.
 
-import { formatText } from "./lang.js";
+import { languages } from "./lang.js";
 import { MarkdownEditor } from "@dbalmain/vici-markdown";
 
 const STARTER = `# The markdown surface
@@ -47,10 +46,11 @@ function main() {
   const editor = new MarkdownEditor(host, {
     extensionEscapeFallback: true,
     language: "markdown",
+    languages,
     text: saved ?? STARTER,
     indent: 2,
     lineComment: null,
-    format: (text) => formatText(text, "markdown", 80),
+    format: (text) => languages.formatText(text, "markdown", 80),
     onWrite: (text) => sessionStorage.setItem(SESSION_KEY, text),
   });
   editor.focus();

@@ -62,7 +62,7 @@ async function main() {
   const host = document.getElementById("table");
   let entries;
   try {
-    entries = await languages();
+    entries = await languages.languages();
   } catch (error) {
     host.append(
       el("p", "lede", `Could not load web/data/languages.json — run ./web/gen.py. (${error.message})`),

@@ -14,7 +14,7 @@
 </script>
 <script type="module">
 import { VimEditor } from "@dbalmain/vici-editor";
-import { setDataUrl } from "@dbalmain/vici-lang";
+import { LanguageService } from "@dbalmain/vici-lang";
 import { MarkdownEditor } from "@dbalmain/vici-markdown";
 // What the suite's in-page code uses, imported here so each path is written
 // against this page rather than inside the test file.
@@ -25,12 +25,12 @@ import * as vici from "@dbalmain/vici";
 
 window.modules = { index, toyLsp, host: hostPolicy, vici };
 
-setDataUrl(new URL("../../../languages/web/data/", import.meta.url));
+const languages = new LanguageService(new URL("../../../languages/web/data/", import.meta.url));
 
 const host = document.querySelector("#host");
 window.mount = ({ markdown = false, text = "alpha bravo\ncharlie delta", ...options } = {}) => {
   const Component = markdown ? MarkdownEditor : VimEditor;
-  window.editor = new Component(host, { text, language: markdown ? "markdown" : null, ...options });
+  window.editor = new Component(host, { text, language: markdown ? "markdown" : null, languages, ...options });
 };
 window.state = () => ({
   focus: document.activeElement === editor.view ? "editor" : (document.activeElement.id || document.activeElement.tagName),

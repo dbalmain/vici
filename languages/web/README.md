@@ -71,7 +71,7 @@ not per keystroke; secondary attachment is off on that path unless
 Everything under `web/data/`. Nothing hand-written lives there, so deleting it
 is always safe. No code is generated: the pages import the parser, formatter
 and highlighter from `lang-js/src/`, the modules the scorer runs, and
-`js/lang.js` points that adapter at `data/` with `setDataUrl`.
+`js/lang.js` makes the pages' `LanguageService` on `data/`.
 
 - `data/languages.json` -- the registry the dashboard renders
 - `data/injections.json` -- which node types hold an embedded region, and which
@@ -169,7 +169,7 @@ table existed.
 It is a separate asset on purpose: `data/blobs/markdown_inline.blob.json` is
 440 KB raw and 43 KB gzipped, against 50 KB gzipped for markdown's own block
 table. Bundling the two would very nearly double what every markdown page loads,
-to carry a grammar that page may never reach. Kept apart, `js/lang.js` asks for
+to carry a grammar that page may never reach. Kept apart, the service asks for
 it on the same terms as a guest table -- only once the document is known to hold
 an `inline` node -- so a buffer that is empty, or is nothing but a fenced block,
 never fetches it at all. With the flag off (the default) it is not fetched even

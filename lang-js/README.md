@@ -22,39 +22,34 @@ table feature it does not implement.
 
 The adapter's exports:
 
-- set up: `setDataUrl(url)`, and `dataUrl(path)` for a URL under it;
-- the registry: `languages()`, `language(name)`, `syntaxOf(name)`;
-- per document: `parse(text, name)`, `formatText(text, name, width)`,
-  `guestSpans(tree, guests)`, `treeLanguages(tree)`;
-- per language, cached: `blobFor`, `packageFor`, `highlightFor`,
-  `injectionConfig`, `secondaryConfig`;
-- for tests: `resetAssets()` drops the caches (not the data URL), and
-  `secondariesWanted(options, search)` is the `?secondaries=1` switch.
+- `new LanguageService(url)`: the languages of one data directory, with
+  - `url(path)`, a URL under the directory;
+  - the registry: `languages()`, `language(name)`, `syntaxOf(name)`;
+  - per document: `parse(text, name)`, `formatText(text, name, width)`,
+    `guestSpans(tree, guests)`;
+  - per language, fetched once: `blobFor`, `packageFor`, `highlightFor`,
+    `injectionConfig`, `secondaryConfig`;
+- `treeLanguages(tree)`, the languages a tree needs packages for;
+- `secondariesWanted(options, search)`, the `?secondaries=1` switch.
 
 The formatter and highlighter take a tree and packages you already hold. The
 adapter fetches them for you, from a data directory.
 
 ## The data directory
 
-The adapter loads everything it needs over `fetch`, lazily and once:
+A service loads everything it needs over `fetch`, lazily and once:
 `languages.json`, a parse table per language (6 KB to 7 MB), and the
-formatting and highlight packages. Tell it where they are before anything
-loads a language:
+formatting and highlight packages. Tell it where they are when you make it:
 
 ```js
-import { setDataUrl, formatText } from "@dbalmain/vici-lang";
+import { LanguageService } from "@dbalmain/vici-lang";
 
-setDataUrl("/assets/vici-lang/");
-const formatted = await formatText(source, "json", 80);
+const languages = new LanguageService("/assets/vici-lang/");
+const formatted = await languages.formatText(source, "json", 80);
 ```
 
-Loading a language before `setDataUrl` throws an error that names the call.
-
-The setting belongs to the loaded module, not to an editor: the caches are
-shared, and a second directory would mix one directory's parse tables with
-another's packages. So every editor on a page that uses the adapter shares one
-data directory. Calling `setDataUrl` again with the same directory is fine; a
-different one throws.
+Make one for a page and give it to every editor, so that a parse table is
+fetched once. Two services share nothing.
 
 The directory is generated, not shipped in the package (it is about 134 MB
 raw). From a checkout of this repository:
@@ -68,7 +63,7 @@ languages/web/gen.py      # writes languages/web/data/; takes a few minutes
 Serve the generated directory (or the subset of languages you need: the
 `blobs/`, `packages/` and `highlight/` files for them, plus `languages.json`,
 `injections.json` and `secondaries.json`) from your host, and point
-`setDataUrl` at it.
+a `LanguageService` at it.
 
 ## Tests
 

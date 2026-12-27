@@ -127,11 +127,12 @@ browser test checks that `lsp.html` fetches none of it.
 
 ![LANGUAGE-LAYER: from text to formatted text and colours](diagrams/language-layer.svg)
 
-[`web/js/lang.js`](../web/js/lang.js) is the entry point in the browser. It
-fetches each language's files when first needed and keeps them, so the functions
-listed below return promises.
+`LanguageService` in [`lang-js/src/lang.js`](../../lang-js/src/lang.js) is the
+entry point in the browser. A page makes one on its data directory and gives it
+to each editor. It fetches each language's files when first needed and keeps
+them, so the methods listed below return promises.
 
-| Function                                     | Returns                                                                                                                             |
+| Method                                       | Returns                                                                                                                             |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `parse(text, language, options)`             | a syntax tree, by default with each code fence parsed in its own language when that language has a parse table and the fence parses |
 | `formatText(text, language, width, options)` | formatted text; throws `Refusal` if the tree can't be formatted, or another error if a file can't be loaded                         |
@@ -167,7 +168,7 @@ its server.
 | Page            | Script             | Editor                                | Language layer                             |
 | --------------- | ------------------ | ------------------------------------- | ------------------------------------------ |
 | `index.html`    | `dashboard.js`     | none                                  | `languages()`                              |
-| `language.html` | `language.js`      | `VimEditor`                           | `language`, `casesFor`, `formatText`       |
+| `language.html` | `language.js`      | `VimEditor`                           | `language`, `formatText`                   |
 | `lsp.html`      | `lsp-demo.js`      | `VimEditor`, `LspClient`, `attachLsp` | none                                       |
 | `markdown.html` | `markdown-page.js` | `MarkdownEditor`                      | `formatText`, and the parsing listed below |
 
@@ -179,7 +180,7 @@ table, only the cell under the caret is raw. It re-parses 150 ms after the last
 edit, and until then shifts the old block positions by each edit.
 
 It is the only class built on both layers. It uses `VimEditor` from `editor-js/`,
-and `parse`, `syntaxOf` and `guestSpans` from `lang.js`. It also reads the parse
+and `parse`, `syntaxOf` and `guestSpans` from the `LanguageService` it is given. It also reads the parse
 tree itself: node types, byte offsets, and the language of each embedded region.
 
 ## Where parts reach past an API
@@ -211,7 +212,7 @@ It needs both:
 
 - **`VimEditor`'s `protected` members, and the editor's CSS classes.** The first
   are declared and tested; the classes are not.
-- **The language layer**: `lang.js` for parsing, embedded languages, colours and
+- **The language layer**: a `LanguageService` for parsing, embedded languages, colours and
   each embedded language's editing rules,
   the shape of the parse tree, `formatText` for its page, and the generated
   parser files and data.

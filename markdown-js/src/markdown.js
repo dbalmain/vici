@@ -32,7 +32,6 @@
 // application imports `MarkdownEditor` and
 // constructs its own with its own text, formatter and `onWrite`.
 
-import { parse, syntaxOf, guestSpans } from "@dbalmain/vici-lang";
 import { VimEditor } from "@dbalmain/vici-editor";
 import { tableSlots } from "./table.js";
 
@@ -517,9 +516,21 @@ function reconcile(parent, nodes) {
  * Block drawing goes through the same `render` guard as the base editor.
  */
 export class MarkdownEditor extends VimEditor {
+  /** Parses the text and its fences; the host's `options.languages`. */
+  #languages;
+
+  /**
+   * @param {HTMLElement} host
+   * @param {object} options `VimEditor`'s, and
+   * @param {import("@dbalmain/vici-lang").LanguageService} options.languages
+   */
   constructor(host, options) {
     if (options?.input != null) throw new TypeError("MarkdownEditor requires vi input");
+    if (typeof options?.languages?.parse !== "function") {
+      throw new TypeError("MarkdownEditor requires options.languages, a LanguageService");
+    }
     super(host, options);
+    this.#languages = options.languages;
     /** Block ranges from the last real parse, patched by every edit since. */
     this.blocks = null;
     /** The text those ranges fit; see `catchUp`. */
@@ -558,19 +569,19 @@ export class MarkdownEditor extends VimEditor {
       let guests = [];
       let spans = [];
       try {
-        const tree = await parse(text, "markdown");
+        const tree = await this.#languages.parse(text, "markdown");
         blocks = flatten(tree.root);
         guests = guestsOf(tree.root);
         for (const guest of guests) {
           if (this.syntaxes.has(guest.language)) continue;
-          this.syntaxes.set(guest.language, await syntaxOf(guest.language));
+          this.syntaxes.set(guest.language, await this.#languages.syntaxOf(guest.language));
         }
         // Only guests a draw paints -- inside a top-level code block -- need
         // colour rules; an HTML block's guest is routed for syntax but never
         // painted, so fetching its rules only held the parse up (Astra review).
         const painted = blocks.filter((block) => PAINTED.has(block.type));
         const inPainted = (guest) => painted.some((block) => guest.start >= block.start && guest.end <= block.end);
-        spans = await guestSpans(tree, guests.filter(inPainted));
+        spans = await this.#languages.guestSpans(tree, guests.filter(inPainted));
       } catch {
         blocks = null;
         guests = [];

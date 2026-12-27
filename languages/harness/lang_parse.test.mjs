@@ -119,8 +119,7 @@ const STUBS = {
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    // Without its query, so a second, separately loaded instance is stubbed too.
-    if (STUBS[specifier] && context.parentURL?.split("?")[0].endsWith("/lang-js/src/lang.js")) {
+    if (STUBS[specifier] && context.parentURL?.endsWith("/lang-js/src/lang.js")) {
       return {
         url: "data:text/javascript," + encodeURIComponent(STUBS[specifier]),
         shortCircuit: true,
@@ -133,7 +132,7 @@ registerHooks({
 const ADAPTER = "../../lang-js/src/lang.js";
 const DATA = new URL("../web/data/", import.meta.url);
 const lang = await import(ADAPTER);
-lang.setDataUrl(DATA);
+let service = new lang.LanguageService(DATA);
 
 const WITH_INLINE = "hello **world**\n";
 const FENCE_ONLY = "```\ncode\n```\n";
@@ -185,7 +184,7 @@ function askedFor(name) {
 
 function prepare() {
   fetches.length = 0;
-  lang.resetAssets();
+  service = new lang.LanguageService(DATA);
   delete globalThis.location;
 }
 
@@ -202,7 +201,7 @@ test("secondariesWanted: omitted is off, ?secondaries=1 is on, explicit wins", (
 
 test("flag off: no secondary field and no inline-blob fetch", async () => {
   prepare();
-  const doc = await lang.parse(WITH_INLINE, "markdown");
+  const doc = await service.parse(WITH_INLINE, "markdown");
   assert.equal(doc.secondary, undefined);
   assert.equal(askedFor("markdown_inline.blob.json"), false);
   assert.equal(askedFor("secondaries.json"), false);
@@ -211,7 +210,7 @@ test("flag off: no secondary field and no inline-blob fetch", async () => {
 
 test("flag on: attaches a clean inline tree and fetches the blob", async () => {
   prepare();
-  const doc = await lang.parse(WITH_INLINE, "markdown", { secondaries: true });
+  const doc = await service.parse(WITH_INLINE, "markdown", { secondaries: true });
   assert.ok(Array.isArray(doc.secondary), "expected doc.secondary");
   assert.ok(doc.secondary.length > 0, "attachment produced no ranges");
   assert.equal(doc.secondary[0].language, "markdown_inline");
@@ -223,7 +222,7 @@ test("flag on: attaches a clean inline tree and fetches the blob", async () => {
 
 test("flag on still does not fetch the blob for a fence-only buffer", async () => {
   prepare();
-  const doc = await lang.parse(FENCE_ONLY, "markdown", { secondaries: true });
+  const doc = await service.parse(FENCE_ONLY, "markdown", { secondaries: true });
   assert.equal(doc.secondary, undefined);
   assert.equal(askedFor("secondaries.json"), true);
   assert.equal(askedFor("markdown_inline.blob.json"), false);
@@ -232,13 +231,13 @@ test("flag on still does not fetch the blob for a fence-only buffer", async () =
 test("?secondaries=1 attaches; an explicit false still wins", async () => {
   prepare();
   globalThis.location = { search: "?secondaries=1" };
-  const on = await lang.parse(WITH_INLINE, "markdown");
+  const on = await service.parse(WITH_INLINE, "markdown");
   assert.ok(on.secondary?.length > 0);
   assert.equal(on.secondary[0].outcome, "clean");
 
   prepare();
   globalThis.location = { search: "?secondaries=1" };
-  const off = await lang.parse(WITH_INLINE, "markdown", { secondaries: false });
+  const off = await service.parse(WITH_INLINE, "markdown", { secondaries: false });
   assert.equal(off.secondary, undefined);
   assert.equal(askedFor("markdown_inline.blob.json"), false);
 });
@@ -246,7 +245,7 @@ test("?secondaries=1 attaches; an explicit false still wins", async () => {
 test("formatting follows the package opt-in and projects a secondary-backed view", async () => {
   prepare();
   const output = JSON.parse(
-    await lang.formatText(WITH_INLINE, "markdown", 40, { secondaries: false }),
+    await service.formatText(WITH_INLINE, "markdown", 40, { secondaries: false }),
   );
   assert.deepEqual(output, { projected: true, secondary: true });
   assert.equal(askedFor("markdown.json"), true);
@@ -257,7 +256,7 @@ test("formatting follows the package opt-in and projects a secondary-backed view
 test("an opaque html block does not fetch its package or a nested one", async () => {
   prepare();
   const output = JSON.parse(
-    await lang.formatText('<div class="x">hello</div>\n', "markdown", 80),
+    await service.formatText('<div class="x">hello</div>\n', "markdown", 80),
   );
   // No `inline` node, so the projection stub does not see a secondary tree.
   // The claim is the fetches: html.json 404s when discovery crosses opaque.
@@ -269,109 +268,72 @@ test("an opaque html block does not fetch its package or a nested one", async ()
 
 test("formatting without a package opt-in keeps the syntax view", async () => {
   prepare();
-  const output = JSON.parse(await lang.formatText("plain text\n", "plain", 40));
+  const output = JSON.parse(await service.formatText("plain text\n", "plain", 40));
   assert.deepEqual(output, { projected: false, secondary: false });
   assert.equal(askedFor("secondaries.json"), false);
   assert.equal(askedFor("markdown_inline.blob.json"), false);
 });
 
-// The data directory is set once per loaded module. Each case below loads its
-// own instance (a distinct query string), so none sees another's setting.
-let instances = 0;
-const fresh = () => import(`${ADAPTER}?instance=${++instances}`);
+const asset = (url) => String(new lang.LanguageService(url).url("languages.json"));
 
-test("setDataUrl: the same directory again is accepted, with or without its slash", async () => {
-  const adapter = await fresh();
-  adapter.setDataUrl(DATA);
-  adapter.setDataUrl(DATA.href.replace(/\/$/, ""));
-  adapter.setDataUrl(new URL("../web/./data/", import.meta.url));
-  assert.equal(String(adapter.dataUrl("languages.json")), new URL("languages.json", DATA).href);
+test("LanguageService: the directory, with or without its slash", () => {
+  const expected = new URL("languages.json", DATA).href;
+  assert.equal(asset(DATA), expected);
+  assert.equal(asset(DATA.href.replace(/\/$/, "")), expected);
+  assert.equal(asset(new URL("../web/./data/", import.meta.url)), expected);
+  // An empty query or fragment delimiter is dropped.
+  assert.equal(asset("https://shop.example/data/?"), "https://shop.example/data/languages.json");
+  assert.equal(asset("https://shop.example/data/#"), "https://shop.example/data/languages.json");
 });
 
-test("setDataUrl: a different directory throws, naming both", async () => {
-  const adapter = await fresh();
-  adapter.setDataUrl(DATA);
-  const other = new URL("../web/other/", import.meta.url).href;
-  assert.throws(() => adapter.setDataUrl(other), (error) =>
-    error.message.includes(DATA.href) && error.message.includes(other));
-  // The first setting still holds.
-  assert.equal(String(adapter.dataUrl("x.json")), new URL("x.json", DATA).href);
-});
-
-test("resetAssets keeps the data directory, and its lock", async () => {
-  const adapter = await fresh();
-  adapter.setDataUrl(DATA);
-  adapter.resetAssets();
-  assert.equal(String(adapter.dataUrl("x.json")), new URL("x.json", DATA).href);
-  assert.throws(() => adapter.setDataUrl(new URL("../web/other/", import.meta.url)), /cannot change/);
-});
-
-test("setDataUrl: a slashless first setting is still a directory", async () => {
-  const adapter = await fresh();
-  adapter.setDataUrl("https://shop.example/assets/data");
-  assert.equal(String(adapter.dataUrl("languages.json")), "https://shop.example/assets/data/languages.json");
-});
-
-test("setDataUrl: a string is normalised before it is compared", async () => {
-  const adapter = await fresh();
-  adapter.setDataUrl("https://shop.example/web/./data/");
-  adapter.setDataUrl("https://shop.example/web/data");
-  assert.throws(() => adapter.setDataUrl("https://shop.example/web/data/x/../../other/"), /cannot change/);
-});
-
-test("setDataUrl: an empty query or fragment delimiter is the same directory", async () => {
-  const adapter = await fresh();
-  adapter.setDataUrl("https://shop.example/data/?");
-  adapter.setDataUrl("https://shop.example/data/#");
-  adapter.setDataUrl("https://shop.example/data/");
-  assert.equal(String(adapter.dataUrl("languages.json")), "https://shop.example/data/languages.json");
-});
-
-test("setDataUrl: a URL object from another realm is a URL", async () => {
+test("LanguageService: a URL object from another realm is a URL", () => {
   // What another window's URL looks like from here: the URL brand, and not
   // this realm's prototype.
   const foreign = { href: "https://shop.example/data/", [Symbol.toStringTag]: "URL" };
   assert.equal(foreign instanceof URL, false);
-  const adapter = await fresh();
-  adapter.setDataUrl(foreign);
-  assert.equal(String(adapter.dataUrl("x.json")), "https://shop.example/data/x.json");
+  assert.equal(asset(foreign), "https://shop.example/data/languages.json");
 });
 
-test("setDataUrl: a relative URL resolves against the page", async () => {
-  const adapter = await fresh();
+test("LanguageService: a relative URL resolves against the page it was made on", () => {
   globalThis.location = { href: "https://shop.example/cart/checkout.html" };
   try {
-    adapter.setDataUrl("/assets/vici-lang/");
-    adapter.setDataUrl("../assets/vici-lang");
+    const expected = "https://shop.example/assets/vici-lang/languages.json";
+    assert.equal(asset("/assets/vici-lang/"), expected);
+    assert.equal(asset("../assets/vici-lang"), expected);
   } finally {
     delete globalThis.location;
   }
-  assert.equal(String(adapter.dataUrl("languages.json")), "https://shop.example/assets/vici-lang/languages.json");
 });
 
-test("setDataUrl: refuses what is not a directory URL", async () => {
-  const adapter = await fresh();
+test("LanguageService: refuses what is not a directory URL", () => {
   for (const bad of [undefined, null, "", 42]) {
-    assert.throws(() => adapter.setDataUrl(bad), /expected a URL or a non-empty string/, String(bad));
+    assert.throws(() => asset(bad), /expected a URL or a non-empty string/, String(bad));
   }
-  assert.throws(() => adapter.setDataUrl("assets/"), /no page to resolve it against/);
-  assert.throws(() => adapter.setDataUrl("https://shop.example/data/?v=1"), /query or fragment/);
-  assert.throws(() => adapter.setDataUrl("https://shop.example/data/#top"), /query or fragment/);
-  assert.throws(() => adapter.setDataUrl("data:text/plain,x"), /not a directory URL/);
-  assert.throws(() => adapter.setDataUrl("   "), /non-empty string/);
-  assert.throws(() => adapter.setDataUrl("https://shopper:pw@shop.example/data/"), /credentials/);
-  // None of those took: the module is still unset.
-  assert.throws(() => adapter.dataUrl("x.json"), /call setDataUrl/);
+  assert.throws(() => asset("assets/"), /no page to resolve it against/);
+  assert.throws(() => asset("https://shop.example/data/?v=1"), /query or fragment/);
+  assert.throws(() => asset("https://shop.example/data/#top"), /query or fragment/);
+  assert.throws(() => asset("data:text/plain,x"), /not a directory URL/);
+  assert.throws(() => asset("   "), /non-empty string/);
+  assert.throws(() => asset("https://shopper:pw@shop.example/data/"), /credentials/);
 });
 
-test("loading before setDataUrl throws and names the call, highlighting included", async () => {
-  const adapter = await fresh();
-  fetches.length = 0;
-  const names = /setDataUrl/;
-  await assert.rejects(adapter.languages(), names);
-  await assert.rejects(adapter.parse("x\n", "markdown"), names);
-  // The highlighter turns a failed fetch into an unhighlighted fence (null),
-  // so a missing directory must fail before it gets that far.
-  await assert.rejects(adapter.highlightFor("json"), names);
-  assert.deepEqual(fetches, []);
+test("a service fetches a file once, however many ask, and shares it with no other", async () => {
+  prepare();
+  const blobs = () => fetches.filter((href) => href.endsWith("/plain.blob.json")).length;
+  await Promise.all([service.parse("x\n", "plain"), service.parse("y\n", "plain")]);
+  await service.parse("z\n", "plain");
+  assert.equal(blobs(), 1);
+  await new lang.LanguageService(DATA).parse("x\n", "plain");
+  assert.equal(blobs(), 2);
+});
+
+test("a file that failed to load is asked for again", async () => {
+  prepare();
+  await assert.rejects(service.blobFor("late"), /404/);
+  FIXTURES["late.blob.json"] = { late: true };
+  try {
+    assert.deepEqual(await service.blobFor("late"), { late: true });
+  } finally {
+    delete FIXTURES["late.blob.json"];
+  }
 });
