@@ -1,9 +1,8 @@
 // Drawing a run of text: its highlighting, underlines, selection and caret.
 
-import { sliceToByte, decorationPieces, diagClass, displayDiagnostics, scopeClass } from "./host.js";
+import { sliceToByte, decorationPieces, diagClass, displayDiagnostics, pieceTexts, scopeClass } from "./host.js";
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /**
  * Vi's block cursor covers the character `under` it, or a space that isn't in
@@ -95,9 +94,8 @@ function piecesOf(text, bytes, { spans, diagnostics, selection }) {
     const i = pieces.findIndex((piece) => piece.start < at && at < piece.end);
     if (i >= 0) pieces.splice(i, 1, { ...pieces[i], end: at }, { ...pieces[i], start: at });
   }
-  const texts = pieces.map(({ start, end }) => decoder.decode(bytes.subarray(start, end)));
-  // Stale decorations can split a UTF-8 character: then draw none.
-  if (texts.join("") !== text) return null;
+  const texts = pieceTexts(text, bytes, pieces);
+  if (texts === null) return null;
   return { pieces: pieces.map((piece, i) => ({ ...piece, text: texts[i] })), marks };
 }
 

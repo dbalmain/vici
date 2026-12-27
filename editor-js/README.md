@@ -162,8 +162,8 @@ removes it:
 - `onRender(editor)` runs after each redraw.
 - `onModeChange(mode, previous, editor)` runs once per actual change of mode,
   whatever caused it.
-- `onDiagnosticClick(range, editor)` runs after a click on an underline, with the
-  bytes underlined.
+- `onDiagnosticClick(range, editor)` runs after a click on an underline, with all
+  the bytes it covers, or on an empty line's mark, with an empty range there.
 
 A hook may call back into the editor synchronously, including `handle`,
 `setText` and `jumpTo` from `onModeChange`. Mode reports are queued and
@@ -228,8 +228,9 @@ const from = editor.undoPath().findLast((step) => origin.has(step));
 
 ### `newLine({ text, offset, above })`
 
-This option says what a line opened by `<CR>`, `o` or `O` starts with. `text`
-already holds the new line, empty, at the byte `offset`; `above` is true for `O`.
+This option says what a line opened by `<CR>`, `o` or `O` starts with, for vi
+input. `text` already has the new line, which starts at the byte `offset`; after
+`<CR>` it may hold what was to the caret's right. `above` is true for `O`.
 Return null for the default, the indentation and comment marker of the line
 before. What you return is typed, so `.` repeats it and `u` takes it away with
 the line.
@@ -446,7 +447,8 @@ return to normal mode from insert or Replace mode (Vim's InsertLeave), as one
 undo step after the typing's. `.` repeating an insert never leaves insert mode,
 so its text is not formatted until the next Esc. An
 answer is dropped if the buffer or the mode changed while it was out, and a
-server without `documentFormattingProvider` is never asked.
+server without `documentFormattingProvider` is never asked. It runs the same
+`editor.format` as `:w`, so a `:w` typed straight after Esc takes its place.
 
 ```js
 const edits = await client.formatting("file:///cart.query", {

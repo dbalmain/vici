@@ -467,6 +467,9 @@ test("formatting sends textDocument/formatting, returns the edits, maps null to 
 test("byteOffsetToIndex and indexToByteOffset are inverses, clamped to the text and its characters", () => {
   const text = "aé😀b";
   assert.deepEqual([0, 1, 2, 3, 4, 6, 7, 8, 99].map((byte) => byteOffsetToIndex(text, byte)), [0, 1, 1, 2, 2, 2, 4, 5, 5]);
+  // An index inside a surrogate pair is in the middle of one character.
+  assert.equal(indexToByteOffset(text, 3), 3);
+  assert.equal(indexToByteOffset(text, -1), 0);
   assert.deepEqual([0, 1, 2, 4, 5, 99].map((index) => indexToByteOffset(text, index)), [0, 1, 3, 7, 8, 8]);
 });
 

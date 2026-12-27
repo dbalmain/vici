@@ -87,8 +87,9 @@ export interface VimEditorOptions {
   /**
    * What a line opened by `<CR>`, `o` or `O` starts with, in place of the
    * indentation and comment marker of the line before; null for those. `text`
-   * holds the new line, still empty, at the byte `offset`. `above` is true for
-   * `O`. It is typed, so `.` repeats it and `u` takes it with the line.
+   * has the new line, which starts at the byte `offset`; after `<CR>` it may
+   * already hold what was to the caret's right. `above` is true for `O`. It is
+   * typed, so `.` repeats it and `u` takes it with the line. vi input only.
    */
   newLine?: (line: { readonly text: string; readonly offset: number; readonly above: boolean }) => string | null;
   /**
@@ -154,7 +155,11 @@ export interface VimEditorHook {
   onRender?(editor: VimEditor): void;
   /** Once per actual change of `mode`, whatever caused it (a key, a popup's `<Esc>`, `setText`). */
   onModeChange?(mode: Mode, previous: Mode, editor: VimEditor): void;
-  /** A click on a diagnostic's underline, with the bytes that it covers. A click that ends a drag isn't one. */
+  /**
+   * A click on a diagnostic, with all the bytes that its underline covers: the
+   * most severe one's where several meet, and an empty range for the mark on an
+   * empty line. A click that ends a drag isn't one.
+   */
   onDiagnosticClick?(range: { readonly start: number; readonly end: number }, editor: VimEditor): void;
 }
 
@@ -197,8 +202,9 @@ export class VimEditor {
   replaceText(text: string): void;
   /**
    * Select the bytes from `start` to `end` and redraw: in vi's visual mode with
-   * the caret on the last character, or with Plain's caret at `end`. An empty
-   * range only moves the caret. Does not take focus.
+   * the caret on the last character, or with Plain's caret at `end`. Put `end`
+   * first for a caret at the other end. An empty range only moves the caret. An
+   * insert session ends and keys half typed are dropped. Does not take focus.
    */
   select(start: number, end: number): void;
   /**
@@ -416,10 +422,11 @@ export interface AttachLspOptions {
   triggerCharacters?: string[];
   wordPattern?: RegExp;
   /**
-   * On leaving insert or Replace mode for normal mode, ask the server to
-   * format the buffer and apply its edits as one undo step. The answer is dropped if
-   * the buffer or the mode changed while it was out. Needs the server's
-   * `documentFormattingProvider`. Default false.
+   * On leaving insert or Replace mode for normal mode, run the editor's
+   * `format`, the server's unless the host gave its own, as one undo step. The
+   * answer is dropped if the buffer or the mode changed while it was out, or a
+   * `:w` asked again. Needs the server's `documentFormattingProvider`. Default
+   * false.
    */
   formatOnInsertLeave?: boolean;
 }
@@ -432,7 +439,11 @@ export interface CodeAction {
   disabled?: { reason: string };
   edit?: {
     changes?: Record<string, TextEdit[]>;
-    documentChanges?: Array<{ textDocument: { uri: string; version: number | null }; edits: TextEdit[] }>;
+    /** Text edits; creating, renaming and deleting files is ignored. */
+    documentChanges?: Array<
+      | { textDocument: { uri: string; version: number | null }; edits: TextEdit[] }
+      | { kind: "create" | "rename" | "delete"; [field: string]: unknown }
+    >;
   };
   [field: string]: unknown;
 }

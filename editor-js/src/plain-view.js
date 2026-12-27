@@ -6,7 +6,7 @@
 // interpreters differ.
 
 import { PAGE_DOWN, PAGE_UP } from "@dbalmain/vici";
-import { byteAtDomPoint, byteAtPoint, isFocused, nativeSelection } from "./dom-text.js";
+import { byteAtDomPoint, byteAtPoint, clientRect, isFocused, nativeSelection } from "./dom-text.js";
 import { plainInputKeyOf } from "./host.js";
 
 const IDLE_MS = 500;
@@ -36,6 +36,7 @@ export class PlainView {
   #owner;
   #reports;
   #shift;
+  #clicked;
   #idleTimer = null;
   /** @type {(() => void)|null} */
   #endDrag = null;
@@ -54,11 +55,14 @@ export class PlainView {
    * @param {object} doors
    * @param {import("./edit-reports.js").EditReports} doors.reports
    * @param {(edit: object) => void} doors.shift move decorations with an edit
+   * @param {(event: MouseEvent) => void} doors.clicked a press here was released; drawing after
+   *   the press removes what was pressed, and then the browser reports no click
    */
-  constructor(owner, { reports, shift }) {
+  constructor(owner, { reports, shift, clicked }) {
     this.#owner = owner;
     this.#reports = reports;
     this.#shift = shift;
+    this.#clicked = clicked;
   }
 
   get #core() {
@@ -343,7 +347,7 @@ export class PlainView {
   #pointerDown(event) {
     const { view, composing } = this.#owner;
     const { clientX: x, clientY: y, shiftKey: extend } = event;
-    const viewport = this.#clientRect();
+    const viewport = clientRect(this.#owner.view);
     if (x < viewport.left || x >= viewport.right || y < viewport.top || y >= viewport.bottom) return;
     event.preventDefault();
     view.focus({ preventScroll: true });
@@ -368,7 +372,9 @@ export class PlainView {
       this.#dragTo(anchor, move.clientX, move.clientY);
     }, capture);
     doc.addEventListener("mouseup", (up) => {
-      if (up.button === 0) stop();
+      if (up.button !== 0) return;
+      stop();
+      this.#clicked(up);
     }, capture);
     // A new primary press also ends a gesture whose release was outside
     // this document, before the new press reaches the view or another host.
@@ -391,21 +397,10 @@ export class PlainView {
     this.#perform({ op: "select", anchor, cursor });
   }
 
-  #clientRect() {
-    const { view } = this.#owner;
-    const { left, top, right, bottom } = view.getBoundingClientRect();
-    const x = left + view.clientLeft;
-    const y = top + view.clientTop;
-    // clientWidth and clientHeight round to integer pixels. Cap them at the
-    // actual edge. The resulting rectangle excludes native scrollbar gutters.
-    return { left: x, top: y, right: Math.min(right, x + view.clientWidth),
-      bottom: Math.min(bottom, y + view.clientHeight) };
-  }
-
   #dragTo(anchor, pointerX, pointerY) {
     // Outside the view, hit-test its visible edge. Status text and siblings
     // in DOM order say nothing about which buffer row the pointer is beside.
-    const { left, top, right, bottom } = this.#clientRect();
+    const { left, top, right, bottom } = clientRect(this.#owner.view);
     const at = byteAtPoint(
       this.#owner,
       Math.max(left, Math.min(pointerX, right - 1)),

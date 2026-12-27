@@ -264,6 +264,7 @@ test("highlightRuns cuts text at its highlights, with the view's classes", () =>
     { text: "a", className: "hl-string hl-string-escape" },
     { text: "b", className: "" },
   ]);
+  assert.deepEqual(highlightRuns("é", [{ start: 1, end: 2, scope: "keyword" }]), [{ text: "é", className: "" }]);
   assert.deepEqual(highlightRuns("ab", []), [{ text: "ab", className: "" }]);
   assert.deepEqual(highlightRuns("", []), []);
 });

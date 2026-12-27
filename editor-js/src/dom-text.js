@@ -14,6 +14,21 @@ export function nativeSelection(view) {
   return view.getRootNode().getSelection?.() ?? view.ownerDocument.getSelection();
 }
 
+/** The part of `view` its text shows in, without borders or scrollbars. */
+export function clientRect(view) {
+  const { left, top, right, bottom } = view.getBoundingClientRect();
+  const x = left + view.clientLeft;
+  const y = top + view.clientTop;
+  // clientWidth and clientHeight round to integer pixels, so cap them at the
+  // actual edge.
+  return {
+    left: x,
+    top: y,
+    right: Math.min(right, x + view.clientWidth),
+    bottom: Math.min(bottom, y + view.clientHeight),
+  };
+}
+
 /** The buffer byte at a place in the DOM; one outside the text is its start or end. */
 export function byteAtDomPoint({ view, code, cursorEl, editor }, node, offset) {
   const before = view.ownerDocument.createRange();

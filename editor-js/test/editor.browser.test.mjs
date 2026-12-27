@@ -3528,7 +3528,7 @@ test("runFormat shows a formatter's error and leaves the buffer", async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     return [editor.text(), editor.message];
   })()`);
-  assert.deepEqual(result, ["cart", "unbalanced bracket at 1:4"]);
+  assert.deepEqual(result, ["cart", "not formatted: unbalanced bracket at 1:4"]);
 });
 
 // A stub LspClient whose formatting answer the test releases by hand, and
@@ -5271,8 +5271,10 @@ test("a server formats for :w, unless the host has a formatter of its own", asyn
     mount({ text: "one  two\\nthree", indent: 4 });
     const lsp = await index_attach(window.client, { uri, semanticTokens: false });
     answer = [at(0, 3, 5, " ")];
-    await editor.runFormat("w");
-    const out = [editor.text(), editor.message, asked[0]];
+    window.wrote = [];
+    editor.options.onWrite = (text) => wrote.push(text);
+    await editor.runFormat({ write: true });
+    const out = [editor.text(), editor.message, wrote, asked[0]];
     editor.handle("u");
     out.push(editor.text());
     lsp.destroy();
@@ -5285,7 +5287,7 @@ test("a server formats for :w, unless the host has a formatter of its own", asyn
     out.push(editor.format === own);
     return out;
   `).replaceAll("index_attach(", "window.modules.index.attachLsp(editor, "));
-  assert.deepEqual(result, ["one two\nthree", "formatted", { tabSize: 4, insertSpaces: true }, "one  two\nthree", null, true, true]);
+  assert.deepEqual(result, ["one two\nthree", "written", ["one two\nthree"], { tabSize: 4, insertSpaces: true }, "one  two\nthree", null, true, true]);
 });
 
 test("gra and a click on an underline apply the fix the server prefers", async () => {
@@ -5341,6 +5343,110 @@ test("gra and a click on an underline apply the fix the server prefers", async (
   assert.equal(await page("asked.length"), 0);
 });
 
+test("a format that fails, is refused or is asked for again leaves the text and says so once", async () => {
+  await page(`window.wrote = []; window.waiting = []; mount({ text: "one", onWrite: (text) => wrote.push(text),
+    format: () => new Promise((resolve, reject) => waiting.push({ resolve, reject })) }); editor.focus();
+    window.settle = () => new Promise((resolve) => setTimeout(resolve, 0))`);
+  const after = async (body) => {
+    await page(`(async () => { waiting = []; wrote = []; ${body}; await settle(); })()`);
+    return page("[editor.text(), editor.message, wrote]");
+  };
+  const ask = "editor.runFormat({ write: true })";
+  for (const [answer, message] of [
+    ["waiting[0].resolve({ edits: [{ from: 0, to: 9, text: '' }] })", /^not written: .*past the end/],
+    ["waiting[0].resolve(null)", /^not written: ./],
+    ["waiting[0].reject(new Error('no server'))", /^not written: no server$/],
+    ["editor.format = null; waiting[0].resolve('two')", /^not written: the formatter changed while formatting$/],
+  ]) {
+    const [text, said, wrote] = await after(`const { format } = editor; ${ask}; ${answer}; await settle(); editor.format = format`);
+    assert.deepEqual([text, wrote], ["one", []], answer);
+    assert.match(said, message);
+  }
+  // Asked twice, it writes once, whichever answer comes first.
+  assert.deepEqual(await after(`${ask}; ${ask}; waiting[1].resolve("two"); await settle(); waiting[0].resolve("three")`),
+    ["two", "written", ["two"]]);
+  assert.deepEqual(await after(`${ask}; ${ask}; waiting[0].reject(new Error("old")); await settle(); waiting[1].resolve("two")`),
+    ["two", "written (no change)", ["two"]]);
+});
+
+test("a :w right after leaving insert mode still writes, though that asks for a format too", async () => {
+  assert.deepEqual(await page(lsp(`
+    mount({ text: "one  two", onWrite: (text) => out.push(text) });
+    const out = [];
+    const lsp = await window.modules.index.attachLsp(editor, client, { uri, semanticTokens: false, formatOnInsertLeave: true });
+    answer = [at(0, 3, 5, " ")];
+    editor.handle("i");
+    editor.handle("<Esc>");
+    for (const key of [":", "w", "<CR>"]) editor.handle(key);
+    await settle();
+    out.push(editor.message, asked.length);
+    lsp.destroy();
+    return out;
+  `)), ["one two", "written", 2]);
+});
+
+test("a fix the server gets wrong says so, and one after destroy is dropped", async () => {
+  const result = await page(lsp(`
+    mount({ text: "bad" });
+    const lsp = await window.modules.index.attachLsp(editor, client, { uri, semanticTokens: false });
+    const out = [];
+    const fix = async (next) => {
+      client.codeActions = next;
+      for (const key of "gra") editor.handle(key);
+      await settle();
+      out.push([editor.text(), editor.message]);
+    };
+    const changes = (...documentChanges) => async () => [{ title: "fix", edit: { documentChanges } }];
+    const doc = { uri, version: 1 };
+    await fix(async () => { throw new Error("no server"); });
+    await fix(changes({ textDocument: doc, edits: [at(0, 0, 2, "x"), at(0, 1, 3, "y")] }));
+    await fix(changes({ kind: "create", uri: "file:///other" }, { textDocument: doc, edits: [] }));
+    await fix(changes({ kind: "create", uri: "file:///other" }, { textDocument: doc, edits: [at(0, 0, 1, "s")] },
+      { textDocument: doc, edits: [at(0, 1, 2, "i")] }));
+    let give;
+    await fix(() => new Promise((resolve) => { give = resolve; }));
+    lsp.destroy();
+    give(await changes({ textDocument: doc, edits: [at(0, 0, 3, "late")] })());
+    await settle();
+    out.push(editor.text());
+    // A client that refuses the document leaves nothing attached.
+    client.didOpen = () => { throw new Error("closed"); };
+    await window.modules.index.attachLsp(editor, client, { uri }).catch((error) => out.push(error.message));
+    out.push(editor.format, editor.keysAfter().length);
+    return out;
+  `));
+  const [refused, overlap, none, fixed, ...rest] = result;
+  assert.deepEqual(refused, ["bad", "not fixed: no server"]);
+  assert.deepEqual(overlap[0], "bad");
+  assert.match(overlap[1], /^not fixed: .*overlap/);
+  assert.deepEqual([none, fixed], [["bad", "no fix here"], ["sid", ""]]);
+  assert.deepEqual(rest, [["sid", ""], "sid", "closed", null, 0]);
+});
+
+test("a click on any part of an underline reports all of it, in vi and in Plain", async () => {
+  await loadSheet();
+  for (const input of ["", ", input: new window.modules.vici.Plain()"]) {
+    await page(`mount({ text: "abcdef\\n\\nx"${input} }); window.clicks = [];
+      editor.setSpans([{ start: 0, end: 2, scope: "keyword" }, { start: 2, end: 6, scope: "string" }]);
+      editor.setDiagnostics([{ start: 0, end: 6, severity: 1 }, { start: 1, end: 5, severity: 2 }, { start: 7, end: 7, severity: 1 }]);
+      editor.addHook({ onDiagnosticClick: ({ start, end }) => clicks.push([start, end]) }); editor.jumpTo(8)`);
+    await page(`[...editor.code.querySelectorAll(".vici-diag-error")].forEach((el, i) => { el.id = "part" + i; })`);
+    const drawn = await page(`editor.code.querySelectorAll(".vici-diag-error").length`);
+    assert.equal(drawn, 3);
+    await click("#part1");
+    await page(`[...editor.code.querySelectorAll(".vici-diag-error")].forEach((el, i) => { el.id = "part" + i; })`);
+    await click("#part2");
+    assert.deepEqual(await page("clicks"), [[0, 6], [7, 7]], input);
+    await page(`{ const { x, y, height } = editor.code.getBoundingClientRect(); window.from = [x + 2, y + height / 6]; }`);
+    const [x, y] = await page("from");
+    const mouse = (type, at) => command("Input.dispatchMouseEvent", { type, x: at, y, button: "left", buttons: 1, clickCount: 1 });
+    await mouse("mousePressed", x);
+    await mouse("mouseMoved", x + 20);
+    await mouse("mouseReleased", x + 20);
+    assert.equal(await page("clicks.length"), 2, "a drag isn't a click");
+  }
+});
+
 test("onDiagnosticClick gives the bytes underlined, and leaves out the space of a blank caret", async () => {
   await page(`mount({ text: "ab\\n\\ncé d" }); window.clicks = [];
     window.modules.index.attachDiagnostics(editor).setDiagnostics([{ start: 4, end: 7, severity: 2, message: "m" }]);
@@ -5373,6 +5479,22 @@ test("newLine says what a line opened by o, O and <CR> starts with", async () =>
   await assertState("editor", "normal", "  a # b\n| <\n| <\nc");
 });
 
+test("newLine writes tabs, and sees the text a <CR> carries down", async () => {
+  await page(`window.lines = []; mount({ text: "one two", newLine: (line) => { lines.push(line); return "\t- "; } });
+    editor.focus(); editor.jumpTo(4)`);
+  await typed("i", "<CR>", "<Esc>");
+  await assertState("editor", "normal", "one \n\t- two");
+  assert.deepEqual(await page("lines"), [{ text: "one \ntwo", offset: 5, above: false }]);
+});
+
+test("undoPath keeps each step's object until it is undone", async () => {
+  await page(`mount({ text: "one" }); editor.focus(); window.opened = editor.undoPath()[0]`);
+  await typed("x");
+  assert.deepEqual(await page("[editor.undoPath().length, editor.undoPath()[0] === opened]"), [2, true]);
+  await typed("u");
+  assert.equal(await page("editor.undoPath().length"), 1);
+});
+
 test("replaceText changes only the lines that differ, as one undo step", async () => {
   await page(`mount({ text: "one\\ntwo\\nthree" }); editor.focus(); editor.jumpTo(9); editor.replaceText("zero\\none\\ntwo\\nthree")`);
   assert.deepEqual(await page("[editor.text(), editor.cursor, editor.mode]"), ["zero\none\ntwo\nthree", 14, "normal"]);
@@ -5386,11 +5508,16 @@ test("select leaves a visual selection from any mode, and an empty one only move
   const chosen = () => page("window.getSelection().toString() || editor.view.querySelector('.vici-selection')?.textContent");
   await page(`window.modes = []; mount({ text: "one twé three" }); editor.focus();
     editor.addHook({ onModeChange: (mode) => modes.push(mode) })`);
-  for (const before of [[], ["i"], ["v"], ["V"], [":"], ["d"], ["g"]]) {
+  for (const before of [[], ["i"], ["R"], ["v"], ["V"], [":"], ["d"], ["g"]]) {
     await page(`editor.jumpTo(0); for (const k of ${JSON.stringify(before)}) editor.handle(k); editor.select(4, 8)`);
     assert.deepEqual(await page("[editor.mode, editor.cursor, editor.ex]"), ["visual", 6, null], String(before));
     await page(`editor.handle("<Esc>")`);
   }
+  // Whatever a host binds, and saying only where it ends up.
+  await page(`window.freed = ["v", "<Esc>"].map((keys) => editor.bind(keys, { does: "x", group: "x", run() {} }));
+    editor.handle("i"); modes = []; editor.select(8, 4)`);
+  assert.deepEqual(await page("[modes, editor.mode, editor.cursor]"), [["visual"], "visual", 4]);
+  await page("freed.forEach((free) => free())");
   await page("editor.select(4, 8); modes = []; editor.select(0, 3)");
   assert.deepEqual(await page("modes"), [], "it never left visual mode");
   await typed("d");

@@ -25,15 +25,16 @@
 
 import { EditError, Editor, INSERT, NORMAL, REPLACE, editsBetween, keys } from "@dbalmain/vici";
 import { splitAroundCaret } from "./caret-edits.js";
-import { byteAtDomPoint, isFocused, nativeSelection } from "./dom-text.js";
+import { byteAtDomPoint, clientRect, isFocused, nativeSelection } from "./dom-text.js";
 import { blockCaret, decorated, drawText, insertionCaret } from "./draw.js";
 import { EditReports } from "./edit-reports.js";
 import { ExLine } from "./ex-line.js";
 import { guardExtensionEscape } from "./extension-escape.js";
-import { keyOf, continuation, sliceToByte, EDITABLE, shiftSpans, DIAG_SELECTOR } from "./host.js";
+import { keyOf, continuation, sliceToByte, EDITABLE, shiftSpans, DIAG_SELECTOR, drawnDiagnosticAt } from "./host.js";
 import { HostKeys } from "./host-keys.js";
 import { MODE_KEY, MODE_NAME, ModeReports, layerOf } from "./modes.js";
 import { PlainView } from "./plain-view.js";
+import { applyAnswer, Requests } from "./requests.js";
 import { ViClipboard, normalPasteAt, visualSelection } from "./vi-clipboard.js";
 import { applyViCompletion } from "./vi-completion.js";
 
@@ -60,6 +61,7 @@ export class VimEditor {
   #highlightGen = 0;
   #hooks = new Set();
   #hostKeys = new HostKeys(this);
+  #formats = new Requests(this);
   #exLine = new ExLine();
   /** @type {ViClipboard|null} */
   #clipboard = null;
@@ -121,7 +123,7 @@ export class VimEditor {
    * @param {boolean} [options.continueComments=true] a new line after a comment starts as one too
    * @param {string} [options.label] what a screen reader calls the view
    * @param {(line: { text: string, offset: number, above: boolean }) => string|null} [options.newLine] what a new line starts with
-   * @param {(text: string) => Promise<string>|string} [options.format] what `:w` and `<leader>F` run
+   * @param {(text: string) => any} [options.format] what `:w` and `<leader>F` run
    * @param {(text: string) => void} [options.onWrite] called after a successful `:w`
    * @param {(text: string) => void} [options.onChange] called whenever the buffer changes
    * @param {Array<{start: number, end: number, scope: string}>} [options.spans] initial highlight spans (UTF-8 byte offsets)
@@ -137,7 +139,11 @@ export class VimEditor {
     this.editor = plain === null ? new Editor(options.text ?? "") : Editor.withInput(options.text ?? "", plain);
     this.#plain = plain === null
       ? null
-      : new PlainView(this, { reports: this.#reports, shift: (edit) => this.#shiftDecorations(edit) });
+      : new PlainView(this, {
+        reports: this.#reports,
+        shift: (edit) => this.#shiftDecorations(edit),
+        clicked: (event) => this.#onClick(event),
+      });
     this.language = options.language ?? null;
     this.#spans = normalizeRanges(options.spans);
     this.#diagnostics = normalizeRanges(options.diagnostics);
@@ -203,22 +209,22 @@ export class VimEditor {
     this.view.addEventListener("keydown", (event) => this.onKeyDown(event));
     if (this.#plain === null) {
       this.view.addEventListener("mousedown", () => this.view.focus());
+      this.view.addEventListener("click", (event) => this.#onClick(event));
       this.#clipboard = new ViClipboard(this.editor, this.view);
     } else this.#plain.attach();
-    this.view.addEventListener("click", (event) => this.#onClick(event));
     this.guardEditable();
   }
 
   /** Report a click on an underlined range, unless it ended a drag. */
   #onClick(event) {
-    if (event.button !== 0 || this.composing || !nativeSelection(this.view).isCollapsed) return;
+    if (event.button !== 0 || this.composing || nativeSelection(this.view)?.isCollapsed === false) return;
     if (this.#plain !== null && this.editor.plainSelection() !== null) return;
-    const drawn = event.target.closest?.(DIAG_SELECTOR);
-    if (!drawn || !this.code.contains(drawn)) return;
-    const range = {
-      start: byteAtDomPoint(this, drawn, 0),
-      end: byteAtDomPoint(this, drawn, drawn.childNodes.length),
-    };
+    // Plain redraws as the button goes down, so what was pressed may be gone:
+    // what is under the pointer now says what was clicked.
+    const under = event.target.closest?.(DIAG_SELECTOR)
+      ?? this.view.getRootNode().elementFromPoint(event.clientX, event.clientY)?.closest(DIAG_SELECTOR);
+    if (!under || !this.code.contains(under)) return;
+    const range = drawnDiagnosticAt(this.editor.text(), this.#diagnostics, byteAtDomPoint(this, under, 0));
     for (const hook of [...this.#hooks]) hook.onDiagnosticClick?.(range, this);
   }
 
@@ -537,7 +543,7 @@ export class VimEditor {
       caret.scrollIntoView({ block: "nearest", inline: "nearest" });
       return;
     }
-    const seen = this.view.getBoundingClientRect();
+    const seen = clientRect(this.view);
     const at = caret.getBoundingClientRect();
     this.view.scrollTop += Math.max(0, at.bottom - seen.bottom) || Math.min(0, at.top - seen.top);
     this.view.scrollLeft += Math.max(0, at.right - seen.right) || Math.min(0, at.left - seen.left);
@@ -942,41 +948,53 @@ export class VimEditor {
    * the user has moved past: putting it back would overwrite what they typed
    * (or, from insert mode, return them to normal mode mid-word). So it is
    * refused, the buffer is left alone and the status says so; `onWrite`
-   * does not fire. A cursor that merely moved is not a change.
+   * does not fire. A cursor that merely moved is not a change. Asking again
+   * takes the place of a request still waiting.
+   *
+   * With `quiet`, for a format nobody typed a command for, the status line
+   * says only what went wrong.
    */
-  async runFormat({ write = false } = {}) {
+  async runFormat({ write = false, quiet = false } = {}) {
     const { format } = this;
-    if (format === null) {
-      this.message = "no formatter attached";
-      return this.render();
-    }
-    const before = this.editor.text();
-    const mode = this.editor.mode;
-    this.message = "formatting…";
-    this.render();
-    let result;
+    if (format === null) return this.#say("no formatter attached");
+    const failed = write ? "not written" : "not formatted";
+    const request = this.#formats.start();
+    if (!quiet) this.#say("formatting…");
+    let edits;
+    let note;
     try {
-      result = await format(before);
+      const result = await format(request.text);
+      const answer = typeof result === "string" ? { text: result } : result;
+      edits = answer.edits ?? editsBetween(request.text, answer.text);
+      note = answer.message;
     } catch (error) {
-      this.message = error?.message ?? String(error);
-      return this.render();
+      if (request.newest()) this.#say(`${failed}: ${error?.message ?? error}`);
+      return;
     }
-    if (this.editor.text() !== before || this.editor.mode !== mode) {
-      this.message = `${write ? "not written" : "not formatted"}: the buffer changed while formatting`;
-      return this.render();
+    if (!request.newest()) return;
+    if (!request.current() || this.format !== format) {
+      if (!quiet) this.#say(`${failed}: the ${request.current() ? "formatter" : "buffer"} changed while formatting`);
+      return;
     }
-    const { text, edits, message: note } = typeof result === "string" ? { text: result } : result;
-    this.applyEdits(edits ?? editsBetween(before, text));
-    const after = this.editor.text();
-    const status = write
-      ? after === before
-        ? "written (no change)"
-        : "written"
-      : after === before
-        ? "already formatted"
-        : "formatted";
-    this.message = note ? `${status} -- ${note}` : status;
-    if (write) this.options.onWrite?.(after);
+    if (!quiet) this.message = "";
+    try {
+      const wrong = applyAnswer(this, edits);
+      if (wrong !== null) {
+        this.message = `${failed}: ${wrong}`;
+        return;
+      }
+      const after = this.editor.text();
+      const same = after === request.text;
+      const status = write ? `written${same ? " (no change)" : ""}` : same ? "already formatted" : "formatted";
+      if (!quiet) this.message = note ? `${status} -- ${note}` : status;
+      if (write) this.options.onWrite?.(after);
+    } finally {
+      this.render();
+    }
+  }
+
+  #say(message) {
+    this.message = message;
     this.render();
   }
 
@@ -1065,17 +1083,7 @@ export class VimEditor {
       return;
     }
     this.#exLine.close();
-    // Not dispatched from visual mode, so that selecting again isn't reported
-    // as leaving it.
-    while (this.needsEscape) {
-      if (this.editor.mode === NORMAL || this.editor.mode === INSERT || this.editor.mode === REPLACE) this.dispatch("<Esc>");
-      else this.editor.handleKey("<Esc>");
-    }
-    this.editor.jumpTo(start);
-    if (end > start) {
-      this.editor.handleKey("v");
-      this.editor.jumpTo(end - 1);
-    }
+    this.editor.select(start, end);
     this.#reportMode();
     this.render();
   }

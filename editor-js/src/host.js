@@ -285,6 +285,26 @@ export function displayDiagnostics(bytes, diagnostics) {
 }
 
 /**
+ * The bytes the diagnostic drawn at byte `at` is drawn over: the most severe
+ * one's, or the shortest of those. An empty range marks an empty line.
+ */
+export function drawnDiagnosticAt(text, diagnostics, at) {
+  const [range] = displayDiagnostics(encoder.encode(text), diagnostics)
+    .ranges.filter(({ start, end }) => start <= at && at < end)
+    .sort((a, b) => (a.severity ?? 1) - (b.severity ?? 1) || a.end - a.start - (b.end - b.start));
+  return range === undefined ? { start: at, end: at } : { start: range.start, end: range.end };
+}
+
+/**
+ * Each piece of `text`, or null if one starts or ends inside a character, as a
+ * stale decoration's can.
+ */
+export function pieceTexts(text, bytes, pieces) {
+  const texts = pieces.map(({ start, end }) => decoder.decode(bytes.subarray(start, end)));
+  return texts.join("") === text ? texts : null;
+}
+
+/**
  * Partition `[0, byteLength)` into disjoint pieces merging sorted highlight
  * `spans` (`{ start, end, scope }`) and `diagnostics` (`{ start, end, severity }`).
  *
@@ -357,9 +377,7 @@ export function highlightRuns(text, spans) {
   const bytes = encoder.encode(text);
   const sorted = [...spans].sort((a, b) => a.start - b.start || a.end - b.end);
   const pieces = decorationPieces(bytes.length, sorted);
-  if (pieces === null) return text === "" ? [] : [{ text, className: "" }];
-  return pieces.map(({ start, end, scope }) => ({
-    text: decoder.decode(bytes.subarray(start, end)),
-    className: scopeClass(scope),
-  }));
+  const texts = pieces && pieceTexts(text, bytes, pieces);
+  if (texts === null) return text === "" ? [] : [{ text, className: "" }];
+  return pieces.map(({ scope }, i) => ({ text: texts[i], className: scopeClass(scope) }));
 }

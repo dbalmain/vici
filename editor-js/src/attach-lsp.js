@@ -11,17 +11,22 @@ import {
   textEditsToByteEdits,
   DEFAULT_SEMANTIC_SCOPES,
 } from "./lsp-client.js";
+import { applyAnswer, Requests } from "./requests.js";
+
+const encoder = new TextEncoder();
 
 /**
  * The edits to `uri` of the action to take: the one the server prefers, or
- * else its first. Null when none has any; a command alone isn't run.
+ * else its first. None when no action has any; a command alone isn't run.
  */
 function quickFixEdits(actions, uri) {
-  const edits = ({ edit }) =>
-    edit?.changes?.[uri] ?? edit?.documentChanges?.find((change) => change.textDocument?.uri === uri)?.edits;
-  const usable = actions.filter((action) => !action.disabled && edits(action) !== undefined);
+  const editsOf = ({ edit }) =>
+    edit?.documentChanges?.filter((change) => change.textDocument?.uri === uri).flatMap(({ edits }) => edits ?? [])
+    ?? edit?.changes?.[uri]
+    ?? [];
+  const usable = actions.filter((action) => !action.disabled && editsOf(action).length > 0);
   const chosen = usable.find((action) => action.isPreferred) ?? usable[0];
-  return chosen === undefined ? null : edits(chosen);
+  return chosen === undefined ? [] : editsOf(chosen);
 }
 
 /** `gra`, as in Neovim, fixes what is under the caret, and a click what it underlines. */
@@ -108,20 +113,8 @@ export async function attachLsp(editor, client, options = {}) {
     tokenTimer = setTimeout(refreshTokens, tokenDebounceMs);
   }
 
-  /**
-   * `run` with a way to ask whether its answer is still wanted. It isn't once
-   * the text or the mode has moved on, since the edits describe a buffer that
-   * is gone, or once `run` was called again.
-   */
-  function latest(run) {
-    let calls = 0;
-    return (...args) => {
-      const call = ++calls;
-      const text = editor.text();
-      const mode = editor.mode;
-      return run(() => !destroyed && call === calls && editor.text() === text && editor.mode === mode, ...args);
-    };
-  }
+  // First, so that a client which refuses the document leaves nothing attached.
+  client.didOpen(uri, languageId, editor.text());
 
   // Register didChange before attachCompletion so edits always post to the
   // worker ahead of any completion request.
@@ -142,19 +135,8 @@ export async function attachLsp(editor, client, options = {}) {
   const givesFormat = formats && editor.format === null;
   if (givesFormat) editor.format = requestFormat;
 
-  // Leaving insert mode asks the server to format the buffer. The answer
-  // applies as one undo step of its own, after the insert session's.
-  const formatAfterInsert = latest(async (current) => {
-    try {
-      const { edits } = await requestFormat(editor.text());
-      if (!current()) return;
-      editor.applyEdits(edits);
-    } catch (error) {
-      if (!current()) return;
-      editor.message = `not formatted: ${error?.message ?? error}`;
-    }
-    editor.render();
-  });
+  // Leaving insert mode formats the buffer. The answer applies as one undo
+  // step of its own, after the insert session's, unless a `:w` got in first.
   const unsubMode =
     options.formatOnInsertLeave && formats
       ? editor.addHook({
@@ -162,7 +144,7 @@ export async function attachLsp(editor, client, options = {}) {
             // Replace mode is insert mode's sibling, and Vim's InsertLeave
             // fires for both.
             const typed = previous === "insert" || previous === "replace";
-            if (!destroyed && typed && mode === "normal") formatAfterInsert();
+            if (!destroyed && typed && mode === "normal") editor.runFormat({ quiet: true });
           },
         })
       : () => {};
@@ -195,38 +177,51 @@ export async function attachLsp(editor, client, options = {}) {
   /** The server's last diagnostics that are drawn over any of the bytes `start` to `end`. */
   const drawnAt = (text, start, end) => {
     if (published.text !== text) return [];
-    const bytes = new TextEncoder().encode(text);
+    const bytes = encoder.encode(text);
     return published.list.filter((diagnostic) => {
       const { ranges, marks } = displayDiagnostics(bytes, diagnosticsToByteSpans(text, [diagnostic]));
       return (
         ranges.some((range) => range.start < Math.max(end, start + 1) && start < range.end) ||
-        marks.some(({ at }) => start <= at && at <= end)
+        marks.some(({ at }) => start <= at && at < Math.max(end, start + 1))
       );
     });
   };
 
+  const fixes = new Requests(editor);
+
   /** Apply the server's preferred fix for what is drawn over the bytes `start` to `end`. */
-  const fix = latest(async (current, start, end, { quiet = false } = {}) => {
-    const text = editor.text();
+  const fix = async (start, end, { quiet = false } = {}) => {
+    const request = fixes.start();
+    const { text } = request;
+    const say = (message) => {
+      editor.message = message;
+      editor.render();
+    };
     const found = drawnAt(text, start, end);
     // A diagnostic can be drawn beside the point it is about, so ask at its own place.
     const range = found[0]?.range ?? { start: byteOffsetToPosition(text, start), end: byteOffsetToPosition(text, end) };
+    let edits;
     try {
       const actions = await client.codeActions(uri, range, { diagnostics: found, only: ["quickfix"] });
-      if (!current()) return;
-      const edits = quickFixEdits(actions, uri);
-      if (edits === null && quiet) return;
-      if (edits === null) editor.message = "no fix here";
-      else editor.applyEdits(textEditsToByteEdits(text, edits));
+      edits = textEditsToByteEdits(text, quickFixEdits(actions, uri));
     } catch (error) {
-      if (!current()) return;
-      editor.message = `not fixed: ${error?.message ?? error}`;
+      if (request.current()) say(`not fixed: ${error?.message ?? error}`);
+      return;
     }
-    editor.render();
-  });
+    if (!request.current()) return;
+    if (edits.length === 0) {
+      if (!quiet) say("no fix here");
+      return;
+    }
+    try {
+      const wrong = applyAnswer(editor, edits);
+      if (wrong !== null) editor.message = `not fixed: ${wrong}`;
+    } finally {
+      editor.render();
+    }
+  };
   const unfix = client.capabilities?.codeActionProvider ? attachFixes(editor, fix) : () => {};
 
-  client.didOpen(uri, languageId, editor.text());
   await refreshTokens();
 
   return {
@@ -236,6 +231,7 @@ export async function attachLsp(editor, client, options = {}) {
     destroy() {
       destroyed = true;
       clearTimeout(tokenTimer);
+      fixes.cancel();
       unsubEdit();
       unsubMode();
       unfix();
