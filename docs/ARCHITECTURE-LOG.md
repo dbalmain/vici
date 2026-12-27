@@ -228,3 +228,23 @@ entry what they show.
   bug.
 - **Verdict:** no action. If a second kind of binding needs to opt out of the
   fallback, make inheritance explicit.
+
+## 2026-12-28: the browser editor in parts, and private state
+
+- **Range:** c7c8781 to this entry. Gemini reviewed it in six rounds, and each
+  round's defects were fixed.
+- **What changed:** the browser editor went from one 1,100-line file to parts
+  with one job each: vi and Plain sit behind one `Input`, a page's keys behind
+  `PageKeys`, and parsing behind a `LanguageService`. An editor can be destroyed
+  and subclassed. In JS every field of vi, the surface, the buffer, the keymap
+  and the register is private, with a checked way to set what a host may set.
+- **Friction:** lifetime and leftovers. `destroy()` took three rounds, because
+  completion, hooks, bindings and the language server each kept a way back into
+  the editor. Once the fields were private, the values they returned were still
+  live: two getters gave out the array or bytes they were meant to protect.
+- **Would another design have made it easier?** Yes, for `destroy()`: if
+  everything attached to an editor registered with one owner that ends it, there
+  would have been one place to get right. The Rust core needed none of the
+  privacy work, since a borrow can't be written through.
+- **Verdict:** no action. If another attachment outlives its editor, give the
+  editor one list of what to end, instead of an `onDestroy` in each part.

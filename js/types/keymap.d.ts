@@ -53,7 +53,7 @@ export class Keymap {
      * @returns {import('./motion.js').TextObject | undefined}
      */
     object(k: Key): import("./motion.js").TextObject | undefined;
-    /** The keys that select text objects, and what each selects. @returns {[Key, import('./motion.js').TextObject][]} */
+    /** The keys that select text objects, first bound first, and what each selects. @returns {[Key, import('./motion.js').TextObject][]} */
     objects(): [Key, import("./motion.js").TextObject][];
     /**
      * Have the key written `spec` select `object` after `i` or `a`.

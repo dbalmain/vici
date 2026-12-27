@@ -60,7 +60,7 @@ export class Vi {
     get keymap(): Keymap;
     /**
      * Have keys mean what `keymap` says. A half-typed binding it does not hold
-     * is dropped, count and all: it would swallow the next key.
+     * is dropped, with its count and operator: it would swallow the next key.
      * @param {Keymap} keymap
      * @returns {boolean} whether one was dropped
      */

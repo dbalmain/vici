@@ -21,7 +21,7 @@ import { compile, literal, PatternError } from './search.js';
 import { ExError, parseSubstitute, template } from './ex.js';
 import { shift, Register } from './buffer.js';
 import { utf8Length } from './diff.js';
-import { Keymap, PREFIX, layerOf, vim } from './keymap.js';
+import { Keymap, L_OPERATOR, PREFIX, layerOf, vim } from './keymap.js';
 import { reportedViKey } from './input-key.js';
 import { editsSince, noteCheckpoint } from './document.js';
 import { applyHostBatch, beginGroupAt, caretOf, endGroupAt, holdsGroup, prepareHostBatch, renderedLength, rowIndent, rowShift, surfaceOf, walkHistory } from './surface.js';
@@ -420,15 +420,16 @@ export class Vi {
 
   /**
    * Have keys mean what `keymap` says. A half-typed binding it does not hold
-   * is dropped, count and all: it would swallow the next key.
+   * is dropped, with its count and operator: it would swallow the next key.
    * @param {Keymap} keymap
    * @returns {boolean} whether one was dropped
    */
   setKeymap(keymap) {
     if (!(keymap instanceof Keymap)) throw new TypeError('not a Keymap');
     this.#keymap = keymap;
-    const { path } = this.#pending;
-    if (path.length === 0 || keymap.walk(layerOf(this.#mode), path) === PREFIX) return false;
+    const { binding, operator } = this.#pending;
+    const layer = operator === null ? layerOf(this.#mode) : L_OPERATOR;
+    if (binding.length === 0 || keymap.walk(layer, binding) === PREFIX) return false;
     this.#pending.reset();
     return true;
   }
@@ -450,7 +451,7 @@ export class Vi {
 
   /** Keys of a partially-typed command, for a `showcmd` indicator. @returns {Key[]} */
   pendingKeys() {
-    return this.#pending.keys;
+    return [...this.#pending.keys];
   }
 
   /** The keys of a half-typed binding, without its count. @returns {Key[]} */
@@ -1676,7 +1677,7 @@ export class Vi {
     const buf = this.#buffer;
     const start = span.lines ? buf.rowStart(span.a) : span.a;
     const end = span.lines ? buf.rowEnd(span.b) : span.b;
-    let bytes = buf.slice(start, end).slice();
+    let bytes = buf.slice(start, end);
     // A linewise yank always ends in a row break, even when taken from a file
     // whose final row has none.
     if (span.lines && (bytes.length === 0 || bytes[bytes.length - 1] !== 0x0a)) {

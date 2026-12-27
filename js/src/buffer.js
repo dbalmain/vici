@@ -153,26 +153,41 @@ function rowOffsets(bytes) {
  * only ever paste it back never pay for the string at all.
  */
 export class Register {
+  /** @type {Uint8Array} */
+  #bytes;
+  /** @type {boolean} */
+  #linewise;
+  /** @type {string | null} */
+  #decoded = null;
+
   /**
    * @param {Uint8Array} bytes
    * @param {boolean} linewise
    */
   constructor(bytes, linewise) {
-    this.bytes = bytes;
-    this.linewise = linewise;
-    /** @type {string | null} */
-    this.decoded = null;
+    this.#bytes = bytes;
+    this.#linewise = linewise;
+  }
+
+  /** A copy. @returns {Uint8Array} */
+  get bytes() {
+    return this.#bytes.slice();
+  }
+
+  /** @returns {boolean} */
+  get linewise() {
+    return this.#linewise;
   }
 
   /** @returns {string} */
   get text() {
-    this.decoded ??= this.bytes.length === 0 ? '' : DECODER.decode(this.bytes);
-    return this.decoded;
+    this.#decoded ??= this.#bytes.length === 0 ? '' : DECODER.decode(this.#bytes);
+    return this.#decoded;
   }
 
   /** @returns {boolean} */
   get isEmpty() {
-    return this.bytes.length === 0;
+    return this.#bytes.length === 0;
   }
 }
 
@@ -463,17 +478,28 @@ export class TextBuffer {
       for (let at = start; at < end; at += 1) out += String.fromCharCode(this.byteAt(at));
       return out;
     }
-    return DECODER.decode(this.slice(start, end));
+    return DECODER.decode(this.#view(start, end));
   }
 
   /**
-   * The bytes in `[start, end)`, copied only when the range spans the gap.
-   * Throws a `RangeError` unless `start <= end <= length`.
+   * A copy of the bytes in `[start, end)`. Throws a `RangeError` unless
+   * `start <= end <= length`.
    * @param {number} start
    * @param {number} end
    * @returns {Uint8Array}
    */
   slice(start, end) {
+    return this.#view(start, end).slice();
+  }
+
+  /**
+   * The same bytes, copied only when the range spans the gap: what is written
+   * to them may be written to the text.
+   * @param {number} start
+   * @param {number} end
+   * @returns {Uint8Array}
+   */
+  #view(start, end) {
     checkIndex(end, this.#size, 'a byte offset');
     checkIndex(start, end, 'a range start');
     const skip = this.#gapEnd - this.#gap;
@@ -487,7 +513,7 @@ export class TextBuffer {
 
   /** @returns {string} */
   toString() {
-    this.#cache ??= DECODER.decode(this.slice(0, this.#size));
+    this.#cache ??= DECODER.decode(this.#view(0, this.#size));
     return this.#cache;
   }
 
@@ -532,11 +558,11 @@ export class TextBuffer {
             ? { row: startPoint.row, col: startPoint.col + inserted.length }
             : { row: startPoint.row + breaks.length, col: inserted.length - last - 1 },
       },
-      removedBytes: end > start ? this.slice(start, end).slice() : EMPTY,
+      removedBytes: end > start ? this.slice(start, end) : EMPTY,
       insertedBytes: inserted,
       insertedRows: breaks,
       insertedWide,
-      removedWide: this.#wide === 0 || end === start ? 0 : countWide(this.slice(start, end)),
+      removedWide: this.#wide === 0 || end === start ? 0 : countWide(this.#view(start, end)),
     };
   }
 

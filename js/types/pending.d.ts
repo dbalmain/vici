@@ -35,6 +35,8 @@ export class Pending {
      * @returns {Key[]}
      */
     get path(): Key[];
+    /** `path`, and also what is typed of an operator's motion: `g` in `dg`. @returns {Key[]} */
+    get binding(): Key[];
     reset(): void;
     /**
      * Keep `pattern` as the newest that `<Up>` brings back.

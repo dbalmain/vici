@@ -313,13 +313,17 @@ impl Vi {
     }
 
     /// Have keys mean what `keymap` says. A half-typed binding it does not
-    /// hold is dropped, count and all: it would swallow the next key. Returns
-    /// whether one was.
+    /// hold is dropped, with its count and operator: it would swallow the next
+    /// key. Returns whether one was.
     pub fn set_keymap(&mut self, keymap: Keymap) -> bool {
         self.keymap = keymap;
-        let path = self.pending.path();
-        let dropped = !path.is_empty()
-            && !matches!(self.keymap.walk(Layer::of(self.mode), path), Walk::Prefix);
+        let binding = self.pending.binding();
+        let layer = match self.pending.operator() {
+            Some(_) => Layer::Operator,
+            None => Layer::of(self.mode),
+        };
+        let dropped =
+            !binding.is_empty() && !matches!(self.keymap.walk(layer, binding), Walk::Prefix);
         if dropped {
             self.pending.reset();
         }

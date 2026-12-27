@@ -804,6 +804,11 @@ mod tests {
             assert_eq!(editor.set_keymap(Keymap::vim()), dropped, "{script}");
             assert_eq!(render(editor.pending_keys()), pending, "{script}");
         }
+        for (script, dropped) in [("dg", true), ("2d", false), ("di", false)] {
+            let mut editor = Editor::from_text("one two");
+            editor.type_keys(script).expect("valid");
+            assert_eq!(editor.set_keymap(Keymap::default()), dropped, "{script}");
+        }
     }
 
     #[test]

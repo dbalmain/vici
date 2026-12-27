@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 
-import { bindingHelp, objectDoes, B_HOST, L_VISUAL, Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL, VISUAL_LINE } from '../src/index.js';
+import { bindingHelp, objectDoes, B_HOST, L_VISUAL, Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, Keymap, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL, VISUAL_LINE } from '../src/index.js';
 import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
@@ -1650,6 +1650,11 @@ test('a new keymap drops a half-typed binding it does not hold', () => {
     assert.equal(editor.setKeymap(vim()), dropped, script);
     assert.equal(render(editor.pendingKeys()), pending, script);
   }
+  for (const [script, dropped] of /** @type {const} */ ([['dg', true], ['2d', false], ['di', false]])) {
+    const editor = new Editor('one two');
+    editor.typeKeys(script);
+    assert.equal(editor.setKeymap(new Keymap()), dropped, script);
+  }
   assert.throws(() => new Editor('').setKeymap(/** @type {any} */ ({})), TypeError);
 });
 
@@ -1659,6 +1664,20 @@ test('a text object can be bound to a key', () => {
   editor.typeKeys('fodiq');
   assert.equal(editor.text(), 'say "" now');
   assert.throws(() => vim().bindObject('qq', /** @type {any} */ (quoted)), KeyError);
+  for (const object of [null, {}, { o: 9 }, { o: 2 }, { o: 2, open: '(' }, { o: 3, quote: 'ab' }, { o: 3, quote: 'é' }]) {
+    assert.throws(() => vim().bindObject('q', /** @type {any} */ (object)), TypeError);
+  }
+});
+
+test('what an editor hands out is a copy', () => {
+  const editor = new Editor('abc');
+  editor.typeKeys('yld');
+  editor.pendingKeys().length = 0;
+  editor.register.bytes[0] = 0;
+  editor.buffer.slice(0, 1)[0] = 10;
+  editor.typeKeys('<Esc>p');
+  assert.equal(editor.text(), 'aabc');
+  assert.equal(editor.buffer.textIn(0, 4), 'aabc');
 });
 
 test('a line-comment marker that is empty or holds space is refused', () => {

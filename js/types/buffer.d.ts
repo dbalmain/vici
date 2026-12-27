@@ -76,14 +76,15 @@ export class Register {
      * @param {boolean} linewise
      */
     constructor(bytes: Uint8Array, linewise: boolean);
-    bytes: Uint8Array<ArrayBufferLike>;
-    linewise: boolean;
-    /** @type {string | null} */
-    decoded: string | null;
+    /** A copy. @returns {Uint8Array} */
+    get bytes(): Uint8Array;
+    /** @returns {boolean} */
+    get linewise(): boolean;
     /** @returns {string} */
     get text(): string;
     /** @returns {boolean} */
     get isEmpty(): boolean;
+    #private;
 }
 /**
  * A UTF-8 text buffer addressed entirely in byte offsets.
@@ -179,8 +180,8 @@ export class TextBuffer {
      */
     textIn(start: number, end: number): string;
     /**
-     * The bytes in `[start, end)`, copied only when the range spans the gap.
-     * Throws a `RangeError` unless `start <= end <= length`.
+     * A copy of the bytes in `[start, end)`. Throws a `RangeError` unless
+     * `start <= end <= length`.
      * @param {number} start
      * @param {number} end
      * @returns {Uint8Array}

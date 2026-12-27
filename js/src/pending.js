@@ -86,8 +86,12 @@ export class Pending {
    * @returns {Key[]}
    */
   get path() {
-    const elsewhere =
-      this.operator !== null || this.scope !== null || this.awaiting !== null || this.search !== null;
+    return this.operator === null ? this.binding : [];
+  }
+
+  /** `path`, and also what is typed of an operator's motion: `g` in `dg`. @returns {Key[]} */
+  get binding() {
+    const elsewhere = this.scope !== null || this.awaiting !== null || this.search !== null;
     return elsewhere ? [] : this.keys.slice(this.pathStart);
   }
 

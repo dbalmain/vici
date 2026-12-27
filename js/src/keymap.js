@@ -113,6 +113,22 @@ function holdsBuiltIn(node) {
   return node instanceof Map ? [...node.values()].some(holdsBuiltIn) : node.b !== C.B_HOST;
 }
 
+/**
+ * `object`, copied and frozen, if it is a text object.
+ * @param {unknown} object
+ * @returns {import('./motion.js').TextObject}
+ */
+function checkedObject(object) {
+  const owned = /** @type {import('./motion.js').TextObject} */ (Object.freeze({ .../** @type {object} */ (object) }));
+  const { o, open, close, quote } = owned;
+  const marks = { [M.OBJ_WORD]: [], [M.OBJ_PARAGRAPH]: [], [M.OBJ_DELIMITED]: [open, close], [M.OBJ_QUOTED]: [quote] }[o];
+  if (marks === undefined) throw new TypeError('a text object is an object whose `o` says which kind');
+  if (!marks.every((mark) => typeof mark === 'string' && /^[!-~]$/.test(mark))) {
+    throw new TypeError('a delimited object needs an `open` and a `close`, and a quoted one a `quote`: one ASCII character each');
+  }
+  return owned;
+}
+
 export class Keymap {
   /** @type {Map<string, any>[]} */
   #layers = [new Map(), new Map(), new Map(), new Map()];
@@ -214,7 +230,7 @@ export class Keymap {
     return this.#objects.get(k);
   }
 
-  /** The keys that select text objects, and what each selects. @returns {[Key, import('./motion.js').TextObject][]} */
+  /** The keys that select text objects, first bound first, and what each selects. @returns {[Key, import('./motion.js').TextObject][]} */
   objects() {
     return [...this.#objects];
   }
@@ -226,7 +242,7 @@ export class Keymap {
    * @returns {this}
    */
   bindObject(spec, object) {
-    this.#objects.set(key(spec), Object.freeze({ ...object }));
+    this.#objects.set(key(spec), checkedObject(object));
     return this;
   }
 }

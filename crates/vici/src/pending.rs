@@ -97,11 +97,17 @@ impl Pending {
     /// The keys of a half-typed binding: see [`crate::Vi::pending_path`].
     #[must_use]
     pub fn path(&self) -> &[Key] {
-        let elsewhere = self.operator.is_some()
-            || self.scope.is_some()
-            || self.awaiting.is_some()
-            || self.search.is_some();
-        if elsewhere {
+        if self.operator.is_some() {
+            &[]
+        } else {
+            self.binding()
+        }
+    }
+
+    /// `path`, and also what is typed of an operator's motion: `g` in `dg`.
+    #[must_use]
+    pub fn binding(&self) -> &[Key] {
+        if self.scope.is_some() || self.awaiting.is_some() || self.search.is_some() {
             &[]
         } else {
             &self.keys[self.path_start..]
