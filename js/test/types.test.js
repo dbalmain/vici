@@ -62,6 +62,7 @@ editor.vi.mode = 0;
 editor.vi.session = null;
 // @ts-expect-error
 editor.vi.buffer;
+// @ts-expect-error
 editor.vi.keymap = editor.vi.keymap;
 // @ts-expect-error
 editor.doc.open.push(change);

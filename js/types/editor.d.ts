@@ -100,8 +100,6 @@ export class Editor {
     } | null;
     /** Keys of the last buffer-changing command, for `.`. @returns {Key[]} */
     get lastChange(): Key[];
-    /** Keys accumulated while an insert session is open. @returns {Key[] | null} */
-    get changeKeys(): Key[] | null;
     /**
      * The visual selection as a byte range, inclusive of the character under the
      * cursor — which is what makes `vd` delete what you can see.

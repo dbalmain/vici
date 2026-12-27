@@ -8,8 +8,9 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { Editor, HostView, INSERT, MAX_INDENT_WIDTH, NORMAL, PAST_END, Plain, Surface, Vi, inputKey, coreKey, key, viKey, vim, L_INSERT, L_NORMAL } from '../src/index.js';
+import { Editor, HostView, INSERT, MAX_INDENT_WIDTH, NORMAL, PAST_END, Plain, Surface, Vi, inputKey, coreKey, key, keys, viKey, vim, L_INSERT, L_NORMAL } from '../src/index.js';
 import * as M from '../src/motion.js';
+import { viHandleKey } from '../src/vi.js';
 
 /** @typedef {import('../src/surface.js').Surface} Surface */
 /** @typedef {import('../src/surface.js').HostView} HostView */
@@ -516,17 +517,24 @@ test('an attach that throws leaves its interpreter free to install, and holds it
 
 test('installing a vi starts its document state over and keeps its configuration', () => {
   const vi = new Vi();
-  vi.marks.fill(3);
-  vi.lastFind = /** @type {any} */ ({ kind: 0, ch: 'e', forward: true, before: false });
-  const lastFind = vi.lastFind;
-  vi.pending.rememberSearch('def');
-  const keymap = vi.keymap;
+  // Only an editor drives a vi, so its driver is what gives one a past.
+  const used = new Surface('abcdef abcdef');
+  for (const key of keys('maylqayyqfe/def<CR>xvlqbii')) viHandleKey(vi, used, key);
+  assert.notEqual(vi.mark('a'), null);
+  assert.deepEqual([vi.lastChange, vi.recording?.register], [['x'], 'b']);
+  const { keymap, register } = vi;
   const editor = Editor.withInput('abcdef', vi);
-  assert.deepEqual([editor.mode, editor.mark('a'), editor.selection()], [NORMAL, null, null]);
+  assert.deepEqual([editor.mode, editor.mark('a'), editor.selection(), editor.recording], [NORMAL, null, null, null]);
+  assert.deepEqual([editor.lastChange, editor.pendingKeys()], [[], []]);
   assert.equal(vi.keymap, keymap);
-  assert.equal(vi.lastFind, lastFind);
-  for (const key of ['/', '<Up>', '<CR>']) editor.handleKey(key);
-  assert.equal(editor.cursor, 3);
+  assert.equal(vi.register, register);
+  const after = (script) => {
+    editor.typeKeys(script);
+    return editor.cursor;
+  };
+  assert.deepEqual([after(';'), after('0n'), after('0/<Up><CR>')], [4, 3, 3]);
+  editor.typeKeys('@a');
+  assert.equal(editor.register.text, 'abcdef\n');
 });
 
 // Astra round 4, #3: a host's group around an interpreter's, then the
@@ -813,11 +821,8 @@ test("an Editor subclass's vi getter cannot drive another editor's vi", () => {
 // setIndent now validates a copy, so the throw comes from a register instead.
 test('a command that throws ends its own undo group', () => {
   const editor = new Editor('abc');
-  /** @type {any} */ (editor.vi).register = {
-    isEmpty: false,
-    linewise: false,
-    get text() { throw Error('register unavailable'); },
-  };
+  editor.typeKeys('yl');
+  Object.defineProperty(editor.register, 'text', { get() { throw Error('register unavailable'); } });
   assert.throws(() => editor.typeKeys('p'), /register unavailable/);
   assert.equal(editor.doc.depth, 0);
   editor.typeKeys('x');

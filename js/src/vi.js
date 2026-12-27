@@ -74,6 +74,12 @@ const REPLAYED_KEY_COST = 128;
 /** Automatic marks occupy the slots after the lowercase user marks. */
 const AUTO_MARKS = '<>[]^';
 
+/** @returns {(number | null)[]} */
+const noMarks = () => new Array(26 + AUTO_MARKS.length).fill(null);
+
+/** @type {Change} */
+const NO_CHANGE = { keys: [], edit: 0, shape: null };
+
 // How the current visual area was entered, including the synthetic area for a
 // shaped dot-repeat. Vim remembers real visual selections, not that replay.
 const VISUAL_KEYS = 0, VISUAL_RESELECTED = 1, VISUAL_REPEATED = 2;
@@ -82,7 +88,17 @@ const VISUAL_KEYS = 0, VISUAL_RESELECTED = 1, VISUAL_REPEATED = 2;
 /** @typedef {import('./buffer.js').Edit} Edit */
 /** @typedef {import('./buffer.js').Point} Point */
 /** @typedef {{ anchor: Point, cursor: Point, linewise: boolean }} VisualMarks */
+/** @typedef {{ kind: number, rows: number, cols: number }} VisualShape */
 /** @typedef {import('./motion.js').Span} Span */
+/**
+ * What `.` repeats.
+ *
+ * - `keys`: those of the command, after those that shaped the selection it ran on.
+ * - `edit`: where the command begins in `keys`. Zero without a selection.
+ * - `shape`: the selection's shape, when `gv` or a host made it and no keys did.
+ *
+ * @typedef {{ keys: Key[], edit: number, shape: VisualShape | null }} Change
+ */
 /** @typedef {import('./editor.js').Effect} Effect */
 /** What `gc` does: the same text put over each range, one per row with text in it, top to bottom. */
 /** @typedef {{ ranges: [number, number][], text: string }} CommentToggle */
@@ -201,9 +217,6 @@ export let viUndoGroupId;
 /** @type {(vi: Vi, surface: Surface) => readonly import('./document.js').ReadonlyEdit[]} */
 export let viInsertGroupEdits;
 
-/** Fields an installed vi keeps: configuration and text, never offsets. */
-const KEPT_ON_INSTALL = new Set(['keymap', 'register', 'macros', 'lastFind', 'lastSearch', 'pending']);
-
 /**
  * vi's state, and what keys mean to it. Install it in an editor with
  * `new Editor(text, keymap)` or `Editor.withInput(text, new Vi(keymap))`,
@@ -240,6 +253,50 @@ export class Vi {
    * @type {InsertSession | null}
    */
   #session = null;
+
+  // Configuration and text, which an installed vi keeps.
+  /** @type {Keymap} */
+  #keymap;
+  /** The unnamed register. */
+  #register = new Register(EMPTY_BYTES, false);
+  /** @type {Map<string, Key[]>} */
+  #macros = new Map();
+  /** @type {import('./motion.js').Find | null} */
+  #lastFind = null;
+  /** @type {[string, boolean] | null} */
+  #lastSearch = null;
+  /** Keys half typed, and the patterns searched for. */
+  #pending = new Pending();
+
+  /** Named and automatic positions, shifted through every edit. */
+  #marks = noMarks();
+  /** Previous visual selection, for `gv`. @type {VisualMarks | null} */
+  #lastVisual = null;
+  /** The last buffer-changing command, for `.`. */
+  #lastChange = NO_CHANGE;
+  /** The change an open insert session is still adding keys to. @type {Change | null} */
+  #change = null;
+  /** Keys that have shaped the current visual selection, for `.` to replay. @type {Key[]} */
+  #visualKeys = [];
+  /** How the current visual selection was entered. */
+  #visualOrigin = VISUAL_KEYS;
+  /** @type {{ register: string, script: Key[] } | null} */
+  #recording = null;
+  #replayDepth = 0;
+  /**
+   * The command being run asked for more than `MAX_REPEATED` and did nothing,
+   * so `.` must not remember it either.
+   */
+  #refused = false;
+  /** What is left of `MAX_REPEATED` for the keystroke being handled. */
+  #allowance = MAX_REPEATED;
+  /** Whether the host batch being applied closed the insert group. */
+  #hostSplit = false;
+  /**
+   * Reused motion context: `resolve` never retains it.
+   * @type {import('./motion.js').Context}
+   */
+  #context = { sticky: 0, lastFind: null, lastSearch: null, viewport: { topRow: 0, height: 0 }, bound: M.ON_CHAR };
 
   /** @type {import('./input.js').Input} */
   #driver = {
@@ -281,66 +338,8 @@ export class Vi {
   /** @param {import('./keymap.js').Keymap} [keymap] */
   constructor(keymap = vim()) {
     if (!(keymap instanceof Keymap)) throw new TypeError('a Vi needs a Keymap');
-    this.keymap = keymap;
-    this.pending = new Pending();
-    /** The unnamed register. */
-    this.register = new Register(EMPTY_BYTES, false);
-    /** @type {(number | null)[]} Named and automatic positions, shifted through every edit. */
-    this.marks = new Array(31).fill(null);
-    /** @type {VisualMarks | null} Previous visual selection, for `gv`. */
-    this.lastVisual = null;
-    /** @type {import('./motion.js').Find | null} */
-    this.lastFind = null;
-    /** @type {[string, boolean] | null} */
-    this.lastSearch = null;
-    /** @type {Key[]} Keys of the last buffer-changing command, for `.`. */
-    this.lastChange = [];
-    /**
-     * Where the edit begins in `lastChange`, past the keys that shaped the
-     * selection it ran on. Zero when the change had no selection.
-     * @type {number}
-     */
-    this.lastChangeEdit = 0;
-    /**
-     * Selection shape for `.` when the recorded change ran through `gv`.
-     * @type {{ kind: number, rows: number, cols: number } | null}
-     */
-    this.lastChangeShape = null;
-    /** @type {Key[] | null} Keys accumulated while an insert session is open. */
-    this.changeKeys = null;
-    /**
-     * `lastChangeEdit` for the session `changeKeys` is collecting, since a
-     * visual `c` opens one and the seam has to outlive it.
-     * @type {number}
-     */
-    this.changeEdit = 0;
-    /** @type {{ kind: number, rows: number, cols: number } | null} */
-    this.changeShape = null;
-    /** @type {Key[]} Keys that have shaped the current visual selection, for `.` to replay. */
-    this.visualKeys = [];
-    /** How the current visual selection was entered. */
-    this.visualOrigin = VISUAL_KEYS;
-    /** @type {{ register: string, script: Key[] } | null} */
-    this.recording = null;
-    /** @type {Map<string, Key[]>} */
-    this.macros = new Map();
-    this.replayDepth = 0;
-    /**
-     * The command being run asked for more than `MAX_REPEATED` and did nothing,
-     * so `.` must not remember it either.
-     */
-    this.refused = false;
-    /** What is left of `MAX_REPEATED` for the keystroke being handled. */
-    this.allowance = MAX_REPEATED;
-    /** Whether the host batch being applied closed the insert group. */
-    this.hostSplit = false;
-    /**
-     * Reused motion context: `resolve` never retains it.
-     * @type {import('./motion.js').Context}
-     */
-    this.ctx = { sticky: 0, lastFind: null, lastSearch: null, viewport: { topRow: 0, height: 0 }, bound: M.ON_CHAR };
+    this.#keymap = keymap;
   }
-
 
   // -- queries ---------------------------------------------------------
 
@@ -406,22 +405,42 @@ export class Vi {
   /** @param {string} name @returns {number | null} */
   #markAt(name) {
     const index = markIndex(name);
-    return index < 0 ? null : this.marks[index];
+    return index < 0 ? null : this.#marks[index];
+  }
+
+  /** What keys mean. Bind in it to change them. @returns {Keymap} */
+  get keymap() {
+    return this.#keymap;
+  }
+
+  /** The unnamed register. @returns {Register} */
+  get register() {
+    return this.#register;
+  }
+
+  /** The macro being recorded, as it stands. @returns {{ register: string, script: Key[] } | null} */
+  get recording() {
+    return this.#recording && { register: this.#recording.register, script: [...this.#recording.script] };
+  }
+
+  /** The keys `.` would replay. @returns {Key[]} */
+  get lastChange() {
+    return [...this.#lastChange.keys];
   }
 
   /** Keys of a partially-typed command, for a `showcmd` indicator. @returns {Key[]} */
   pendingKeys() {
-    return this.pending.keys;
+    return this.#pending.keys;
   }
 
   /** The keys of a half-typed binding, without its count. @returns {Key[]} */
   pendingPath() {
-    return this.pending.path;
+    return this.#pending.path;
   }
 
   /** The `/` or `?` line being typed, or null. @returns {string | null} */
   pendingSearch() {
-    const { search } = this.pending;
+    const { search } = this.#pending;
     return search === null ? null : `${search.backward ? '?' : '/'}${search.pattern}`;
   }
 
@@ -483,11 +502,15 @@ export class Vi {
    * recorded macros, the last find and search, and the patterns searched for.
    */
   #install() {
-    this.pending.reset();
-    const fresh = new Vi(this.keymap);
-    for (const [field, value] of Object.entries(fresh)) {
-      if (!KEPT_ON_INSTALL.has(field)) /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (this))[field] = value;
-    }
+    this.#pending.reset();
+    this.#marks = noMarks();
+    this.#lastVisual = null;
+    this.#lastChange = NO_CHANGE;
+    this.#change = null;
+    this.#visualKeys = [];
+    this.#visualOrigin = VISUAL_KEYS;
+    this.#recording = null;
+    this.#hostSplit = false;
     this.#insertGroup = null;
     this.#insertToken = null;
     this.#command = null;
@@ -519,12 +542,12 @@ export class Vi {
   #beforeHostEdit(view, batch) {
     const outer = this.#enter(surfaceOf(view));
     try {
-      this.hostSplit = batch.changes.length > 0 && this.#insertGroup !== null && !batch.joinInsert;
-      if (this.hostSplit) {
+      this.#hostSplit = batch.changes.length > 0 && this.#insertGroup !== null && !batch.joinInsert;
+      if (this.#hostSplit) {
         this.#dropCopies();
         this.#closeInsertGroup();
       }
-      if (batch.changes.length > 0) noteCheckpoint(this.#surface.doc, this.lastVisual);
+      if (batch.changes.length > 0) noteCheckpoint(this.#surface.doc, this.#lastVisual);
     } finally {
       this.#surface = outer;
     }
@@ -549,8 +572,8 @@ export class Vi {
       // the caret (Left over a combining mark), and `<C-u>` must still reach it.
       if (edits.length > 0 || placed) this.#noteCaret();
       if (placed && this.#surface.cursor !== carried) this.#dropCopies();
-      if (this.hostSplit) {
-        this.hostSplit = false;
+      if (this.#hostSplit) {
+        this.#hostSplit = false;
         this.#openInsertGroup();
       }
     } finally {
@@ -569,9 +592,8 @@ export class Vi {
     const outer = this.#enter(surfaceOf(view));
     try {
       this.#closeInsertGroup();
-      this.changeKeys = null;
-      this.changeShape = null;
-      noteCheckpoint(this.#surface.doc, this.#activeVisual() ?? this.lastVisual);
+      this.#change = null;
+      noteCheckpoint(this.#surface.doc, this.#activeVisual() ?? this.#lastVisual);
     } finally {
       this.#surface = outer;
     }
@@ -587,11 +609,11 @@ export class Vi {
     } finally {
       this.#surface = outer;
     }
-    this.pending.reset();
+    this.#pending.reset();
     this.#mode = C.NORMAL;
-    this.marks.fill(null);
-    this.lastVisual = null;
-    this.visualOrigin = VISUAL_KEYS;
+    this.#marks = noMarks();
+    this.#lastVisual = null;
+    this.#visualOrigin = VISUAL_KEYS;
     this.#session = null;
   }
 
@@ -612,10 +634,6 @@ export class Vi {
   }
 
   #key(key) {
-    // Checked before the recorder and the parser see it: either would keep a
-    // part of a key that then throws. `#handleKey` has already refused a
-    // host's key; this catches one a host wrote into a macro or `.`'s keys.
-    if (typeof key !== 'string') throw new TypeError(`a key is a string, not ${String(key)}`);
     // Rust folds `<C-i>` into `<Tab>` and `<C-[>` into `<Esc>` inside
     // `Key::new`, which every key it builds goes through. Keys here are plain
     // strings a host may write by hand, so this is the equivalent door — and it
@@ -634,26 +652,26 @@ export class Vi {
     // treat it as "await a register". Recording is editor state, which is why
     // the parser cannot decide this.
     if (
-      this.replayDepth === 0 &&
+      this.#replayDepth === 0 &&
       this.#mode === C.NORMAL &&
-      this.recording !== null &&
+      this.#recording !== null &&
       key === 'q' &&
-      this.pending.idle
+      this.#pending.idle
     ) {
-      const { register, script } = this.recording;
-      this.recording = null;
-      this.macros.set(register, script);
+      const { register, script } = this.#recording;
+      this.#recording = null;
+      this.#macros.set(register, script);
       return [/** @type {Effect} */ ({ type: 'recordingStopped', register })];
     }
 
     // Record raw keys, not resolved commands. Replayed keys are excluded, so
     // `@a` inside a recording stores `@a` rather than its expansion.
-    if (this.replayDepth === 0 && this.recording !== null) this.recording.script.push(key);
-    if (this.changeKeys !== null) this.changeKeys.push(key);
+    if (this.#replayDepth === 0 && this.#recording !== null) this.#recording.script.push(key);
+    this.#change?.keys.push(key);
 
-    if (this.replayDepth === 0) this.allowance = MAX_REPEATED;
+    if (this.#replayDepth === 0) this.#allowance = MAX_REPEATED;
 
-    const resolution = this.pending.feed(key, this.#mode, this.keymap);
+    const resolution = this.#pending.feed(key, this.#mode, this.#keymap);
     if (resolution.r === PENDING) return [];
     if (resolution.r === REJECTED) return [BELL];
     if (resolution.r !== COMMAND) return [];
@@ -661,18 +679,18 @@ export class Vi {
     const command = resolution.command;
     const consumed = /** @type {Key[]} */ (resolution.keys);
     const wasVisual = C.isVisual(this.#mode);
-    const visualShape = wasVisual && this.visualOrigin === VISUAL_RESELECTED ? this.#visualShape() : null;
-    this.refused = false;
+    const visualShape = wasVisual && this.#visualOrigin === VISUAL_RESELECTED ? this.#visualShape() : null;
+    this.#refused = false;
     const effects = this.#run(command, /** @type {number | null} */ (resolution.count));
     // What the host does is not the editor's to repeat, so its keys are kept out
     // of what `.` replays.
-    if (this.refused || command.c === C.HOST) return effects;
+    if (this.#refused || command.c === C.HOST) return effects;
     // Everything typed since the selection opened, so that `.` can replay the
     // shape and not just the operator. The operator's own key is not among
     // them: by the time it runs, visual mode is over.
     if (C.isVisual(this.#mode)) {
-      if (!wasVisual) this.visualKeys.length = 0;
-      for (const k of consumed) this.visualKeys.push(k);
+      if (!wasVisual) this.#visualKeys.length = 0;
+      for (const k of consumed) this.#visualKeys.push(k);
     }
     this.#noteChange(command, consumed, visualShape);
     return effects;
@@ -686,10 +704,10 @@ export class Vi {
    * @returns {import('./motion.js').Context}
    */
   #ctx(bound) {
-    const ctx = this.ctx;
+    const ctx = this.#context;
     ctx.sticky = this.#surface.sticky;
-    ctx.lastFind = this.lastFind;
-    ctx.lastSearch = this.lastSearch;
+    ctx.lastFind = this.#lastFind;
+    ctx.lastSearch = this.#lastSearch;
     ctx.bound = bound;
     ctx.viewport = this.#surface.viewport;
     return ctx;
@@ -733,8 +751,8 @@ export class Vi {
    */
   #mayRepeat(size, times) {
     const cost = size * times;
-    if (cost > this.allowance) return false;
-    this.allowance -= cost;
+    if (cost > this.#allowance) return false;
+    this.#allowance -= cost;
     return true;
   }
 
@@ -743,7 +761,7 @@ export class Vi {
    * @param {Effect[]} effects
    */
   #refuse(effects) {
-    this.refused = true;
+    this.#refused = true;
     effects.push(BELL);
   }
 
@@ -756,7 +774,7 @@ export class Vi {
    * @returns {boolean}
    */
   #mayRun(size, times) {
-    return (times <= 1 && this.replayDepth === 0) || this.#mayRepeat(size, times);
+    return (times <= 1 && this.#replayDepth === 0) || this.#mayRepeat(size, times);
   }
 
   /**
@@ -768,7 +786,7 @@ export class Vi {
    */
   #edit(start, end, text, effects, visualEdit) {
     if (start === end && text === '') return;
-    noteCheckpoint(this.#surface.doc, this.lastVisual);
+    noteCheckpoint(this.#surface.doc, this.#lastVisual);
     const edit = this.#surface.replace(start, end, text);
     this.#shiftPositions(edit, visualEdit);
     effects.push({ type: 'edit', edit });
@@ -837,7 +855,7 @@ export class Vi {
         if (landed !== before && pushesJump(target)) this.#surface.pushJump();
         this.#surface.cursor = landed;
         this.#noteSessionMove(before);
-        if (target.k === M.FIND) this.lastFind = /** @type {import('./motion.js').Find} */ (target);
+        if (target.k === M.FIND) this.#lastFind = /** @type {import('./motion.js').Find} */ (target);
         // Vertical movement consumes the sticky column without changing it;
         // `$` sticks to row ends, so a subsequent `j` stays at the end. After a
         // counted insert's own column, where it led is the one to keep.
@@ -852,7 +870,7 @@ export class Vi {
         let target = command.target;
         let times = count;
         if (target.t === C.T_MOTION) {
-          if (target.motion.k === M.FIND) this.lastFind = target.motion;
+          if (target.motion.k === M.FIND) this.#lastFind = target.motion;
           const settled = this.#settleSearch(target.motion, count, effects);
           if (settled === null) break;
           target = { ...target, motion: settled.motion };
@@ -895,21 +913,21 @@ export class Vi {
         if (this.#mode === command.kind) {
           this.#leaveVisual(true, effects);
         } else {
-          if (!C.isVisual(this.#mode)) this.visualOrigin = VISUAL_KEYS;
+          if (!C.isVisual(this.#mode)) this.#visualOrigin = VISUAL_KEYS;
           this.#surface.anchor = this.#surface.cursor;
           this.#setMode(command.kind, effects);
         }
         break;
 
       case C.RESELECT_VISUAL: {
-        const prev = this.lastVisual;
+        const prev = this.#lastVisual;
         if (prev === null) {
           effects.push(BELL);
           break;
         }
         if (C.isVisual(this.#mode)) this.#rememberVisualSelection();
         const [anchor, cursor, kind] = this.#visualOffsets(prev);
-        this.visualOrigin = VISUAL_RESELECTED;
+        this.#visualOrigin = VISUAL_RESELECTED;
         this.#surface.anchor = anchor;
         this.#surface.cursor = cursor;
         this.#surface.sticky = M.graphemeCol(this.#buffer, cursor);
@@ -924,7 +942,7 @@ export class Vi {
       case C.ABORT_INSERT:
         // The interrupt stops the copies being made, not the count from being
         // part of the change: `.` and a macro still make them all.
-        this.#leaveMode(this.replayDepth > 0, effects);
+        this.#leaveMode(this.#replayDepth > 0, effects);
         break;
 
       case C.DELETE_CHAR: {
@@ -992,7 +1010,7 @@ export class Vi {
         break;
 
       case C.REPEAT: {
-        const script = this.lastChange;
+        const { keys: script, edit, shape } = this.#lastChange;
         if (C.isVisual(this.#mode)) {
           // In visual mode `.` repeats the *edit* against the selection in
           // hand, so the keys that shaped the old one are dropped: `viwS)`
@@ -1001,20 +1019,20 @@ export class Vi {
           // the whole of `dw` here would leave a stray motion after the
           // operator. One made on a selection that no keys shaped, as after
           // `gv`, is all edit.
-          const edits = this.lastChangeEdit > 0 || this.lastChangeShape !== null;
-          if (!edits || this.lastChangeEdit >= script.length) {
+          const edits = edit > 0 || shape !== null;
+          if (!edits || edit >= script.length) {
             effects.push(BELL);
           } else {
             // The selection is spent by the first application, so a count
             // could only repeat the tail in normal mode afterwards — not what
             // asking for it means.
-            for (const effect of this.#replay(script.slice(this.lastChangeEdit), 1)) effects.push(effect);
+            for (const effect of this.#replay(script.slice(edit), 1)) effects.push(effect);
           }
         } else if (script.length === 0) effects.push(BELL);
-        else if (this.lastChangeShape !== null) {
-          const edit = script.slice(this.lastChangeEdit);
-          if (edit.length === 0) effects.push(BELL);
-          else for (const effect of this.#replayShaped(this.lastChangeShape, edit, repeat)) effects.push(effect);
+        else if (shape !== null) {
+          const keys = script.slice(edit);
+          if (keys.length === 0) effects.push(BELL);
+          else for (const effect of this.#replayShaped(shape, keys, repeat)) effects.push(effect);
         } else {
           const outer = this.#dotReplay;
           this.#dotReplay = true;
@@ -1028,12 +1046,12 @@ export class Vi {
       }
 
       case C.RECORD_MACRO:
-        this.recording = { register: command.register, script: [] };
+        this.#recording = { register: command.register, script: [] };
         effects.push(/** @type {Effect} */ ({ type: 'recordingStarted', register: command.register }));
         break;
 
       case C.PLAY_MACRO: {
-        const script = this.macros.get(command.register);
+        const script = this.#macros.get(command.register);
         if (script === undefined) effects.push(BELL);
         else for (const effect of this.#replay(script, repeat)) effects.push(effect);
         break;
@@ -1042,7 +1060,7 @@ export class Vi {
       case C.SET_MARK: {
         const index = markIndex(command.name);
         if (index < 0) effects.push(BELL);
-        else this.marks[index] = this.#surface.cursor;
+        else this.#marks[index] = this.#surface.cursor;
         break;
       }
 
@@ -1189,7 +1207,7 @@ export class Vi {
    */
   #setMark(name, offset) {
     const index = markIndex(name);
-    if (index >= 0) this.marks[index] = offset;
+    if (index >= 0) this.#marks[index] = offset;
   }
 
   /**
@@ -1251,7 +1269,7 @@ export class Vi {
     const visual = this.#activeVisual();
     if (visual === null) return;
     // Dot supplies geometry and leaves the area remembered for gv alone.
-    if (!this.#dotReplay && this.visualOrigin !== VISUAL_REPEATED) this.lastVisual = visual;
+    if (!this.#dotReplay && this.#visualOrigin !== VISUAL_REPEATED) this.#lastVisual = visual;
     this.#setVisualMarks(visual);
   }
 
@@ -1271,12 +1289,12 @@ export class Vi {
    * @returns {[boolean, boolean]}
    */
   #semantics(motion) {
-    if (motion.k === M.REPEAT_FIND && this.lastFind !== null) {
+    if (motion.k === M.REPEAT_FIND && this.#lastFind !== null) {
       const effective = {
         k: M.FIND,
-        backward: this.lastFind.backward !== Boolean(motion.reverse),
-        till: this.lastFind.till,
-        target: this.lastFind.target,
+        backward: this.#lastFind.backward !== Boolean(motion.reverse),
+        till: this.#lastFind.till,
+        target: this.#lastFind.target,
       };
       return [M.isLinewise(effective), M.isInclusive(effective)];
     }
@@ -1325,12 +1343,12 @@ export class Vi {
         // Looking from inside or before the word would find that word first.
         if (backward ? word[0] < from : word[0] > from) count = (count ?? 1) + 1;
         pattern = literal(this.#buffer.textIn(...word), Boolean(motion.whole));
-        this.pending.rememberSearch(pattern);
+        this.#pending.rememberSearch(pattern);
       } else if (pattern === '') {
-        if (this.lastSearch === null) throw new PatternError('no previous search');
-        pattern = this.lastSearch[0];
+        if (this.#lastSearch === null) throw new PatternError('no previous search');
+        pattern = this.#lastSearch[0];
       } else {
-        this.pending.rememberSearch(pattern);
+        this.#pending.rememberSearch(pattern);
         compile(pattern);
       }
     } catch (error) {
@@ -1339,7 +1357,7 @@ export class Vi {
       this.#refuse(effects);
       return null;
     }
-    this.lastSearch = [pattern, backward];
+    this.#lastSearch = [pattern, backward];
     return { motion: { k: M.SEARCH, pattern, backward }, count };
   }
 
@@ -1350,7 +1368,7 @@ export class Vi {
    */
   #motionFailed(motion, effects) {
     if (motion.k === M.SEARCH || motion.k === M.REPEAT_SEARCH) {
-      const last = this.lastSearch;
+      const last = this.#lastSearch;
       effects.push({ type: 'searchFailed', message: last === null ? 'no previous search' : `no match: ${last[0]}` });
     }
     effects.push(BELL);
@@ -1382,8 +1400,8 @@ export class Vi {
         this.#mode = C.VISUAL;
         this.#surface.placeSelection(anchor, caret, M.ON_CHAR);
         // No keys made it, so `.` repeats its shape, as after `gv`.
-        this.visualOrigin = VISUAL_RESELECTED;
-        this.visualKeys = [];
+        this.#visualOrigin = VISUAL_RESELECTED;
+        this.#visualKeys = [];
       } else {
         this.#place(low);
       }
@@ -1399,9 +1417,9 @@ export class Vi {
    * offsets are into the text as it is.
    */
   #endForHost() {
-    this.pending.reset();
+    this.#pending.reset();
     this.#leaveMode(false, []);
-    this.changeKeys?.push('<Esc>');
+    this.#change?.keys.push('<Esc>');
     this.#noteChange({ c: C.ENTER_NORMAL }, [], null);
   }
 
@@ -1431,16 +1449,16 @@ export class Vi {
    * @returns {import('./editor.js').Substituted}
    */
   #substitute(command) {
-    if (this.#mode !== C.NORMAL || !this.pending.idle) throw new ExError('a substitution runs in normal mode');
+    if (this.#mode !== C.NORMAL || !this.#pending.idle) throw new ExError('a substitution runs in normal mode');
     const first = this.#addressRow(command.first);
     const last = this.#addressRow(command.last);
     if (last < first) throw new ExError('the range is backwards');
-    const pattern = command.pattern === '' ? this.lastSearch?.[0] : command.pattern;
+    const pattern = command.pattern === '' ? this.#lastSearch?.[0] : command.pattern;
     if (pattern === undefined) throw new ExError('no previous search');
-    this.pending.rememberSearch(pattern);
+    this.#pending.rememberSearch(pattern);
     const regex = compile(pattern, command.ignoreCase);
     const replacement = template(command.replacement, regex);
-    this.lastSearch = [pattern, this.lastSearch?.[1] ?? false];
+    this.#lastSearch = [pattern, this.#lastSearch?.[1] ?? false];
 
     /** @type {import('./surface.js').TextEdit[]} */
     const edits = [];
@@ -1485,7 +1503,7 @@ export class Vi {
     const caret = this.#surface.cursor;
     const group = beginGroupAt(this.#surface, caret, null);
     try {
-      noteCheckpoint(this.#surface.doc, this.lastVisual);
+      noteCheckpoint(this.#surface.doc, this.#lastVisual);
       // Before the edits, which then carry it like any other jump.
       this.#surface.pushJump();
       const { edits: applied } = applyHostBatch(this.#surface, batch, caret);
@@ -1515,8 +1533,8 @@ export class Vi {
     }
     // The remembered selection, not the marks: a linewise selection of the
     // final row has `'<` on the line break before it.
-    if (this.lastVisual === null) throw new ExError('nothing has been selected');
-    const { anchor, cursor } = this.lastVisual;
+    if (this.#lastVisual === null) throw new ExError('nothing has been selected');
+    const { anchor, cursor } = this.#lastVisual;
     const pick = address === "'<" ? Math.min : Math.max;
     return Math.min(pick(anchor.row, cursor.row), last);
   }
@@ -1565,17 +1583,17 @@ export class Vi {
    * @param {'split' | 'join'} [visualEdit]
    */
   #shiftPositions(edit, visualEdit) {
-    for (let i = 0; i < this.marks.length; i += 1) {
-      const mark = this.marks[i];
-      if (mark !== null) this.marks[i] = shift(edit, mark);
+    for (let i = 0; i < this.#marks.length; i += 1) {
+      const mark = this.#marks[i];
+      if (mark !== null) this.#marks[i] = shift(edit, mark);
     }
-    if (this.lastVisual !== null) {
+    if (this.#lastVisual !== null) {
       // History can still hold this visual area. Replace it rather than
       // changing any object shared with a saved step.
-      this.lastVisual = {
-        anchor: shiftVisualPoint(this.lastVisual.anchor, edit, visualEdit),
-        cursor: shiftVisualPoint(this.lastVisual.cursor, edit, visualEdit),
-        linewise: this.lastVisual.linewise,
+      this.#lastVisual = {
+        anchor: shiftVisualPoint(this.#lastVisual.anchor, edit, visualEdit),
+        cursor: shiftVisualPoint(this.#lastVisual.cursor, edit, visualEdit),
+        linewise: this.#lastVisual.linewise,
       };
     }
     const session = this.#session;
@@ -1597,7 +1615,7 @@ export class Vi {
    * @param {Effect[]} effects
    */
   #walk(direction, effects) {
-    const live = this.lastVisual;
+    const live = this.#lastVisual;
     /** @type {VisualMarks | null} */
     let saved = null;
     const step = walkHistory(this.#surface, direction, (checkpoint) => {
@@ -1624,9 +1642,9 @@ export class Vi {
       effects.push({ type: 'edit', edit: change.edit });
     }
     this.#place(step.cursor ?? step.changes[step.changes.length - 1].edit.startByte);
-    const visual = saved ?? this.lastVisual;
+    const visual = saved ?? this.#lastVisual;
     if (visual !== null) {
-      this.lastVisual = visual;
+      this.#lastVisual = visual;
       this.#setVisualMarks(visual);
     }
   }
@@ -1647,7 +1665,7 @@ export class Vi {
       terminated[bytes.length] = 0x0a;
       bytes = terminated;
     }
-    this.register = new Register(bytes, span.lines);
+    this.#register = new Register(bytes, span.lines);
     this.#setMark('[', start);
     this.#setMark(']', this.#previousGrapheme(end));
   }
@@ -1826,7 +1844,7 @@ export class Vi {
         this.#edit(start, end, '', effects);
         this.#surface.cursor = start;
         this.#surface.anchor = null;
-        this.visualOrigin = VISUAL_KEYS;
+        this.#visualOrigin = VISUAL_KEYS;
         this.#openInsertGroup();
         this.#setMode(C.INSERT, effects);
         this.#openSession(1, false, null);
@@ -1899,7 +1917,7 @@ export class Vi {
    */
   #leaveVisual(remember, effects) {
     if (remember) this.#rememberVisualSelection();
-    this.visualOrigin = VISUAL_KEYS;
+    this.#visualOrigin = VISUAL_KEYS;
     this.#surface.anchor = null;
     this.#setMode(C.NORMAL, effects);
   }
@@ -2045,7 +2063,7 @@ export class Vi {
    * @returns {[number, number, number, number] | null}
    */
   #surroundOffsets(target) {
-    const object = this.keymap.object(target === '<' ? '<lt>' : target);
+    const object = this.#keymap.object(target === '<' ? '<lt>' : target);
     if (object === undefined) return null;
     let openWidth;
     let closeWidth;
@@ -2206,16 +2224,16 @@ export class Vi {
    * @param {Effect[]} effects
    */
   #put(before, repeat, effects) {
-    if (this.register.isEmpty) {
+    if (this.#register.isEmpty) {
       effects.push(BELL);
       return;
     }
-    if (!this.#mayRun(utf8Length(this.register.text), repeat)) {
+    if (!this.#mayRun(utf8Length(this.#register.text), repeat)) {
       this.#refuse(effects);
       return;
     }
-    let text = this.register.text.repeat(repeat);
-    if (this.register.linewise) {
+    let text = this.#register.text.repeat(repeat);
+    if (this.#register.linewise) {
       const row = this.#cursorPoint().row;
       const rowStart = this.#buffer.rowStart(row);
       const rowEnd = this.#buffer.rowEnd(row);
@@ -2251,13 +2269,13 @@ export class Vi {
     const cost = script.length * REPLAYED_KEY_COST;
     /** @type {Effect[]} */
     const effects = [];
-    if (this.replayDepth >= MAX_REPLAY_DEPTH || !this.#mayRun(cost, times)) {
+    if (this.#replayDepth >= MAX_REPLAY_DEPTH || !this.#mayRun(cost, times)) {
       this.#refuse(effects);
       return effects;
     }
     // The depth comes back even if a replayed key throws, or vi would stay
     // in replay and stop recording, resetting the allowance and catching `q`.
-    this.replayDepth += 1;
+    this.#replayDepth += 1;
     try {
       for (let i = 0; i < times; i += 1) {
         for (const key of script) {
@@ -2265,14 +2283,14 @@ export class Vi {
         }
       }
     } finally {
-      this.replayDepth -= 1;
+      this.#replayDepth -= 1;
     }
     // A replayed command's refusal is its own, not that of the replay.
-    this.refused = false;
+    this.#refused = false;
     return effects;
   }
 
-  /** @returns {{ kind: number, rows: number, cols: number } | null} */
+  /** @returns {VisualShape | null} */
   #visualShape() {
     if (!C.isVisual(this.#mode) || this.#surface.anchor === null) return null;
     const buf = this.#buffer;
@@ -2289,7 +2307,7 @@ export class Vi {
   }
 
   /**
-   * @param {{ kind: number, rows: number, cols: number }} shape
+   * @param {VisualShape} shape
    * @param {Effect[]} effects
    */
   #applyVisualShape(shape, effects) {
@@ -2306,7 +2324,7 @@ export class Vi {
       const targetRow = Math.min(row + shape.rows, buf.rowCount - 1);
       target = M.byteAtCol(buf, targetRow, shape.cols, M.ON_CHAR);
     }
-    this.visualOrigin = VISUAL_REPEATED;
+    this.#visualOrigin = VISUAL_REPEATED;
     this.#surface.anchor = start;
     this.#surface.cursor = target;
     this.#surface.sticky = M.graphemeCol(this.#buffer, target);
@@ -2314,7 +2332,7 @@ export class Vi {
   }
 
   /**
-   * @param {{ kind: number, rows: number, cols: number }} shape
+   * @param {VisualShape} shape
    * @param {readonly Key[]} edit
    * @param {number} times
    * @returns {Effect[]}
@@ -2323,15 +2341,13 @@ export class Vi {
     const cost = (edit.length + 1) * REPLAYED_KEY_COST;
     /** @type {Effect[]} */
     const effects = [];
-    if (this.replayDepth >= MAX_REPLAY_DEPTH || !this.#mayRun(cost, times)) {
+    if (this.#replayDepth >= MAX_REPLAY_DEPTH || !this.#mayRun(cost, times)) {
       this.#refuse(effects);
       return effects;
     }
-    const savedChange = this.lastChange;
-    const savedEdit = this.lastChangeEdit;
-    const savedShape = this.lastChangeShape;
+    const change = this.#lastChange;
     // As in #replay, and the change `.` repeats is restored too.
-    this.replayDepth += 1;
+    this.#replayDepth += 1;
     try {
       for (let i = 0; i < times; i += 1) {
         this.#applyVisualShape(shape, effects);
@@ -2340,13 +2356,11 @@ export class Vi {
         }
       }
     } finally {
-      this.replayDepth -= 1;
-      this.lastChange = savedChange;
-      this.lastChangeEdit = savedEdit;
-      this.lastChangeShape = savedShape;
+      this.#replayDepth -= 1;
+      this.#lastChange = change;
     }
     // A replayed command's refusal is its own, not that of the replay.
-    this.refused = false;
+    this.#refused = false;
     return effects;
   }
 
@@ -2356,7 +2370,7 @@ export class Vi {
    * replays the typed text too. One-shot changes record immediately.
    * @param {any} command
    * @param {readonly Key[]} consumed
-   * @param {{ kind: number, rows: number, cols: number } | null} visualShape
+   * @param {VisualShape | null} visualShape
    */
   #noteChange(command, consumed, visualShape) {
     // A visual operator is only half of what happened: replaying a bare `>`
@@ -2367,37 +2381,25 @@ export class Vi {
       (command.c === C.OPERATE && command.target.t === C.T_SELECTION) ||
       command.c === C.SURROUND_SELECTION ||
       command.c === C.JOIN_SELECTION;
-    /** @type {Key[]} */
-    let script = [];
-    if (visual) {
-      script = this.visualKeys;
-      this.visualKeys = [];
-    }
-    const shape = visual ? visualShape : null;
-    // Where the operator starts, so visual `.` can replay that half alone.
-    const edit = script.length;
-    for (const key of consumed) script.push(key);
+    /** @type {Change} */
+    const change = visual
+      ? { keys: [...this.#visualKeys, ...consumed], edit: this.#visualKeys.length, shape: visualShape }
+      : { keys: [...consumed], edit: 0, shape: null };
+    if (visual) this.#visualKeys = [];
 
     const c = command.c;
     if (c === C.ENTER_INSERT || c === C.ENTER_REPLACE || (c === C.OPERATE && command.operator === C.CHANGE)) {
-      this.changeKeys = script;
-      this.changeEdit = edit;
-      this.changeShape = shape;
+      this.#change = change;
       return;
     }
     if (c === C.ENTER_NORMAL || c === C.ABORT_INSERT) {
-      if (this.changeKeys !== null) {
-        this.lastChange = this.changeKeys;
-        this.lastChangeEdit = this.changeEdit;
-        this.lastChangeShape = this.changeShape;
-        this.changeKeys = null;
-        this.changeShape = null;
-      }
+      this.#lastChange = this.#change ?? this.#lastChange;
+      this.#change = null;
       return;
     }
     // One-shot changes record immediately — but only outside a session, whose
     // keys are already accumulating.
-    if (this.changeKeys !== null) return;
+    if (this.#change !== null) return;
     const oneShot =
       (c === C.OPERATE && command.operator !== C.YANK) ||
       c === C.DELETE_CHAR ||
@@ -2409,11 +2411,7 @@ export class Vi {
       c === C.JOIN_SELECTION ||
       c === C.PUT ||
       c === C.SWAP_CASE;
-    if (oneShot) {
-      this.lastChange = script;
-      this.lastChangeEdit = edit;
-      this.lastChangeShape = shape;
-    }
+    if (oneShot) this.#lastChange = change;
   }
 }
 

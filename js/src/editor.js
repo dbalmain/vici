@@ -318,11 +318,6 @@ export class Editor {
     return this.#vi.lastChange;
   }
 
-  /** Keys accumulated while an insert session is open. @returns {Key[] | null} */
-  get changeKeys() {
-    return this.#vi.changeKeys;
-  }
-
   /**
    * The visual selection as a byte range, inclusive of the character under the
    * cursor — which is what makes `vd` delete what you can see.

@@ -1195,14 +1195,16 @@ test('a group call whose selection throws changes nothing', () => {
 // replay, so `q` no longer stopped a recording and nothing was recorded.
 test('a replay that throws comes back out of replay', () => {
   const editor = new Editor('abc\nabc\nabc');
-  editor.typeKeys('ylqapq');
-  editor.vi.register = { linewise: false, get text() { throw new Error('host'); } };
-  assert.throws(() => editor.typeKeys('@a'), /host/);
-  assert.equal(editor.vi.replayDepth, 0);
-  assert.deepEqual(editor.typeKeys('qbq'), [
+  // Deeper in replay, `q` would not stop a recording.
+  const assertRecords = () => assert.deepEqual(editor.typeKeys('qbq'), [
     { type: 'recordingStarted', register: 'b' },
     { type: 'recordingStopped', register: 'b' },
   ]);
+  editor.typeKeys('qa>>q');
+  editor.surface.indent = { useTabs: false, tabWidth: 8, get shiftWidth() { throw new Error('host'); } };
+  assert.throws(() => editor.typeKeys('@a'), /host/);
+  assertRecords();
+  editor.setIndent({ shiftWidth: 2, tabWidth: 8, useTabs: false });
   // A visual `.` replays through its own path.
   editor.typeKeys('vl<Esc>gv>');
   let reads = 0;
@@ -1216,7 +1218,8 @@ test('a replay that throws comes back out of replay', () => {
     },
   };
   assert.throws(() => editor.typeKeys('2.'), /host/);
-  assert.equal(editor.vi.replayDepth, 0);
+  editor.typeKeys('<Esc>');
+  assertRecords();
 });
 
 // Astra final review, least verified: a counted `.` of a reselected visual
@@ -1229,7 +1232,7 @@ test('a shaped repeat that throws keeps its edit and shape', () => {
     const editor = new Editor('a\nb\nc\nd\ne\nf\ng\nh');
     editor.setIndent({ shiftWidth: 2, tabWidth: 8, useTabs: false });
     editor.typeKeys('Vj<Esc>gv>2j');
-    const change = [...editor.vi.lastChange];
+    const change = editor.lastChange;
     let read = 0;
     editor.surface.indent = {
       useTabs: false,
@@ -1245,8 +1248,7 @@ test('a shaped repeat that throws keeps its edit and shape', () => {
     editor.setIndent({ shiftWidth: 2, tabWidth: 8, useTabs: false });
     const rows = editor.text().split('\n');
     assert.ok(rows[2].startsWith('  ') && rows[3].startsWith('  '), `${reads}: the first application landed`);
-    assert.deepEqual(editor.vi.lastChange, change, String(reads));
-    assert.notEqual(editor.vi.lastChangeShape, null, String(reads));
+    assert.deepEqual(editor.lastChange, change, String(reads));
     // A throw leaves vi where it stopped, inside the reselection.
     assert.equal(editor.mode, reads === Infinity ? NORMAL : VISUAL_LINE, String(reads));
     editor.typeKeys('<Esc>7G.');
@@ -1332,8 +1334,8 @@ test('a key or text that is not a string is refused before anything moves', () =
     assert.throws(() => vi.handleKey(/** @type {any} */ (bad)), TypeError);
     assert.throws(() => vi.setText(/** @type {any} */ (bad)), TypeError);
   }
-  assert.deepEqual(vi.vi.recording?.script, ['i', 'x']);
-  assert.ok(vi.vi.pending.idle);
+  assert.deepEqual(vi.recording?.script, ['i', 'x']);
+  assert.deepEqual(vi.pendingKeys(), []);
   assert.notEqual(vi.undoGroupId, null);
   vi.typeKeys('y<Esc>q');
   assert.equal(vi.text(), 'xyabc');

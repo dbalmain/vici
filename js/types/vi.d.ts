@@ -42,75 +42,6 @@ export let viInsertGroupEdits: (vi: Vi, surface: Surface) => readonly import("./
 export class Vi {
     /** @param {import('./keymap.js').Keymap} [keymap] */
     constructor(keymap?: import("./keymap.js").Keymap);
-    keymap: Keymap;
-    pending: Pending;
-    /** The unnamed register. */
-    register: Register;
-    /** @type {(number | null)[]} Named and automatic positions, shifted through every edit. */
-    marks: (number | null)[];
-    /** @type {VisualMarks | null} Previous visual selection, for `gv`. */
-    lastVisual: VisualMarks | null;
-    /** @type {import('./motion.js').Find | null} */
-    lastFind: import("./motion.js").Find | null;
-    /** @type {[string, boolean] | null} */
-    lastSearch: [string, boolean] | null;
-    /** @type {Key[]} Keys of the last buffer-changing command, for `.`. */
-    lastChange: Key[];
-    /**
-     * Where the edit begins in `lastChange`, past the keys that shaped the
-     * selection it ran on. Zero when the change had no selection.
-     * @type {number}
-     */
-    lastChangeEdit: number;
-    /**
-     * Selection shape for `.` when the recorded change ran through `gv`.
-     * @type {{ kind: number, rows: number, cols: number } | null}
-     */
-    lastChangeShape: {
-        kind: number;
-        rows: number;
-        cols: number;
-    } | null;
-    /** @type {Key[] | null} Keys accumulated while an insert session is open. */
-    changeKeys: Key[] | null;
-    /**
-     * `lastChangeEdit` for the session `changeKeys` is collecting, since a
-     * visual `c` opens one and the seam has to outlive it.
-     * @type {number}
-     */
-    changeEdit: number;
-    /** @type {{ kind: number, rows: number, cols: number } | null} */
-    changeShape: {
-        kind: number;
-        rows: number;
-        cols: number;
-    } | null;
-    /** @type {Key[]} Keys that have shaped the current visual selection, for `.` to replay. */
-    visualKeys: Key[];
-    /** How the current visual selection was entered. */
-    visualOrigin: number;
-    /** @type {{ register: string, script: Key[] } | null} */
-    recording: {
-        register: string;
-        script: Key[];
-    } | null;
-    /** @type {Map<string, Key[]>} */
-    macros: Map<string, Key[]>;
-    replayDepth: number;
-    /**
-     * The command being run asked for more than `MAX_REPEATED` and did nothing,
-     * so `.` must not remember it either.
-     */
-    refused: boolean;
-    /** What is left of `MAX_REPEATED` for the keystroke being handled. */
-    allowance: number;
-    /** Whether the host batch being applied closed the insert group. */
-    hostSplit: boolean;
-    /**
-     * Reused motion context: `resolve` never retains it.
-     * @type {import('./motion.js').Context}
-     */
-    ctx: import("./motion.js").Context;
     /** vi's mode; it changes only through keys and the editor's host operations. @returns {number} */
     get mode(): number;
     /**
@@ -125,6 +56,17 @@ export class Vi {
      * @returns {number | null}
      */
     mark(name: string): number | null;
+    /** What keys mean. Bind in it to change them. @returns {Keymap} */
+    get keymap(): Keymap;
+    /** The unnamed register. @returns {Register} */
+    get register(): Register;
+    /** The macro being recorded, as it stands. @returns {{ register: string, script: Key[] } | null} */
+    get recording(): {
+        register: string;
+        script: Key[];
+    } | null;
+    /** The keys `.` would replay. @returns {Key[]} */
+    get lastChange(): Key[];
     /** Keys of a partially-typed command, for a `showcmd` indicator. @returns {Key[]} */
     pendingKeys(): Key[];
     /** The keys of a half-typed binding, without its count. @returns {Key[]} */
@@ -149,7 +91,24 @@ export type VisualMarks = {
     cursor: Point;
     linewise: boolean;
 };
+export type VisualShape = {
+    kind: number;
+    rows: number;
+    cols: number;
+};
 export type Span = import("./motion.js").Span;
+/**
+ * What `.` repeats.
+ *
+ * - `keys`: those of the command, after those that shaped the selection it ran on.
+ * - `edit`: where the command begins in `keys`. Zero without a selection.
+ * - `shape`: the selection's shape, when `gv` or a host made it and no keys did.
+ */
+export type Change = {
+    keys: Key[];
+    edit: number;
+    shape: VisualShape | null;
+};
 export type Effect = import("./editor.js").Effect;
 export type CommentToggle = {
     ranges: [number, number][];
@@ -175,5 +134,4 @@ export type InsertSession = {
     column: number | null;
 };
 import { Keymap } from './keymap.js';
-import { Pending } from './pending.js';
 import { Register } from './buffer.js';

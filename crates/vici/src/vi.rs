@@ -106,6 +106,17 @@ enum VisualOrigin {
     Repeated,
 }
 
+/// What `.` repeats.
+#[derive(Debug, Clone, Default)]
+struct Change {
+    /// The keys of the command, after those that shaped the selection it ran on.
+    keys: Vec<Key>,
+    /// Where the command begins in [`Self::keys`]. Zero without a selection.
+    edit: usize,
+    /// The selection's shape, when `gv` or a host made it and no keys did.
+    shape: Option<VisualShape>,
+}
+
 #[derive(Clone, Copy)]
 enum VisualEdit {
     Other,
@@ -159,20 +170,10 @@ pub struct Vi {
     last_visual: Option<VisualMarks>,
     last_find: Option<Find>,
     last_search: Option<(String, bool)>,
-    /// Keys of the last buffer-changing command, for `.`.
-    last_change: Vec<Key>,
-    /// Where the edit begins in [`Self::last_change`], past the keys that shaped
-    /// the selection it ran on. Zero when the change had no selection.
-    last_change_edit: usize,
-    /// Selection shape for `.` when the recorded change ran through `gv`.
-    last_change_shape: Option<VisualShape>,
-    /// Keys accumulated while an insert session is open.
-    change_keys: Option<Vec<Key>>,
-    /// [`Self::last_change_edit`] for the session [`Self::change_keys`] is
-    /// collecting, since a visual `c` opens one and the seam has to outlive it.
-    change_edit: usize,
-    /// [`Self::last_change_shape`] for the open change session.
-    change_shape: Option<VisualShape>,
+    /// The last buffer-changing command, for `.`.
+    last_change: Change,
+    /// The change an open insert session is still adding keys to.
+    change: Option<Change>,
     /// Keys that have shaped the current visual selection, for `.` to replay.
     visual_keys: Vec<Key>,
     /// Whether the current visual selection was entered or swapped via `gv`.
@@ -214,12 +215,8 @@ impl Vi {
             last_visual: None,
             last_find: None,
             last_search: None,
-            last_change: Vec::new(),
-            last_change_edit: 0,
-            last_change_shape: None,
-            change_keys: None,
-            change_edit: 0,
-            change_shape: None,
+            last_change: Change::default(),
+            change: None,
             visual_keys: Vec::new(),
             visual_origin: VisualOrigin::Keys,
             recording: None,
@@ -324,7 +321,7 @@ impl Vi {
     /// Keys `.` would replay.
     #[must_use]
     pub fn last_change(&self) -> &[Key] {
-        &self.last_change
+        &self.last_change.keys
     }
 
     /// [`crate::Editor::substitute`], on the surface it pairs with this vi.
@@ -457,8 +454,7 @@ impl Input for Vi {
     fn before_reset(&mut self, view: &mut HostView<'_>) {
         let mut cx = Cx::hooked(self, view);
         cx.close_insert_group();
-        cx.vi.change_keys = None;
-        cx.vi.change_shape = None;
+        cx.vi.change = None;
         let visual = cx.active_visual().or(cx.vi.last_visual);
         cx.surface.note_checkpoint(|| visual_checkpoint(visual));
     }
@@ -556,8 +552,8 @@ impl<'a> Cx<'a> {
         {
             script.push(key);
         }
-        if let Some(script) = &mut self.vi.change_keys {
-            script.push(key);
+        if let Some(change) = &mut self.vi.change {
+            change.keys.push(key);
         }
 
         if self.vi.replay_depth == 0 {
@@ -967,7 +963,11 @@ impl<'a> Cx<'a> {
             }
 
             Command::Repeat => {
-                let script = self.vi.last_change.clone();
+                let Change {
+                    keys: script,
+                    edit: at,
+                    shape,
+                } = self.vi.last_change.clone();
                 if self.vi.mode.is_visual() {
                     // In visual mode `.` repeats the *edit* against the selection
                     // in hand, so the keys that shaped the old one are dropped:
@@ -975,17 +975,13 @@ impl<'a> Cx<'a> {
                     // through `get` rather than `script[at..]` keeps this sound
                     // without depending on the invariant that a recorded change
                     // always ends with the operator that closed it.
-                    match script.get(self.vi.last_change_edit..) {
+                    match script.get(at..) {
                         // A change with no selection behind it has no edit to
                         // lift out of it, and replaying the whole of `dw` here
                         // would leave a stray motion after the operator.
                         // One made on a selection that no keys shaped, as after
                         // `gv`, is all edit.
-                        Some(edit)
-                            if !edit.is_empty()
-                                && (self.vi.last_change_edit > 0
-                                    || self.vi.last_change_shape.is_some()) =>
-                        {
+                        Some(edit) if !edit.is_empty() && (at > 0 || shape.is_some()) => {
                             // The selection is spent by the first application, so
                             // a count could only repeat the tail in normal mode
                             // afterwards — not what asking for it means.
@@ -995,8 +991,8 @@ impl<'a> Cx<'a> {
                     }
                 } else if script.is_empty() {
                     effects.push(Effect::Bell);
-                } else if let Some(shape) = self.vi.last_change_shape {
-                    match script.get(self.vi.last_change_edit..) {
+                } else if let Some(shape) = shape {
+                    match script.get(at..) {
                         Some(edit) if !edit.is_empty() => {
                             effects.extend(self.replay_shaped(shape, edit, repeat));
                         }
@@ -1577,8 +1573,8 @@ impl<'a> Cx<'a> {
     fn end_for_host(&mut self) {
         self.vi.pending.reset();
         self.leave_mode(false, &mut Vec::new());
-        if let Some(keys) = &mut self.vi.change_keys {
-            keys.push(Key::new(KeyCode::Esc, Mods::NONE));
+        if let Some(change) = &mut self.vi.change {
+            change.keys.push(Key::new(KeyCode::Esc, Mods::NONE));
         }
         self.note_change(&Command::EnterNormal, &[], None);
     }
@@ -2427,28 +2423,19 @@ impl<'a> Cx<'a> {
         struct Outer<'r, 'a> {
             cx: &'r mut Cx<'a>,
             dot: bool,
-            change: Option<(Vec<Key>, usize, Option<VisualShape>)>,
+            change: Option<Change>,
         }
         impl Drop for Outer<'_, '_> {
             fn drop(&mut self) {
                 let vi = &mut *self.cx.vi;
                 vi.replay_depth -= 1;
                 self.cx.dot_replay = self.dot;
-                if let Some((change, edit, shape)) = self.change.take() {
+                if let Some(change) = self.change.take() {
                     vi.last_change = change;
-                    vi.last_change_edit = edit;
-                    vi.last_change_shape = shape;
                 }
             }
         }
-        let change = keep_change.then(|| {
-            let vi = &*self.vi;
-            (
-                vi.last_change.clone(),
-                vi.last_change_edit,
-                vi.last_change_shape,
-            )
-        });
+        let change = keep_change.then(|| self.vi.last_change.clone());
         let outer_dot = self.dot_replay;
         self.dot_replay |= dot;
         let outer = Outer {
@@ -2549,15 +2536,13 @@ impl<'a> Cx<'a> {
             } | Command::SurroundSelection(_)
                 | Command::JoinSelection
         );
-        let mut script = if is_visual_op {
-            core::mem::take(&mut self.vi.visual_keys)
-        } else {
-            Vec::new()
-        };
-        let shape = if is_visual_op { visual_shape } else { None };
-        // Where the operator starts, so visual `.` can replay that half alone.
-        let edit = script.len();
-        script.extend_from_slice(consumed);
+        let mut change = Change::default();
+        if is_visual_op {
+            change.keys = core::mem::take(&mut self.vi.visual_keys);
+            change.edit = change.keys.len();
+            change.shape = visual_shape;
+        }
+        change.keys.extend_from_slice(consumed);
 
         match command {
             Command::EnterInsert(_)
@@ -2566,15 +2551,11 @@ impl<'a> Cx<'a> {
                 operator: Operator::Change,
                 ..
             } => {
-                self.vi.change_keys = Some(script);
-                self.vi.change_edit = edit;
-                self.vi.change_shape = shape;
+                self.vi.change = Some(change);
             }
             Command::EnterNormal | Command::AbortInsert => {
-                if let Some(script) = self.vi.change_keys.take() {
-                    self.vi.last_change = script;
-                    self.vi.last_change_edit = self.vi.change_edit;
-                    self.vi.last_change_shape = self.vi.change_shape.take();
+                if let Some(change) = self.vi.change.take() {
+                    self.vi.last_change = change;
                 }
             }
             // One-shot changes record immediately — but only outside a session,
@@ -2599,11 +2580,9 @@ impl<'a> Cx<'a> {
             | Command::JoinSelection
             | Command::Put { .. }
             | Command::SwapCase
-                if self.vi.change_keys.is_none() =>
+                if self.vi.change.is_none() =>
             {
-                self.vi.last_change = script;
-                self.vi.last_change_edit = edit;
-                self.vi.last_change_shape = shape;
+                self.vi.last_change = change;
             }
             _ => {}
         }
