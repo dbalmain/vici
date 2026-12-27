@@ -278,7 +278,7 @@ export function firstNonBlank(buf, row) {
 function blankRow(buf, row) {
   const start = buf.rowStart(row);
   const end = buf.rowContentEnd(row);
-  if (buf.wide === 0) {
+  if (buf.isAscii) {
     for (let at = start; at < end; at += 1) if (!isSpace(buf.byteAt(at))) return false;
     return true;
   }

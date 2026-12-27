@@ -221,34 +221,49 @@ function checkRow(row) {
  * or changed.
  */
 export class TextBuffer {
+  // A gap buffer: bytes live in `[0, gap)` and `[gapEnd, data.length)`.
+  /** @type {Uint8Array} */
+  #data;
+  #gap;
+  #gapEnd;
+  #size;
+  /**
+   * Start offset of every row, counted by LF only.
+   *
+   * An edit shifts every row after it, which would be an O(rows) loop on
+   * every keystroke. Instead the shift is *pending*: rows from `#pivot`
+   * onwards read as `#rows[i] + #drift`, and only the few entries between the
+   * last edit and this one are ever materialised. Typing moves the pivot
+   * along with the caret, so the loop is empty in the common case.
+   */
+  #rows = [0];
+  #pivot = 0;
+  #drift = 0;
+  /** Non-ASCII byte count. */
+  #wide = 0;
+  /** @type {string | null} */
+  #cache = null;
+  #stamp = 0;
+
   /** @param {string} [text] */
   constructor(text = '') {
     const bytes = ENCODER.encode(checkedText(text));
-    /** Gap buffer: bytes live in `[0, gap)` and `[gapEnd, data.length)`. */
-    this.data = new Uint8Array(Math.max(bytes.length + 64, 256));
-    this.data.set(bytes);
-    this.gap = bytes.length;
-    this.gapEnd = this.data.length;
-    this.size = bytes.length;
-    /**
-     * Start offset of every row, counted by LF only.
-     *
-     * An edit shifts every row after it, which would be an O(rows) loop on
-     * every keystroke. Instead the shift is *pending*: rows from `pivot`
-     * onwards read as `rows[i] + drift`, and only the few entries between the
-     * last edit and this one are ever materialised. Typing moves the pivot
-     * along with the caret, so the loop is empty in the common case.
-     */
-    this.rows = [0];
-    this.pivot = 0;
-    this.drift = 0;
-    /** Non-ASCII byte count. Zero unlocks the arithmetic fast paths. */
-    this.wide = 0;
+    this.#data = new Uint8Array(Math.max(bytes.length + 64, 256));
+    this.#data.set(bytes);
+    this.#gap = bytes.length;
+    this.#gapEnd = this.#data.length;
+    this.#size = bytes.length;
     this.#scan(bytes);
-    /** @type {string | null} */
-    this.cache = null;
-    /** Bumped by every applied change, so derived caches can tell they are stale. */
-    this.stamp = 0;
+  }
+
+  /** Bumped by every applied change, so derived caches can tell they are stale. @returns {number} */
+  get stamp() {
+    return this.#stamp;
+  }
+
+  /** Whether every byte is a character, which unlocks the arithmetic fast paths. @returns {boolean} */
+  get isAscii() {
+    return this.#wide === 0;
   }
 
   /**
@@ -257,24 +272,24 @@ export class TextBuffer {
   #scan(bytes) {
     for (let i = 0; i < bytes.length; i += 1) {
       const byte = bytes[i];
-      if (byte === LF) this.rows.push(i + 1);
-      else if (byte >= 0x80) this.wide += 1;
+      if (byte === LF) this.#rows.push(i + 1);
+      else if (byte >= 0x80) this.#wide += 1;
     }
   }
 
   /** @returns {number} */
   get length() {
-    return this.size;
+    return this.#size;
   }
 
   /** Number of rows. An empty buffer has one row. @returns {number} */
   get rowCount() {
-    return this.rows.length;
+    return this.#rows.length;
   }
 
   /** Whether `at` falls inside a character's UTF-8 encoding. @param {number} at */
   #inChar(at) {
-    return at < this.size && (this.byteAt(at) & 0xc0) === 0x80;
+    return at < this.#size && (this.byteAt(at) & 0xc0) === 0x80;
   }
 
   /**
@@ -284,10 +299,10 @@ export class TextBuffer {
    */
   byteAt(at) {
     // The hot path, so the common case is checked first, NaN included.
-    if (at >= 0 && at < this.size && Number.isInteger(at)) {
-      return this.data[at < this.gap ? at : at + (this.gapEnd - this.gap)];
+    if (at >= 0 && at < this.#size && Number.isInteger(at)) {
+      return this.#data[at < this.#gap ? at : at + (this.#gapEnd - this.#gap)];
     }
-    if (Number.isSafeInteger(at) && at >= this.size) return -1;
+    if (Number.isSafeInteger(at) && at >= this.#size) return -1;
     throw new RangeError(`a byte offset must be a nonnegative integer, not ${String(at)}`);
   }
 
@@ -297,10 +312,10 @@ export class TextBuffer {
    * @returns {number}
    */
   rowOf(at) {
-    checkIndex(at, this.size, 'a byte offset');
-    const rows = this.rows;
-    const pivot = this.pivot;
-    const drift = this.drift;
+    checkIndex(at, this.#size, 'a byte offset');
+    const rows = this.#rows;
+    const pivot = this.#pivot;
+    const drift = this.#drift;
     let low = 0;
     let high = rows.length - 1;
     while (low < high) {
@@ -318,8 +333,8 @@ export class TextBuffer {
    */
   rowStart(row) {
     checkRow(row);
-    const at = Math.min(row, this.rows.length - 1);
-    return this.rows[at] + (at >= this.pivot ? this.drift : 0);
+    const at = Math.min(row, this.#rows.length - 1);
+    return this.#rows[at] + (at >= this.#pivot ? this.#drift : 0);
   }
 
   /**
@@ -330,7 +345,7 @@ export class TextBuffer {
    */
   rowEnd(row) {
     checkRow(row);
-    return row + 1 < this.rows.length ? this.rowStart(row + 1) : this.size;
+    return row + 1 < this.#rows.length ? this.rowStart(row + 1) : this.#size;
   }
 
   /**
@@ -352,7 +367,7 @@ export class TextBuffer {
    * @returns {Point}
    */
   pointAt(at) {
-    checkIndex(at, this.size, 'a byte offset');
+    checkIndex(at, this.#size, 'a byte offset');
     const row = this.rowOf(at);
     return { row, col: at - this.rowStart(row) };
   }
@@ -367,7 +382,7 @@ export class TextBuffer {
     const { row: wanted, col } = point;
     checkRow(wanted);
     checkIndex(col, Number.MAX_SAFE_INTEGER, 'a column');
-    const row = Math.min(wanted, this.rows.length - 1);
+    const row = Math.min(wanted, this.#rows.length - 1);
     return Math.min(this.rowStart(row) + col, this.rowContentEnd(row));
   }
 
@@ -378,7 +393,7 @@ export class TextBuffer {
    */
   asciiRow(row) {
     checkRow(row);
-    if (this.wide === 0) return true;
+    if (this.#wide === 0) return true;
     const end = this.rowContentEnd(row);
     for (let at = this.rowStart(row); at < end; at += 1) {
       if (this.byteAt(at) >= 0x80) return false;
@@ -392,7 +407,7 @@ export class TextBuffer {
    * @returns {number}
    */
   charAt(at) {
-    checkIndex(at, this.size, 'a byte offset');
+    checkIndex(at, this.#size, 'a byte offset');
     const lead = this.byteAt(at);
     if (lead < 0x80) return lead;
     if (lead < 0xe0) return ((lead & 0x1f) << 6) | (this.byteAt(at + 1) & 0x3f);
@@ -413,7 +428,7 @@ export class TextBuffer {
    * @returns {number}
    */
   nextChar(at) {
-    checkIndex(at, this.size, 'a byte offset');
+    checkIndex(at, this.#size, 'a byte offset');
     const lead = this.byteAt(at);
     if (lead < 0) return at;
     return at + (lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4);
@@ -425,7 +440,7 @@ export class TextBuffer {
    * @returns {number}
    */
   prevChar(at) {
-    checkIndex(at, this.size, 'a byte offset');
+    checkIndex(at, this.#size, 'a byte offset');
     let pos = at - 1;
     while (pos > 0 && (this.byteAt(pos) & 0xc0) === 0x80) pos -= 1;
     return Math.max(pos, 0);
@@ -438,10 +453,10 @@ export class TextBuffer {
    * @returns {string}
    */
   textIn(start, end) {
-    checkIndex(start, this.size, 'a byte offset');
-    checkIndex(end, this.size, 'a byte offset');
+    checkIndex(start, this.#size, 'a byte offset');
+    checkIndex(end, this.#size, 'a byte offset');
     if (end <= start) return '';
-    if (this.wide === 0 && end - start <= 256) {
+    if (this.#wide === 0 && end - start <= 256) {
       // Short ASCII runs — every row of source code — beat `TextDecoder`'s
       // fixed per-call cost by a wide margin.
       let out = '';
@@ -459,21 +474,21 @@ export class TextBuffer {
    * @returns {Uint8Array}
    */
   slice(start, end) {
-    checkIndex(end, this.size, 'a byte offset');
+    checkIndex(end, this.#size, 'a byte offset');
     checkIndex(start, end, 'a range start');
-    const skip = this.gapEnd - this.gap;
-    if (end <= this.gap) return this.data.subarray(start, end);
-    if (start >= this.gap) return this.data.subarray(start + skip, end + skip);
+    const skip = this.#gapEnd - this.#gap;
+    if (end <= this.#gap) return this.#data.subarray(start, end);
+    if (start >= this.#gap) return this.#data.subarray(start + skip, end + skip);
     const out = new Uint8Array(end - start);
-    out.set(this.data.subarray(start, this.gap));
-    out.set(this.data.subarray(this.gapEnd, end + skip), this.gap - start);
+    out.set(this.#data.subarray(start, this.#gap));
+    out.set(this.#data.subarray(this.#gapEnd, end + skip), this.#gap - start);
     return out;
   }
 
   /** @returns {string} */
   toString() {
-    this.cache ??= DECODER.decode(this.slice(0, this.size));
-    return this.cache;
+    this.#cache ??= DECODER.decode(this.slice(0, this.#size));
+    return this.#cache;
   }
 
   /**
@@ -490,7 +505,7 @@ export class TextBuffer {
    * @returns {Change}
    */
   stage(start, end, text) {
-    if (!(Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start <= end && end <= this.size) ||
+    if (!(Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start <= end && end <= this.#size) ||
         this.#inChar(start) || this.#inChar(end)) {
       throw new RangeError(`not a range of whole characters in the buffer: ${String(start)}..${String(end)}`);
     }
@@ -521,7 +536,7 @@ export class TextBuffer {
       insertedBytes: inserted,
       insertedRows: breaks,
       insertedWide,
-      removedWide: this.wide === 0 || end === start ? 0 : countWide(this.slice(start, end)),
+      removedWide: this.#wide === 0 || end === start ? 0 : countWide(this.slice(start, end)),
     };
   }
 
@@ -534,14 +549,14 @@ export class TextBuffer {
     const insert = change.insertedBytes;
     this.#moveGap(start);
     // Removed text is swallowed by widening the gap; inserted text fills it.
-    this.gapEnd += end - start;
+    this.#gapEnd += end - start;
     this.#reserve(insert.length);
-    this.data.set(insert, this.gap);
-    this.gap += insert.length;
-    this.size += insert.length - (end - start);
-    this.cache = null;
-    this.stamp += 1;
-    this.wide += change.insertedWide - change.removedWide;
+    this.#data.set(insert, this.#gap);
+    this.#gap += insert.length;
+    this.#size += insert.length - (end - start);
+    this.#cache = null;
+    this.#stamp += 1;
+    this.#wide += change.insertedWide - change.removedWide;
     this.#reroll(start, end, insert.length, change.insertedRows);
   }
 
@@ -553,22 +568,22 @@ export class TextBuffer {
    * @param {number[]} breaks
    */
   #reroll(start, end, length, breaks) {
-    const rows = this.rows;
+    const rows = this.#rows;
     const first = this.rowOf(start) + 1;
     // Move the pending drift to this edit: entries below `first` become
     // absolute, entries at or above it all share one pending shift.
-    if (this.pivot < first) {
-      for (let i = this.pivot; i < first; i += 1) rows[i] += this.drift;
-    } else if (this.pivot > first) {
-      for (let i = this.pivot; i < rows.length; i += 1) rows[i] += this.drift;
-      this.drift = 0;
+    if (this.#pivot < first) {
+      for (let i = this.#pivot; i < first; i += 1) rows[i] += this.#drift;
+    } else if (this.#pivot > first) {
+      for (let i = this.#pivot; i < rows.length; i += 1) rows[i] += this.#drift;
+      this.#drift = 0;
     }
-    this.pivot = first;
+    this.#pivot = first;
 
     let past = first;
     // A row start at `p` exists because of the LF at `p - 1`, which this edit
     // removed exactly when `start < p <= end`.
-    while (past < rows.length && rows[past] + this.drift <= end) past += 1;
+    while (past < rows.length && rows[past] + this.#drift <= end) past += 1;
     const added = breaks.map((offset) => start + offset + 1);
     const delta = length - (end - start);
 
@@ -576,47 +591,47 @@ export class TextBuffer {
       // Too many arguments to spread into `splice`; rebuild, and take the
       // opportunity to make every entry absolute again.
       const tail = rows.slice(past);
-      for (let i = 0; i < tail.length; i += 1) tail[i] += this.drift + delta;
-      this.rows = rows.slice(0, first).concat(added, tail);
-      this.pivot = this.rows.length;
-      this.drift = 0;
+      for (let i = 0; i < tail.length; i += 1) tail[i] += this.#drift + delta;
+      this.#rows = rows.slice(0, first).concat(added, tail);
+      this.#pivot = this.#rows.length;
+      this.#drift = 0;
       return;
     }
     rows.splice(first, past - first, ...added);
     // The inserted starts are already post-edit absolute, so the drift begins
     // after them and carries the tail.
-    this.pivot = first + added.length;
-    this.drift += delta;
+    this.#pivot = first + added.length;
+    this.#drift += delta;
   }
 
   /**
    * @param {number} to
    */
   #moveGap(to) {
-    const skip = this.gapEnd - this.gap;
-    if (to === this.gap || skip === 0) {
-      this.gap = to;
-      this.gapEnd = to + skip;
+    const skip = this.#gapEnd - this.#gap;
+    if (to === this.#gap || skip === 0) {
+      this.#gap = to;
+      this.#gapEnd = to + skip;
       return;
     }
-    if (to < this.gap) this.data.copyWithin(to + skip, to, this.gap);
-    else this.data.copyWithin(this.gap, this.gapEnd, to + skip);
-    this.gap = to;
-    this.gapEnd = to + skip;
+    if (to < this.#gap) this.#data.copyWithin(to + skip, to, this.#gap);
+    else this.#data.copyWithin(this.#gap, this.#gapEnd, to + skip);
+    this.#gap = to;
+    this.#gapEnd = to + skip;
   }
 
   /**
    * @param {number} want
    */
   #reserve(want) {
-    if (this.gapEnd - this.gap >= want) return;
-    const capacity = Math.max(this.size * 2, this.size + want + 1024);
+    if (this.#gapEnd - this.#gap >= want) return;
+    const capacity = Math.max(this.#size * 2, this.#size + want + 1024);
     const grown = new Uint8Array(capacity);
-    grown.set(this.data.subarray(0, this.gap));
-    const tail = this.data.length - this.gapEnd;
-    grown.set(this.data.subarray(this.gapEnd), capacity - tail);
-    this.data = grown;
-    this.gapEnd = capacity - tail;
+    grown.set(this.#data.subarray(0, this.#gap));
+    const tail = this.#data.length - this.#gapEnd;
+    grown.set(this.#data.subarray(this.#gapEnd), capacity - tail);
+    this.#data = grown;
+    this.#gapEnd = capacity - tail;
   }
 
   /**

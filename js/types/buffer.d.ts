@@ -96,29 +96,10 @@ export class Register {
 export class TextBuffer {
     /** @param {string} [text] */
     constructor(text?: string);
-    /** Gap buffer: bytes live in `[0, gap)` and `[gapEnd, data.length)`. */
-    data: Uint8Array<ArrayBuffer>;
-    gap: number;
-    gapEnd: number;
-    size: number;
-    /**
-     * Start offset of every row, counted by LF only.
-     *
-     * An edit shifts every row after it, which would be an O(rows) loop on
-     * every keystroke. Instead the shift is *pending*: rows from `pivot`
-     * onwards read as `rows[i] + drift`, and only the few entries between the
-     * last edit and this one are ever materialised. Typing moves the pivot
-     * along with the caret, so the loop is empty in the common case.
-     */
-    rows: number[];
-    pivot: number;
-    drift: number;
-    /** Non-ASCII byte count. Zero unlocks the arithmetic fast paths. */
-    wide: number;
-    /** @type {string | null} */
-    cache: string | null;
-    /** Bumped by every applied change, so derived caches can tell they are stale. */
-    stamp: number;
+    /** Bumped by every applied change, so derived caches can tell they are stale. @returns {number} */
+    get stamp(): number;
+    /** Whether every byte is a character, which unlocks the arithmetic fast paths. @returns {boolean} */
+    get isAscii(): boolean;
     /** @returns {number} */
     get length(): number;
     /** Number of rows. An empty buffer has one row. @returns {number} */
