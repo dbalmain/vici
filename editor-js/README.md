@@ -308,6 +308,27 @@ to add keys your page answers outside the editor, call
 To add them to `g?` itself, bind `g?` to that call, with
 `modes: ["normal", "visual"]`. With Plain input only your own rows are shown.
 
+Keys that should work across the whole page, and not only while the editor has
+the keyboard, go in a `PageKeys`:
+
+```js
+const keys = new PageKeys({
+  group: "This page",
+  keys: {
+    gn: { does: "next page", run: () => next.click() },
+    ge: { does: "go to the editor", where: "page", run: (editor) => editor?.focus() },
+    "g?": { does: "show these keys", modes: ["normal", "visual"], run: () => keys.list() },
+  },
+  onNext: (rest) => document.body.classList.toggle("shows-keys", rest.length > 0),
+});
+keys.attach(editor); // and again for each new editor
+```
+
+Inside the editor these are bound as above. Outside they are read from the
+window, but not in a text box or a picker. `active` can turn them off, `rows`
+lists keys the page answers itself, and `attach(editor, own)` adds keys for one
+editor. `onNext` hears what can follow a half-typed `g`, wherever it was typed.
+
 `editor.keysAfter()` says what can follow a half-typed `g`, so that a page can
 label its buttons; read it in an `onRender` hook. `editor.needsEscape` says
 whether vi has a use for `<Esc>`.

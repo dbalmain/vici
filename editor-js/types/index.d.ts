@@ -456,6 +456,55 @@ export interface LspBinding {
   destroy(): void;
 }
 
+/** One of a page's keys, for `PageKeys`. */
+export interface PageBinding extends Omit<KeyBinding, "group" | "run"> {
+  /** Default: `PageKeysOptions#group`. */
+  group?: string;
+  /** `"page"` for a key that means nothing inside the editor. Default `"both"`. */
+  where?: "both" | "page";
+  /** Outside the editor, `editor` is the one last attached, if any, and `count` is null. */
+  run(editor: VimEditor | null, context: { readonly count: number | null }): void;
+}
+
+export interface PageKeysOptions {
+  /** By their keys, in vici's spelling: `{ "gn": { does: "next page", run } }`. */
+  keys: Readonly<Record<string, PageBinding>>;
+  /** The heading to list them under. */
+  group: string;
+  /** Rows for keys that the page answers some other way, for `list()`. */
+  rows?: readonly (Omit<KeyRow, "group"> & { group?: string })[];
+  /** Whether the keys work outside the editor just now. Default always. */
+  active?(): boolean;
+  /** Runs before a key's `run`, when it was typed outside the editor. */
+  before?(): void;
+  /**
+   * Called when what can follow the keys half typed changes, inside the editor
+   * or outside: the rest of each of these keys that they may still become, and
+   * nothing once they are typed or dropped. For labels on a page's buttons.
+   */
+  onNext?(next: readonly string[]): void;
+}
+
+/**
+ * Keys that work across a page as well as in its editor. Inside it they are
+ * vi's, bound with `VimEditor#bind`. Outside they are read from the window,
+ * except in a text box, a picker or an open list of keys, and before the
+ * page's own listeners. Escape, a click or leaving the window drops them half
+ * typed. With Plain input they work only outside.
+ */
+export class PageKeys {
+  constructor(options: PageKeysOptions);
+  /**
+   * Bind the keys in `editor` too, and `own`, which work only there. A page
+   * that makes its editor again attaches each in turn.
+   */
+  attach(editor: VimEditor, own?: Readonly<Record<string, PageBinding>>): void;
+  /** Open the attached editor's list of keys, with this page's in it. */
+  list(): void;
+  /** Stop reading keys outside the editor. What `attach` bound stays. */
+  destroy(): void;
+}
+
 export function attachCompletion(editor: VimEditor, options: CompletionOptions): CompletionHandle;
 export function attachDiagnostics(editor: VimEditor): DiagnosticsHandle;
 /**

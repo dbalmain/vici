@@ -7,6 +7,7 @@ export { highlightRuns } from "./host.js";
 export { attachCompletion } from "./completion.js";
 export { attachDiagnostics } from "./diagnostics.js";
 export { attachLsp } from "./attach-lsp.js";
+export { PageKeys } from "./page-keys.js";
 export {
   LspClient,
   DEFAULT_TOKEN_TYPES,

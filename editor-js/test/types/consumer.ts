@@ -6,6 +6,7 @@
 // return type that changes shape fails here rather than being discarded.
 
 import {
+  PageKeys,
   Plain,
   VimEditor,
   attachCompletion,
@@ -55,6 +56,19 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     format: async (text: string): Promise<FormatResult> => ({ text: text.trim(), message: "1 clause reordered" }),
   });
   editor.message = "cart saved";
+  const pageKeys: PageKeys = new PageKeys({
+    group: "Shop",
+    keys: {
+      gn: { does: "next order", run: (at, { count }) => void (at?.text() ?? count) },
+      ge: { does: "go to the query", where: "page", run: (at) => at?.focus() },
+    },
+    rows: [{ keys: "<C-CR>", does: "check out" }],
+    active: () => !editor.composing,
+    onNext: (rest: readonly string[]) => void rest.length,
+  });
+  pageKeys.attach(editor, { "g.": { does: "run", modes: ["visual"], run: () => undefined } });
+  pageKeys.list();
+  pageKeys.destroy();
   editor.replaceText("| where cart.total > 200");
   editor.select(0, 7);
   const steps: readonly object[] = editor.undoPath();

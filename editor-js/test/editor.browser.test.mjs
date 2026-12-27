@@ -5238,6 +5238,71 @@ test("gc comments a selection with the host's marker, and is listed only when th
   await panel("dialog.close()");
 });
 
+test("PageKeys answers a page's keys outside the editor and in it, and says what may follow", async () => {
+  await page(`document.body.insertAdjacentHTML("beforeend", "<input id='box'>");
+    window.ran = []; window.nexts = []; window.seen = []; window.on = true;
+    const binding = (name, more) => ({ does: name, run: (at, { count }) => ran.push([name, at === editor, count]), ...more });
+    window.pageKeys = new window.modules.index.PageKeys({ group: "Shop",
+      keys: { gn: binding("next"), gxy: binding("deep"), ge: binding("editor", { where: "page" }), "g?": binding("list", { run: () => pageKeys.list() }) },
+      rows: [{ keys: "<C-CR>", does: "check out" }],
+      active: () => on, before: () => ran.push("before"), onNext: (next) => nexts.push(next.join(" ")) });
+    window.addEventListener("keydown", (event) => seen.push(event.key), true);
+    mount({ text: "one" }); pageKeys.attach(editor, { "g.": binding("own") }); document.activeElement.blur()`);
+  // Through the browser, since these are read from the window.
+  const press = async (...names) => {
+    for (const name of names) {
+      if (name === "<Esc>") await key("Escape", "Escape", 27);
+      else await key(name, "", name.toUpperCase().charCodeAt(0), name);
+    }
+  };
+  const after = async (...typing) => {
+    await page("ran = []; nexts = []; seen = []");
+    await press(...typing);
+    return page("[ran, nexts, seen]");
+  };
+  try {
+    const ran = (name) => ["before", [name, true, null]];
+    assert.deepEqual(await after("g", "n"), [ran("next"), ["n xy e ?", ""], ["g"]]);
+    assert.deepEqual(await after("g", "x", "y"), [ran("deep"), ["n xy e ?", "y", ""], ["g", "x"]]);
+    assert.deepEqual(await after("g", "g", "e"), [ran("editor"), ["n xy e ?", ""], ["g", "g"]]);
+    assert.deepEqual(await after("g", "."), [[], ["n xy e ?", ""], ["g", "."]], "the editor's own");
+    // Escape drops what was typed, and is otherwise the page's.
+    assert.deepEqual(await after("g", "<Esc>", "<Esc>", "n"), [[], ["n xy e ?", ""], ["g", "Escape", "n"]]);
+    await page("on = false");
+    assert.deepEqual(await after("g", "n"), [[], [], ["g", "n"]]);
+    await page("on = true; document.querySelector('#box').focus()");
+    assert.deepEqual(await after("g", "n"), [[], [], ["g", "n"]]);
+    assert.equal(await page("document.querySelector('#box').value"), "gn");
+
+    await page("editor.focus()");
+    assert.deepEqual((await after("3", "g", "n")).slice(0, 2), [[["next", true, 3]], [". ? n xy", ""]]);
+    assert.deepEqual((await after("g", ".")).slice(0, 2), [[["own", true, null]], [". ? n xy", ""]]);
+    assert.deepEqual((await after("i", "g", "n", "<Esc>")).slice(0, 2), [[], []]);
+    await press("g");
+    await click("#outside-text");
+    assert.deepEqual(await page("[nexts.at(-1), editor.keysAfter().length]"), ["", 0]);
+
+    const listed = () => panel("[...dialog.querySelectorAll('section')].find((el) => el.querySelector('h3').textContent === 'Shop').textContent");
+    await press("g", "?");
+    assert.match(await listed(), /ge\s*editor.*check out/);
+    assert.deepEqual(await after("g", "n"), [[], [], ["g", "n"]], "the open list has the keyboard");
+    await panel("dialog.close()");
+    await page("editor.focus()");
+    await press("g", "?");
+    assert.doesNotMatch(await listed(), /ge\s*editor/);
+    await panel("dialog.close()");
+
+    // The next editor takes over, and the last one's redraws say nothing.
+    await page(`window.old = editor; old.focus(); old.handle("g"); mount({ text: "two" }); pageKeys.attach(editor); nexts = []; old.render(); document.activeElement.blur()`);
+    assert.deepEqual(await page("nexts"), []);
+    assert.deepEqual((await after("g", "n"))[0], ran("next"));
+    await page("pageKeys.destroy()");
+    assert.deepEqual((await after("g", "n"))[0], []);
+  } finally {
+    await page("pageKeys.destroy(); document.querySelector('#box').remove()");
+  }
+});
+
 test("a new line continues a comment, unless the host says not to", async () => {
   for (const [options, want] of [["", "  # one\n  # x"], [", continueComments: false", "  # one\n  x"]]) {
     await page(`mount({ text: "  # one", lineComment: "#"${options} }); editor.focus()`);
