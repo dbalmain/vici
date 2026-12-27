@@ -87,7 +87,8 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
   pageKeys.attach(editor, { "g.": { does: "run", modes: ["visual"], run: () => undefined } });
   pageKeys.list();
   pageKeys.destroy();
-  editor.addHook({ onDestroy: (gone) => void gone.text() });
+  const stay: () => void = editor.onDestroy(() => pageKeys.destroy());
+  stay();
   editor.replaceText("| where cart.total > 200");
   editor.select(0, 7);
   const steps: readonly object[] = editor.undoPath();
@@ -121,7 +122,7 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
   // @ts-expect-error -- insert mode has no bindings of the host's
   editor.bind("gra", { does: "fix", group: "Code", modes: ["insert"], run() {} });
   const next: KeyRow[] = editor.keysAfter();
-  const escape: boolean = editor.needsEscape;
+  const escape: boolean = editor.needsEscape && editor.focused;
   editor.showKeys([...next, { keys: "<C-CR>", does: "run the query", group: "Page" }]);
   void [remove, escape];
   const offset: number = positionToByteOffset(editor.text(), { line: 0, character: 2 });

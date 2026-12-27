@@ -1,6 +1,7 @@
 // Opt-in diagnostics for `VimEditor`: underlines in the text, and a bar with the
 // message of the one on the cursor's line.
 
+import { Lifetime } from "./lifetime.js";
 import { diagnosticsToByteSpans } from "./lsp-text.js";
 
 const INFO = { cls: "vici-diag-info", label: "info" };
@@ -20,6 +21,7 @@ const SEVERITY_META = new Map([
  * severity, message }`).
  */
 export function attachDiagnostics(editor) {
+  const life = new Lifetime(editor);
   const barEl = document.createElement("div");
   barEl.className = "vici-diag-bar";
   barEl.setAttribute("role", "status");
@@ -71,14 +73,8 @@ export function attachDiagnostics(editor) {
     barEl.hidden = false;
   }
 
-  const removeHook = editor.addHook({
-    onRender() {
-      updateBar();
-    },
-    onDestroy: () => destroy(),
-  });
-
   function setDiagnostics(list) {
+    if (life.over) return;
     if (!Array.isArray(list) || list.length === 0) {
       editor.setDiagnostics([]);
       updateBar();
@@ -90,16 +86,10 @@ export function attachDiagnostics(editor) {
     updateBar();
   }
 
+  life.add(() => barEl.remove());
+  life.add(() => editor.setDiagnostics([]));
+  life.add(editor.addHook({ onRender: updateBar }));
   updateBar();
-  let gone = false;
-
-  function destroy() {
-    if (gone) return;
-    gone = true;
-    removeHook();
-    editor.setDiagnostics([]);
-    barEl.remove();
-  }
 
   return {
     barEl,
@@ -107,6 +97,6 @@ export function attachDiagnostics(editor) {
     clear() {
       setDiagnostics([]);
     },
-    destroy,
+    destroy: () => life.end(),
   };
 }

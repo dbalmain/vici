@@ -16,7 +16,7 @@ test("a list that opens by itself selects nothing, and would accept its first it
 });
 
 test("stepping wraps, and starts from the end it goes away from", () => {
-  for (const [steps, selected] of [[[1], 0], [[-1], 2], [[1, -1], 2], [[1, 1, 1, 1], 0]]) {
+  for (const [steps, selected] of [[[1], 0], [[-1], 2], [[1, -1], 2], [[1, 1, 1, 1], 0], [[4], 0], [[-5], 1], [[1, 7], 1], [[1, -8], 1]]) {
     const list = listOf("a", "b", "c");
     for (const delta of steps) list.step(delta);
     assert.equal(list.selected, selected, String(steps));

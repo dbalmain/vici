@@ -231,8 +231,8 @@ entry what they show.
 
 ## 2026-12-28: the browser editor in parts, and private state
 
-- **Range:** c7c8781 to this entry. Gemini reviewed it in six rounds, and each
-  round's defects were fixed.
+- **Range:** c7c8781 to ff33b54, and the fixes after it. Gemini reviewed all but
+  the last two commits in six rounds, then Codex the whole range.
 - **What changed:** the browser editor went from one 1,100-line file to parts
   with one job each: vi and Plain sit behind one `Input`, a page's keys behind
   `PageKeys`, and parsing behind a `LanguageService`. An editor can be destroyed
@@ -246,5 +246,8 @@ entry what they show.
   everything attached to an editor registered with one owner that ends it, there
   would have been one place to get right. The Rust core needed none of the
   privacy work, since a borrow can't be written through.
-- **Verdict:** no action. If another attachment outlives its editor, give the
-  editor one list of what to end, instead of an `onDestroy` in each part.
+- **Verdict:** done, after the second review showed that one end that throws kept
+  the rest from going. A `Lifetime` holds what to take away, `editor.onDestroy`
+  adds to the editor's, and the `onDestroy` hook is gone. The same review found
+  an edit made inside a report reaching later hooks first, so edits and modes now
+  share one queue.

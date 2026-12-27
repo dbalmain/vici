@@ -7,17 +7,26 @@ import { applyAnswer, Requests } from "./requests.js";
 const encoder = new TextEncoder();
 
 /**
+ * An action's edits to `uri`, whose version is `latest`. None if any is for
+ * another version, or an action would be half done.
+ */
+function editsOf({ edit }, uri, latest) {
+  if (!edit?.documentChanges) return edit?.changes?.[uri] ?? [];
+  const changes = edit.documentChanges.filter((change) => change.textDocument?.uri === uri);
+  const isOld = ({ textDocument: { version } }) => version != null && latest !== undefined && version !== latest;
+  return changes.some(isOld) ? [] : changes.flatMap(({ edits }) => edits ?? []);
+}
+
+/**
  * The edits to `uri` of the action to take: the one the server prefers, or
  * else its first. None when no action has any; a command alone isn't run.
  */
-function quickFixEdits(actions, uri) {
-  const editsOf = ({ edit }) =>
-    edit?.documentChanges?.filter((change) => change.textDocument?.uri === uri).flatMap(({ edits }) => edits ?? [])
-    ?? edit?.changes?.[uri]
-    ?? [];
-  const usable = actions.filter((action) => !action.disabled && editsOf(action).length > 0);
-  const chosen = usable.find((action) => action.isPreferred) ?? usable[0];
-  return chosen === undefined ? [] : editsOf(chosen);
+function quickFixEdits(actions, uri, latest) {
+  const usable = actions
+    .filter(({ disabled }) => !disabled)
+    .map((action) => ({ preferred: action.isPreferred, edits: editsOf(action, uri, latest) }))
+    .filter(({ edits }) => edits.length > 0);
+  return (usable.find(({ preferred }) => preferred) ?? usable[0])?.edits ?? [];
 }
 
 /** Which of the server's `diagnostics` are drawn over any of the bytes `start` to `end` of `text`. */
@@ -36,9 +45,9 @@ function drawnAt(text, diagnostics, start, end) {
 /**
  * Offer the server's quick fixes: `gra`, as in Neovim, fixes what is under the
  * caret, and a click what it underlines. `diagnosticsOf(text)` is the server's
- * own list for that text. Returns a function that takes this away.
+ * own list for that text. It lasts as long as `life`.
  */
-export function attachQuickFixes(editor, client, uri, diagnosticsOf) {
+export function attachQuickFixes(life, editor, client, uri, diagnosticsOf) {
   const requests = new Requests(editor);
 
   /** Apply the server's preferred fix for what is drawn over the bytes `start` to `end`. */
@@ -55,7 +64,7 @@ export function attachQuickFixes(editor, client, uri, diagnosticsOf) {
     let edits;
     try {
       const actions = await client.codeActions(uri, range, { diagnostics: found, only: ["quickfix"] });
-      edits = textEditsToByteEdits(text, quickFixEdits(actions, uri));
+      edits = textEditsToByteEdits(text, quickFixEdits(actions, uri, client.documentVersion?.(uri)));
     } catch (error) {
       if (request.current()) say(`not fixed: ${error?.message ?? error}`);
       return;
@@ -73,21 +82,13 @@ export function attachQuickFixes(editor, client, uri, diagnosticsOf) {
     }
   };
 
-  const removeHook = editor.addHook({
-    // A click also places the caret, so one that finds no fix says nothing.
-    onDiagnosticClick: ({ start, end }) => fix(start, end, { quiet: true }),
-  });
-  const unbind =
-    editor.mode === "plain"
-      ? undefined
-      : editor.bind("gra", {
-          does: "apply the quick fix",
-          group: "Code",
-          run: () => fix(editor.cursor, editor.cursor),
-        });
-  return () => {
-    requests.cancel();
-    removeHook();
-    unbind?.();
-  };
+  life.add(() => requests.cancel());
+  // A click may be meant for the text, so one that finds no fix says nothing.
+  life.add(editor.addHook({ onDiagnosticClick: ({ start, end }) => fix(start, end, { quiet: true }) }));
+  if (editor.mode === "plain") return;
+  life.add(editor.bind("gra", {
+    does: "apply the quick fix",
+    group: "Code",
+    run: () => fix(editor.cursor, editor.cursor),
+  }));
 }

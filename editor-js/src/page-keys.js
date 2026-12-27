@@ -2,8 +2,8 @@
 // the window outside the editor, and bound in vi's keymap inside it.
 
 import { coreKey, keys as parseKeys } from "@dbalmain/vici";
-import { isFocused } from "./dom-text.js";
 import { inputKeyOf } from "./host.js";
+import { Lifetime } from "./lifetime.js";
 
 /** Whether keys typed at `target` are text, or choose something. */
 function takesText(target) {
@@ -32,8 +32,8 @@ export class PageKeys {
   #next = { page: [], editor: [] };
   #told = "";
   #listeners = new AbortController();
-  /** Takes the keys out of the editor again. */
-  #detach = () => {};
+  /** While the keys are in the editor. */
+  #attached = new Lifetime();
 
   constructor(options) {
     this.#options = options;
@@ -52,25 +52,27 @@ export class PageKeys {
 
   /** Bind the keys in `editor` too, in place of the one before, and `own`, which work only there. */
   attach(editor, own = {}) {
-    this.#detach();
+    this.#attached.end();
     this.#editor = editor;
-    const parts = [editor.addHook({ onDestroy: () => this.#detach() })];
-    this.#detach = () => {
-      for (const end of parts.splice(0)) end();
+    const life = new Lifetime(editor);
+    this.#attached = life;
+    life.add(() => {
       this.#editor = null;
       this.#tell("editor", []);
-    };
+      // Keys half typed were for a page that had this editor.
+      this.#wait([]);
+    });
     if (editor.mode === "plain") return;
     try {
-      this.#bindIn(editor, own, parts);
+      this.#bindIn(editor, own, life);
     } catch (error) {
-      this.#detach();
+      life.end();
       throw error;
     }
   }
 
-  /** Bind the keys in `editor`, adding to `parts` what undoes each step. */
-  #bindIn(editor, own, parts) {
+  /** Bind the keys in `editor` until `life` ends. */
+  #bindIn(editor, own, life) {
     const bindings = [...this.#bindings.filter(({ where }) => where !== "page"), ...this.#parse(own)];
     const next = () => {
       const path = editor.editor.pendingPath();
@@ -78,14 +80,13 @@ export class PageKeys {
       return path.length === 0 ? [] : editor.keysAfter().map(({ keys }) => keys).filter((keys) => ours.has(keys));
     };
     for (const { keys, does, group, modes, run } of bindings) {
-      parts.push(editor.bind(keys, { does, group, modes, run }));
+      life.add(editor.bind(keys, { does, group, modes, run }));
     }
     const onFocusOut = () => {
       if (next().length > 0) editor.handle("<Esc>");
     };
-    editor.view.addEventListener("focusout", onFocusOut);
-    parts.push(() => editor.view.removeEventListener("focusout", onFocusOut));
-    parts.push(editor.addHook({ onRender: () => this.#tell("editor", next()) }));
+    life.listen(editor.view, "focusout", onFocusOut);
+    life.add(editor.addHook({ onRender: () => this.#tell("editor", next()) }));
   }
 
   /**
@@ -96,7 +97,7 @@ export class PageKeys {
     const editor = this.#editor;
     if (editor === null) return;
     const { group, rows = [] } = this.#options;
-    const inside = isFocused(editor.view);
+    const inside = editor.focused;
     const unbound = this.#bindings.filter((binding) =>
       editor.mode === "plain" || (!inside && (binding.where === "page" || !worksIn(binding, editor.mode))));
     editor.showKeys([...unbound, ...rows].map((row) => ({ keys: row.keys, does: row.does, group: row.group ?? group })));
@@ -104,7 +105,7 @@ export class PageKeys {
 
   destroy() {
     this.#listeners.abort();
-    this.#detach();
+    this.#attached.end();
     this.#wait([]);
   }
 

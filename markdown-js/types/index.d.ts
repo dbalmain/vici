@@ -4,6 +4,8 @@ import { VimEditor, type VimEditorOptions } from "@dbalmain/vici-editor";
 import type { LanguageService } from "@dbalmain/vici-lang";
 
 export interface MarkdownEditorOptions extends Omit<VimEditorOptions, "input"> {
+  /** It always takes vi input. */
+  input?: never;
   /** What parses the text and highlights its fenced code. */
   languages: Pick<LanguageService, "parse" | "syntaxOf" | "guestSpans">;
 }

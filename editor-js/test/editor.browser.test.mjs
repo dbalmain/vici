@@ -5274,7 +5274,8 @@ test("destroy takes away the editor and everything attached to it", async () => 
     const first = editor;
     keys.attach(first);
     const lsp = await attachLsp(first, client, { uri: "file:///a" });
-    first.addHook({ onEdit: () => told.push("edit"), onRender: () => {}, onDestroy: (at) => told.push(at === first ? "destroy" : "?") });
+    first.addHook({ onEdit: () => told.push("edit"), onRender: () => {} });
+    first.onDestroy(() => told.push("destroy"));
     first.runFormat({ write: true });
     first.handle("g");
     first.destroy();
@@ -5311,7 +5312,8 @@ test("an editor destroyed by its host's own code tells and asks nothing more", a
     // The first to hear of \`what\` destroys the editor; the second must not hear of it.
     window.endOn = (what) => {
       editor.addHook({ [what]: () => { told.push(what); editor.destroy(); } });
-      editor.addHook({ [what]: () => told.push("second"), onRender: () => told.push("render"), onDestroy: () => told.push("destroyed") });
+      editor.addHook({ [what]: () => told.push("second"), onRender: () => told.push("render") });
+      editor.onDestroy(() => told.push("destroyed"));
     };`);
   const told = (run) => page(`(async () => { told.length = 0; ${run}; await later(); return told; })()`);
   const onChange = `onChange: () => told.push("change")`;
@@ -5338,13 +5340,13 @@ test("an editor destroyed by its host's own code tells and asks nothing more", a
     editor.handle("i")`), []);
   // The same while the editor goes, and nothing that one does then is told to the rest.
   assert.deepEqual(await told(`mount(); let off = () => {};
-    editor.addHook({ onDestroy: () => off() });
-    off = editor.addHook({ onDestroy: () => told.push("off") });
-    editor.destroy()`), []);
+    off = editor.onDestroy(() => told.push("off"));
+    editor.onDestroy(() => off());
+    editor.destroy(); editor.onDestroy(() => told.push("now"))`), ["now"]);
   assert.deepEqual(await told(`mount({ ${onChange} });
     const off = editor.bind(",n", { modes: ["visual"], does: "n", group: "G", run() {} });
     editor.handle("v"); editor.handle(",");
-    editor.addHook({ onDestroy: () => { off(); editor.setText("two"); } });
+    editor.onDestroy(() => { off(); editor.setText("two"); });
     editor.addHook({ onModeChange: () => told.push("mode"), onEdit: () => told.push("edit") });
     editor.destroy()`), []);
   // A key, a draw and a host's binding, once it has gone.
@@ -5357,6 +5359,17 @@ test("an editor destroyed by its host's own code tells and asks nothing more", a
     editor.addHook({ onRender: () => editor.destroy() }); editor.runFormat()`), []);
   assert.deepEqual(await told(`mount({ newLine: () => { editor.destroy(); return ""; }, ${onChange} }); editor.handle("o")`), []);
   assert.deepEqual(await told(`mount(); editor.showKeys(); editor.destroy(); editor.showKeys(); told.push(editor.showsKeys, editor.host.children.length)`), [false, 0]);
+  // One thing that fails to go leaves the rest going, and the page empty.
+  assert.deepEqual(await told(`mount(); editor.onDestroy(() => told.push("first"));
+    editor.onDestroy(() => { throw new Error("stuck"); });
+    window.modules.index.attachCompletion(editor, { complete: () => [] });
+    try { editor.destroy(); } catch ({ message }) { told.push(message); }
+    told.push(editor.host.childNodes.length, document.querySelectorAll(".vici-completion").length, editor.host.className)`),
+  ["first", "stuck", 0, 0, ""]);
+  // What was attached to it does nothing afterwards, nor after its own end.
+  assert.deepEqual(await told(`mount(); const marks = window.modules.index.attachDiagnostics(editor); marks.destroy();
+    marks.setDiagnostics([{ start: 0, end: 1 }]); told.push(editor.getDiagnostics().length);
+    editor.setDiagnostics([{ start: 0, end: 1 }]); marks.clear(); told.push(editor.getDiagnostics().length)`), [0, 1]);
   // Diagnostics already taken away have nothing more to clear.
   assert.deepEqual(await told(`mount(); const marks = window.modules.index.attachDiagnostics(editor);
     marks.destroy(); editor.setDiagnostics([{ start: 0, end: 1 }]); marks.destroy(); told.push(editor.getDiagnostics().length)`), [1]);
@@ -5524,6 +5537,12 @@ test("PageKeys answers a page's keys outside the editor and in it, and says what
     await page(`window.old = editor; old.focus(); old.handle("g"); mount({ text: "two" }); pageKeys.attach(editor); nexts = []; old.render(); document.activeElement.blur()`);
     assert.deepEqual(await page("nexts"), []);
     assert.deepEqual((await after("g", "n"))[0], ran("next"));
+    // Keys half typed go with the editor they were typed beside.
+    await press("g");
+    assert.equal(await page("nexts.at(-1) === ''"), false);
+    await page(`mount({ text: "two" }); pageKeys.attach(editor)`);
+    assert.equal(await page("nexts.at(-1)"), "");
+    assert.deepEqual((await after("n"))[0], []);
     // Plain has no such keys inside it, so the list shows them all.
     await page(`mount({ text: "two", input: new window.modules.vici.Plain() }); pageKeys.attach(editor, { "g.": binding("own") }); editor.focus()`);
     assert.deepEqual(await after("g", "n"), [[], [], ["g", "n"]]);
@@ -5748,6 +5767,10 @@ test("a fix the server gets wrong says so, and one after destroy is dropped", as
     await fix(changes({ kind: "create", uri: "file:///other" }, { textDocument: doc, edits: [] }));
     await fix(changes({ kind: "create", uri: "file:///other" }, { textDocument: doc, edits: [at(0, 0, 1, "s")] },
       { textDocument: doc, edits: [at(0, 1, 2, "i")] }));
+    // Edits for a text that the server has moved past, or not come to.
+    client.documentVersion = () => 2;
+    await fix(changes({ textDocument: { uri, version: 1 }, edits: [at(0, 0, 3, "old")] }));
+    client.documentVersion = undefined;
     let give;
     await fix(() => new Promise((resolve) => { give = resolve; }));
     lsp.destroy();
@@ -5767,7 +5790,7 @@ test("a fix the server gets wrong says so, and one after destroy is dropped", as
   assert.deepEqual(overlap[0], "bad");
   assert.match(overlap[1], /^not fixed: .*overlap/);
   assert.deepEqual([none, fixed], [["bad", "no fix here"], ["sid", ""]]);
-  assert.deepEqual(rest, [["sid", ""], "sid", "closed", null, 0, 0]);
+  assert.deepEqual(rest, [["sid", "no fix here"], ["sid", ""], "sid", "closed", null, 0, 0]);
 });
 
 test("a click on any part of an underline reports all of it, in vi and in Plain", async () => {
@@ -5824,6 +5847,91 @@ test("newLine says what a line opened by o, O and <CR> starts with", async () =>
   await assertState("editor", "normal", "  a # b\nc");
   await typed("j", "O", "<Esc>", ".");
   await assertState("editor", "normal", "  a # b\n| <\n| <\nc");
+});
+
+test("newLine is asked nothing for the copies of a count, which are made in normal mode", async () => {
+  await page(`window.asked = 0; mount({ text: "one\\ntwo", newLine: () => { asked += 1; return "x"; } }); editor.focus()`);
+  await typed("2", "o", "<Esc>");
+  await assertState("editor", "normal", "one\nx\nx\ntwo");
+  assert.equal(await page("asked"), 1);
+  // One that ends the insert itself gets no prefix typed as commands.
+  await page(`mount({ text: "one two", newLine: () => { editor.handle("<Esc>"); return "x"; } }); editor.focus()`);
+  await typed("o");
+  await assertState("editor", "normal", "one two\n");
+});
+
+test("an edit made while one is being told is told next, whole and in order", async () => {
+  for (const input of ["", "input: new window.modules.vici.Plain(),"]) {
+    for (const first of ["onChange", "onEdit"]) {
+      const told = await page(`(() => {
+        const told = [];
+        const nested = () => { if (editor.text() === "ab") { editor.applyEdits([{ from: 0, to: 0, text: "x" }]); told.push("nested"); } };
+        mount({ text: "b", ${input} ${first === "onChange" ? "onChange: nested" : ""} });
+        if (${first === "onEdit"}) editor.addHook({ onEdit: nested });
+        editor.addHook({ onEdit: (text, edits) => told.push(text + edits.length) });
+        editor.applyEdits([{ from: 0, to: 0, text: "a" }]);
+        return told;
+      })()`);
+      assert.deepEqual(told, ["nested", "ab1", "xab1"], input + first);
+    }
+  }
+  // Modes keep their place among the edits.
+  assert.deepEqual(await page(`(() => {
+    const told = [];
+    mount({ text: "b", onChange: () => { if (editor.mode === "insert") editor.handle("<Esc>"); } });
+    editor.addHook({ onEdit: (text) => told.push(text), onModeChange: (mode) => told.push(mode) });
+    editor.handle("i"); editor.handle("a");
+    return told;
+  })()`), ["insert", "ab", "normal"]);
+  // A listener that throws keeps nothing from the others, and the caller still hears of it.
+  assert.deepEqual(await page(`(() => {
+    const told = [];
+    mount({ text: "", onChange: () => { throw new Error("first"); } });
+    editor.addHook({ onEdit: (text) => { if (text === "a") { editor.applyEdits([{ from: 0, to: 0, text: "x" }]); throw new Error("second"); } } });
+    editor.addHook({ onEdit: (text) => told.push(text) });
+    try { editor.applyEdits([{ from: 0, to: 0, text: "a" }]); } catch ({ message }) { told.push(message); }
+    return told;
+  })()`), ["a", "xa", "first"]);
+});
+
+test("needsEscape covers Plain's completion list and an IME, and a used key is left alone", async () => {
+  await loadSheet();
+  await page(`mount({ text: "", input: new window.modules.vici.Plain() }); editor.focus();
+    window.items = window.modules.index.attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "stream" }] })`);
+  assert.deepEqual(await page("[editor.focused, editor.needsEscape]"), [true, false]);
+  await page("items.open()");
+  assert.equal(await page("editor.needsEscape"), true, "a list on its way");
+  await page("later()");
+  assert.deepEqual(await page("[items.isOpen, editor.needsEscape]"), [true, true]);
+  await page("items.close()");
+  assert.equal(await page("editor.needsEscape"), false);
+  await preedit("漢");
+  assert.equal(await page("editor.needsEscape"), true);
+  await page("document.activeElement.blur()");
+  assert.equal(await page("editor.focused"), false);
+  for (const input of ["", "input: new window.modules.vici.Plain()"]) {
+    const text = await page(`(() => {
+      mount({ text: "ab", ${input} }); editor.focus(); editor.handle("i");
+      const take = (event) => event.preventDefault();
+      window.addEventListener("keydown", take, { capture: true, once: true });
+      const press = () => editor.view.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      press();
+      const used = editor.text();
+      press();
+      return [used, editor.text()];
+    })()`);
+    assert.deepEqual(text, ["ab", "\nab"], input);
+  }
+});
+
+test("a paste during a composition in Plain goes where the caret was, whatever the IME has selected", async () => {
+  await page(`mount({ text: "abc", input: new window.modules.vici.Plain() }); editor.focus(); editor.jumpTo(1)`);
+  await preedit("漢字");
+  await page(`{ const range = document.createRange(); range.selectNodeContents(editor.code);
+    getSelection().removeAllRanges(); getSelection().addRange(range); }`);
+  await paste("X");
+  await page(`editor.view.dispatchEvent(new CompositionEvent("compositionend", { data: "漢字", bubbles: true }))`);
+  assert.deepEqual(await page("[editor.text(), editor.cursor, editor.composing]"), ["aXbc", 2, false]);
 });
 
 test("newLine writes tabs, and sees the text a <CR> carries down", async () => {

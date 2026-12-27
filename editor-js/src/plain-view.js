@@ -38,7 +38,6 @@ export class PlainView {
   /** Its caret sits between characters. */
   covers = false;
   mode = "plain";
-  needsEscape = false;
   #owner;
   #reports;
   #shift;
@@ -49,17 +48,14 @@ export class PlainView {
   #endDrag = null;
   /** @type {{ x: number, y: number, extend: boolean }|null} */
   #preeditPress = null;
-  #completionKeys = new Set();
-  #completionInvalidators = new Set();
+  /** @type {Set<import("./completion.js").Attached>} */
+  #completions = new Set();
   // Identity changes on edits and moves, even if the text and caret return
   // to where they started. Completion uses it to order reentrant work.
   /** @type {{ cursor: number, anchor: number|null }|null} */
   #state = null;
-  /**
-   * The edit being reported, and the state it left.
-   * @type {{ context: object, state: object }|null}
-   */
-  #reported = null;
+  /** @type {WeakMap<object, object>} The state that each reported edit left, by its context. */
+  #leftBy = new WeakMap();
 
   /**
    * @param {import("./editor.js").VimEditor} owner
@@ -81,6 +77,11 @@ export class PlainView {
     this.#ignoreNativeSelection();
     this.#endDrag?.();
     clearTimeout(this.#idleTimer);
+  }
+
+  /** Only for a completion list: Plain itself has no use for the key. */
+  get needsEscape() {
+    return [...this.#completions].some(({ takesEscape }) => takesEscape());
   }
 
   // -- vi's keys, which Plain has none of -------------------------------
@@ -173,7 +174,7 @@ export class PlainView {
   paste(text) {
     // Without text there is no edit, but a paste still ends typing.
     if (text === "") return this.#breakGroup();
-    // It took the place of a composition, and of a press made during one.
+    // It may have taken the place of a composition, and of a press made during one.
     this.#preeditPress = null;
     this.#takeNativeSelection();
     this.#commit(text, "host");
@@ -202,8 +203,10 @@ export class PlainView {
     const input = plainInputKeyOf(event);
     if (input === null) return;
     const selected = this.#takeNativeSelection();
-    for (const handle of this.#completionKeys) {
-      if (handle(input)) {
+    const { key, ctrl, shift, alt, meta } = input;
+    const named = ctrl || shift || alt || meta ? null : COMPLETION_KEYS.get(key) ?? null;
+    for (const { onKey } of this.#completions) {
+      if (onKey(named)) {
         event.preventDefault();
         return;
       }
@@ -525,7 +528,7 @@ export class PlainView {
     this.#state = null;
     // Cancel at the mutation. A batch can restore the original buffer and
     // skip onEdit, and a caller can try to accept before the next redraw.
-    for (const invalidate of this.#completionInvalidators) invalidate();
+    for (const { onHostChange } of this.#completions) onHostChange();
   }
 
   #currentState() {
@@ -533,32 +536,23 @@ export class PlainView {
     return this.#state;
   }
 
-  /** Run `run`, which tells hooks of the edit `context` is for. */
-  reporting(context, run) {
-    this.#reported = { context, state: this.#currentState() };
-    try {
-      run();
-    } finally {
-      this.#reported = null;
-    }
+  reported(context) {
+    this.#leftBy.set(context, this.#currentState());
   }
 
   completionInput() {
     const state = () => this.#currentState();
-    const hook = (set, value) => {
-      set.add(value);
-      return () => set.delete(value);
-    };
     return {
       eligible: () => !this.#owner.composing && this.#core.plainSelection() === null && this.#nativeRange() === null,
       state,
       tabRequests: false,
       escapeConsumes: true,
       refreshes: (origin) => origin === "typed",
-      isCurrentEdit: (context) => this.#reported !== null && this.#reported.context === context && this.#reported.state === state(),
-      hookKey: (onKey) => hook(this.#completionKeys, ({ key, ctrl, shift, alt, meta }) =>
-        onKey(ctrl || shift || alt || meta ? null : COMPLETION_KEYS.get(key) ?? null)),
-      hookHostMutation: (invalidate) => hook(this.#completionInvalidators, invalidate),
+      isCurrentEdit: (context) => this.#leftBy.get(context) === state(),
+      attach: (completion) => {
+        this.#completions.add(completion);
+        return () => this.#completions.delete(completion);
+      },
       apply: (from, to, text) => this.#owner.replaceRange(from, to, text),
     };
   }

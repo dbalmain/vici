@@ -53,8 +53,8 @@ export class CompletionList {
   /** Move the selection by `delta`, wrapping; from none, forward to the first and back to the last. */
   step(delta) {
     const { length } = this.items;
-    if (this.selected < 0) this.selected = delta > 0 ? 0 : length - 1;
-    else this.selected = (this.selected + delta + length) % length;
+    const from = this.selected < 0 && delta < 0 ? 0 : this.selected;
+    this.selected = (((from + delta) % length) + length) % length;
   }
 
   /** The item to accept: the first when none is selected. */

@@ -101,7 +101,10 @@ export interface VimEditorOptions {
   format?: Formatter;
   /** Called after a successful `:w`, with the formatted text. */
   onWrite?: (text: string) => void;
-  /** Called whenever the buffer changes, once per logical edit. */
+  /**
+   * Called with the text after each logical edit, but not after `setText`, which
+   * the host itself called. A hook's `onEdit` hears of that too.
+   */
   onChange?: (text: string) => void;
   /** Initial highlight spans. */
   spans?: Span[];
@@ -148,7 +151,9 @@ export interface VimEditorHook {
   onKey?(key: string, editor: VimEditor): boolean | void;
   /**
    * After each logical edit. `edits` is `null` when `setText` replaced the
-   * whole buffer, so hosts know to resync rather than patch.
+   * whole buffer, so hosts know to resync rather than patch. `text` is what the
+   * edit left. That isn't yet `editor.text()` when a hook before this one made
+   * another edit, which every hook is told of next.
    */
   onEdit?(text: string, edits: readonly Edit[] | null, editor: VimEditor, context: EditContext): void;
   /** After each redraw. */
@@ -161,8 +166,6 @@ export interface VimEditorHook {
    * empty line. A click that ends a drag isn't one.
    */
   onDiagnosticClick?(range: { readonly start: number; readonly end: number }, editor: VimEditor): void;
-  /** Once, when `destroy()` takes the editor off the page. No hook is called after it. */
-  onDestroy?(editor: VimEditor): void;
 }
 
 /** vici's non-modal interpreter, for `VimEditorOptions#input`. */
@@ -205,7 +208,8 @@ export class VimEditor {
   /**
    * Select the bytes from `start` to `end` and redraw: in vi's visual mode with
    * the caret on the last character, or with Plain's caret at `end`. Put `end`
-   * first for a caret at the other end. An empty range only moves the caret. An
+   * first for a caret at the other end. A range that holds no character only
+   * moves the caret: an empty one, or in vi just the end of a line. An
    * insert session ends and keys half typed are dropped. Does not take focus.
    */
   select(start: number, end: number): void;
@@ -265,10 +269,14 @@ export class VimEditor {
    */
   keysAfter(): KeyRow[];
   /**
-   * Whether vi has a use for `<Esc>`: outside normal mode, or with a count, a
-   * command, a search or a `:` line half typed.
+   * Whether `<Esc>` typed here would do something, so that a page should leave
+   * it alone: outside vi's normal mode, with a count, a command, a search or a
+   * `:` line half typed, or while a completion list or an IME composition is
+   * open.
    */
   readonly needsEscape: boolean;
+  /** Whether the text has the keyboard. */
+  readonly focused: boolean;
   /** What `:w` and `<leader>F` run, or null: the `format` option until it is set. */
   format: Formatter | null;
   /** Whether the list of keys is open, and so has the keyboard. */
@@ -284,9 +292,16 @@ export class VimEditor {
   /**
    * Take the editor off the page, with whatever was attached to it: completion,
    * diagnostics, a language server's document, a page's keys. For a page that
-   * makes another in its place. Don't use the editor after this.
+   * makes another in its place. Don't use the editor after this. If something
+   * throws as it is taken away, the rest still goes and the error is thrown last.
    */
   destroy(): void;
+  /**
+   * Run `end` once when the editor is destroyed, or now if it has been. What
+   * was added last goes first, and no hook is called by then. Returns a
+   * function that takes it off, for something that ends sooner.
+   */
+  onDestroy(end: () => void): () => void;
   /** Replace the highlight spans. */
   setSpans(spans: Span[]): void;
   getSpans(): readonly Span[];

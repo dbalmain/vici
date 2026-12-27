@@ -47,11 +47,11 @@ export function spansIn(spans, from, start, end) {
  * @param {HTMLElement} into
  */
 function inline(text, into) {
-  // The block grammar is the one this repo transcodes; emphasis, code spans and
-  // links live in `tree-sitter-markdown-inline`, which it does not. So inline
-  // rendering here is app-level and deliberately shallow -- enough that a
-  // rendered paragraph reads as prose, and honest about not being a parse. The
-  // raw block is always one keystroke away and is always the truth.
+  // Emphasis, code spans and links are a grammar of their own,
+  // `tree-sitter-markdown-inline`, and a parse here for each paragraph drawn
+  // would cost more than it shows. So this is deliberately shallow -- enough
+  // that a rendered paragraph reads as prose. The raw block is always one
+  // keystroke away and is always the truth.
   const pattern = /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_|\[([^\]]+)\]\(([^)]+)\)/g;
   let at = 0;
   for (let m = pattern.exec(text); m !== null; m = pattern.exec(text)) {

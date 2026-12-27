@@ -3,6 +3,7 @@
 
 import { attachCompletion, DEFAULT_TRIGGER_CHARS } from "./completion.js";
 import { attachDiagnostics } from "./diagnostics.js";
+import { Lifetime } from "./lifetime.js";
 import { textEditsToByteEdits } from "./lsp-text.js";
 import { attachQuickFixes } from "./quick-fixes.js";
 import { Requests } from "./requests.js";
@@ -10,17 +11,20 @@ import { decodeSemanticTokens, DEFAULT_SEMANTIC_SCOPES } from "./semantic-tokens
 
 /**
  * Highlight an editor from its server's tokens. `schedule()` asks again soon,
- * and `refresh()` now.
+ * and `refresh()` now, until `life` ends.
  */
-function attachSemanticTokens(editor, client, uri, { scopeMap, debounceMs, wanted }) {
+function attachSemanticTokens(life, editor, client, uri, { scopeMap, debounceMs, wanted }) {
   // `full` may be an options object. A server with only `range` isn't asked.
   const offered = wanted && Boolean(client.capabilities?.semanticTokensProvider?.full);
   const requests = new Requests(editor);
-  let gone = false;
   let timer;
+  life.add(() => {
+    clearTimeout(timer);
+    requests.cancel();
+  });
 
   async function refresh() {
-    if (gone || !offered) return;
+    if (life.over || !offered) return;
     const request = requests.start();
     const { text } = request;
     let answer;
@@ -39,36 +43,31 @@ function attachSemanticTokens(editor, client, uri, { scopeMap, debounceMs, wante
       clearTimeout(timer);
       if (offered) timer = setTimeout(refresh, debounceMs);
     },
-    destroy() {
-      gone = true;
-      clearTimeout(timer);
-      requests.cancel();
-    },
   };
 }
 
 /**
  * Format with the server, unless the host gave the editor a formatter of its
- * own. Returns a function that takes this away.
+ * own.
  */
-function attachFormatting(editor, client, uri, { onInsertLeave }) {
+function attachFormatting(life, editor, client, uri, { onInsertLeave }) {
   const format = async (text) => {
     const edits = await client.formatting(uri, { tabSize: editor.syntax().indent, insertSpaces: true });
     return { edits: textEditsToByteEdits(text, edits) };
   };
   if (editor.format === null) editor.format = format;
+  life.add(() => {
+    if (editor.format === format) editor.format = null;
+  });
   // The answer applies as one undo step of its own, after the insert session's,
   // unless a `:w` got in first. Vim's InsertLeave fires for replace mode too.
-  const removeHook = editor.addHook({
+  if (!onInsertLeave) return;
+  life.add(editor.addHook({
     onModeChange(mode, previous) {
       const typed = previous === "insert" || previous === "replace";
-      if (onInsertLeave && typed && mode === "normal") editor.runFormat({ quiet: true });
+      if (typed && mode === "normal") editor.runFormat({ quiet: true });
     },
-  });
-  return () => {
-    removeHook();
-    if (editor.format === format) editor.format = null;
-  };
+  }));
 }
 
 /**
@@ -82,23 +81,14 @@ function attachFormatting(editor, client, uri, { onInsertLeave }) {
  * @param {import('../types/index.d.ts').AttachLspOptions} [options]
  */
 export async function attachLsp(editor, client, options = {}) {
-  if (editor.destroyed) return null;
   const uri = options.uri ?? "file:///buffer";
-  // What takes each part away again. The last attached goes first.
-  const parts = [];
-  let gone = false;
-  const destroy = () => {
-    gone = true;
-    for (const end of parts.splice(0).reverse()) end();
-  };
-  parts.push(editor.addHook({ onDestroy: destroy }));
-
+  const life = new Lifetime(editor);
   try {
-    if (!client.initialized) await client.initialize(options.initializeParams);
-    if (gone) return null;
+    if (!life.over && !client.initialized) await client.initialize(options.initializeParams);
+    if (life.over) return null;
 
     client.didOpen(uri, options.languageId ?? editor.language ?? "plaintext", editor.text());
-    parts.push(() => {
+    life.add(() => {
       try {
         client.didClose(uri);
       } catch {
@@ -106,15 +96,14 @@ export async function attachLsp(editor, client, options = {}) {
       }
     });
 
-    const tokens = attachSemanticTokens(editor, client, uri, {
+    const tokens = attachSemanticTokens(life, editor, client, uri, {
       scopeMap: options.scopeMap ?? DEFAULT_SEMANTIC_SCOPES,
       debounceMs: options.tokenDebounceMs ?? 80,
       wanted: options.semanticTokens ?? true,
     });
-    parts.push(() => tokens.destroy());
 
     // Before completion's hook: the server hears of an edit before it is asked about it.
-    parts.push(
+    life.add(
       editor.addHook({
         onEdit(text) {
           client.didChange(uri, text);
@@ -124,11 +113,11 @@ export async function attachLsp(editor, client, options = {}) {
     );
 
     if (client.capabilities?.documentFormattingProvider) {
-      parts.push(attachFormatting(editor, client, uri, { onInsertLeave: options.formatOnInsertLeave ?? false }));
+      attachFormatting(life, editor, client, uri, { onInsertLeave: options.formatOnInsertLeave ?? false });
     }
 
     const diagnostics = attachDiagnostics(editor);
-    parts.push(() => diagnostics.destroy());
+    life.add(() => diagnostics.destroy());
     const completion = attachCompletion(editor, {
       triggerCharacters:
         options.triggerCharacters ??
@@ -141,10 +130,10 @@ export async function attachLsp(editor, client, options = {}) {
       complete: ({ position, triggerKind, triggerCharacter }) =>
         client.completion(uri, position, triggerCharacter ? { triggerKind, triggerCharacter } : { triggerKind }),
     });
-    parts.push(() => completion.destroy());
+    life.add(() => completion.destroy());
 
     let published = { text: "", list: [] };
-    parts.push(
+    life.add(
       client.onDiagnostics((params) => {
         if (params?.uri !== uri) return;
         // One for a version the text has moved past is about a buffer that is gone.
@@ -156,14 +145,14 @@ export async function attachLsp(editor, client, options = {}) {
     );
 
     if (client.capabilities?.codeActionProvider) {
-      parts.push(attachQuickFixes(editor, client, uri, (text) => (published.text === text ? published.list : [])));
+      attachQuickFixes(life, editor, client, uri, (text) => (published.text === text ? published.list : []));
     }
 
     await tokens.refresh();
-    if (gone) return null;
-    return { completion, diagnostics, refreshTokens: tokens.refresh, destroy };
+    if (life.over) return null;
+    return { completion, diagnostics, refreshTokens: tokens.refresh, destroy: () => life.end() };
   } catch (error) {
-    destroy();
+    life.end();
     throw error;
   }
 }

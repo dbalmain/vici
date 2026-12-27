@@ -124,12 +124,12 @@ counts them. JavaScript string indexes and LSP positions are UTF-16;
 - text: `text()`, `setText(text)`, `replaceText(text)`, `applyEdits(edits, options)`,
   `undoPath()`;
 - caret and mode: `cursor`, `mode`, `composing`, `jumpTo(offset)`,
-  `select(start, end)`, `needsEscape`;
+  `select(start, end)`, `focused`, `needsEscape`;
 - keys: `handle(key)`, `bind(keys, binding)`, `keysAfter()`, `showKeys(extra)`,
   `showsKeys`;
 - drawing: `render()`, `message`, `setSpans` / `getSpans`, `setDiagnostics` /
   `getDiagnostics`;
-- the page: `focus()`, `blur()`, `destroy()`, `addHook(hook)`, `format`, and the read-only
+- the page: `focus()`, `blur()`, `destroy()`, `onDestroy(end)`, `addHook(hook)`, `format`, and the read-only
   `host`, `view` and `language`.
 
 Its options are in the declarations: `text`, `input`, `label`, `language`,
@@ -151,7 +151,7 @@ needs no guard of its own.
 
 ### Hooks
 
-`addHook` takes an object with any of six callbacks and returns a function that
+`addHook` takes an object with any of five callbacks and returns a function that
 removes it:
 
 - `onKey(key, editor)` sees each vi key, in vici's spelling, before core
@@ -165,13 +165,13 @@ removes it:
   whatever caused it.
 - `onDiagnosticClick(range, editor)` runs after a click on an underline, with all
   the bytes it covers, or on an empty line's mark, with an empty range there.
-- `onDestroy(editor)` runs once, when `destroy()` takes the editor off the page.
 
 A hook may call back into the editor synchronously, including `handle`,
-`setText` and `jumpTo` from `onModeChange`. Mode reports are queued and
-delivered in order: if a hook changes the mode while a report is being
-delivered, every hook gets the current report first and the new one after it, so
-no hook is left believing the editor is in a mode it has left.
+`setText` and `jumpTo` from `onModeChange`. Reports of edits and modes are
+delivered in the order they happened: if a hook edits or changes the mode while
+one is being delivered, every hook gets the current report first and the new one
+after it. So no hook is left with an older text, or believing the editor is in a
+mode it has left. A hook that throws doesn't keep the others from hearing.
 
 ```js
 const stop = editor.addHook({
@@ -210,9 +210,10 @@ editor.focus();
 ### `select(start, end)` and `replaceText(text)`
 
 `select` makes a visual selection of a byte range, or Plain's, whatever the
-editor was doing. `replaceText` makes `text` the whole buffer as one undo step.
-It changes only the lines that differ, so the mode, the marks and the caret's
-character stay; `setText` opens a new text instead, and forgets them.
+editor was doing. A range that holds no character, as the end of a line doesn't
+in vi, only moves the caret. `replaceText` makes `text` the whole buffer as one
+undo step. It changes only the lines that differ, so the mode, the marks and the
+caret's character stay; `setText` opens a new text instead, and forgets them.
 
 ### `undoPath()`
 
@@ -332,15 +333,17 @@ lists keys the page answers itself, and `attach(editor, own)` adds keys for one
 editor. `onNext` hears what can follow a half-typed `g`, wherever it was typed.
 
 `editor.keysAfter()` says what can follow a half-typed `g`, so that a page can
-label its buttons; read it in an `onRender` hook. `editor.needsEscape` says
-whether vi has a use for `<Esc>`.
+label its buttons; read it in an `onRender` hook. A page that closes something
+on `<Esc>` should first check `editor.focused && editor.needsEscape`. The editor
+ignores a key whose event the page has called `preventDefault()` on.
 
 ### Taking it away
 
 `editor.destroy()` empties the host element and ends whatever was attached to
 the editor: completion, diagnostics, a language server's document, a formatter
 still at work. Call it before making another editor in its place. Your own
-additions can end with it through an `onDestroy` hook. `attachLsp` resolves to
+additions can end with it: `editor.onDestroy(end)` runs `end` then, and returns a
+function that takes it off for one that ends sooner. `attachLsp` resolves to
 null when the editor is destroyed before the server is ready.
 
 ### Drawing the text your own way
@@ -484,8 +487,8 @@ replacement first.
 `documentFormattingProvider` and the host gave no `format`.
 `attachLsp(editor, client, { formatOnInsertLeave: true })` also formats on every
 return to normal mode from insert or Replace mode (Vim's InsertLeave), as one
-undo step after the typing's. `.` repeating an insert never leaves insert mode,
-so its text is not formatted until the next Esc. An
+undo step after the typing's. `.` repeating an insert starts and ends in normal
+mode, so its text is not formatted until the next Esc from insert mode. An
 answer is dropped if the buffer or the mode changed while it was out, and a
 server without `documentFormattingProvider` is never asked. It runs the same
 `editor.format` as `:w`, so a `:w` typed straight after Esc takes its place.
@@ -503,8 +506,8 @@ When the server has `codeActionProvider`, `attachLsp` binds `gra` in normal mode
 and listens for clicks on underlines. Either asks for the `quickfix` code actions
 there and applies the one marked `isPreferred`, or else the first that has an
 `edit` for this document, as one undo step. An action that is only a command is
-passed over. With none, `gra` says `no fix here` and a click does nothing more
-than place the caret. `LspClient#codeActions`
+passed over, and so is one for another version of the text. With none, `gra`
+says `no fix here` and a click does nothing more. `LspClient#codeActions`
 sends the request alone.
 
 ### Styling: `editor.css` and its variables

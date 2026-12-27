@@ -10,6 +10,7 @@ import { CompletionList, startsWith } from "./completion-list.js";
 import { CompletionPopup } from "./completion-popup.js";
 import { completionInput } from "./editor.js";
 import { isEscape, sliceToByte, utf8Length } from "./host.js";
+import { Lifetime } from "./lifetime.js";
 import { byteOffsetToPosition, rangeToByteSpan } from "./lsp-text.js";
 
 const DEFAULT_WORD_PATTERN = /[A-Za-z0-9_@$]+$/;
@@ -74,6 +75,14 @@ export function attachCompletion(editor, options) {
 }
 
 /**
+ * What an interpreter tells and asks an attached completion.
+ * @typedef {object} Attached
+ * @property {(key: string|null) => boolean} onKey a key, or null for one with no use here; whether it was used
+ * @property {() => void} onHostChange Plain's text or caret was changed, but not by typing
+ * @property {() => boolean} takesEscape whether an Escape would be used
+ */
+
+/**
  * One question to the host's `complete`: the text and caret it was about, and
  * what to do with the answer.
  * @typedef {object} Asked
@@ -112,12 +121,11 @@ class Completion {
   #pending = null;
   /** @type {unknown} */
   #listState = null;
-  /** What undoes each part of attaching. */
-  #parts = [];
-  #destroyed = false;
+  #life;
 
   constructor(editor, options) {
     this.#editor = editor;
+    this.#life = new Lifetime(editor);
     this.#input = completionInput(editor);
     this.#complete = options.complete;
     this.#triggers = new Set(options.triggerCharacters ?? DEFAULT_TRIGGER_CHARS);
@@ -132,39 +140,37 @@ class Completion {
 
   #attach() {
     const { view } = this.#editor;
-    const listen = (target, type, run) => {
-      target.addEventListener(type, run);
-      this.#parts.push(() => target.removeEventListener(type, run));
-    };
-    this.#parts.push(
-      () => this.#popup.remove(),
-      this.#input.hookKey((key) => this.#onKey(key)),
-      this.#input.hookHostMutation(() => this.close()),
-      this.#editor.addHook({
-        onEdit: (text, edits, _editor, context) => this.#onEdit(text, edits, context),
-        onRender: () => this.#onRender(),
-        onDestroy: () => this.destroy(),
-      }),
-    );
+    const life = this.#life;
+    life.add(() => this.#popup.remove());
+    life.add(() => this.close());
+    life.add(this.#input.attach({
+      onKey: (key) => this.#onKey(key),
+      onHostChange: () => this.close(),
+      takesEscape: () => this.#isActive,
+    }));
+    life.add(this.#editor.addHook({
+      onEdit: (text, edits, _editor, context) => this.#onEdit(text, edits, context),
+      onRender: () => this.#onRender(),
+    }));
     // `position: fixed` is relative to the viewport. A page scroll moves the caret
     // and would leave the popup behind; the view's own scroll already follows.
     // The viewport's scroll event is fired at the document, and at the window
     // as well where the browser does that.
-    for (const target of [view, document, window]) listen(target, "scroll", () => this.#place());
-    listen(view, "blur", () => this.#closeIfActive());
+    for (const target of [view, document, window]) life.listen(target, "scroll", () => this.#place());
+    life.listen(view, "blur", () => {
+      if (this.#isActive) this.close();
+    });
     // Input that never reaches `#onKey` and need not edit: a click, a paste of
     // nothing, the start of an IME composition.
-    for (const type of ["mousedown", "paste"]) listen(view, type, () => this.#takeBackAccept());
-    listen(view, "compositionstart", () => {
+    for (const type of ["mousedown", "paste"]) life.listen(view, type, () => this.#takeBackAccept());
+    life.listen(view, "compositionstart", () => {
       if (this.#input.eligible()) this.#takeBackAccept();
       else this.close();
     });
   }
 
   destroy() {
-    this.#destroyed = true;
-    this.close();
-    for (const end of this.#parts.splice(0)) end();
+    this.#life.end();
   }
 
   get isOpen() {
@@ -256,8 +262,9 @@ class Completion {
     return this.#pending !== null && this.#isCurrent(this.#pending);
   }
 
-  #closeIfActive() {
-    if (this.#list.open || this.#pending !== null) this.close();
+  /** Whether a list is open, or on its way. */
+  get #isActive() {
+    return this.#list.open || this.#pending !== null;
   }
 
   #hideList() {
@@ -290,7 +297,7 @@ class Completion {
    * @param {Partial<Asked> & { now?: boolean }} question
    */
   #request({ triggerKind = INVOKED, triggerCharacter = null, pick = null, isTab = false, now = false }) {
-    if (this.#destroyed || !this.#input.eligible()) return this.close();
+    if (this.#life.over || !this.#input.eligible()) return this.close();
     clearTimeout(this.#timer);
     /** @type {Asked} */
     const asked = {
@@ -364,7 +371,7 @@ class Completion {
   /** Whether `key` was for the list; null is one that Plain has modifiers for. */
   #onKey(key) {
     if (!this.#input.eligible()) {
-      this.#closeIfActive();
+      if (this.#isActive) this.close();
       return false;
     }
     const list = this.#list;

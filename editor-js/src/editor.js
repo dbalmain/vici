@@ -34,6 +34,7 @@ import { guardExtensionEscape } from "./extension-escape.js";
 import { Formatting } from "./format.js";
 import { shiftSpans, DIAG_SELECTOR, drawnDiagnosticAt } from "./host.js";
 import { KeyPanel } from "./key-help.js";
+import { InOrder, Lifetime, runEach } from "./lifetime.js";
 import { NativeEdits } from "./native-edits.js";
 import { PlainView } from "./plain-view.js";
 import { Requests } from "./requests.js";
@@ -78,7 +79,7 @@ import { ViView } from "./vi-view.js";
  * @property {(offset: number) => void} jumpTo
  * @property {(start: number, end: number) => void} select
  * @property {(origin: string) => void} edited an edit was made, to report now or later
- * @property {(context: object, run: () => void) => void} reporting `run` tells the hooks of an edit
+ * @property {(context: object) => void} reported a report of an edit was made, for hooks to hear of now or later
  * @property {() => object} completionInput
  */
 
@@ -103,6 +104,10 @@ export class VimEditor {
   #diagnostics = [];
   #highlights = new Requests(this);
   #hooks = new Set();
+  /** Everything to take away with the editor. */
+  #life = new Lifetime();
+  /** Reports to the host, of edits and of the mode, in the order that they happened. */
+  #news = new InOrder();
   #formatting = new Formatting(this);
   /** @type {KeyPanel|null} */
   #keyPanel = null;
@@ -165,13 +170,11 @@ export class VimEditor {
         return this.destroyed;
       },
       onModeChange: (mode, previous) => {
-        for (const hook of this.#hooked()) hook.onModeChange?.(mode, previous, this);
+        this.#news.tell(() => runEach(this.#hooked(), (hook) => hook.onModeChange?.(mode, previous, this)));
       },
     };
     this.#input = plain === null ? new ViView(this, doors) : new PlainView(this, doors);
     this.#native = new NativeEdits(this, this.#input);
-    /** Whether `destroy` has run, after which nothing is drawn, asked or told. */
-    this.destroyed = false;
     this.language = options.language ?? null;
     this.#spans = normalizeRanges(options.spans);
     this.#diagnostics = normalizeRanges(options.diagnostics);
@@ -208,6 +211,11 @@ export class VimEditor {
     this.editor.setIndent({ shiftWidth: indent, tabWidth: 8, useTabs: false });
   }
 
+  /** Whether `destroy` has run, after which nothing is drawn, asked or told. */
+  get destroyed() {
+    return this.#life.over;
+  }
+
   // -- view ------------------------------------------------------------
 
   #build(host) {
@@ -230,7 +238,15 @@ export class VimEditor {
       ex: host.querySelector(".vici-ex"),
       pending: host.querySelector(".vici-pending"),
     };
+    this.#life.add(() => {
+      host.replaceChildren();
+      host.classList.remove("vici");
+    });
+    this.#life.add(() => this.#keyPanel?.close());
+    this.#life.add(() => this.#input.destroy());
     this.view.addEventListener("keydown", (event) => {
+      // The page has used it.
+      if (event.defaultPrevented) return;
       this.#native.dropAbandoned(event);
       this.#input.onKeyDown(event);
     });
@@ -275,9 +291,17 @@ export class VimEditor {
     return this.#input.keysAfter();
   }
 
-  /** Whether vi has a use for `<Esc>`, so a page should leave it alone. */
+  /**
+   * Whether `<Esc>` typed here would do something, so a page should leave it
+   * alone: to vi, to an open completion list or to an IME.
+   */
   get needsEscape() {
-    return this.#input.needsEscape;
+    return this.composing || this.#input.needsEscape;
+  }
+
+  /** Whether the text has the keyboard. */
+  get focused() {
+    return isFocused(this.view);
   }
 
   /** Whether the list of keys is open, and so has the keyboard. */
@@ -432,7 +456,7 @@ export class VimEditor {
 
   /**
    * Register an opt-in extension hook (`{ onKey?, onEdit?, onRender?,
-   * onModeChange?, onDiagnosticClick?, onDestroy? }`). Returns an unsubscribe function.
+   * onModeChange?, onDiagnosticClick? }`). Returns an unsubscribe function.
    *
    * `onModeChange(mode, previous, editor)` fires once per actual change of
    * `mode`, whatever caused it: a key, a completion popup's `<Esc>`, or
@@ -540,12 +564,17 @@ export class VimEditor {
     const text = this.editor.text();
     const undoGroupId = edits === null ? null : this.editor.undoGroupId;
     const context = Object.freeze({ origin, undoGroupId });
-    const tell = () => {
+    this.#input.reported(context);
+    this.#news.tell(() => {
+      if (this.destroyed) return;
       this.#refreshHighlight();
-      if (edits !== null) this.options.onChange?.(text);
-      for (const hook of this.#hooked()) hook.onEdit?.(text, edits, this, context);
-    };
-    this.#input.reporting(context, tell);
+      runEach(this.#editListeners(text, edits, context), (tell) => tell());
+    });
+  }
+
+  *#editListeners(text, edits, context) {
+    if (edits !== null) yield () => this.options.onChange?.(text);
+    for (const hook of this.#hooked()) yield () => hook.onEdit?.(text, edits, this, context);
   }
 
   // -- formatting ------------------------------------------------------
@@ -566,20 +595,20 @@ export class VimEditor {
   // -- host access -----------------------------------------------------
 
   /**
-   * Take the editor off the page. Everything attached to it goes too, through
-   * `onDestroy`, and an answer still to come from a service is dropped.
+   * Take the editor off the page. Everything attached to it goes too, and an
+   * answer still to come from a service is dropped.
    */
   destroy() {
-    if (this.destroyed) return;
-    this.destroyed = true;
-    for (const hook of [...this.#hooks]) {
-      // An earlier one may have taken it off.
-      if (this.#hooks.delete(hook)) hook.onDestroy?.(this);
-    }
-    this.#input.destroy();
-    this.#keyPanel?.close();
-    this.host.replaceChildren();
-    this.host.classList.remove("vici");
+    this.#life.end();
+  }
+
+  /**
+   * Run `end` when the editor is destroyed, before what was there before it is
+   * taken away, or now if it has been. Returns a function that takes it off.
+   * @param {() => void} end
+   */
+  onDestroy(end) {
+    return this.#life.add(end);
   }
 
   text() {

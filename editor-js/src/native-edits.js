@@ -129,12 +129,14 @@ export class NativeEdits {
       return;
     }
     if (this.composing) {
-      // The paste replaces the preedit, which the redraw below takes off the
-      // screen. Marked committed, so that a compositionend still to come
-      // cannot add it after the pasted text.
+      // The paste replaces the preedit. That is drawn over first, with the
+      // selection an IME makes in it, which is not one of the buffer's. Marked
+      // committed, so that a compositionend still to come cannot add it after
+      // the pasted text.
       this.composing = false;
       this.#committed = true;
       this.#owner.forgetView();
+      this.#owner.render();
     }
     this.#owner.message = "";
     this.#input.paste(text);

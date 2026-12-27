@@ -9,7 +9,7 @@ import { blockCaret } from "./draw.js";
 import { ExLine } from "./ex-line.js";
 import { continuation, keyOf, sliceToByte, unixLines } from "./host.js";
 import { HostKeys } from "./host-keys.js";
-import { MODE_NAME, ModeReports, modeKey } from "./modes.js";
+import { MODE_NAME, modeKey } from "./modes.js";
 import { ViClipboard, normalPasteAt, visualSelection } from "./vi-clipboard.js";
 import { applyViCompletion } from "./vi-completion.js";
 
@@ -28,7 +28,9 @@ export class ViView {
   #clicked;
   #onKey;
   #keys;
-  #modes;
+  #onModeChange;
+  /** The mode last reported. @type {number} */
+  #toldMode = NORMAL;
   #exLine = new ExLine();
   /** @type {ViClipboard|null} */
   #clipboard = null;
@@ -45,7 +47,7 @@ export class ViView {
     this.#shift = shift;
     this.#clicked = clicked;
     this.#onKey = onKey;
-    this.#modes = new ModeReports(onModeChange);
+    this.#onModeChange = onModeChange;
     this.#keys = new HostKeys(owner);
     this.#keys.bindOwn(owner.options.leader);
   }
@@ -161,7 +163,6 @@ export class ViView {
     // cursor already is, the same way it would in a file of that language.
     this.#owner.applySyntax();
     const before = this.#reports.before();
-    const wasInsert = this.#core.mode === INSERT;
     const { register } = this.#core;
     const effects = this.#core.handleKey(key);
     const edits = [];
@@ -184,7 +185,7 @@ export class ViView {
     if (this.#owner.options.yankToClipboard && this.#core.register !== register && edits.length === 0) {
       this.#clipboard?.put(this.#core.register.text);
     }
-    if (autoIndent && (wasInsert || this.#core.mode === INSERT)) {
+    if (autoIndent) {
       // The core applied all the key's edits before returning. The host's
       // continuation follows those edits in both the buffer and the report.
       for (const edit of edits.slice()) {
@@ -196,7 +197,7 @@ export class ViView {
     // actually changed counts as an edit for hosts and reparses (review
     // Finding 1.1); decorations above already shifted by a zero delta.
     this.#reports.after(edits, before, "typed");
-    this.#modes.report(this.#core.mode);
+    this.#reportMode();
     return toRun;
   }
 
@@ -209,7 +210,9 @@ export class ViView {
    * undo group and in what `.` replays.
    */
   #autoIndent(edit, edits) {
-    if (edit.newEndPoint.row <= edit.startPoint.row) return;
+    // `<Esc>` adds rows too, as the copies of a count, but in normal mode the
+    // prefix would be commands.
+    if (this.#core.mode !== INSERT || edit.newEndPoint.row <= edit.startPoint.row) return;
     const { options } = this.#owner;
     const text = this.#core.text();
     const before = sliceToByte(text, this.#core.cursor);
@@ -222,7 +225,8 @@ export class ViView {
     const above = this.#core.cursor === edit.startByte;
     const prefix = options.newLine?.({ text, offset: this.#core.cursor, above })
       ?? continuation(line, { indent, lineComment: options.continueComments ? lineComment : null });
-    if (prefix === "") return;
+    // `newLine` is the host's code, which may have ended the insert.
+    if (prefix === "" || this.#core.mode !== INSERT) return;
     for (const ch of prefix) {
       for (const e of this.#core.handleKey(TYPED.get(ch) ?? ch)) {
         if (e.type === "edit") {
@@ -231,6 +235,15 @@ export class ViView {
         }
       }
     }
+  }
+
+  /** Report the mode, unless it is the one last reported. */
+  #reportMode() {
+    const { mode } = this.#core;
+    if (mode === this.#toldMode) return;
+    const previous = this.#toldMode;
+    this.#toldMode = mode;
+    this.#onModeChange(modeKey(mode), modeKey(previous));
   }
 
   // -- a host's own keys -----------------------------------------------
@@ -395,7 +408,7 @@ export class ViView {
   select(start, end) {
     this.#exLine.close();
     this.#core.select(start, end);
-    this.#modes.report(this.#core.mode);
+    this.#reportMode();
   }
 
   /** A whole new text leaves vici in normal mode, which hooks hear of after the text. */
@@ -403,15 +416,13 @@ export class ViView {
     this.#core.setText(text);
     this.#reports.replaced();
     this.#exLine.close();
-    this.#modes.report(this.#core.mode);
+    this.#reportMode();
   }
 
   // Plain's, for a completion popup that must know its answer still fits.
   edited() {}
 
-  reporting(_context, run) {
-    run();
-  }
+  reported() {}
 
   // -- what completion asks --------------------------------------------
 
@@ -423,8 +434,7 @@ export class ViView {
       escapeConsumes: false,
       refreshes: (origin) => origin === "typed" || origin === "host",
       isCurrentEdit: () => true,
-      hookKey: (onKey) => this.#owner.addHook({ onKey }),
-      hookHostMutation: () => () => {},
+      attach: ({ onKey }) => this.#owner.addHook({ onKey }),
       tab: () => this.dispatch("<Tab>", { autoIndent: false }),
       // These records include key replay and autoindent. Host replacements
       // are tracked by edit identity, so a split cannot mistake an old
