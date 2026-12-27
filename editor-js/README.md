@@ -464,7 +464,8 @@ When the server has `codeActionProvider`, `attachLsp` binds `gra` in normal mode
 and listens for clicks on underlines. Either asks for the `quickfix` code actions
 there and applies the one marked `isPreferred`, or else the first that has an
 `edit` for this document, as one undo step. An action that is only a command is
-passed over. With none, the status says `no fix here`. `LspClient#codeActions`
+passed over. With none, `gra` says `no fix here` and a click does nothing more
+than place the caret. `LspClient#codeActions`
 sends the request alone.
 
 ### Styling: `editor.css` and its variables

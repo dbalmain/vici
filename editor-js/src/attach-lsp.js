@@ -27,10 +27,8 @@ function quickFixEdits(actions, uri) {
 /** `gra`, as in Neovim, fixes what is under the caret, and a click what it underlines. */
 function attachFixes(editor, fix) {
   const removeHook = editor.addHook({
-    onDiagnosticClick({ start, end }) {
-      fix(start, end);
-      editor.focus();
-    },
+    // A click also places the caret, so one that finds no fix says nothing.
+    onDiagnosticClick: ({ start, end }) => fix(start, end, { quiet: true }),
   });
   if (editor.mode === "plain") return removeHook;
   const unbind = editor.bind("gra", {
@@ -208,7 +206,7 @@ export async function attachLsp(editor, client, options = {}) {
   };
 
   /** Apply the server's preferred fix for what is drawn over the bytes `start` to `end`. */
-  const fix = latest(async (current, start, end) => {
+  const fix = latest(async (current, start, end, { quiet = false } = {}) => {
     const text = editor.text();
     const found = drawnAt(text, start, end);
     // A diagnostic can be drawn beside the point it is about, so ask at its own place.
@@ -217,6 +215,7 @@ export async function attachLsp(editor, client, options = {}) {
       const actions = await client.codeActions(uri, range, { diagnostics: found, only: ["quickfix"] });
       if (!current()) return;
       const edits = quickFixEdits(actions, uri);
+      if (edits === null && quiet) return;
       if (edits === null) editor.message = "no fix here";
       else editor.applyEdits(textEditsToByteEdits(text, edits));
     } catch (error) {

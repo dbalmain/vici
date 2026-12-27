@@ -5327,6 +5327,11 @@ test("gra and a click on an underline apply the fix the server prefers", async (
   await typed("g", "r", "a");
   await waitFor(`asked.length === 1`);
   assert.deepEqual(await page("[asked[0].range.start, asked[0].context.diagnostics.length]"), [{ line: 0, character: 7 }, 1]);
+  await page(`editor.message = ""; asked = []`);
+  await click(".vici-diag-error");
+  await waitFor("asked.length === 1");
+  await page("settle()");
+  assert.equal(await page("editor.message"), "", "a click is quiet about it");
   // An answer about text that has since changed is dropped.
   await page("answer = fixes");
   await page(`(async () => { for (const k of "grax") editor.handle(k); await settle(); })()`);
