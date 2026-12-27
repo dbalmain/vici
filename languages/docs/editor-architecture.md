@@ -171,30 +171,26 @@ tree itself: node types, byte offsets, and the language of each embedded region.
 ## Where parts reach past an API
 
 These are the places where changing one part can break another without changing
-any declared API.
+any declared API. (`MarkdownEditor` was one, until the members it needs were
+declared `protected` in `types/index.d.ts`.)
 
-1. **`MarkdownEditor` uses `VimEditor`'s internals.** It overrides `syntax`,
-   `draw`, `dispatch`, `onEdited`, `autoIndent`, `forgetView` and `replaceAll`,
-   as well as the public `handle` and `applyEdits`. It also uses `drawText`,
-   `caret`, `drawStatus`, `code`, `ex` and the vici `editor`
-   inside. None of the internal ones are in `types/index.d.ts`.
-2. **`completion.js` uses `VimEditor`'s internals**: `batch`, `dispatch`,
+1. **`completion.js` uses `VimEditor`'s internals**: `batch`, `dispatch`,
    `replaceRange`, `commitText`, `syntax`, `cursorEl`, the vici `editor` inside,
    and the status line's CSS class. Both files are in one package, so one commit
    can change both.
-3. **`completion.js` reads vici's undo journal**: `changeKeys` and the open
+2. **`completion.js` reads vici's undo journal**: `changeKeys` and the open
    changes in `doc.open`. It uses them to tell typed text from inserted text, so
    that `.` repeats correctly. It depends on how vici records an insert, not only
    on the names. Nothing in vici says that the editor relies on this, but the
    editor's tests would fail.
-4. **The editor's tests reach further.** They read vici's keymap tables,
+3. **The editor's tests reach further.** They read vici's keymap tables,
    `VimEditor`'s internals and `MarkdownEditor`'s parse cache. They also load the
    toy server, the pages and `MarkdownEditor` from `web/`.
 
 ## What this means for repo boundaries
 
 **vici and `editor-js/` are closely tied.** The editor uses much of vici's API and
-depends on its undo journal (point 3). Today the editor takes vici from npm, so
+depends on its undo journal (point 2). Today the editor takes vici from npm, so
 when the editor needs new vici code, vici is released first and the editor
 updated after.
 
@@ -224,9 +220,8 @@ they share a layout, so moving `editor-js/` out would mean changing:
 **`MarkdownEditor` is the main tie between the editor and the language layer.**
 Wherever it lives, it needs both:
 
-- **`VimEditor`'s internals, and the editor's CSS classes.** It can stay in the
-  same repo as `editor-js/`, or those internals can become a supported API, or
-  compatible versions of both can be pinned and upgraded together.
+- **`VimEditor`'s `protected` members, and the editor's CSS classes.** The first
+  are declared and tested; the classes are not.
 - **The language layer**: `lang.js` for parsing, embedded languages, colours and
   each embedded language's editing rules,
   the shape of the parse tree, `formatText` for its page, and the generated

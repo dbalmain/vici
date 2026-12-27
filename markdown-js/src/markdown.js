@@ -263,7 +263,7 @@ function editedSpans(spans, edit) {
  * bytes `[prefix, changedEnd)` became `delta` more (or fewer) bytes. Found as
  * the common prefix and suffix, so it is exact whatever the cursor did; an
  * ambiguous edit (`ll` to `lll`) lands at the rightmost place, which yields the
- * same text either way. Null when nothing changed.
+ * same text either way.
  */
 function editRegion(old, now) {
   const limit = Math.min(old.length, now.length);
@@ -272,7 +272,6 @@ function editRegion(old, now) {
   let suffix = 0;
   while (suffix < limit - prefix && old[old.length - 1 - suffix] === now[now.length - 1 - suffix]) suffix++;
   const changedEnd = old.length - suffix;
-  if (prefix === changedEnd && old.length === now.length) return null;
   const delta = now.length - old.length;
   return {
     prefix,
@@ -523,6 +522,8 @@ export class MarkdownEditor extends VimEditor {
     super(host, options);
     /** Block ranges from the last real parse, patched by every edit since. */
     this.blocks = null;
+    /** The text those ranges fit; see `catchUp`. */
+    this.fits = "";
     /** Injected regions from the same parse, patched the same way. */
     this.guests = [];
     /** Highlight spans for guest regions, from the same parse, patched the same way. */
@@ -532,6 +533,14 @@ export class MarkdownEditor extends VimEditor {
     this.reparseTimer = null;
     /** Bumped by every scheduled reparse, so a slower, older one can't install its result. */
     this.generation = 0;
+    this.addHook({
+      onKey: (key) => this.stepCell(key),
+      onEdit: (_text, edits) => {
+        // A whole new text leaves nothing to carry over.
+        if (edits === null) this.forgetParse();
+        this.scheduleReparse(edits === null ? 0 : undefined);
+      },
+    });
     this.scheduleReparse(0);
   }
 
@@ -571,6 +580,7 @@ export class MarkdownEditor extends VimEditor {
       this.blocks = blocks;
       this.guests = guests;
       this.spans = spans;
+      this.fits = text;
       this.render();
     }, delay);
   }
@@ -589,6 +599,7 @@ export class MarkdownEditor extends VimEditor {
    * than inheriting a null; only what the guest actually declares overrides.
    */
   syntax() {
+    this.catchUp();
     const host = super.syntax();
     const cursor = this.editor.cursor;
     let best = null;
@@ -614,6 +625,7 @@ export class MarkdownEditor extends VimEditor {
    * in. A table is small, so re-deriving it per keystroke is free.
    */
   tableAt(cursor) {
+    this.catchUp();
     const bytes = encoder.encode(this.editor.text());
     for (const block of this.blocks ?? []) {
       if (block.type !== "pipe_table") continue;
@@ -629,7 +641,7 @@ export class MarkdownEditor extends VimEditor {
   /**
    * Move to the next or previous cell's content. Returns false when there is
    * no table, or no cell that way -- the key then does whatever it usually
-   * does, which for `<Tab>` in normal mode is nothing.
+   * does.
    *
    * The delimiter row is skipped: it is the ruler, and the formatter redraws
    * it on `:w` from the alignment colons, so tabbing into it would offer to
@@ -649,25 +661,21 @@ export class MarkdownEditor extends VimEditor {
   }
 
   /**
-   * `<Tab>` and `<S-Tab>` step between cells, and are intercepted here rather
-   * than bound in vici because vici's bindings are data and cannot call this.
+   * `<Tab>` and `<S-Tab>` step between cells. A hook rather than a binding,
+   * because outside a table `<Tab>` is still vici's jump forward.
    *
-   * Normal mode only. vici binds `<Tab>` in insert mode to insert a tab, and
-   * shadowing a documented binding of the editing core is not this host's to
-   * do -- the four host-side behaviours are the ones vici cannot own, not the
-   * ones we would spell differently.
+   * Normal mode only: in insert mode `<Tab>` inserts a tab.
    */
-  handle(key) {
-    const stepping = key === "<Tab>" || key === "<S-Tab>";
-    if (stepping && this.ex === null && this.editor.pendingKeys().length === 0 && this.mode === "normal") {
-      this.message = "";
-      if (this.moveCell(key === "<Tab>" ? 1 : -1)) return this.render();
-    }
-    super.handle(key);
+  stepCell(key) {
+    if (key !== "<Tab>" && key !== "<S-Tab>") return false;
+    if (this.mode !== "normal" || this.editor.pendingKeys().length > 0) return false;
+    if (!this.moveCell(key === "<Tab>" ? 1 : -1)) return false;
+    this.render();
+    return true;
   }
 
   draw() {
-    if (!this.code) return; // called from the base constructor, before blocks exist
+    this.catchUp();
     const text = this.editor.text();
     const bytes = encoder.encode(text);
     const cursor = this.editor.cursor;
@@ -780,86 +788,30 @@ export class MarkdownEditor extends VimEditor {
     this.drawStatus();
   }
 
-  /**
-   * `dispatch`, not `handle`: the base class renders once at the end of
-   * `handle`, so patching the block ranges here means that single render
-   * already sees them shifted. Overriding `handle` instead would draw the
-   * document twice on every keystroke that changed it.
-   */
-  dispatch(key, options) {
-    const before = this.editor.text();
-    this.patched = before;
-    try {
-      const toRun = super.dispatch(key, options);
-      this.catchUp();
-      return toRun;
-    } finally {
-      this.patched = undefined;
-    }
-  }
-
-  /**
-   * Patch cached block/guest/span ranges on edits from outside the keys too:
-   * completion's `replaceRange`, a format, a server's edits (Finding 2.2).
-   */
-  applyEdits(edits, options) {
-    const own = this.patched === undefined;
-    if (own) this.patched = this.editor.text();
-    try {
-      const applied = super.applyEdits(edits, options);
-      this.catchUp();
-      return applied;
-    } finally {
-      if (own) this.patched = undefined;
-    }
-  }
-
-  onEdited(edits, origin) {
-    this.catchUp();
-    this.scheduleReparse();
-    super.onEdited(edits, origin);
-  }
-
-  /**
-   * Carry the ranges up to the current text. Auto-indent asks `syntax()`
-   * mid-key, after the key opened a line but before `dispatch` finishes; on a
-   * fence's last line the new line is past the guest's old end, so without
-   * this it continued markdown's rules there (Neon paint review round 5, P2.2).
-   */
-  catchUp() {
-    const now = this.editor.text();
-    if (this.patched === undefined || now === this.patched) return;
-    this.patch(this.patched, now);
-    this.patched = now;
-  }
-
-  autoIndent(edit, edits) {
-    this.catchUp();
-    super.autoIndent(edit, edits);
-  }
-
   forgetView() {
     this.rendered = null;
   }
 
-  /** A whole-buffer replacement invalidates every cached range. */
-  replaceAll(text) {
-    this.rendered = null;
+  forgetParse() {
     this.blocks = null;
     this.guests = [];
     this.spans = [];
-    super.replaceAll(text);
-    this.scheduleReparse(0);
   }
 
   /**
-   * Carry cached block, guest and span ranges across one edit, so the render
-   * before the reparse lands is drawn from ranges that still fit the text.
+   * Carry the block, guest and span ranges over to the current text, so that
+   * what reads them before the next parse gets ranges that still fit. Whatever
+   * reads them calls this first, so it doesn't matter what made the edit. That
+   * can be the middle of a key: auto-indent asks for `syntax()` once `o` has
+   * opened a line, and on a fence's last line the new line is past the guest's
+   * old end (Neon paint review round 5, P2.2).
    */
-  patch(before, after) {
+  catchUp() {
     if (!this.blocks) return;
-    const edit = editRegion(encoder.encode(before), encoder.encode(after));
-    if (edit === null) return;
+    const now = this.editor.text();
+    if (now === this.fits) return;
+    const edit = editRegion(encoder.encode(this.fits), encoder.encode(now));
+    this.fits = now;
     this.blocks = shift(this.blocks, edit);
     this.guests = shift(this.guests, edit, { gaps: false });
     this.spans = editedSpans(this.spans, edit);

@@ -78,22 +78,14 @@ painted there, whatever their `--editor-hl-*` variables say. Colours
 and fonts come from the editor's `--editor-*` variables, with the fallbacks
 `editor.css` uses; rendered prose uses `--editor-prose-font-family`.
 
-## What it uses that the editor does not export
+## How it extends the editor
 
-`MarkdownEditor` subclasses `VimEditor` and reaches past its typed API. These
-members are not in `@dbalmain/vici-editor`'s `types/index.d.ts`, so a change to
-any of them in the editor can break this package without failing the editor's
-own type check:
-
-- read: `editor` (the core buffer), `code` (the element it draws into), `ex`;
-- called: `caret`, `drawText`, `drawStatus`;
-- overridden, calling the editor's version: `draw`, `syntax`, `replaceAll`,
-  `onEdited`, `dispatch`, `autoIndent`;
-- overridden as a hook the editor calls when its view is rebuilt:
-  `forgetView`.
-
-The editor's browser suite drives this package, which is what catches such a
-break today.
+`MarkdownEditor` subclasses `VimEditor` through the `protected` members that
+`@dbalmain/vici-editor`'s `types/index.d.ts` declares for it. It overrides
+`draw`, `syntax` and `forgetView`, draws with `drawText`, `caret` and
+`drawStatus`, and hears about keys and edits through `addHook`. Between parses it
+carries its block positions over to the current text whenever something reads
+them (`catchUp`), so no edit needs to tell it anything.
 
 ## Tests
 

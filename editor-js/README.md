@@ -333,6 +333,14 @@ editor. `onNext` hears what can follow a half-typed `g`, wherever it was typed.
 label its buttons; read it in an `onRender` hook. `editor.needsEscape` says
 whether vi has a use for `<Esc>`.
 
+### Drawing the text your own way
+
+Subclass `VimEditor` and override `draw`. The members meant for this are marked
+`protected` in `types/index.d.ts`: `code` is the element to fill, `drawText` and
+`caret` draw text and the caret, and `drawStatus` finishes the draw. Override
+`syntax` too if the rules for new lines depend on where the cursor is.
+`@dbalmain/vici-markdown` is an example.
+
 ### Paste
 
 The clipboard's `text/plain` goes through vici; the browser never edits the

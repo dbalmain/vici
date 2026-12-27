@@ -165,7 +165,7 @@ export interface VimEditorHook {
 
 /** vici's non-modal interpreter, for `VimEditorOptions#input`. */
 export { Plain } from "@dbalmain/vici";
-import type { Plain } from "@dbalmain/vici";
+import type { Editor, Plain } from "@dbalmain/vici";
 
 export class VimEditor {
   /** Builds the editor inside `host`, replacing its contents. */
@@ -290,6 +290,30 @@ export class VimEditor {
    */
   setDiagnostics(diagnostics: Diagnostic[]): void;
   getDiagnostics(): readonly Diagnostic[];
+
+  // For a subclass that draws the text its own way, as `@dbalmain/vici-markdown`
+  // does. It overrides `draw`, and `forgetView` if it keeps elements from one
+  // draw to the next. `addHook` tells it about keys and edits.
+
+  /** vici's own editor. Edit through this class, so that hooks and spans follow. */
+  protected readonly editor: Editor;
+  /** The element to draw the text in, inside `view`. */
+  protected readonly code: HTMLElement;
+  /** Draw everything, ending with `drawStatus`. `render` calls it, but not while `composing`. */
+  protected draw(revealCaret?: boolean): void;
+  /**
+   * Append `text` to `into`, with the caret at the byte `cursorByte` of it.
+   * Without one, no caret.
+   */
+  protected drawText(into: Node, text: string, cursorByte?: number | null, selected?: boolean): void;
+  /** Make the caret, for text that `drawText` doesn't draw. A draw makes one. */
+  protected caret(under: string): HTMLElement;
+  /** Draw the status line, scroll to the caret and call the `onRender` hooks. */
+  protected drawStatus(revealCaret?: boolean): void;
+  /** The browser changed `code` itself: keep none of its elements for the next draw. */
+  protected forgetView(): void;
+  /** The rules at the cursor, for new lines, `>>`, `gc` and the status line. */
+  protected syntax(): { language: string | null; indent: number; lineComment: string | null };
 }
 
 // -- completion and diagnostics UI -------------------------------------

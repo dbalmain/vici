@@ -222,7 +222,7 @@ test("Shift+Comma types a literal less-than key in insert mode", async () => {
   await key("Escape", "Escape", 27);
   await key(":", "Semicolon", 186, ":", 8);
   await key("<", "Comma", 188, "<", 8);
-  assert.equal(await page("editor.exEl.textContent"), ":<");
+  assert.equal(await page("editor.host.querySelector('.vici-ex').textContent"), ":<");
 });
 
 test("Shift+Comma arms a custom less-than leader", async () => {
@@ -404,7 +404,7 @@ test("Up and Down on the command line walk the lines that were run (as Vim, by w
   assert.deepEqual(await page(`keys(":"), walk("<Up>", "<Up>", "<Up>", "<Up>", "<Esc>")`), ["s/one/1/", "s/three/3/", "3", "3", null]);
   await key(":", "Semicolon", 186, ":", 8);
   await key("ArrowUp", "ArrowUp", 38);
-  assert.equal(await page("editor.exEl.textContent"), ":s/one/1/");
+  assert.equal(await page("editor.host.querySelector('.vici-ex').textContent"), ":s/one/1/");
   await page(`keys("<Esc>")`);
 });
 
@@ -416,7 +416,7 @@ test("Backspace on the command line deletes a whole character outside the BMP", 
   assert.equal(await page("editor.ex"), "a😀");
   await key("Backspace", "Backspace", 8);
   assert.equal(await page("editor.ex"), "a");
-  assert.equal(await page("editor.exEl.textContent"), ":a");
+  assert.equal(await page("editor.host.querySelector('.vici-ex').textContent"), ":a");
 });
 
 for (const [surface, markdown, text] of [
@@ -1566,7 +1566,7 @@ test("a slow parse of an earlier buffer never installs its ranges over a newer o
     mount({ markdown: true, text: ${JSON.stringify(first)} });
   `);
   await waitFor("typeof window.release === 'function'");
-  await page(`editor.replaceAll(${JSON.stringify(second)})`);
+  await page(`editor.setText(${JSON.stringify(second)})`);
   await waitFor("editor.blocks?.length === 2");
   await page("window.release(); window.release = () => {}");
   await delay(300);
@@ -1993,7 +1993,7 @@ test("Ctrl+V during a half-typed command leaves the command alone", async () => 
 test("normal-mode pastes follow one another: the caret is left after the text", async () => {
   await page(`mount({ text: "world" }); editor.focus(); editor.message = "old"; editor.render()`);
   await paste("a ");
-  assert.equal(await page("editor.messageEl.textContent"), "", "a paste clears the status message, as a key does");
+  assert.equal(await page("editor.host.querySelector('.vici-message').textContent"), "", "a paste clears the status message, as a key does");
   await paste("b ");
   assert.equal(await page("editor.text()"), "a b world");
 });
@@ -3329,7 +3329,7 @@ test("an accepted replacement reaching past the cursor still replaces its whole 
   await assertState("editor", "insert", "result end");
 });
 
-test("setText/replaceAll inside batch does not emit a stale onEdited afterward (Finding 2.7)", async () => {
+test("setText inside batch does not report the edits before it afterward (Finding 2.7)", async () => {
   await page(`window.seen = [];
     mount({ text: "abc" });
     editor.addHook({ onEdit: (text, edits) => window.seen.push({ text, isNull: edits === null, n: edits?.length ?? 0 }) });

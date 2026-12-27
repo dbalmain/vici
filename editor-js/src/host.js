@@ -101,7 +101,7 @@ export const isEscape = (key) => key === "<Esc>" || key === "<C-[>";
  * selection in it all behave as before, and Cmd-C still copies that selection
  * natively. A textarea would hold its own (empty) selection and copy that.
  * The price is that the browser now considers itself free to edit the view,
- * so `VimEditor.guardEditable` cancels browser edits and feeds standalone
+ * so `VimEditor` cancels browser edits and feeds standalone
  * text commits to vici. The browser draws live IME preedit until the editor
  * can redraw from the buffer at composition end.
  *
@@ -211,7 +211,7 @@ export function diagClass(severity) {
  *
  * A span wholly before the edit stays, a span wholly after it slides by the
  * byte delta, and any span overlapping or touching the edited region is dropped
- * until the host supplies fresh spans -- matching `editedSpans` in `markdown.js`.
+ * until the host supplies fresh spans -- as `vici-markdown` does for its own.
  */
 export function shiftSpans(spans, edit) {
   if (!spans || spans.length === 0) return [];

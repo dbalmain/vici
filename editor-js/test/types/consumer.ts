@@ -43,6 +43,24 @@ import {
   type VimEditorHook,
 } from "@dbalmain/vici-editor";
 
+/** Draws its text its own way. */
+export class Receipt extends VimEditor {
+  readonly #lines = new Map<string, HTMLElement>();
+  protected override draw(revealCaret?: boolean): void {
+    const at: number = this.editor.cursor;
+    this.drawText(this.code, this.text(), at);
+    const caret: HTMLElement = this.caret(" ");
+    this.code.append(caret);
+    this.drawStatus(revealCaret);
+  }
+  protected override forgetView(): void {
+    this.#lines.clear();
+  }
+  protected override syntax(): { language: string | null; indent: number; lineComment: string | null } {
+    return { ...super.syntax(), indent: 2 };
+  }
+}
+
 export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<() => void> {
   const editor = new VimEditor(host, {
     text: "| where cart.total > 100",

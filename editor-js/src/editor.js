@@ -18,8 +18,9 @@
 //   * A view. `handleKey` returns effects; drawing them is the host's job.
 //
 // The class is the surface both of its kinds of host see: a page, through the
-// members `types/index.d.ts` declares, and the markdown surface, which
-// subclasses it. What it is made of is beside it: `plain-view.js` for the
+// public members `types/index.d.ts` declares, and a subclass that draws its own
+// way, through the protected ones. A member that is in neither list and isn't
+// private is for the rest of this package. What it is made of is beside it: `plain-view.js` for the
 // other interpreter, `draw.js`, `ex-line.js`, `host-keys.js`, `vi-clipboard.js`
 // and `edit-reports.js`.
 
@@ -63,6 +64,12 @@ export class VimEditor {
   #hostKeys = new HostKeys(this);
   #formats = new Requests(this);
   #exLine = new ExLine();
+  /** The shift width vici holds, which `syntax()` may since have changed. */
+  #shiftWidth = null;
+  /** The status line's parts. */
+  #status;
+  /** Whether a composition's text is already in the buffer. */
+  #committed = false;
   /** @type {ViClipboard|null} */
   #clipboard = null;
   /** Takes the focus away without `extensionEscapeFallback` taking it back. */
@@ -72,7 +79,7 @@ export class VimEditor {
   #reports = new EditReports({
     text: () => this.editor.text(),
     edited: (origin) => this.#plain?.edited(origin),
-    report: (edits, origin) => this.onEdited(edits, origin),
+    report: (edits, origin) => this.#reportEdit(edits, origin),
   });
   #modeReports = new ModeReports((mode, previous) => {
     for (const hook of [...this.#hooks]) hook.onModeChange?.(mode, previous, this);
@@ -147,15 +154,11 @@ export class VimEditor {
     this.language = options.language ?? null;
     this.#spans = normalizeRanges(options.spans);
     this.#diagnostics = normalizeRanges(options.diagnostics);
-    /** The shift width vici currently holds, so `syntax()` changes reach `>>`. */
-    this.shiftWidth = null;
     this.applySyntax();
-    /** True while `autoIndent` is replaying keys, so autoindent cannot recurse. */
-    this.replaying = false;
     this.composing = false;
     this.message = "";
     if (this.#plain === null) this.#hostKeys.bindOwn(this.options.leader);
-    this.build(host);
+    this.#build(host);
     this.render();
     this.#refreshHighlight();
   }
@@ -165,8 +168,8 @@ export class VimEditor {
    * indents, and what it spells a line comment as.
    *
    * One method rather than three reads of `this.options`, because a buffer can
-   * hold more than one language. The markdown surface overrides it so that
-   * inside a ```ruby fence the answer is ruby -- see `markdown.js`.
+   * hold more than one language: the markdown editor overrides it so that
+   * inside a ```ruby fence the answer is ruby.
    */
   syntax() {
     return {
@@ -181,14 +184,14 @@ export class VimEditor {
     const { indent, lineComment } = this.syntax();
     // vici writes the space after a marker itself, so `# ` means `#`.
     this.editor.setLineComment(lineComment?.trim() || null);
-    if (indent === this.shiftWidth) return;
-    this.shiftWidth = indent;
+    if (indent === this.#shiftWidth) return;
+    this.#shiftWidth = indent;
     this.editor.setIndent({ shiftWidth: indent, tabWidth: 8, useTabs: false });
   }
 
   // -- view ------------------------------------------------------------
 
-  build(host) {
+  #build(host) {
     this.host = host;
     host.classList.add("vici");
     host.innerHTML =
@@ -201,18 +204,20 @@ export class VimEditor {
     this.view = host.querySelector(".vici-view");
     if (this.options.label) this.view.ariaLabel = this.options.label;
     this.code = host.querySelector(".vici-code");
-    this.langEl = host.querySelector(".vici-lang");
-    this.modeEl = host.querySelector(".vici-mode");
-    this.messageEl = host.querySelector(".vici-message");
-    this.exEl = host.querySelector(".vici-ex");
-    this.pendingEl = host.querySelector(".vici-pending");
+    this.#status = {
+      lang: host.querySelector(".vici-lang"),
+      mode: host.querySelector(".vici-mode"),
+      message: host.querySelector(".vici-message"),
+      ex: host.querySelector(".vici-ex"),
+      pending: host.querySelector(".vici-pending"),
+    };
     this.view.addEventListener("keydown", (event) => this.onKeyDown(event));
     if (this.#plain === null) {
       this.view.addEventListener("mousedown", () => this.view.focus());
       this.view.addEventListener("click", (event) => this.#onClick(event));
       this.#clipboard = new ViClipboard(this.editor, this.view);
     } else this.#plain.attach();
-    this.guardEditable();
+    this.#guardEditable();
   }
 
   /** Report a click on an underlined range, unless it ended a drag. */
@@ -238,7 +243,7 @@ export class VimEditor {
    * DOM mutation. The browser draws live IME preedit and the editor redraws
    * from the buffer when it ends or after a noncancelable edit.
    */
-  guardEditable() {
+  #guardEditable() {
     const view = this.view;
     for (const [name, value] of Object.entries(EDITABLE)) view.setAttribute(name, value);
     const plain = this.#plain;
@@ -271,7 +276,7 @@ export class VimEditor {
       const endedPreedit = this.composing;
       if (endedPreedit) {
         this.composing = false;
-        this.committed = true;
+        this.#committed = true;
         this.forgetView();
         this.#commitComposed(event.data);
         this.#renderAfterPreedit();
@@ -293,12 +298,12 @@ export class VimEditor {
     view.addEventListener("compositionstart", () => {
       plain?.endDrag();
       this.composing = true;
-      this.committed = false;
+      this.#committed = false;
     });
     view.addEventListener("compositionend", (event) => {
       this.composing = false;
-      if (!this.committed) this.#commitComposed(event.data);
-      this.committed = false;
+      if (!this.#committed) this.#commitComposed(event.data);
+      this.#committed = false;
       this.forgetView();
       this.#renderAfterPreedit();
     });
@@ -342,7 +347,7 @@ export class VimEditor {
       // screen. Marked committed, so that a compositionend still to come
       // cannot add it after the pasted text.
       this.composing = false;
-      this.committed = true;
+      this.#committed = true;
       plain?.forgetPress();
       this.forgetView();
     }
@@ -585,13 +590,13 @@ export class VimEditor {
     // The language chip is how a fenced block announces itself: step into a
     // ```ruby block and the status line says ruby, because that is now what
     // <CR> continues, what >> shifts by, and what a parse of the region used.
-    this.langEl.textContent = this.syntax().language ?? "";
+    this.#status.lang.textContent = this.syntax().language ?? "";
     const vi = this.#plain === null;
-    this.modeEl.textContent = vi ? (MODE_NAME.get(this.editor.mode) ?? "") : "";
-    this.messageEl.textContent = this.message;
+    this.#status.mode.textContent = vi ? (MODE_NAME.get(this.editor.mode) ?? "") : "";
+    this.#status.message.textContent = this.message;
     const search = vi ? this.editor.pendingSearch() : null;
-    this.exEl.textContent = this.ex === null ? (search ?? "") : `:${this.ex}`;
-    this.pendingEl.textContent = vi && search === null
+    this.#status.ex.textContent = this.ex === null ? (search ?? "") : `:${this.ex}`;
+    this.#status.pending.textContent = vi && search === null
       ? this.editor.pendingKeys().join("")
       : "";
     if (revealCaret) this.#reveal();
@@ -703,7 +708,7 @@ export class VimEditor {
     // or the guard in `render` would hide every later edit (Astra review).
     if (this.composing && !event.isComposing && event.keyCode !== 229) {
       this.composing = false;
-      this.committed = false;
+      this.#committed = false;
       this.forgetView();
       // Now, not after the key: a modifier or a browser shortcut returns
       // below without drawing, and the preedit would stay on screen and in a
@@ -794,7 +799,7 @@ export class VimEditor {
       // The core applied all the key's edits before returning. The host's
       // continuation follows those edits in both the buffer and the report.
       for (const edit of edits.slice()) {
-        this.autoIndent(edit, edits);
+        this.#autoIndent(edit, edits);
       }
     }
     // vici reports an `edit` effect even for a command that lands where it
@@ -811,12 +816,9 @@ export class VimEditor {
     if (this.#plain === null) this.#modeReports.report(this.editor.mode);
   }
 
-  /** Called after one or more buffer edits inside `dispatch`. */
-  onEdited(edits, origin = "host") {
-    this.#reportEdit(this.editor.text(), edits, origin);
-  }
-
-  #reportEdit(text, edits, origin) {
+  /** Tell the host about `edits`, or about a whole new text when null. */
+  #reportEdit(edits, origin) {
+    const text = this.editor.text();
     const undoGroupId = edits === null ? null : this.editor.undoGroupId;
     const context = Object.freeze({ origin, undoGroupId });
     const tell = () => {
@@ -836,8 +838,7 @@ export class VimEditor {
    * or `O`. Feeding the indentation as keys keeps it in the insert session's
    * undo group and in what `.` replays.
    */
-  autoIndent(edit, edits) {
-    if (this.replaying) return;
+  #autoIndent(edit, edits) {
     if (edit.newEndPoint.row <= edit.startPoint.row) return;
     const text = this.editor.text();
     const before = sliceToByte(text, this.editor.cursor);
@@ -851,18 +852,13 @@ export class VimEditor {
     const prefix = this.options.newLine?.({ text, offset: this.editor.cursor, above })
       ?? continuation(line, { indent, lineComment: this.options.continueComments ? lineComment : null });
     if (prefix === "") return;
-    this.replaying = true;
-    try {
-      for (const ch of prefix) {
-        for (const e of this.editor.handleKey(TYPED.get(ch) ?? ch)) {
-          if (e.type === "edit") {
-            this.#shiftDecorations(e.edit);
-            edits?.push(e.edit);
-          }
+    for (const ch of prefix) {
+      for (const e of this.editor.handleKey(TYPED.get(ch) ?? ch)) {
+        if (e.type === "edit") {
+          this.#shiftDecorations(e.edit);
+          edits?.push(e.edit);
         }
       }
-    } finally {
-      this.replaying = false;
     }
   }
 
@@ -875,7 +871,7 @@ export class VimEditor {
 
   #exKey(key) {
     const line = this.#exLine.type(key);
-    if (line !== null) this.runEx(line);
+    if (line !== null) this.#runEx(line);
     this.render();
   }
 
@@ -885,7 +881,7 @@ export class VimEditor {
    * in vici or in the app, and a half-built ex language is the kind of thing
    * that quietly becomes the product.
    */
-  runEx(typed) {
+  #runEx(typed) {
     // As typed: `:s/a/ ` replaces with a space.
     if (this.#substitute(typed)) return this.render();
     const line = typed.trim();
@@ -1004,23 +1000,15 @@ export class VimEditor {
     return this.editor.text();
   }
 
-  /**
-   * Replace the whole buffer. The one seam a subclass needs, because a
-   * wholesale replacement invalidates anything cached about the old text --
-   * which is exactly what the markdown surface caches.
-   */
-  replaceAll(text) {
+  /** Replace the whole buffer, and with it whatever is known about the old text. */
+  setText(text) {
     this.#spans = [];
     this.#diagnostics = [];
     this.editor.setText(text);
     this.#plain?.invalidate();
     this.#reports.restart();
-    this.#reportEdit(text, null, "host");
+    this.#reportEdit(null, "host");
     this.#reportMode();
-  }
-
-  setText(text) {
-    this.replaceAll(text);
     this.message = "";
     this.#exLine.close();
     this.render();
@@ -1044,7 +1032,7 @@ export class VimEditor {
     return this.editor.undoPath();
   }
 
-  /** The cursor's byte offset -- what the markdown surface asks the tree about. */
+  /** The cursor's byte offset. */
   get cursor() {
     return this.editor.cursor;
   }
