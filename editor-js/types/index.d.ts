@@ -78,6 +78,8 @@ export interface VimEditorOptions {
   indent?: number;
   /** Line-comment marker (`#`, `//`): what `gc` writes, and what `<CR>`, `o` and `O` continue. Null for none. */
   lineComment?: string | null;
+  /** Whether a new line after a comment starts with the marker too. Default true. */
+  continueComments?: boolean;
   /**
    * What `:w` and `<leader>F` run over the whole buffer. If the buffer or the
    * mode changes while it is awaited, the result is not applied. It goes

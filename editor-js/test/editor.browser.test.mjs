@@ -5227,3 +5227,11 @@ test("gc comments a selection with the host's marker, and is listed only when th
   assert.equal(await panel(listsComment), 0);
   await panel("dialog.close()");
 });
+
+test("a new line continues a comment, unless the host says not to", async () => {
+  for (const [options, want] of [["", "  # one\n  # x"], [", continueComments: false", "  # one\n  x"]]) {
+    await page(`mount({ text: "  # one", lineComment: "#"${options} }); editor.focus()`);
+    await typed("o", "x", "<Esc>");
+    await assertState("editor", "normal", want);
+  }
+});

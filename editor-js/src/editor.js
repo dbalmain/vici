@@ -229,6 +229,7 @@ export class VimEditor {
    * @param {string} [options.language]
    * @param {number} [options.indent]
    * @param {string|null} [options.lineComment]
+   * @param {boolean} [options.continueComments=true] a new line after a comment starts as one too
    * @param {(text: string) => Promise<string>|string} [options.format] what `:w` and `<leader>F` run
    * @param {(text: string) => void} [options.onWrite] called after a successful `:w`
    * @param {(text: string) => void} [options.onChange] called whenever the buffer changes
@@ -240,7 +241,7 @@ export class VimEditor {
    * @param {boolean} [options.extensionEscapeFallback=false] handle a keyboard extension's Escape blur
    */
   constructor(host, options = {}) {
-    this.options = { indent: 4, lineComment: null, leader: "\\", yankToClipboard: true, ...options };
+    this.options = { indent: 4, lineComment: null, continueComments: true, leader: "\\", yankToClipboard: true, ...options };
     this.#plain = options.input ?? null;
     this.editor = this.#plain === null
       ? new Editor(options.text ?? "")
@@ -1599,7 +1600,7 @@ export class VimEditor {
     const previous = before.slice(0, start);
     const line = previous.slice(previous.lastIndexOf("\n") + 1);
     const { indent, lineComment } = this.syntax();
-    const prefix = continuation(line, { indent, lineComment });
+    const prefix = continuation(line, { indent, lineComment: this.options.continueComments ? lineComment : null });
     if (prefix === "") return;
     this.replaying = true;
     try {
