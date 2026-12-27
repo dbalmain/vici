@@ -167,11 +167,17 @@ removes it:
   the bytes it covers, or on an empty line's mark, with an empty range there.
 
 A hook may call back into the editor synchronously, including `handle`,
-`setText` and `jumpTo` from `onModeChange`. Reports of edits and modes are
+`setText` and `jumpTo` from `onModeChange`. A key is reported once it has done
+everything: its edit, then its mode, as they were then. Reports are
 delivered in the order they happened: if a hook edits or changes the mode while
 one is being delivered, every hook gets the current report first and the new one
 after it. So no hook is left with an older text, or believing the editor is in a
 mode it has left. A hook that throws doesn't keep the others from hearing.
+
+`runFormat` called in a hook starts once every report has been delivered, so a
+language server that one of the hooks keeps up to date knows of the newest text.
+A hook of your own that asks a server something should wait as well, for
+instance with `queueMicrotask`.
 
 ```js
 const stop = editor.addHook({

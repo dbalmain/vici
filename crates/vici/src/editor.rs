@@ -1110,6 +1110,17 @@ mod tests {
             ("a\n\nb", 1, 3, None),
             ("a\n\nb", 1, 4, Some(2..4)),
             ("a\n\nb", 0, 3, Some(0..2)),
+            ("a\n\n\nb", 1, 4, None),
+            ("a\n\n\nb", 4, 1, None),
+            ("a\n\n\nb", 2, 4, None),
+            ("a\n\n\nb", 1, 5, Some(2..5)),
+            ("a\n\n\nb", 5, 1, Some(2..5)),
+            ("a\n\n\nb", 0, 4, Some(0..3)),
+            ("a\n\n\n", 1, 4, None),
+            ("a\r\n\r\n\r\nb", 1, 7, None),
+            ("ab\r\n\r\ncd", 5, 7, Some(6..7)),
+            ("ab\r\n\r\ncd", 7, 5, Some(6..7)),
+            ("ab\r\n\r\ncd", 3, 5, None),
         ] {
             let mut rows = Editor::from_text(text);
             rows.select(start, end);

@@ -75,7 +75,8 @@ reads. `index.js` lists the exports; the rest of `src/` is:
 | `native-edits.js`                           | Text the browser commits itself: an IME, a paste, a correction         |
 | `format.js`                                 | Running a host's formatter while its user types on                     |
 | `draw.js`, `dom-text.js`                    | Text to elements, and points in them back to bytes                     |
-| `ex-line.js`, `modes.js`, `edit-reports.js` | The `:` line; when a mode change or an edit is told to hooks           |
+| `ex-line.js`, `modes.js`, `edit-reports.js` | The `:` line; the modes' names; which edits make one report            |
+| `lifetime.js`                               | The order hooks are told in, and what goes when an editor does         |
 | `host-keys.js`, `key-help.js`               | A host's bindings, and the list `g?` opens                             |
 | `page-keys.js`                              | A page's keys, inside its editor and outside                           |
 | `vi-clipboard.js`, `extension-escape.js`    | Copy and paste in vi; Escape taken by a browser extension              |
@@ -97,15 +98,17 @@ A host connects to `VimEditor` in three ways:
 - **Methods**: `text()`, `setText()`, `applyEdits()`, `jumpTo()`, `select()`,
   `bind()`, `setSpans()`, `setDiagnostics()`, `render()`, `destroy()`.
 - **Hooks**, through `addHook()`: `onKey`, `onEdit`, `onModeChange`, `onRender`,
-  `onDiagnosticClick`, `onDestroy`.
+  `onDiagnosticClick`. `onDestroy()` is a method: what it is given runs when the
+  editor goes.
 
 ### One key press
 
 ![KEYSTROKE: what happens when you press a key](diagrams/keystroke.svg)
 
-The order matters in two places. An open `:` line or a half-typed leader command
-takes the key before any hook sees it. Otherwise the `onKey` hooks go first, and
-can consume the key, which is how the completion popup takes `<Tab>`.
+The order matters in two places. An open `:` line takes the key before any hook
+sees it. Otherwise the `onKey` hooks go first, and can consume the key, which is
+how the completion popup takes `<Tab>`. The hooks hear what a key did once it has
+done all of it: first the edit, then the mode.
 
 `\F` and `:w` call the `format` option and put the result back as edits. If the
 text or mode changed while the formatter ran, the result is dropped. Otherwise

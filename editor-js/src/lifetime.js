@@ -21,19 +21,79 @@ export function runEach(items, run) {
   if (failed !== null) throw failed.error;
 }
 
-/** Runs what it is told in order: what one of them adds waits until that one is done. */
+/**
+ * Runs what it is told in order: what one of them adds waits until that one is
+ * done, and what an operation adds waits until the operation is.
+ */
 export class InOrder {
-  /** @type {(() => void)[]} [0] is running. */
-  #queue = [];
+  /** @type {(() => void)[]} */
+  #news = [];
+  /** @type {(() => void)[]} */
+  #after = [];
+  #holds = 0;
+  #telling = false;
+  #failed;
+
+  /** @param {() => void} [failed] runs before an error of what was told is thrown */
+  constructor(failed = () => {}) {
+    this.#failed = failed;
+  }
 
   /** @param {() => void} run */
   tell(run) {
-    this.#queue.push(run);
-    if (this.#queue.length > 1) return; // the call further up the stack gets to it
+    this.#news.push(run);
+    this.#drain();
+  }
+
+  /** Run `run` once everything has been told: now, if nothing waits. @param {() => void} run */
+  whenTold(run) {
+    this.#after.push(run);
+    this.#drain();
+  }
+
+  /**
+   * Run `run`, an operation that is told of as a whole: once it is over, even
+   * if it throws.
+   * @template T
+   * @param {() => T} run
+   * @returns {T}
+   */
+  hold(run) {
+    /** @type {T[]} */
+    const result = [];
+    this.#holds += 1;
+    runEach([
+      () => {
+        try {
+          result.push(run());
+        } finally {
+          this.#holds -= 1;
+        }
+      },
+      () => this.#drain(),
+    ], (step) => step());
+    return result[0];
+  }
+
+  #drain() {
+    if (this.#telling || this.#holds > 0) return; // a call further up the stack gets to it
+    this.#telling = true;
     try {
-      runEach(this.#queue, (next) => next());
+      runEach(this.#waiting(), (next) => next());
+    } catch (error) {
+      this.#telling = false;
+      this.#failed();
+      throw error;
     } finally {
-      this.#queue.length = 0;
+      this.#telling = false;
+    }
+  }
+
+  *#waiting() {
+    for (;;) {
+      const next = this.#news.shift() ?? this.#after.shift();
+      if (next === undefined) return;
+      yield next;
     }
   }
 }

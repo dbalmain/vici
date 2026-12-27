@@ -5470,6 +5470,22 @@ test("PageKeys binds none of an editor's keys when one is refused", async () => 
   })()`), { refused: "TypeError", next: [] });
 });
 
+test("PageKeys drops keys half typed before its first editor came", async () => {
+  await page(`window.ran = 0; document.activeElement?.blur();
+    window.pageKeys = new window.modules.index.PageKeys({ group: "Shop", keys: { gn: { does: "next", run: () => { ran += 1; } } } })`);
+  try {
+    await key("g", "KeyG", 71, "g");
+    await page(`mount({ text: "one" }); document.activeElement.blur(); pageKeys.attach(editor)`);
+    await key("n", "KeyN", 78, "n");
+    assert.equal(await page("ran"), 0);
+    await key("g", "KeyG", 71, "g");
+    await key("n", "KeyN", 78, "n");
+    assert.equal(await page("ran"), 1);
+  } finally {
+    await page("pageKeys.destroy()");
+  }
+});
+
 test("PageKeys answers a page's keys outside the editor and in it, and says what may follow", async () => {
   await page(`document.body.insertAdjacentHTML("beforeend", "<input id='box'>");
     window.ran = []; window.nexts = []; window.seen = []; window.on = true;
@@ -5892,6 +5908,133 @@ test("an edit made while one is being told is told next, whole and in order", as
     try { editor.applyEdits([{ from: 0, to: 0, text: "a" }]); } catch ({ message }) { told.push(message); }
     return told;
   })()`), ["a", "xa", "first"]);
+});
+
+test("a key that edits and changes the mode is told of as a whole, whatever a listener does", async () => {
+  // The mode was read once the edit's listeners had run, so one that changed it back hid both changes.
+  assert.deepEqual(await page(`(() => {
+    const told = [];
+    mount({ text: "abc", onChange: () => editor.handle("<Esc>") });
+    editor.addHook({ onEdit: () => told.push("edit"), onModeChange: (mode) => told.push(mode) });
+    editor.handle("o");
+    return told;
+  })()`), ["edit", "insert", "normal"]);
+  // One that threw kept the mode from being told, and the edit from being drawn.
+  assert.deepEqual(await page(`(() => {
+    const told = [];
+    mount({ text: "abc", onChange: () => { throw new Error("no"); } });
+    editor.addHook({ onModeChange: (mode) => told.push(mode) });
+    for (const run of [() => editor.handle("o"), () => editor.setText("new")]) {
+      const off = editor.addHook({ onEdit: () => { throw new Error("no"); } });
+      try { run(); } catch ({ message }) { told.push(message); }
+      off();
+      told.push(editor.code.textContent.trim());
+    }
+    return told;
+  })()`), ["insert", "no", "abc", "normal", "no", "new"]);
+});
+
+test("a report's edits are its own, and one list whoever applied them", async () => {
+  for (const input of ["null", "new window.modules.vici.Plain()"]) {
+    assert.deepEqual(await page(`(() => {
+      const told = [];
+      mount({ text: "", input: ${input}, onChange: (text) => {
+        if (text === "a") editor.applyEdits([{ from: 1, to: 1, text: "b" }]).pop();
+      } });
+      editor.addHook({ onEdit: (text, edits) => told.push([text, edits.length, Object.isFrozen(edits)]) });
+      editor.applyEdits([{ from: 0, to: 0, text: "a" }]);
+      return told;
+    })()`), [["a", 1, true], ["ab", 1, true]]);
+  }
+});
+
+test("an edit newLine makes is reported after the line it was asked about", async () => {
+  const opened = (newLine) => page(`(() => {
+    const told = [];
+    mount({ text: "abc", newLine: () => { ${newLine}; return "  "; } });
+    editor.addHook({
+      onEdit: (text, edits) => told.push([text, edits && edits.map((edit) => edit.startByte)]),
+      onModeChange: (mode) => told.push(mode),
+    });
+    editor.handle("o");
+    return told;
+  })()`);
+  assert.deepEqual(await opened('editor.applyEdits([{ from: 0, to: 0, text: "+" }])'),
+    [["+abc\n  ", [3, 0, 5, 6]], "insert"]);
+  assert.deepEqual(await opened('editor.setText("foo")'), [["foo", null]]);
+  await page(`mount({ text: "abc", newLine: () => { throw new Error("no"); } }); window.told = [];
+    editor.addHook({ onEdit: (text) => told.push(text), onModeChange: (mode) => told.push(mode) })`);
+  assert.equal(await page('(() => { try { editor.handle("o"); } catch ({ message }) { return message; } })()'), "no");
+  assert.deepEqual(await page("told"), ["abc\n", "insert"]);
+});
+
+test("a server is asked to format once it knows of every edit, by the newest to ask", async () => {
+  // Each edit made by a hook waits its turn. A request sent before it was told
+  // got an answer about the text before, which then replaced the new one.
+  const run = (setup, keys) => page(`(async () => {
+    window.wire = [];
+    let held = "";
+    const client = {
+      initialized: true,
+      capabilities: { documentFormattingProvider: true, codeActionProvider: true },
+      didOpen: (uri, language, text) => { held = text; },
+      didChange: (uri, text) => { held = text; wire.push("change " + text); },
+      didClose() {},
+      onDiagnostics: () => () => {},
+      codeActions: async () => { wire.push("fix " + held); return []; },
+      formatting: async () => {
+        wire.push("format " + held);
+        const line = held.length;
+        return held === held.toUpperCase() ? [] : [{
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: line } }, newText: held.toUpperCase() }];
+      },
+    };
+    mount({ text: "cat", onWrite: (text) => wire.push("write " + text) });
+    ${setup}
+    await window.modules.index.attachLsp(editor, client, { formatOnInsertLeave: true });
+    ${keys}
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return [...wire, editor.text()];
+  })()`);
+  const left = (then) => `editor.addHook({ onModeChange: (mode, from) => { if (from === "insert") { ${then} } } });`;
+  const press = 'editor.handle("i"); editor.handle("<Esc>");';
+  assert.deepEqual(await run(left('editor.setText("dog")'), press), ["change dog", "format dog", "change DOG", "DOG"]);
+  assert.deepEqual(await run(left('editor.setText("dog"); editor.runFormat()'), press),
+    ["change dog", "format dog", "change DOG", "DOG"]);
+  assert.deepEqual(await run(left('editor.setText("dog"); for (const key of ["g", "r", "a"]) editor.handle(key)'), press),
+    ["change dog", "fix dog", "format dog", "change DOG", "DOG"]);
+  // Back in insert mode, nobody wants it.
+  assert.deepEqual(await run(left('editor.handle("i")'), press), ["cat"]);
+  assert.deepEqual(await run("", 'editor.batch(() => { for (const key of ["i", "a", "<Esc>"]) editor.handle(key); });'),
+    ["change acat", "format acat", "change ACAT", "ACAT"]);
+  // `:w` has its turn, whether it was asked for before the hook or after.
+  assert.deepEqual(await run(left('for (const key of [":", "w", "<CR>"]) editor.handle(key)'), press),
+    ["format cat", "change CAT", "write CAT", "CAT"]);
+  assert.deepEqual(await run("", `${left('for (const key of [":", "w", "<CR>"]) editor.handle(key)')} ${press}`),
+    ["format cat", "change CAT", "write CAT", "CAT"]);
+});
+
+test("a document opened in a closed one's place gets none of its diagnostics", async () => {
+  assert.deepEqual(await page(`(async () => {
+    const { LspClient, attachLsp } = window.modules.index;
+    const listeners = [];
+    const port = { postMessage(message) {
+      if (message.method === "initialize") {
+        queueMicrotask(() => listeners.forEach((run) => run({ data: { jsonrpc: "2.0", id: message.id, result: { capabilities: {} } } })));
+      }
+    }, addEventListener: (type, run) => { if (type === "message") listeners.push(run); }, removeEventListener() {}, start() {} };
+    const client = new LspClient(port);
+    const publish = (version) => listeners.forEach((run) => run({ data: { jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: {
+      uri: "file:///buffer", version, diagnostics: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } }, message: "v" + version }] } } }));
+    const open = async (text) => { mount({ text }); return attachLsp(editor, client); };
+    const lsp = await open("one");
+    editor.applyEdits([{ from: 0, to: 0, text: "x" }]);
+    lsp.destroy();
+    await open("two");
+    const seen = [];
+    for (const version of [1, 2, 4, 3]) { publish(version); seen.push(editor.getDiagnostics().map((each) => each.message)); }
+    return seen;
+  })()`), [[], [], [], ["v3"]]);
 });
 
 test("needsEscape covers Plain's completion list and an IME, and a used key is left alone", async () => {

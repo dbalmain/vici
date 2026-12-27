@@ -44,6 +44,7 @@ import { ViView } from "./vi-view.js";
  * What an interpreter's side of the browser is told and can ask of the editor.
  * @typedef {object} Doors
  * @property {import("./edit-reports.js").EditReports} reports
+ * @property {<T>(run: () => T) => T} hold run an operation, and tell the host of it once it is over
  * @property {(edit: object) => void} shift move decorations with an edit
  * @property {(event: MouseEvent) => void} clicked a press in the view was released
  * @property {(key: string) => boolean} onKey offer a vi key to the hooks; true when one took it
@@ -94,6 +95,8 @@ function normalizeRanges(list) {
 // Private to this package. The popup gets the browser interpreter's policy,
 // rather than branching on vi modes or reaching into its history.
 export let completionInput;
+// Runs something once the editor's hooks know of every edit.
+export let whenTold;
 
 export class VimEditor {
   /** @type {Input} */
@@ -107,8 +110,8 @@ export class VimEditor {
   /** Everything to take away with the editor. */
   #life = new Lifetime();
   /** Reports to the host, of edits and of the mode, in the order that they happened. */
-  #news = new InOrder();
-  #formatting = new Formatting(this);
+  #news = new InOrder(() => this.render());
+  #formatting = new Formatting(this, (run) => this.#news.whenTold(run));
   /** @type {KeyPanel|null} */
   #keyPanel = null;
   /**
@@ -127,6 +130,7 @@ export class VimEditor {
   });
 
   static {
+    whenTold = (editor, run) => editor.#news.whenTold(run);
     completionInput = (editor) => {
       const input = editor.#input.completionInput();
       const apply = (...edit) =>
@@ -162,6 +166,7 @@ export class VimEditor {
     this.editor = plain === null ? new Editor(options.text ?? "") : Editor.withInput(options.text ?? "", plain);
     const doors = {
       reports: this.#reports,
+      hold: (run) => this.#news.hold(run),
       shift: (edit) => this.#shiftDecorations(edit),
       clicked: (event) => this.#onClick(event),
       onKey: (key) => {
@@ -321,10 +326,11 @@ export class VimEditor {
    * (`options.onChange`, `options.highlight`, extension `onEdit` hooks) are
    * deferred until the outermost batch ends, then fire once with the final
    * text if the buffer changed at all. Batches nest; only the outermost
-   * fires. Decorations still shift per edit inside the batch.
+   * fires. Decorations still shift per edit inside the batch. A change of
+   * mode inside it is told of when it ends too.
    */
   batch(run) {
-    return this.#reports.batch(run);
+    return this.#news.hold(() => this.#reports.batch(run));
   }
 
   /**
@@ -562,13 +568,15 @@ export class VimEditor {
   #reportEdit(edits, origin) {
     if (this.destroyed) return;
     const text = this.editor.text();
+    // The report's own: `applyEdits` gives its caller the list it was made from.
+    const told = edits === null ? null : Object.freeze(edits.slice());
     const undoGroupId = edits === null ? null : this.editor.undoGroupId;
     const context = Object.freeze({ origin, undoGroupId });
     this.#input.reported(context);
     this.#news.tell(() => {
       if (this.destroyed) return;
       this.#refreshHighlight();
-      runEach(this.#editListeners(text, edits, context), (tell) => tell());
+      runEach(this.#editListeners(text, told, context), (tell) => tell());
     });
   }
 
@@ -619,8 +627,8 @@ export class VimEditor {
   setText(text) {
     this.#spans = [];
     this.#diagnostics = [];
-    this.#input.setText(text);
     this.message = "";
+    this.#input.setText(text);
     this.render();
   }
 

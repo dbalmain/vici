@@ -6,10 +6,20 @@ import { Requests, applyAnswer } from "./requests.js";
 export class Formatting {
   #editor;
   #requests;
+  #whenTold;
+  /**
+   * What is asked for but hasn't begun.
+   * @type {{ quiet: boolean }|null}
+   */
+  #waiting = null;
 
-  /** @param {import("./editor.js").VimEditor} editor */
-  constructor(editor) {
+  /**
+   * @param {import("./editor.js").VimEditor} editor
+   * @param {(run: () => void) => void} whenTold runs `run` once the editor's hooks know of every edit
+   */
+  constructor(editor, whenTold) {
     this.#editor = editor;
+    this.#whenTold = whenTold;
     this.#requests = new Requests(editor);
   }
 
@@ -34,8 +44,31 @@ export class Formatting {
    *
    * With `quiet`, for a format nobody typed a command for, the status line
    * says only what went wrong.
+   *
+   * A hook may ask for one while others have yet to hear of an edit. It starts
+   * once they have, since the formatter may be a server that one of them
+   * keeps up to date. The newest to ask has its turn, but a quiet one leaves
+   * it to a command, and is dropped if the mode has changed by then.
+   * @param {{ write?: boolean, quiet?: boolean }} [asked]
+   * @returns {Promise<void>}
    */
   async run({ write = false, quiet = false } = {}) {
+    const waiting = this.#waiting;
+    if (quiet && waiting !== null && !waiting.quiet) return;
+    const { mode } = this.#editor;
+    const mine = { quiet };
+    this.#waiting = mine;
+    await new Promise((resolve, reject) => {
+      this.#whenTold(() => {
+        const wanted = this.#waiting === mine && !(quiet && this.#editor.mode !== mode);
+        if (this.#waiting === mine) this.#waiting = null;
+        if (wanted) this.#start(write, quiet).then(resolve, reject);
+        else resolve(undefined);
+      });
+    });
+  }
+
+  async #start(write, quiet) {
     const editor = this.#editor;
     const { format } = editor;
     if (format === null) {

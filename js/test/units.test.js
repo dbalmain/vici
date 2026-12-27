@@ -940,6 +940,17 @@ test('a host selects from any mode', () => {
     ['a\n\nb', 1, 3, null],
     ['a\n\nb', 1, 4, [2, 4]],
     ['a\n\nb', 0, 3, [0, 2]],
+    ['a\n\n\nb', 1, 4, null],
+    ['a\n\n\nb', 4, 1, null],
+    ['a\n\n\nb', 2, 4, null],
+    ['a\n\n\nb', 1, 5, [2, 5]],
+    ['a\n\n\nb', 5, 1, [2, 5]],
+    ['a\n\n\nb', 0, 4, [0, 3]],
+    ['a\n\n\n', 1, 4, null],
+    ['a\r\n\r\n\r\nb', 1, 7, null],
+    ['ab\r\n\r\ncd', 5, 7, [6, 7]],
+    ['ab\r\n\r\ncd', 7, 5, [6, 7]],
+    ['ab\r\n\r\ncd', 3, 5, null],
   ])) {
     const rows = new Editor(text);
     rows.select(start, end);

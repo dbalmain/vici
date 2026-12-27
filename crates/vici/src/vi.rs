@@ -1566,8 +1566,8 @@ impl<'a> Cx<'a> {
         let from = self.first_character(low);
         let last = self.previous_grapheme(high).max(from);
         // Compared with `low` too, which `from` can be before: an empty range
-        // inside a character selects nothing. Nor does an empty row by itself.
-        if low < high && from < high && (from < last || !self.ends_row(from)) {
+        // inside a character selects nothing.
+        if low < high && self.has_character(from, high) {
             let (anchor, caret) = if start <= end {
                 (from, last)
             } else {
@@ -1591,13 +1591,27 @@ impl<'a> Cx<'a> {
         let buffer = self.buffer();
         let at = motion::clamp(buffer, byte, Bound::PastEnd);
         let point = buffer.byte_to_point(at);
-        if point.col == 0 || !self.ends_row(at) {
+        if (point.col == 0 && at == byte) || !self.ends_row(at) {
             at
         } else if point.row + 1 < buffer.len_rows() {
             buffer.row_range(point.row + 1).start
         } else {
             buffer.len_bytes()
         }
+    }
+
+    /// Whether anything but the ends of rows is between `from` and `to`.
+    fn has_character(&self, from: usize, to: usize) -> bool {
+        let buffer = self.buffer();
+        let mut at = from;
+        while at < to && self.ends_row(at) {
+            let next = buffer.byte_to_point(at).row + 1;
+            if next == buffer.len_rows() {
+                return false;
+            }
+            at = buffer.row_range(next).start;
+        }
+        at < to
     }
 
     /// Whether the text of `byte`'s row ends there.

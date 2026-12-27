@@ -65,7 +65,7 @@ function attachFormatting(life, editor, client, uri, { onInsertLeave }) {
   life.add(editor.addHook({
     onModeChange(mode, previous) {
       const typed = previous === "insert" || previous === "replace";
-      if (typed && mode === "normal") editor.runFormat({ quiet: true });
+      if (typed && mode === "normal" && editor.mode === mode) editor.runFormat({ quiet: true });
     },
   }));
 }
@@ -136,9 +136,9 @@ export async function attachLsp(editor, client, options = {}) {
     life.add(
       client.onDiagnostics((params) => {
         if (params?.uri !== uri) return;
-        // One for a version the text has moved past is about a buffer that is gone.
+        // One for another version is about a buffer that is gone.
         const latest = client.documentVersion?.(uri);
-        if (typeof params.version === "number" && typeof latest === "number" && params.version < latest) return;
+        if (typeof params.version === "number" && typeof latest === "number" && params.version !== latest) return;
         published = { text: editor.text(), list: params.diagnostics ?? [] };
         diagnostics.setDiagnostics(published.list);
       }),

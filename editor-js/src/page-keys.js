@@ -53,13 +53,14 @@ export class PageKeys {
   /** Bind the keys in `editor` too, in place of the one before, and `own`, which work only there. */
   attach(editor, own = {}) {
     this.#attached.end();
+    // Keys half typed were for the page as it was.
+    this.#wait([]);
     this.#editor = editor;
     const life = new Lifetime(editor);
     this.#attached = life;
     life.add(() => {
       this.#editor = null;
       this.#tell("editor", []);
-      // Keys half typed were for a page that had this editor.
       this.#wait([]);
     });
     if (editor.mode === "plain") return;

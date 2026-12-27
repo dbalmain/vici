@@ -23,6 +23,8 @@ export class LspClient {
   #pending = new Map();
   #notifications = new Map();
   #versions = new Map();
+  /** The last version of each document closed, so that one opened in its place has later ones. */
+  #closed = new Map();
   #onMessage;
   #onAnyNotification;
   #onServerRequest;
@@ -243,8 +245,11 @@ export class LspClient {
     return this.#versions.get(uri);
   }
 
-  /** Notify the server that a document was opened. */
-  didOpen(uri, languageId, text, version = 1) {
+  /**
+   * Notify the server that a document was opened. Its versions go on from those
+   * of one closed under the same URI, whose diagnostics may still be on the way.
+   */
+  didOpen(uri, languageId, text, version = (this.#closed.get(uri) ?? 0) + 1) {
     this.#versions.set(uri, version);
     this.notify("textDocument/didOpen", {
       textDocument: { uri, languageId, version, text },
@@ -265,6 +270,7 @@ export class LspClient {
 
   /** Notify the server that a document was closed. */
   didClose(uri) {
+    if (this.#versions.has(uri)) this.#closed.set(uri, this.#versions.get(uri));
     this.#versions.delete(uri);
     this.notify("textDocument/didClose", { textDocument: { uri } });
   }
@@ -346,5 +352,6 @@ export class LspClient {
     this.#pending.clear();
     this.#notifications.clear();
     this.#versions.clear();
+    this.#closed.clear();
   }
 }

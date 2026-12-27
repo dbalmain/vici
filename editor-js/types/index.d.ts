@@ -621,6 +621,7 @@ export class LspClient {
   onDiagnostics(listener: (params: PublishDiagnosticsParams) => void): () => void;
   /** The latest version sent for `uri`, or undefined if it is not open. */
   documentVersion(uri: string): number | undefined;
+  /** `version` is 1, or the one after the last of a document closed under the same URI. */
   didOpen(uri: string, languageId: string, text: string, version?: number): number;
   didChange(uri: string, text: string, version?: number): number;
   didClose(uri: string): void;

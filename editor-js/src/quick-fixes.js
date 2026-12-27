@@ -1,5 +1,6 @@
 // Quick fixes: what a language server offers to do about a diagnostic.
 
+import { whenTold } from "./editor.js";
 import { displayDiagnostics } from "./host.js";
 import { byteOffsetToPosition, diagnosticsToByteSpans, textEditsToByteEdits } from "./lsp-text.js";
 import { applyAnswer, Requests } from "./requests.js";
@@ -89,6 +90,9 @@ export function attachQuickFixes(life, editor, client, uri, diagnosticsOf) {
   life.add(editor.bind("gra", {
     does: "apply the quick fix",
     group: "Code",
-    run: () => fix(editor.cursor, editor.cursor),
+    // The server is asked once it has been told of every edit.
+    run: () => whenTold(editor, () => {
+      if (!life.over) void fix(editor.cursor, editor.cursor);
+    }),
   }));
 }

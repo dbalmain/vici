@@ -24,6 +24,7 @@ export class ViView {
   covers = true;
   #owner;
   #reports;
+  #hold;
   #shift;
   #clicked;
   #onKey;
@@ -41,9 +42,10 @@ export class ViView {
    * @param {import("./editor.js").VimEditor} owner
    * @param {import("./editor.js").Doors} doors
    */
-  constructor(owner, { reports, shift, clicked, onKey, onModeChange }) {
+  constructor(owner, { reports, hold, shift, clicked, onKey, onModeChange }) {
     this.#owner = owner;
     this.#reports = reports;
+    this.#hold = hold;
     this.#shift = shift;
     this.#clicked = clicked;
     this.#onKey = onKey;
@@ -159,46 +161,44 @@ export class ViView {
    * effects of the host's own bindings, for `handle` to run.
    */
   dispatch(key, { autoIndent = true } = {}) {
+    return this.#hold(() => {
+      try {
+        return this.#reports.batch(() => this.#feed(key, autoIndent));
+      } finally {
+        this.#reportMode();
+      }
+    });
+  }
+
+  #feed(key, autoIndent) {
     // Before the key, not after: `>>` shifts by the width in force where the
     // cursor already is, the same way it would in a file of that language.
     this.#owner.applySyntax();
-    const before = this.#reports.before();
     const { register } = this.#core;
     const effects = this.#core.handleKey(key);
-    const edits = [];
     const toRun = [];
     for (const effect of effects) {
-      if (effect.type === "host") {
-        toRun.push(effect);
-      } else if (effect.type === "prompt") {
-        this.#exLine.open(effect.text);
-      } else if (effect.type === "searchFailed") {
-        this.#owner.message = effect.message;
-      } else if (effect.type === "edit") {
-        this.#shift(effect.edit);
-        edits.push(effect.edit);
-      }
+      if (effect.type === "host") toRun.push(effect);
+      else if (effect.type === "prompt") this.#exLine.open(effect.text);
+      else if (effect.type === "searchFailed") this.#owner.message = effect.message;
     }
+    const edits = this.#typed(effects);
     // A yank fills the register and edits nothing. What a delete or a change
     // puts there stays out of the clipboard, so it can't replace what the user
     // copied from elsewhere to paste here.
     if (this.#owner.options.yankToClipboard && this.#core.register !== register && edits.length === 0) {
       this.#clipboard?.put(this.#core.register.text);
     }
-    if (autoIndent) {
-      // The core applied all the key's edits before returning. The host's
-      // continuation follows those edits in both the buffer and the report.
-      for (const edit of edits.slice()) {
-        this.#autoIndent(edit, edits);
-      }
-    }
-    // vici reports an `edit` effect even for a command that lands where it
-    // started (`ra` on an `a`, `guw` on lowercase text). Only a buffer that
-    // actually changed counts as an edit for hosts and reparses (review
-    // Finding 1.1); decorations above already shifted by a zero delta.
-    this.#reports.after(edits, before, "typed");
-    this.#reportMode();
+    if (autoIndent) for (const edit of edits) this.#autoIndent(edit);
     return toRun;
+  }
+
+  /** Put the edits among `effects` in the key's report, and return them. */
+  #typed(effects) {
+    const edits = effects.filter((effect) => effect.type === "edit").map((effect) => effect.edit);
+    for (const edit of edits) this.#shift(edit);
+    this.#reports.after(edits, null, "typed");
+    return edits;
   }
 
   /**
@@ -209,7 +209,7 @@ export class ViView {
    * or `O`. Feeding the indentation as keys keeps it in the insert session's
    * undo group and in what `.` replays.
    */
-  #autoIndent(edit, edits) {
+  #autoIndent(edit) {
     // `<Esc>` adds rows too, as the copies of a count, but in normal mode the
     // prefix would be commands.
     if (this.#core.mode !== INSERT || edit.newEndPoint.row <= edit.startPoint.row) return;
@@ -227,14 +227,7 @@ export class ViView {
       ?? continuation(line, { indent, lineComment: options.continueComments ? lineComment : null });
     // `newLine` is the host's code, which may have ended the insert.
     if (prefix === "" || this.#core.mode !== INSERT) return;
-    for (const ch of prefix) {
-      for (const e of this.#core.handleKey(TYPED.get(ch) ?? ch)) {
-        if (e.type === "edit") {
-          this.#shift(e.edit);
-          edits.push(e.edit);
-        }
-      }
-    }
+    for (const ch of prefix) this.#typed(this.#core.handleKey(TYPED.get(ch) ?? ch));
   }
 
   /** Report the mode, unless it is the one last reported. */
@@ -318,7 +311,7 @@ export class ViView {
     // One logical insertion: batching means `onChange`, the highlight hook
     // and extension `onEdit` hooks fire once with the final text, not once
     // per committed character (review Finding 3.5).
-    this.#reports.batch(() => {
+    this.#owner.batch(() => {
       for (const key of keys(unixLines(text).replaceAll("<", "<lt>").replaceAll("\n", "<CR>"))) {
         this.dispatch(key, { autoIndent: false });
       }
@@ -413,10 +406,12 @@ export class ViView {
 
   /** A whole new text leaves vici in normal mode, which hooks hear of after the text. */
   setText(text) {
-    this.#core.setText(text);
-    this.#reports.replaced();
-    this.#exLine.close();
-    this.#reportMode();
+    this.#hold(() => {
+      this.#core.setText(text);
+      this.#reports.replaced();
+      this.#exLine.close();
+      this.#reportMode();
+    });
   }
 
   // Plain's, for a completion popup that must know its answer still fits.

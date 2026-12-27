@@ -1415,8 +1415,8 @@ export class Vi {
       const from = this.#firstCharacter(low);
       const last = Math.max(from, this.#previousGrapheme(to));
       // Compared with `low` too, which `from` can be before: an empty range
-      // inside a character selects nothing. Nor does an empty row by itself.
-      if (low < to && from < to && (from < last || !this.#endsRow(from))) {
+      // inside a character selects nothing.
+      if (low < to && this.#hasCharacter(from, to)) {
         const [anchor, caret] = start <= end ? [from, last] : [last, from];
         this.#mode = C.VISUAL;
         this.#surface.placeSelection(anchor, caret, M.ON_CHAR);
@@ -1442,8 +1442,20 @@ export class Vi {
     const buffer = this.#buffer;
     const at = M.clamp(buffer, byte, M.PAST_END);
     const { row, col } = buffer.pointAt(at);
-    if (col === 0 || !this.#endsRow(at)) return at;
+    if ((col === 0 && at === byte) || !this.#endsRow(at)) return at;
     return row + 1 < buffer.rowCount ? buffer.rowStart(row + 1) : buffer.length;
+  }
+
+  /** Whether anything but the ends of rows is between `from` and `to`. @param {number} from @param {number} to @returns {boolean} */
+  #hasCharacter(from, to) {
+    const buffer = this.#buffer;
+    let at = from;
+    while (at < to && this.#endsRow(at)) {
+      const next = buffer.rowOf(at) + 1;
+      if (next === buffer.rowCount) return false;
+      at = buffer.rowStart(next);
+    }
+    return at < to;
   }
 
   /** Whether the text of `byte`'s row ends there. @param {number} byte @returns {boolean} */
