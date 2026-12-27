@@ -409,6 +409,11 @@ export class Vi {
     return this.pending.keys;
   }
 
+  /** The keys of a half-typed binding, without its count. @returns {Key[]} */
+  pendingPath() {
+    return this.pending.path;
+  }
+
   /** The `/` or `?` line being typed, or null. @returns {string | null} */
   pendingSearch() {
     const { search } = this.pending;
@@ -651,7 +656,9 @@ export class Vi {
     const visualShape = wasVisual && this.visualOrigin === VISUAL_RESELECTED ? this.#visualShape() : null;
     this.refused = false;
     const effects = this.#run(command, /** @type {number | null} */ (resolution.count));
-    if (this.refused) return effects;
+    // What the host does is not the editor's to repeat, so its keys are kept out
+    // of what `.` replays.
+    if (this.refused || command.c === C.HOST) return effects;
     // Everything typed since the selection opened, so that `.` can replay the
     // shape and not just the operator. The operator's own key is not among
     // them: by the time it runs, visual mode is over.
@@ -1062,6 +1069,10 @@ export class Vi {
         } else {
           effects.push({ type: 'prompt', text: '' });
         }
+        break;
+
+      case C.HOST:
+        effects.push({ type: 'host', id: command.id, count });
         break;
 
       case C.INSERT_TEXT: {

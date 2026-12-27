@@ -101,6 +101,8 @@ export const DELETE_WORD_BACK = 29;
 export const DELETE_LINE_BACK = 30;
 export const ABORT_INSERT = 31;
 export const RESELECT_VISUAL = 32;
+/** The host's own, by the id it chose. */
+export const HOST = 33;
 
 /** Bindings that need one further key as a literal character argument. */
 export const AWAIT_FIND = 0;
@@ -120,3 +122,5 @@ export const B_MOTION = 2;
 export const B_SCOPE = 3;
 export const B_AWAIT = 4;
 export const B_SEARCH = 5;
+/** The host's own command: `id`, and the words its key is listed with, `does` and `group`. */
+export const B_HOST = 6;

@@ -121,7 +121,7 @@ const OPERATORS = ['d', 'c', 'y', '>', '<lt>', 'gu', 'gU', 'g~'];
 const SIMPLE = [
   'x', 'X', 'J', 'p', 'P', '~', 'u', '<C-r>', '.', 'ra', 'r ', 'r<lt>', 'rX',
   'ma', 'D', 'C', '<C-o>', '<C-i>', 'zz', 'zt', 'zb',
-  '<C-d>', '<C-u>', '<C-f>', '<C-b>', ':',
+  '<C-d>', '<C-u>', '<C-f>', '<C-b>', ':', 'gra',
 ];
 const INSERTS = ['i', 'a', 'I', 'A', 'o', 'O', 'R'];
 const TYPED = ['x', 'ab', ' ', '<CR>', '<BS>', '<C-h>', '<C-w>', '<C-u>', '<Tab>', '<Left>', '<Right>', 'é', '日', 'ß', 'X'];
@@ -132,6 +132,7 @@ const SURROUND = [
 const COUNTS = ['', '', '', '', '', '', '', '', '2', '2', '3', '3', '10', '10', '99999999999999999999'];
 
 const VISUAL_ACTIONS = [
+  'gra',
   'd', 'c<Esc>', 'y', '>', '<lt>', 'u', 'U', '~', 'S)', 'S(', 'S"', 'x', 's<Esc>', '<Del>', 'X',
   '<Esc>', 'p', 'P', 'J', 'ra', 'o<Esc>', 'O<Esc>', 'I<Esc>', 'A<Esc>', 'R<Esc>',
   // `.` in visual mode repeats the edit alone, against this selection.
@@ -623,12 +624,16 @@ function escape(value) {
  * @returns {string}
  */
 function formatCase(entry) {
-  let block = `case ${entry.name}\ntext ${escape(entry.text)}\nkeys ${entry.keys}`;
-  if (entry.viewport) block += `\nwith viewport=${entry.viewport.topRow},${entry.viewport.height}`;
+  const settings = [];
+  if (entry.viewport) settings.push(`viewport=${entry.viewport.topRow},${entry.viewport.height}`);
   if (entry.indent) {
-    block += `${entry.viewport ? ' ' : '\nwith '}indent=${entry.indent.shiftWidth},${entry.indent.tabWidth},${entry.indent.useTabs ? 'tabs' : 'spaces'}`;
+    settings.push(`indent=${entry.indent.shiftWidth},${entry.indent.tabWidth},${entry.indent.useTabs ? 'tabs' : 'spaces'}`);
   }
-  return block;
+  for (const { layer, keys: spec, id } of entry.binds ?? []) {
+    settings.push(`bind=${['normal', 'operator', 'visual', 'insert'][layer]}:${spec}:${id}`);
+  }
+  const block = `case ${entry.name}\ntext ${escape(entry.text)}\nkeys ${entry.keys}`;
+  return settings.length === 0 ? block : `${block}\nwith ${settings.join(' ')}`;
 }
 
 /**
@@ -860,6 +865,11 @@ function main() {
     next = random(seed);
     for (let i = 0; i < total; i += 1) {
       const entry = generateCase(next, campaigns[i % campaigns.length], i);
+      // The wasm oracle takes no bindings, so `gra` is unbound there.
+      entry.binds = [
+        { layer: 0, keys: 'gra', id: 'fix' },
+        { layer: 2, keys: 'gra', id: 'fix-selection' },
+      ];
       generated.push(entry);
       lines.push(formatCase(entry));
     }

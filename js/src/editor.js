@@ -24,6 +24,7 @@ export { EditError } from './surface.js';
  * @typedef {{ type: 'edit', edit: Edit } | { type: 'mode', mode: number } |
  *   { type: 'scroll', scroll: number } | { type: 'prompt', text: string } | { type: 'bell' } |
  *   { type: 'searchFailed', message: string } |
+ *   { type: 'host', id: string, count: number | null } |
  *   { type: 'recordingStarted', register: string } |
  *   { type: 'recordingStopped', register: string }} Effect
  */
@@ -335,6 +336,16 @@ export class Editor {
   /** Keys of a partially-typed command, for a `showcmd` indicator. @returns {Key[]} */
   pendingKeys() {
     return this.#vi.pendingKeys();
+  }
+
+  /**
+   * The keys of a half-typed binding, without its count: `g` once `2g` is
+   * typed. Empty when the next key is something else, such as an operator's
+   * target, the character `f` looks for, or part of a search.
+   * @returns {Key[]}
+   */
+  pendingPath() {
+    return this.#vi.pendingPath();
   }
 
   /**

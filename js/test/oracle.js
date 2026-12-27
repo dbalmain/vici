@@ -26,7 +26,7 @@ export const PLAIN_SNAPSHOT = `${ROOT}snapshots/plain_cases__plain_cases.snap`;
  * new text to diff against, or a full `setText` reset.
  * @typedef {{ keys: string } | { diff: string } | { setText: string } | { edits: import('../src/editor.js').TextEdit[], options: { cursorAfter?: number, joinInsert?: boolean } }} Step
  */
-/** @typedef {{ name: string, text: string, keys: string, then?: Step[], viewport: any, indent: any }} Case */
+/** @typedef {{ name: string, text: string, keys: string, then?: Step[], viewport: any, indent: any, binds?: { layer: number, keys: string, id: string }[] }} Case */
 
 /**
  * @param {string} value
@@ -93,13 +93,20 @@ function parseApply(value, name) {
 
 /**
  * Settings are space-separated, their values comma-separated:
- * `with viewport=0,6 indent=4,8,spaces`.
+ * `with viewport=0,6 indent=4,8,spaces`. `bind=normal:gra:fix` binds keys to a
+ * host command: the keys may hold a `:`, and the id may not.
  * @param {string} value
  * @param {Case} into
  * @param {string} name
  */
 function parseSettings(value, into, name) {
   for (const setting of value.split(/\s+/).filter(Boolean)) {
+    const bind = /^bind=(normal|operator|visual|insert):(.+):([^:]+)$/.exec(setting);
+    if (bind !== null) {
+      const layer = ['normal', 'operator', 'visual', 'insert'].indexOf(bind[1]);
+      (into.binds ??= []).push({ layer, keys: bind[2], id: bind[3] });
+      continue;
+    }
     const [key, values] = setting.split('=');
     const parts = (values ?? '').split(',');
     if (key === 'viewport' && parts.length === 2) {
@@ -219,6 +226,8 @@ function renderEffect(effect) {
     case 'searchFailed':
       // Each engine words a syntax error its own way.
       return effect.message.startsWith('invalid pattern') ? 'invalid pattern' : effect.message;
+    case 'host':
+      return `host ${effect.id}${effect.count === null ? '' : ` x${effect.count}`}`;
     case 'recordingStarted':
       return `recording @${effect.register}`;
     case 'recordingStopped':
@@ -317,6 +326,9 @@ export function runCase(entry) {
   const editor = new Editor(entry.text);
   if (entry.viewport) editor.setViewport(entry.viewport);
   if (entry.indent) editor.setIndent(entry.indent);
+  for (const { layer, keys: spec, id } of entry.binds ?? []) {
+    editor.keymap.bind(layer, spec, { b: C.B_HOST, id, does: id, group: 'Host' });
+  }
   const typeKeys = promptHost(editor);
   const events = typeKeys(entry.keys);
   for (const step of entry.then ?? []) {

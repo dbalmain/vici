@@ -79,6 +79,18 @@ export class Pending {
     );
   }
 
+  /**
+   * The keys of a half-typed binding, without its count: `g` once `2g` is
+   * typed. Empty when the next key is something else, such as an operator's
+   * target, the character `f` looks for, or part of a search.
+   * @returns {Key[]}
+   */
+  get path() {
+    const elsewhere =
+      this.operator !== null || this.scope !== null || this.awaiting !== null || this.search !== null;
+    return elsewhere ? [] : this.keys.slice(this.pathStart);
+  }
+
   reset() {
     this.keys = [];
     this.pathStart = 0;
@@ -185,6 +197,8 @@ export class Pending {
       case C.B_COMMAND:
         // An operator needs a target; a plain command is not one.
         return this.operator === null ? this.#finish(binding.command) : this.#end(REJECTED);
+      case C.B_HOST:
+        return this.operator === null ? this.#finish({ c: C.HOST, id: binding.id }) : this.#end(REJECTED);
       case C.B_MOTION:
         return this.#finish(this.#withMotion(binding.motion));
       case C.B_OPERATOR: {

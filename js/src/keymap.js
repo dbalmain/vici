@@ -65,6 +65,27 @@ const move = (motion) => ({ b: C.B_MOTION, motion });
 /** @param {object} command @returns {Binding} */
 const cmd = (command) => ({ b: C.B_COMMAND, command });
 
+/**
+ * Every path to a binding in a trie.
+ * @param {Map<string, any>} node
+ * @param {Key[]} before
+ * @returns {Key[][]}
+ */
+function pathsIn(node, before) {
+  return [...node].flatMap(([key, next]) => {
+    const path = [...before, key];
+    return next instanceof Map ? pathsIn(next, path) : [path];
+  });
+}
+
+/** @param {readonly Key[]} a @param {readonly Key[]} b @returns {number} */
+function comparePaths(a, b) {
+  for (let i = 0; i < a.length && i < b.length; i += 1) {
+    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+  }
+  return a.length - b.length;
+}
+
 export class Keymap {
   constructor() {
     /** @type {Map<string, any>[]} */
@@ -94,6 +115,10 @@ export class Keymap {
     if (owned === null || typeof owned !== 'object' || !Number.isSafeInteger(/** @type {Binding} */ (owned).b)) {
       throw new TypeError('a binding is an object with an integer `b`');
     }
+    const { b, id, does, group } = /** @type {Binding} */ (owned);
+    if (b === C.B_HOST && [id, does, group].some((word) => typeof word !== 'string')) {
+      throw new TypeError('a host binding needs an `id`, a `does` and a `group`');
+    }
     let node = this.layers[layer];
     for (let i = 0; i < path.length - 1; i += 1) {
       let next = node.get(path[i]);
@@ -108,7 +133,9 @@ export class Keymap {
   }
 
   /**
-   * Walk `path` through `layer`, applying its fallback rules.
+   * Walk `path` through `layer`, applying its fallback rules. A host binding
+   * is not inherited: a host that asked for normal mode must not be called in
+   * the middle of a selection.
    * @param {number} layer
    * @param {readonly Key[]} path
    * @param {number} from first index of `path` to consider
@@ -122,14 +149,36 @@ export class Keymap {
         // A layer that produces neither a binding nor a prefix defers to its
         // fallback, so visual inherits every normal-mode motion while still
         // being able to shadow individual keys.
-        return layer === L_OPERATOR || layer === L_VISUAL
-          ? this.walk(L_NORMAL, path, from)
-          : UNBOUND;
+        if (layer !== L_OPERATOR && layer !== L_VISUAL) return UNBOUND;
+        const found = this.walk(L_NORMAL, path, from);
+        return typeof found === 'object' && found.b === C.B_HOST ? UNBOUND : found;
       }
       if (!(next instanceof Map)) return i + 1 === path.length ? next : UNBOUND;
       node = next;
     }
     return PREFIX;
+  }
+
+  /**
+   * Every key sequence that `walk` finds a binding for in `layer`, its
+   * fallback's included, ordered by how the keys are written. This is what the
+   * keymap holds: the operator layer includes commands that an operator refuses
+   * as a target.
+   * @param {number} layer
+   * @returns {{ keys: Key[], binding: Binding }[]}
+   */
+  entries(layer) {
+    const paths = pathsIn(this.layers[layer], []);
+    if (layer === L_OPERATOR || layer === L_VISUAL) paths.push(...pathsIn(this.layers[L_NORMAL], []));
+    /** @type {{ keys: Key[], binding: Binding }[]} */
+    const found = [];
+    for (const path of paths.sort(comparePaths)) {
+      const last = found.at(-1);
+      if (last !== undefined && comparePaths(last.keys, path) === 0) continue;
+      const binding = this.walk(layer, path, 0);
+      if (typeof binding === 'object') found.push({ keys: path, binding });
+    }
+    return found;
   }
 
   /**

@@ -5,9 +5,10 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 
-import { Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL_LINE } from '../src/index.js';
+import { bindingHelp, objectDoes, B_HOST, L_VISUAL, Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL_LINE } from '../src/index.js';
 import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
@@ -1516,4 +1517,40 @@ test('search and :s stay linear in the matches of a row and of the text', () => 
   const [small, large] = [time(2000), time(16000)];
   // Eight times the text: 64 times the work if anything rescans.
   assert.ok(large < small * 32, `${small} ms then ${large} ms`);
+});
+
+test('every default key says what it does, as Rust says it', () => {
+  const keymap = vim();
+  const lines = ['normal', 'operator', 'visual', 'insert'].flatMap((name, layer) =>
+    keymap.entries(layer).map(({ keys: path, binding }) => {
+      const { does, group } = bindingHelp(binding);
+      return `${name} ${render(path)} | ${group} | ${does}`;
+    }),
+  );
+  const objects = [...keymap.objects].sort(([a], [b]) => (a < b ? -1 : 1));
+  lines.push(...objects.map(([k, object]) => `object ${k} | ${objectDoes(object)}`));
+  const fixture = new URL('../../crates/vici/tests/fixtures/help.txt', import.meta.url);
+  assert.equal(`${lines.join('\n')}\n`, readFileSync(fixture, 'utf8'));
+});
+
+test('a host binding needs its words, and lists only in its own layer', () => {
+  const keymap = vim();
+  const fix = { b: B_HOST, id: 'fix', does: 'apply the fix', group: 'Code' };
+  for (const missing of ['id', 'does', 'group']) {
+    assert.throws(() => keymap.bind(L_NORMAL, 'gra', { ...fix, [missing]: undefined }), TypeError);
+  }
+  keymap.bind(L_NORMAL, 'gra', fix);
+  const at = (/** @type {number} */ layer) => keymap.entries(layer).find((entry) => render(entry.keys) === 'gra');
+  assert.deepEqual(bindingHelp(/** @type {any} */ (at(L_NORMAL)).binding), { does: 'apply the fix', group: 'Code' });
+  assert.equal(at(L_VISUAL), undefined);
+  keymap.bind(L_VISUAL, 'g', fix);
+  assert.ok(!keymap.entries(L_VISUAL).some((entry) => render(entry.keys) === 'gg'));
+});
+
+test('the keys of a half-typed binding leave out its count and what follows an operator', () => {
+  for (const [script, path] of [['', ''], ['2', ''], ['2g', 'g'], ['z', 'z'], ['dg', ''], ['d', ''], ['f', ''], ['/g', ''], ['gg', '']]) {
+    const editor = new Editor('one two');
+    editor.typeKeys(script);
+    assert.equal(render(editor.pendingPath()), path, script);
+  }
 });

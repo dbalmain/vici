@@ -15,6 +15,7 @@ export { Plain } from './plain.js';
 export { inputKey, viKey, coreKey } from './input-key.js';
 export { ON_CHAR, PAST_END } from './motion.js';
 export { editsBetween } from './diff.js';
+export { bindingHelp, objectDoes } from './help.js';
 export { Keymap, vim, L_NORMAL, L_OPERATOR, L_VISUAL, L_INSERT } from './keymap.js';
 export { keys, key, render, keyText, KeyError } from './keys.js';
 export {
@@ -38,6 +39,7 @@ export {
   CENTER,
   TOP,
   BOTTOM,
+  B_HOST,
 } from './command.js';
 
 import { Editor } from './editor.js';
