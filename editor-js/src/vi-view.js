@@ -189,7 +189,10 @@ export class ViView {
     if (this.#owner.options.yankToClipboard && this.#core.register !== register && edits.length === 0) {
       this.#clipboard?.put(this.#core.register.text);
     }
-    if (autoIndent) for (const edit of edits) this.#autoIndent(edit);
+    if (autoIndent) {
+      for (const edit of edits) this.#autoIndent(edit);
+      if (edits.length === 1) this.#reindent(edits[0]);
+    }
     return toRun;
   }
 
@@ -228,6 +231,25 @@ export class ViView {
     // `newLine` is the host's code, which may have ended the insert.
     if (prefix === "" || this.#core.mode !== INSERT) return;
     for (const ch of prefix) this.#typed(this.#core.handleKey(TYPED.get(ch) ?? ch));
+  }
+
+  /**
+   * Move a line whose first character was just typed to where the host's
+   * `reindent` says it goes. Typed as keys, as `#autoIndent` does.
+   */
+  #reindent(edit) {
+    const { options } = this.#owner;
+    if (!options.reindent || this.#core.mode !== INSERT || this.#core.cursor !== edit.newEndByte) return;
+    if (edit.newEndByte <= edit.startByte) return;
+    const text = this.#core.text();
+    const before = sliceToByte(text, this.#core.cursor);
+    const [, indent, typed] = /(?:^|\n)([ \t]*)(\S)$/u.exec(before) ?? [];
+    if (typed === undefined) return;
+    const wanted = options.reindent({ text, offset: edit.startByte });
+    // `reindent` is the host's code, which may have changed the text or ended the insert.
+    if (typeof wanted !== "string" || wanted === indent || this.#core.mode !== INSERT || this.#core.text() !== text) return;
+    const back = Array.from({ length: indent.length + 1 }, () => "<BS>");
+    for (const ch of [...back, ...wanted, typed]) this.#typed(this.#core.handleKey(TYPED.get(ch) ?? ch));
   }
 
   /** Report the mode, unless it is the one last reported. */

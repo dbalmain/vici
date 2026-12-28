@@ -6195,6 +6195,31 @@ test("newLine writes tabs, and sees the text a <CR> carries down", async () => {
   assert.deepEqual(await page("lines"), [{ text: "one \ntwo", offset: 5, above: false }]);
 });
 
+test("reindent moves a line as its first character is typed", async () => {
+  const mount = (text, wanted = '""') => page(`window.lines = []; window.edits = []; mount({ text: ${JSON.stringify(text)}, reindent: (line) => {
+    lines.push(line.offset); return new TextEncoder().encode(line.text)[line.offset] === 124 ? ${wanted} : null; } }); editor.focus();
+    editor.addHook({ onEdit: (text) => edits.push(text) })`);
+  await mount("  é\n");
+  await typed("o", "|", " ", "|", "<Esc>");
+  await assertState("editor", "normal", "  é\n| |\n");
+  assert.deepEqual(await page("[lines, edits]"), [[7], ["  é\n  \n", "  é\n|\n", "  é\n| \n", "  é\n| |\n"]]);
+  await typed("k", ".");
+  await assertState("editor", "normal", "  é\n| |\n| |\n");
+  await typed("u", "u");
+  await assertState("editor", "normal", "  é\n");
+  // Further in, before what is on the line already.
+  await mount("a\nb", '"\\t "');
+  await typed("j", "I", "|", "<Esc>");
+  await assertState("editor", "normal", "a\n\t |b");
+  // Other characters, other modes, and one that isn't the line's first are left.
+  await mount("  a");
+  await typed("i", "x", "|", "<Esc>", "0", "r", "|", "R", "|", "<Esc>");
+  await assertState("editor", "normal", "||  a");
+  await page(`mount({ text: "  ", reindent: () => { editor.handle("<Esc>"); return ""; } }); editor.focus()`);
+  await typed("A", "|");
+  await assertState("editor", "normal", "  |");
+});
+
 test("undoPath keeps each step's object until it is undone", async () => {
   await page(`mount({ text: "one" }); editor.focus(); window.opened = editor.undoPath()[0]`);
   await typed("x");

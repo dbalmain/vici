@@ -93,6 +93,13 @@ export interface VimEditorOptions {
    */
   newLine?: (line: { readonly text: string; readonly offset: number; readonly above: boolean }) => string | null;
   /**
+   * The indentation of a line whose first character, at the byte `offset` of
+   * `text`, has just been typed; null to leave it as it is. A `}` or a `|` can
+   * go to its own column so. It is typed, as what `newLine` returns is. vi
+   * input only.
+   */
+  reindent?: (line: { readonly text: string; readonly offset: number }) => string | null;
+  /**
    * What `:w` and `<leader>F` run over the whole buffer. If the buffer or the
    * mode changes while it is awaited, the result is not applied. It goes
    * back through `applyEdits`: one undo step, the caret on its character.

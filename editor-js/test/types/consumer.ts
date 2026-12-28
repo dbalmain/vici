@@ -68,6 +68,7 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     label: "Query",
     indent: 2,
     newLine: ({ text, offset, above }) => (above && text.length > offset ? "| " : null),
+    reindent: ({ text, offset }) => (text.slice(offset).startsWith("|") ? "" : null),
     lineComment: "#",
     extensionEscapeFallback: true,
     onChange: (text: string) => void text.length,

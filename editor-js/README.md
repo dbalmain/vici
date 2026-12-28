@@ -134,7 +134,7 @@ counts them. JavaScript string indexes and LSP positions are UTF-16;
 
 Its options are in the declarations: `text`, `input`, `label`, `language`,
 `indent`, `lineComment` (what `gc` writes and a new line continues, unless
-`continueComments` is false), `newLine`, `format`, `onWrite`, `onChange`,
+`continueComments` is false), `newLine`, `reindent`, `format`, `onWrite`, `onChange`,
 `spans`, `diagnostics`, `highlight`, `leader`, `yankToClipboard` and
 `extensionEscapeFallback`.
 
@@ -246,6 +246,19 @@ the line.
 ```js
 new VimEditor(host, {
   newLine: ({ text, offset }) => (isInsideList(text, offset) ? "- " : null),
+});
+```
+
+### `reindent({ text, offset })`
+
+This option says how far in a line goes once its first character has been typed,
+for vi input. That character is at the byte `offset` of `text`. Return the
+indentation, or null to leave the line where it is. It is typed too, so `.`
+repeats it.
+
+```js
+new VimEditor(host, {
+  reindent: ({ text, offset }) => (closesBlock(text, offset) ? outerIndent(text, offset) : null),
 });
 ```
 

@@ -147,6 +147,7 @@ export class VimEditor {
    * @param {boolean} [options.continueComments=true] a new line after a comment starts as one too
    * @param {string} [options.label] what a screen reader calls the view
    * @param {(line: { text: string, offset: number, above: boolean }) => string|null} [options.newLine] what a new line starts with
+   * @param {(line: { text: string, offset: number }) => string|null} [options.reindent] the indentation of a line just begun
    * @param {(text: string) => any} [options.format] what `:w` and `<leader>F` run
    * @param {(text: string) => void} [options.onWrite] called after a successful `:w`
    * @param {(text: string) => void} [options.onChange] called whenever the buffer changes
