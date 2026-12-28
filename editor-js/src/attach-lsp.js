@@ -168,6 +168,8 @@ export async function attachLsp(editor, client, options = {}) {
         // One for another version is about a buffer that is gone.
         const latest = client.documentVersion?.(uri);
         if (typeof params.version === "number" && typeof latest === "number" && params.version !== latest) return;
+        // So is one for a text that a batch only passed through, and told no one of.
+        if (sent !== null && sent !== editor.text()) return;
         published = { text: editor.text(), list: params.diagnostics ?? [] };
         diagnostics.setDiagnostics(published.list);
       }),

@@ -6126,6 +6126,27 @@ test("a document opened in a closed one's place gets none of its diagnostics", a
   })()`), [[], [], [], ["v3"]]);
 });
 
+test("diagnostics about a text a batch only passed through are not shown", async () => {
+  assert.deepEqual(await page(`(async () => {
+    let publish;
+    const client = {
+      initialized: true, capabilities: { documentFormattingProvider: true },
+      didOpen() {}, didChange() {}, didClose() {}, formatting: async () => [],
+      onDiagnostics: (run) => { publish = (message) => run({ uri: "file:///buffer", diagnostics: [
+        { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 2 } }, message }] }); return () => {}; },
+    };
+    mount({ text: "cat" });
+    await window.modules.index.attachLsp(editor, client);
+    const shown = () => editor.getDiagnostics().map(({ message }) => message);
+    editor.batch(() => { for (const key of ["x", ":", "w", "<CR>", "u"]) editor.handle(key); });
+    publish("about at");
+    const seen = [editor.text(), shown()];
+    editor.handle("x");
+    publish("about at");
+    return [...seen, shown()];
+  })()`), ["cat", [], ["about at"]]);
+});
+
 test("needsEscape covers Plain's completion list and an IME, and a used key is left alone", async () => {
   await loadSheet();
   await page(`mount({ text: "", input: new window.modules.vici.Plain() }); editor.focus();
