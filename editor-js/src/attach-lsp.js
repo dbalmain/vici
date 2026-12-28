@@ -50,9 +50,9 @@ function attachSemanticTokens(life, editor, client, uri, ask, { scopeMap, deboun
  * Format with the server, unless the host gave the editor a formatter of its
  * own.
  */
-function attachFormatting(life, editor, client, uri, ask, { onInsertLeave }) {
+function attachFormatting(life, editor, client, uri, ask, { onInsertLeave, extra }) {
   const format = async (text) => {
-    const options = { tabSize: editor.syntax().indent, insertSpaces: true };
+    const options = { tabSize: editor.syntax().indent, insertSpaces: true, ...extra?.() };
     const edits = await ask(text, () => client.formatting(uri, options));
     return { edits: textEditsToByteEdits(text, edits) };
   };
@@ -141,7 +141,10 @@ export async function attachLsp(editor, client, options = {}) {
     );
 
     if (client.capabilities?.documentFormattingProvider) {
-      attachFormatting(life, editor, client, uri, ask, { onInsertLeave: options.formatOnInsertLeave ?? false });
+      attachFormatting(life, editor, client, uri, ask, {
+        onInsertLeave: options.formatOnInsertLeave ?? false,
+        extra: options.formattingOptions,
+      });
     }
 
     const diagnostics = attachDiagnostics(editor);

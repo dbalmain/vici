@@ -5657,6 +5657,20 @@ test("a server formats for :w, unless the host has a formatter of its own", asyn
   assert.deepEqual(result, ["one two\nthree", "written", ["one two\nthree"], { tabSize: 4, insertSpaces: true }, "one  two\nthree", null, true, true]);
 });
 
+test("formattingOptions are asked for with each request", async () => {
+  const result = await page(lsp(`
+    mount({ text: "one two" });
+    const lsp = await window.modules.index.attachLsp(editor, window.client, {
+      uri, semanticTokens: false, formattingOptions: () => ({ caret: editor.cursor, tabSize: 8 }),
+    });
+    await editor.runFormat();
+    editor.handle("w");
+    await editor.runFormat({ write: true });
+    return asked;
+  `));
+  assert.deepEqual(result, [0, 4].map((caret) => ({ tabSize: 8, insertSpaces: true, caret })));
+});
+
 test("gra and a click on an underline apply the fix the server prefers", async () => {
   await page(lsp(`
     window.at = at;

@@ -483,6 +483,11 @@ export interface AttachLspOptions {
    * false.
    */
   formatOnInsertLeave?: boolean;
+  /**
+   * More `FormattingOptions` for the server, asked for with each request: where
+   * the caret is, say, for a server that leaves a line being written alone.
+   */
+  formattingOptions?: () => Partial<FormattingOptions>;
 }
 
 /** LSP `CodeAction`, or a `Command`, which has no `edit`. */

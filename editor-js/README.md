@@ -510,6 +510,7 @@ mode, so its text is not formatted until the next Esc from insert mode. An
 answer is dropped if the buffer or the mode changed while it was out, and a
 server without `documentFormattingProvider` is never asked. It runs the same
 `editor.format` as `:w`, so a `:w` typed straight after Esc takes its place.
+`formattingOptions: () => ({ … })` adds to what each request tells the server.
 
 ```js
 const edits = await client.formatting("file:///cart.query", {

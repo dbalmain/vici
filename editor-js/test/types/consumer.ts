@@ -140,6 +140,7 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     uri: "file:///checkout.shopql",
     filter: false,
     formatOnInsertLeave: true,
+    formattingOptions: () => ({ caret: editor.cursor }),
   });
   const edits: TextEdit[] = await client.formatting("file:///checkout.shopql", { tabSize: 2, insertSpaces: true });
   for (const edit of edits) {
