@@ -58,6 +58,10 @@ test("an operation is told of once it is over, and what it is told of keeps its 
     fail("done")();
   }), /done/);
   assert.deepEqual(told, ["next", "failed"]);
+  // Nor does one of what is done about it take its place.
+  const worse = new InOrder(fail("failed"));
+  assert.throws(() => worse.hold(fail("done")), /done/);
+  assert.throws(() => worse.hold(() => worse.hold(fail("inner"))), /inner/);
 });
 
 test("news made while some is told waits its turn, past an error too", () => {

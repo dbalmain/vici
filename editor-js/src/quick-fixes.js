@@ -45,10 +45,10 @@ function drawnAt(text, diagnostics, start, end) {
 /**
  * Offer the server's quick fixes: `gra`, as in Neovim, fixes what is under the
  * caret, and a click what it underlines. `diagnosticsOf(text)` is the server's
- * own list for that text, and `sync` sees that it has the text. It lasts as
- * long as `life`.
+ * own list for that text, and `ask` puts a question to it about a text. It
+ * lasts as long as `life`.
  */
-export function attachQuickFixes(life, editor, client, uri, sync, diagnosticsOf) {
+export function attachQuickFixes(life, editor, client, uri, ask, diagnosticsOf) {
   const requests = new Requests(editor);
 
   /** Apply the server's preferred fix for what is drawn over the bytes `start` to `end`. */
@@ -64,8 +64,7 @@ export function attachQuickFixes(life, editor, client, uri, sync, diagnosticsOf)
     const range = found[0]?.range ?? { start: byteOffsetToPosition(text, start), end: byteOffsetToPosition(text, end) };
     let edits;
     try {
-      sync();
-      const actions = await client.codeActions(uri, range, { diagnostics: found, only: ["quickfix"] });
+      const actions = await ask(text, () => client.codeActions(uri, range, { diagnostics: found, only: ["quickfix"] }));
       edits = textEditsToByteEdits(text, quickFixEdits(actions, uri, client.documentVersion?.(uri)));
     } catch (error) {
       if (request.current()) say(`not fixed: ${error?.message ?? error}`);

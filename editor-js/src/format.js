@@ -7,8 +7,8 @@ export class Formatting {
   #editor;
   #requests;
   /**
-   * What a command asked for, until it is answered.
-   * @type {ReturnType<Requests["start"]>|null}
+   * Tells whether what a command asked for is still wanted, until it is answered.
+   * @type {(() => boolean)|null}
    */
   #commanded = null;
 
@@ -42,7 +42,7 @@ export class Formatting {
    * @param {{ write?: boolean, quiet?: boolean }} [options]
    */
   async run({ write = false, quiet = false } = {}) {
-    if (quiet && this.#commanded?.current()) return;
+    if (quiet && this.#commanded?.()) return;
     const editor = this.#editor;
     const { format } = editor;
     if (format === null) {
@@ -51,36 +51,45 @@ export class Formatting {
     }
     const failed = write ? "not written" : "not formatted";
     const request = this.#requests.start();
-    this.#commanded = quiet ? null : request;
-    if (!quiet) this.#say("formatting…");
-    if (!request.newest()) return;
-    let edits;
-    let note;
+    const current = () => request.current() && editor.format === format;
+    /** @type {{ edits?: readonly import("../types/index.d.ts").ByteEdit[], note?: string, wrong?: string }} */
+    let answer = {};
+    this.#commanded = quiet ? null : current;
     try {
-      const result = await format(request.text);
-      const answer = typeof result === "string" ? { text: result } : result;
-      edits = answer.edits ?? editsBetween(request.text, answer.text);
-      note = answer.message;
-    } catch (error) {
-      const wanted = quiet ? request.current() && editor.format === format : request.newest();
-      if (wanted) this.#say(`${failed}: ${error?.message ?? error}`);
-      return;
+      if (!quiet) this.#say("formatting…");
+      // A host can draw things of its own, and change the text as it does.
+      if (current()) answer = await asked(format, request.text);
     } finally {
-      if (this.#commanded === request) this.#commanded = null;
+      if (this.#commanded === current) this.#commanded = null;
     }
     if (!request.newest()) return;
-    if (!request.current() || editor.format !== format) {
-      if (!quiet) this.#say(`${failed}: the ${request.current() ? "formatter" : "buffer"} changed while formatting`);
+    const moved = () => `${failed}: the ${editor.format === format ? "buffer" : "formatter"} changed while formatting`;
+    if (!current()) {
+      if (!quiet) this.#say(moved());
       return;
     }
+    if (answer.edits === undefined) {
+      this.#say(`${failed}: ${answer.wrong}`);
+      return;
+    }
+    const { edits, note } = answer;
     if (!quiet) editor.message = "";
     try {
-      const wrong = applyAnswer(editor, edits);
+      let wrong = null;
+      let after = request.text;
+      // What it comes to is read before the host's hooks can change it.
+      editor.batch(() => {
+        wrong = applyAnswer(editor, edits);
+        after = editor.text();
+      });
       if (wrong !== null) {
         editor.message = `${failed}: ${wrong}`;
         return;
       }
-      const after = editor.text();
+      if (editor.text() !== after) {
+        if (!quiet) editor.message = moved();
+        return;
+      }
       const same = after === request.text;
       const status = write ? `written${same ? " (no change)" : ""}` : same ? "already formatted" : "formatted";
       if (!quiet) editor.message = note ? `${status} -- ${note}` : status;
@@ -93,5 +102,16 @@ export class Formatting {
   #say(message) {
     this.#editor.message = message;
     this.#editor.render();
+  }
+}
+
+/** What a formatter makes of `text`, or what went wrong with it. */
+async function asked(format, text) {
+  try {
+    const result = await format(text);
+    const answer = typeof result === "string" ? { text: result } : result;
+    return { edits: answer.edits ?? editsBetween(text, answer.text), note: answer.message };
+  } catch (error) {
+    return { wrong: String(error?.message ?? error) };
   }
 }

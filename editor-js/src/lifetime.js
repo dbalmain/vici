@@ -72,7 +72,11 @@ export class InOrder {
     try {
       runEach(steps, (step) => step());
     } catch (error) {
-      this.#failed();
+      try {
+        this.#failed();
+      } catch {
+        // The first error is the one to hear of.
+      }
       throw error;
     }
   }

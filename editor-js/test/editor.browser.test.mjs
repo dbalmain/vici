@@ -5749,6 +5749,80 @@ test("a format that fails, is refused or is asked for again leaves the text and 
     ["two", "written (no change)", ["two"]]);
 });
 
+test("only what was formatted is written, whatever the host does as it is", async () => {
+  // `draw` runs once, as the editor is next drawn.
+  const run = (options, body) => page(`(async () => {
+    window.out = [];
+    let draw = null;
+    mount({ text: "cat", format: (text) => { out.push("format " + text); return text.toUpperCase(); },
+      onWrite: (text) => out.push("write " + text), ${options} });
+    const drawn = editor.draw;
+    editor.draw = (...args) => { const next = draw; draw = null; next?.(); drawn.apply(editor, args); };
+    ${body};
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return [...out, editor.text(), editor.message];
+  })()`);
+  const write = "editor.runFormat({ write: true })";
+  const moved = "not written: the buffer changed while formatting";
+  assert.deepEqual(await run('onChange: (text) => { if (text === "CAT") editor.setText("dog"); }', write),
+    ["format cat", "dog", moved]);
+  assert.deepEqual(await run("", `draw = () => editor.setText("dog"); ${write}`), ["dog", moved]);
+  assert.deepEqual(await run("", `draw = () => { editor.format = null; }; ${write}`),
+    ["cat", "not written: the formatter changed while formatting"]);
+  // A command that can't be answered any more keeps no automatic format from its turn.
+  const quiet = "editor.runFormat({ quiet: true })";
+  assert.deepEqual(await run("", `const { format } = editor; let finish; editor.format = () => new Promise((resolve) => { finish = resolve; });
+    ${write}; editor.format = format; ${quiet}; finish("OLD")`), ["format cat", "CAT", "formatting…"]);
+  assert.deepEqual(await run("", `draw = () => { throw new Error("no"); };
+    await ${write}.catch(({ message }) => out.push(message)); ${quiet}`), ["no", "format cat", "CAT", "formatting…"]);
+});
+
+test("a server that answers a change on the spot is asked about the right text, and not after it is let go", async () => {
+  // `during` runs as the server is first told of a change.
+  const run = (during, body) => page(`(async () => {
+    const { LspClient, attachLsp } = window.modules.index;
+    const wire = [];
+    let held = "", during = null, lsp = null;
+    const listeners = [];
+    const answers = {
+      initialize: () => ({ capabilities: { documentFormattingProvider: true, codeActionProvider: true } }),
+      "textDocument/codeAction": () => [],
+      "textDocument/formatting": () => [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: held.length } }, newText: held.toUpperCase() }],
+    };
+    const port = {
+      postMessage({ id, method, params }) {
+        if (method === "textDocument/didOpen") held = params.textDocument.text;
+        if (method === "textDocument/didChange") held = params.contentChanges[0].text;
+        if (method.startsWith("textDocument/")) wire.push(method.slice(13) + " " + held);
+        if (id !== undefined) {
+          const data = { jsonrpc: "2.0", id, result: answers[method]?.() ?? null };
+          queueMicrotask(() => listeners.forEach((run) => run({ data })));
+        }
+        if (method === "textDocument/didChange") { const next = during; during = null; next?.(); }
+      },
+      addEventListener: (type, run) => { if (type === "message") listeners.push(run); }, removeEventListener() {}, start() {},
+    };
+    mount({ text: "cat", onWrite: (text) => wire.push("write " + text) });
+    lsp = await attachLsp(editor, new LspClient(port));
+    during = () => { ${during} };
+    ${body};
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return [...wire, editor.text()];
+  })()`);
+  const fix = 'for (const key of "gra") editor.handle(key);';
+  assert.deepEqual(await run(`editor.setText("fox"); ${fix} editor.setText("dog");`, 'editor.setText("dog"); editor.runFormat({ write: true })'),
+    ["didOpen cat", "didChange dog", "didChange fox", "codeAction fox", "didChange dog", "formatting dog", "didChange DOG", "write DOG", "DOG"]);
+  // Told of another text on the way to a question, it isn't asked.
+  assert.deepEqual(await run(`editor.setText("fox"); ${fix} editor.setText("dog");`,
+    'editor.batch(() => { editor.setText("dog"); editor.runFormat({ write: true }); })'),
+  ["didOpen cat", "didChange dog", "didChange fox", "codeAction fox", "didChange dog", "dog"]);
+  assert.deepEqual(await run("lsp.destroy();", 'editor.batch(() => { editor.setText("dog"); editor.runFormat({ write: true }); })'),
+    ["didOpen cat", "didChange dog", "didClose dog", "dog"]);
+  assert.deepEqual(await run(`editor.setText("fox"); ${fix} throw new Error("late");`,
+    'try { editor.setText("dog"); } catch {} editor.runFormat({ write: true })'),
+    ["didOpen cat", "didChange dog", "didChange fox", "codeAction fox", "didChange fox", "formatting fox", "didChange FOX", "write FOX", "FOX"]);
+});
+
 test("a :w right after leaving insert mode still writes, though that asks for a format too", async () => {
   assert.deepEqual(await page(lsp(`
     mount({ text: "one  two", onWrite: (text) => out.push(text) });
