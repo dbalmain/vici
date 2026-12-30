@@ -4025,7 +4025,9 @@ the operator at the end of the line is stable, but gives up the layout.
 moves the comment in front of a listed node: it trails the previous item when
 the operator ended that line, and otherwise leads the operator. Both are places
 where the next run reads it back unchanged. A listed node that is its parent's
-first child is left alone, because a unary `-` has nothing before it to trail.
+first child is left alone, because a unary `-` there has nothing before it to
+trail. (jq puts the `-` of `{a: 1 | -2}` straight after the `|`, so that one is
+still treated as binary.)
 The first comment moved this way also carries its source gap and its line break
 onto the operator, so a `blank` or `srcline` separator measures the comment it
 now prints before. Only `jq` declares the field, so no other package's output

@@ -142,6 +142,14 @@ for (const [label, source, expected] of CASES) {
   });
 }
 
+// The grammar takes one minus before `try`. After two it recovers by reading
+// `try` as a function and inventing a name after the dot.
+test("a program the grammar recovers from is refused, not printed", async () => {
+  for (const source of ["- - try . .a", "- - try try ."]) {
+    await assert.rejects(jq(source), /syntax error at byte/);
+  }
+});
+
 test("a comment between a format and its string is refused, not lost", async () => {
   await assert.rejects(jq('@uri # why\n"a"'), /comments inside an opaque node/);
 });

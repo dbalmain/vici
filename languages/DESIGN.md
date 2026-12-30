@@ -368,7 +368,7 @@ is what stops a node and its parent claiming the same newline. FINDINGS 30.
 
 `comment_before` lists node types that a comment moves in front of when it
 follows one directly, unless the node is the first thing in its parent, as a
-unary `-` is. It is for an operator the package puts at the start of a
+unary `-` usually is. It is for an operator the package puts at the start of a
 line. A comment on that operator's line, where the operator ended the line in
 the source, trails the item before the operator; any other comment leads the
 operator. Without it the comment stays between the operator and its operand,

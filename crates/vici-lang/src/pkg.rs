@@ -176,7 +176,8 @@ pub struct Package {
     /// operator the package puts at the start of a line. Left behind it, the
     /// comment would part the operator from its operand, and the next run
     /// would read it differently. `a | # note` keeps the note on `a`'s line;
-    /// any other comment leads the operator. FINDINGS 37.
+    /// any other comment leads the operator. The first item of a parent is
+    /// left alone, as a unary `-` usually is. FINDINGS 37.
     #[serde(default)]
     pub comment_before: HashSet<String>,
     /// Declared kinds whose whitespace-only leaves are consumed as source gaps
