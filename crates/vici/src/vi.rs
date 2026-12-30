@@ -1533,9 +1533,12 @@ impl<'a> Cx<'a> {
 
     fn address_row(&self, address: Address) -> Result<usize, String> {
         let last = self.buffer().len_rows() - 1;
-        let visual = |name| {
-            let offset = self.vi.mark(name).ok_or("nothing has been selected")?;
-            Ok::<_, String>(self.buffer().byte_to_point(offset).row)
+        // The remembered selection, not the marks: its rows move with their
+        // text when a row is opened above it, and a dot repeat keeps it.
+        let visual = || {
+            let visual = self.vi.last_visual.ok_or("nothing has been selected")?;
+            let (one, two) = (visual.anchor.row.min(last), visual.cursor.row.min(last));
+            Ok::<_, String>((one.min(two), one.max(two)))
         };
         match address {
             Address::Row(row) => row
@@ -1544,8 +1547,8 @@ impl<'a> Cx<'a> {
                 .ok_or_else(|| "the range is outside the text".to_owned()),
             Address::Current => Ok(self.cursor_point().row),
             Address::Last => Ok(last),
-            Address::VisualFirst => visual('<'),
-            Address::VisualLast => visual('>'),
+            Address::VisualFirst => Ok(visual()?.0),
+            Address::VisualLast => Ok(visual()?.1),
         }
     }
 

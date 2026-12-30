@@ -5111,6 +5111,168 @@ effects:
   edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
   substituted 1 on 1 rows
 
+== visual-range-after-row-opened-above ==
+text: "one\nX\nZZZ"
+cursor: 6 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: [0, 4]
+marks: [<:4, >:8, [:6, ]:8, ^:4]
+pending: ""; last-change: "OX<Esc>"; recording: -
+effects:
+  mode Visual(Line)
+  mode Normal
+  edit 4..4 -> 5; (1,0)..(1,0) -> (2,0)
+  mode Insert
+  edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
+  mode Normal
+  command prompt :
+  edit 8..9 -> 9; (2,2)..(2,3) -> (2,3)
+  edit 7..8 -> 8; (2,1)..(2,2) -> (2,2)
+  edit 6..7 -> 7; (2,0)..(2,1) -> (2,1)
+  substituted 3 on 1 rows
+
+== visual-range-after-row-opened-above-undo-redo ==
+text: "one\nX\nZZZ"
+cursor: 6 @ 2:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: [0, 4]
+marks: [<:6, >:8, [:6, ]:8, ^:4]
+pending: ""; last-change: "OX<Esc>"; recording: -
+effects:
+  mode Visual(Line)
+  mode Normal
+  edit 4..4 -> 5; (1,0)..(1,0) -> (2,0)
+  mode Insert
+  edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
+  mode Normal
+  edit 4..5 -> 4; (1,0)..(1,1) -> (1,0)
+  edit 4..5 -> 4; (1,0)..(2,0) -> (1,0)
+  edit 4..4 -> 5; (1,0)..(1,0) -> (2,0)
+  edit 4..4 -> 5; (1,0)..(1,0) -> (1,1)
+  command prompt :
+  edit 8..9 -> 9; (2,2)..(2,3) -> (2,3)
+  edit 7..8 -> 8; (2,1)..(2,2) -> (2,2)
+  edit 6..7 -> 7; (2,0)..(2,1) -> (2,1)
+  substituted 3 on 1 rows
+
+== visual-range-after-row-deleted-above ==
+text: "two\nZZZZZ"
+cursor: 4 @ 1:0
+mode: Normal; selection: -
+register: line "one\n"
+history: undo=2 redo=0
+jumps: [0, 4, 0]
+marks: [<:4, >:8, [:4, ]:8]
+pending: ""; last-change: "dd"; recording: -
+effects:
+  mode Visual(Line)
+  mode Normal
+  edit 0..4 -> 0; (0,0)..(1,0) -> (0,0)
+  command prompt :
+  edit 8..9 -> 9; (1,4)..(1,5) -> (1,5)
+  edit 7..8 -> 8; (1,3)..(1,4) -> (1,4)
+  edit 6..7 -> 7; (1,2)..(1,3) -> (1,3)
+  edit 5..6 -> 6; (1,1)..(1,2) -> (1,2)
+  edit 4..5 -> 5; (1,0)..(1,1) -> (1,1)
+  substituted 5 on 1 rows
+
+== visual-range-after-rows-joined-above ==
+text: "one two\nZZZZZ"
+cursor: 8 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: [0, 8, 3]
+marks: [<:8, >:12, [:8, ]:12]
+pending: ""; last-change: "J"; recording: -
+effects:
+  mode Visual(Line)
+  mode Normal
+  edit 3..4 -> 4; (0,3)..(1,0) -> (0,4)
+  command prompt :
+  edit 12..13 -> 13; (1,4)..(1,5) -> (1,5)
+  edit 11..12 -> 12; (1,3)..(1,4) -> (1,4)
+  edit 10..11 -> 11; (1,2)..(1,3) -> (1,3)
+  edit 9..10 -> 10; (1,1)..(1,2) -> (1,2)
+  edit 8..9 -> 9; (1,0)..(1,1) -> (1,1)
+  substituted 5 on 1 rows
+
+== visual-range-after-row-split ==
+text: "ZZZZ\ntwo\nthree"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: char ""
+history: undo=2 redo=0
+jumps: [5]
+marks: [<:0, >:8, [:0, ]:3, ^:5]
+pending: ""; last-change: "i<CR><Esc>"; recording: -
+effects:
+  mode Visual(Line)
+  mode Normal
+  mode Insert
+  edit 4..4 -> 5; (0,4)..(0,4) -> (1,0)
+  mode Normal
+  command prompt :
+  edit 3..4 -> 4; (0,3)..(0,4) -> (0,4)
+  edit 2..3 -> 3; (0,2)..(0,3) -> (0,3)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 4 on 1 rows
+
+== visual-range-after-selected-rows-deleted ==
+text: "ZZZ"
+cursor: 0 @ 0:0
+mode: Normal; selection: -
+register: line "two\nthree\n"
+history: undo=2 redo=0
+jumps: [0, 0]
+marks: [<:3, >:3, [:0, ]:2]
+pending: ""; last-change: "Vkd"; recording: -
+effects:
+  mode Visual(Line)
+  edit 3..13 -> 3; (0,3)..(2,5) -> (0,3)
+  mode Normal
+  command prompt :
+  edit 2..3 -> 3; (0,2)..(0,3) -> (0,3)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 3 on 1 rows
+
+== visual-range-after-dot-repeat ==
+text: "ZZZZZ\nZZZZZ\n    c\n    d"
+cursor: 6 @ 1:0
+mode: Normal; selection: -
+register: char ""
+history: undo=3 redo=0
+jumps: [16]
+marks: [<:12, >:18, [:0, ]:10]
+pending: ""; last-change: "Vj>"; recording: -
+effects:
+  mode Visual(Line)
+  edit 2..2 -> 6; (1,0)..(1,0) -> (1,4)
+  edit 0..0 -> 4; (0,0)..(0,0) -> (0,4)
+  mode Normal
+  mode Visual(Line)
+  edit 14..14 -> 18; (3,0)..(3,0) -> (3,4)
+  edit 12..12 -> 16; (2,0)..(2,0) -> (2,4)
+  mode Normal
+  command prompt :
+  edit 10..11 -> 11; (1,4)..(1,5) -> (1,5)
+  edit 9..10 -> 10; (1,3)..(1,4) -> (1,4)
+  edit 8..9 -> 9; (1,2)..(1,3) -> (1,3)
+  edit 7..8 -> 8; (1,1)..(1,2) -> (1,2)
+  edit 6..7 -> 7; (1,0)..(1,1) -> (1,1)
+  edit 4..5 -> 5; (0,4)..(0,5) -> (0,5)
+  edit 3..4 -> 4; (0,3)..(0,4) -> (0,4)
+  edit 2..3 -> 3; (0,2)..(0,3) -> (0,3)
+  edit 1..2 -> 2; (0,1)..(0,2) -> (0,2)
+  edit 0..1 -> 1; (0,0)..(0,1) -> (0,1)
+  substituted 10 on 2 rows
+
 == automatic-visual-line-empty-buffer ==
 text: ""
 cursor: 0 @ 0:0

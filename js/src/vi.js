@@ -1595,9 +1595,12 @@ export class Vi {
       if (address < 1 || address > last + 1) throw new ExError('the range is outside the text');
       return address - 1;
     }
-    const offset = this.#markAt(address === "'<" ? '<' : '>');
-    if (offset === null) throw new ExError('nothing has been selected');
-    return this.#buffer.rowOf(offset);
+    // The remembered selection, not the marks: its rows move with their text
+    // when a row is opened above it, and a dot repeat keeps it.
+    if (this.#lastVisual === null) throw new ExError('nothing has been selected');
+    const { anchor, cursor } = this.#lastVisual;
+    const pick = address === "'<" ? Math.min : Math.max;
+    return Math.min(pick(anchor.row, cursor.row), last);
   }
 
   /**
