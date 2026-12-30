@@ -60,7 +60,12 @@ fn comment_text(node: &Node, src: &[u8]) -> String {
     std::str::from_utf8(bytes).unwrap_or("").to_string()
 }
 
+/// Where the bytes a comment prints stop. A leaf prints its whole `text`, so a
+/// line feed it ends in (jq's `# a\` goes on over one) is not a gap as well.
 fn comment_content_end(node: &Node, src: &[u8]) -> usize {
+    if node.text.is_some() {
+        return node.end;
+    }
     let mut end = node.end.min(src.len());
     while end > node.start && matches!(src[end - 1], b'\n' | b'\r') {
         end -= 1;

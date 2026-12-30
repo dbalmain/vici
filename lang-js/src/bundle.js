@@ -1134,8 +1134,10 @@ function alignCells(input, blockOnly, gap, cols) {
 // token is a child; the body is only in the source range). When `text`
 // is missing we slice the source range and strip a trailing newline so
 // a doc comment whose range includes the line ending does not emit an
-// extra blank.
+// extra blank. A leaf prints its whole `text`, so a line feed it ends in
+// (jq's `# a\` goes on over one) is not a gap as well.
 function commentContentEnd(fmt, node) {
+  if (typeof node.text === "string") return node.end;
   let end = node.end;
   while (end > node.start && (fmt.bytes[end - 1] === 0x0a || fmt.bytes[end - 1] === 0x0d)) {
     end--;

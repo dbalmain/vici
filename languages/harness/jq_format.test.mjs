@@ -96,6 +96,11 @@ const CASES = [
     "if .a then .b else .c\n# why\nend",
     "if .a then\n  .b\nelse\n  .c\n  # why\nend\n",
   ],
+  [
+    "a comment that goes on over a line end gains no blank line",
+    "1 |\n# b\\\n\n2",
+    "1\n# b\\\n\n| 2\n",
+  ],
   ["a number is kept apart from a field after it", "1 .a", "1 .a\n"],
   // An identity before a suffix that starts with a dot. `..a` does not compile
   // and `..[0]?` recurses: `[. .[0]?]` on [[1],[2]] is [[1]], not [[1],1,2].
