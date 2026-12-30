@@ -320,16 +320,20 @@ fn respell(ind: String, stop: u64) -> String {
 /// Whether `doc` holds an alignment marker, and whether any of its text holds
 /// one of the two control characters `print` spells those markers with.
 pub fn markers(doc: &Doc) -> (bool, bool) {
+    let marked = |s: &str| s.contains(['\u{000B}', '\u{000C}']);
     let (mut cells, mut text) = (false, false);
     let mut stack = vec![doc];
     while let Some(doc) = stack.pop() {
         match doc {
             Doc::Cell | Doc::CellBreak => cells = true,
-            Doc::Text(s) => text |= s.contains(['\u{000B}', '\u{000C}']),
+            Doc::Text(s) => text |= marked(s),
             Doc::Concat(ds) => stack.extend(ds),
-            Doc::Group(d, _) | Doc::GroupMax(_, d, _) | Doc::Indent(_, _, d) | Doc::Suffix(d) => {
+            // A `prefix` takes its unit from the source.
+            Doc::Indent(unit, blank, d) => {
+                text |= marked(unit) || blank.as_deref().is_some_and(marked);
                 stack.push(d);
             }
+            Doc::Group(d, _) | Doc::GroupMax(_, d, _) | Doc::Suffix(d) => stack.push(d),
             Doc::Fill(content, tail) => {
                 stack.push(content);
                 if let Some((whitespace, next)) = tail {

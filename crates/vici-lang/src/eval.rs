@@ -3592,6 +3592,7 @@ try {{
             (&blank, "a |\n\n# c\nb", "a\n\n# c\n|\nb\n"),
             (&blank, "a\n\n|\n# c\nb", "a\n\n# c\n|\nb\n"),
             (&blank, "a |\n# c\n\n# d\nb", "a\n# c\n\n# d\n|\nb\n"),
+            (&blank, "a\n# c\n\n| # d\nb", "a\n# c\n\n# d\n|\nb\n"),
             (&srcline, "a | # c\n# d\nb", "a # c\n# d\n|\nb\n"),
             (&srcline, "a |\n# c\nb", "a\n# c\n|\nb\n"),
         ] {
@@ -3622,6 +3623,31 @@ try {{
         );
         let refusal = run(json!(["cell"])).expect_err("refuses");
         assert!(refusal.0.contains("alignment marker"), "{}", refusal.0);
+    }
+
+    /// A `prefix` puts source text in the indent unit, not in a text node.
+    #[test]
+    fn a_control_character_in_a_source_prefix_is_not_an_alignment_marker() {
+        for ctrl in ['\u{000B}', '\u{000C}'] {
+            let source = format!("a\n>{ctrl}b c");
+            let run = |sep: serde_json::Value| {
+                let pkg = toy(json!({
+                    "file": ["seq", ["child", "t:word"], ["prefix", "t:marker", "source",
+                        ["hard"], ["child", "t:word"], sep, ["child", "t:word"]]],
+                    "word": ["verbatim"]
+                }));
+                let root = json!({ "type": "file", "start": 0, "end": 7, "children": [
+                    { "type": "word", "start": 0, "end": 1, "text": "a" },
+                    { "type": "marker", "start": 2, "end": 4, "text": format!(">{ctrl}") },
+                    { "type": "word", "start": 4, "end": 5, "text": "b" },
+                    { "type": "word", "start": 6, "end": 7, "text": "c" }
+                ]});
+                run_on(&pkg, &source, root, 80)
+            };
+            assert_eq!(run(json!(["sp"])).expect("formats"), format!("{source}\n"));
+            let refusal = run(json!(["cell"])).expect_err("refuses");
+            assert!(refusal.0.contains("alignment marker"), "{}", refusal.0);
+        }
     }
 
     #[test]

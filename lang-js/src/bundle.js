@@ -1094,7 +1094,11 @@ function markers(doc) {
     else if (d.k === "fill") {
       stack.push(d.content);
       if (d.tail !== undefined) stack.push(d.tail.whitespace, d.tail.next);
-    } else if (d.d !== undefined) stack.push(d.d);
+    } else if (d.d !== undefined) {
+      // A `prefix` takes its indent unit from the source.
+      if (d.k === "indent") inText ||= MARKERS.test(d.unit) || MARKERS.test(d.blank ?? "");
+      stack.push(d.d);
+    }
   }
   return { cells, inText };
 }
@@ -1227,7 +1231,9 @@ function splitChildren(fmt, node) {
       if (prev && fmt.commentBefore.has(last.node.type)) {
         if (shareLine && !last.lineBreak) prev.suffix.push(text);
         else {
-          const blanks = Math.max(gap - 1, 0);
+          // A blank between an earlier lead and the item separates the two
+          // comments now.
+          const blanks = Math.max(gap - 1, last.gap);
           // Now the first thing in front of the item, so its gap is one of
           // the breaks before it.
           if (last.lead.length === 0) {

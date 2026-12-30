@@ -200,7 +200,9 @@ pub fn split<'a>(node: &'a Node, src: &[u8], pkg: &Package) -> Split<'a> {
                     prev.suffix.push(text);
                 }
                 [.., _, last] if pkg.comment_before.contains(&last.node.kind) => {
-                    let blanks = gap.saturating_sub(1);
+                    // A blank between an earlier lead and the item separates
+                    // the two comments now.
+                    let blanks = gap.saturating_sub(1).max(last.gap);
                     // Now the first thing in front of the item, so its gap is
                     // one of the breaks before it.
                     if last.lead.is_empty() {

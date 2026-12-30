@@ -2394,6 +2394,7 @@ const gapCases = [
   ["blank", "a |\n\n# c\nb", "a\n\n# c\n|\nb\n"],
   ["blank", "a\n\n|\n# c\nb", "a\n\n# c\n|\nb\n"],
   ["blank", "a |\n# c\n\n# d\nb", "a\n# c\n\n# d\n|\nb\n"],
+  ["blank", "a\n# c\n\n| # d\nb", "a\n# c\n\n# d\n|\nb\n"],
   ["srcline", "a | # c\n# d\nb", "a # c\n# d\n|\nb\n"],
   ["srcline", "a |\n# c\nb", "a\n# c\n|\nb\n"],
 ];
@@ -2426,6 +2427,29 @@ test("a control character in the source is not an alignment marker", () => {
   assert.strictEqual(run(plain), "x\fy\vz w\n");
   const cell = ["seq", ["child", "t:a"], ["cell"], ["child", "t:b"]];
   assert.throws(() => run(cell), (e) => e instanceof Refusal && /alignment marker/.test(e.message));
+});
+
+// A `prefix` puts source text in the indent unit, not in a text node.
+test("a control character in a source prefix is not an alignment marker", () => {
+  for (const ctrl of ["\v", "\f"]) {
+    const source = `a\n>${ctrl}b c`;
+    const leaf = (type, start, end) => ({ type, start, end, text: source.slice(start, end) });
+    const run = (sep) => {
+      const root = {
+        type: "file", start: 0, end: source.length,
+        children: [leaf("word", 0, 1), leaf("marker", 2, 4), leaf("word", 4, 5), leaf("word", 6, 7)],
+      };
+      const file = ["seq", ["child", "t:word"], ["prefix", "t:marker", "source",
+        ["hard"], ["child", "t:word"], sep, ["child", "t:word"]]];
+      const rules = { file, word: ["verbatim"] };
+      return runOn({ format: "et-doc-rules/1", indent: 2, rules }, source, root, 80);
+    };
+    assert.strictEqual(run(["sp"]), `${source}\n`);
+    assert.throws(
+      () => run(["cell"]),
+      (e) => e instanceof Refusal && /alignment marker/.test(e.message),
+    );
+  }
 });
 
 test("comment_before refuses anything but an array of node types", () => {
