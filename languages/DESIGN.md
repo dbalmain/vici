@@ -126,7 +126,8 @@ Every opcode that emits a child **consumes** it. See _linearity_ below.
 the suffixes in jq's `.a[0]?.b`, where one pass takes any of several kinds.
 `each` is the wrong tool there: it walks to the last `sel` child of the node, so
 in `-1 | -2` a run of signs would reach over the pipe. The pass that takes
-nothing still prints, so put any fixed text inside an `opt`.
+nothing still prints, so put anything that prints without a child inside an
+`opt`: fixed text, and `trail`, which can add its separator again.
 
 `fill` has the same cursor and separator-consumption contract as `each`, but
 builds an alternating content/separator Doc. At each separator the printer asks

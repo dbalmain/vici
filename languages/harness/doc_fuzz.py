@@ -868,6 +868,12 @@ class Gen:
         if self.rng.random() < 0.55:
             self.gap()
             children.append(leaf(self.buf, "note", self.rng.choice(["int", "str", "T"])))
+            # A run for `repeat` to take, again from its own stream.
+            if "repeat" in _ops(self.rules["stmt"]):
+                own = random.Random(str(self.rng.getstate()))
+                for _ in range(own.randint(0, 3)):
+                    self.gap()
+                    children.append(leaf(self.buf, "note", own.choice(["int", "str", "T"])))
         if self.rng.random() < 0.45:
             self.gap()
             children.append(leaf(self.buf, ";", ";"))
@@ -954,6 +960,12 @@ def _tree_contains(value: Any, needle: list) -> bool:
     if isinstance(value, dict):
         return any(_tree_contains(part, needle) for part in value.values())
     return False
+
+
+def _ops(value: Any) -> set[str]:
+    into: set[str] = set()
+    walk_ops(value, into)
+    return into
 
 
 def walk_ops(value: Any, into: set[str]) -> None:

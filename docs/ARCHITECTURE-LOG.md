@@ -255,3 +255,28 @@ entry what they show.
   hook was then behind for whatever a hook asked it. Waiting for the queue made a
   command act on a later text, so the attachment brings the server up to date
   before each question instead.
+
+## 2026-12-30: jq, highlighted and formatted
+
+- **Range:** b07d2cf to this entry. Sol reviewed it in six rounds, then Astra in
+  two.
+- **What changed:** jq is a language, with a formatter in a style of our own,
+  since jq ships none to score against; `harness/jq_format.test.mjs` checks it
+  instead. The package language gains the `repeat` opcode and two header fields
+  about comments that only jq sets.
+- **Friction:** jq's grammar puts the stages of a pipe, their signs and their
+  suffixes in one flat list. `each` walks to the last match in the whole list,
+  so it reached over a pipe, and the suffixes were written out 24 times until
+  `repeat`. Comments took most of the review: jq comments can go on over a line
+  end, and jq and the grammar disagree about where a carriage return ends one.
+- **Would another design have made it easier?** Yes: `repeat` from the start
+  would have removed both workarounds. A grammar node per operand would give the
+  same boundary, but needs new trees. The two comment fields are separate
+  concerns and should stay separate. The one about carriage returns could go if
+  the grammar ended a comment where jq does.
+- **Verdict:** done for `repeat`. Two things to watch. `highlight_only` now means
+  "has no reference to score against", which is not what it says; split it when
+  another unscored formatter arrives. And the two runtimes give up at different
+  depths: brackets nested 60 deep print in JS, while `fmt-rust` refuses to load
+  the tree, and at 400 JS runs out of stack where the Rust library still prints.
+  Both are older than jq, and want one stated limit.

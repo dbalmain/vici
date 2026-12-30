@@ -16,10 +16,10 @@ pipeline that feeds them: grammars, packages, the corpus, the scorers and the
 review pages. The [browser editor](../editor-js/README.md) built on vici sits
 at the root too, and the pages in `web/` use it.
 
-**The formatter works** for 17 languages. Both runtimes produce byte-identical
+**The formatter works**, with rules for 17 languages besides jq. Both runtimes produce byte-identical
 output across the scored corpus, and a language's layout rules are one JSON file rather
-than code in either runtime. jq has a formatter as well, in a style of our own: it
-ships none to score against, so `harness/jq_format.test.mjs` checks it instead.
+than code in either runtime. jq's is in a style of our own: it ships
+no formatter to score against, so `harness/jq_format.test.mjs` checks it instead.
 The highlighter runs in both runtimes too, and has rules for 40 languages.
 
 ```sh
