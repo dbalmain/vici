@@ -45,7 +45,7 @@ const rust = (file, width) => {
 const meaning = async (source) => {
   const comments = [];
   const shape = (node) => {
-    if (node.type === "comment") comments.push(node.text.trimEnd());
+    if (node.type === "comment") comments.push(node.text);
     else if (node.children?.length) return [node.type, node.children.map(shape).filter(Boolean)];
     else return [node.type, node.text];
   };
@@ -98,6 +98,12 @@ const CASES = [
   ["an identity in an object value", "{a: . .b}", "{a: . .b}\n"],
   ["an identity as a bound source", ". .a as $x | $x", ". .a as $x | $x\n"],
   ["an identity parted from its field by a comment", ". # why\n.a", ". .a # why\n"],
+  // A second minus sits beside the first, not in a query of its own.
+  ["an identity after two minuses", "[- - . .[0]?]", "[--. .[0]?]\n"],
+  ["a number after two minuses", "[- -1 .a?]", "[--1 .a?]\n"],
+  ["three minuses in an object value", "{x: - - -1}", "{x: ---1}\n"],
+  ["two minuses in a bound source", "- -1 as $x | $x", "--1 as $x | $x\n"],
+  ["two minuses in a fold's source", "reduce - -1 as $x (0; .)", "reduce --1 as $x (0; .)\n"],
   ["recursion stays joined to its index", "..[0]?", "..[0]?\n"],
   ["one dot stays joined to a quoted field", '."a".b', '."a".b\n'],
   ["one dot stays joined to its index", ".[0].a", ".[0].a\n"],
