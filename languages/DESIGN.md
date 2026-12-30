@@ -363,6 +363,14 @@ and only the package knows, because only the package knows what its rules emit.
 The node's own **trailing** blank measure always keeps the shallow bound, which
 is what stops a node and its parent claiming the same newline. FINDINGS 30.
 
+`comment_before` lists node types that a comment moves in front of when it
+follows one directly. It is for an operator the package puts at the start of a
+line. A comment on that operator's line, where the operator ended the line in
+the source, trails the item before the operator; any other comment leads the
+operator. Without it the comment stays between the operator and its operand,
+and the next run reads it differently. Do not list an operator the package
+prints at the end of a line or inline. FINDINGS 37.
+
 `comment_gap` chooses how many spaces precede a trailing comment, and
 `blank_cap` limits the source blank lines preserved next to a comment. Both
 default to 1 because prettier is the reference for most languages on the roster;

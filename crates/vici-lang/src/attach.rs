@@ -189,8 +189,22 @@ pub fn split<'a>(node: &'a Node, src: &[u8], pkg: &Package) -> Split<'a> {
                 let content_end = last.node.children.last().map_or(last.node.end, |c| c.end);
                 newlines(src, content_end, child.start) == 0
             });
-            match items.last_mut() {
-                Some(last) if share_line => last.suffix.push(text),
+            match items.as_mut_slice() {
+                [.., prev, last]
+                    if share_line
+                        && !last.line_break
+                        && pkg.comment_before.contains(&last.node.kind) =>
+                {
+                    prev.suffix.push(text);
+                }
+                [.., last] if pkg.comment_before.contains(&last.node.kind) => {
+                    last.lead.push(Comment {
+                        text,
+                        blanks: gap.saturating_sub(1),
+                    });
+                    last.gap = 0;
+                }
+                [.., last] if share_line => last.suffix.push(text),
                 _ => lead.push(Comment {
                     text,
                     blanks: gap.saturating_sub(1),

@@ -367,6 +367,13 @@ class Gen:
         if rng.random() < 0.25:
             self.gap_owner = {"row": ["list"], "list": ["row"]}
         self.blank_owner = ["list", "raw"] if rng.random() < 0.25 else []
+        # Its own stream, so adding the field left every seed's other draws alone.
+        extra = random.Random(str(rng.getstate()))
+        self.comment_before = (
+            extra.sample(["+", "*", ",", "=", "id", "list", "row"], 3)
+            if extra.random() < 0.40
+            else []
+        )
         self.part_kinds: set[str] = set()
         self.rules: dict[str, Any] = {}
         self.defs: dict[str, Any] = {}
@@ -397,6 +404,7 @@ class Gen:
             "tab_stop",
             "gap_owner",
             "blank_owner",
+            "comment_before",
             "whitespace_nodes",
             "source_partitions",
             "descend",
@@ -439,6 +447,8 @@ class Gen:
             pkg["gap_owner"] = self.gap_owner
         if self.blank_owner:
             pkg["blank_owner"] = self.blank_owner
+        if self.comment_before:
+            pkg["comment_before"] = self.comment_before
         if self.use_ws:
             pkg["whitespace_nodes"] = ["gap"]
         elif self.version >= 2 and self.rng.random() < 0.15:
@@ -1192,6 +1202,7 @@ def _slimmer_header(case: Case) -> Iterator[Case]:
     optional = [
         "gap_owner",
         "blank_owner",
+        "comment_before",
         "descend",
         "optional_parens",
         "comment_cells",

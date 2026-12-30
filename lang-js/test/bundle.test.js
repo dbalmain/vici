@@ -2341,6 +2341,61 @@ test("blank_owner refuses anything but an array of node types", () => {
   );
 });
 
+// --- comment_before ---------------------------------------------------------
+
+// Each item goes on its own line, so the output shows which side of the `|`
+// a comment took. Mirrors `comment_before_case` in rust/src/eval.rs.
+const beforePkg = (kinds) => ({
+  format: "et-doc-rules/1",
+  indent: 2,
+  comments: ["comment"],
+  ...(kinds ? { comment_before: kinds } : {}),
+  rules: {
+    file: ["each", "named", ["hard"]],
+    name: ["verbatim"],
+    "|": ["verbatim"],
+  },
+});
+const beforeTree = (source) => ({
+  type: "file",
+  start: 0,
+  end: source.length,
+  children: [...source.matchAll(/#[^\n]*|\||\w+/g)].map(({ 0: text, index }) => ({
+    type: text[0] === "#" ? "comment" : text === "|" ? "|" : "name",
+    start: index,
+    end: index + text.length,
+    text,
+  })),
+});
+// label, source, output with the field, output without it
+const beforeCases = [
+  ["ends the previous item's line", "a | # c\nb", "a # c\n|\nb\n", "a\n| # c\nb\n"],
+  ["leads an operator that starts its line", "a\n| # c\nb", "a\n# c\n|\nb\n", "a\n| # c\nb\n"],
+  ["leads the operator from its own line", "a |\n# c\nb", "a\n# c\n|\nb\n", "a\n|\n# c\nb\n"],
+  ["leads an operator with nothing before it", "| # c\nb", "# c\n|\nb\n", "| # c\nb\n"],
+  ["keeps two comments in order", "a | # c\n# d\nb", "a # c\n# d\n|\nb\n", "a\n| # c\n# d\nb\n"],
+  ["leaves an unlisted node's comment alone", "a # c\n| b", "a # c\n|\nb\n", "a # c\n|\nb\n"],
+];
+
+for (const [label, source, before, after] of beforeCases) {
+  test(`comment_before: ${label}`, () => {
+    const run = (kinds, src) => runOn(beforePkg(kinds), src, beforeTree(src), 80);
+    assert.strictEqual(run(["|"], source), before);
+    assert.strictEqual(run(["|"], before), before, "stable on its own output");
+    assert.strictEqual(run(null, source), after);
+  });
+}
+
+test("comment_before refuses anything but an array of node types", () => {
+  for (const raw of ["|", { "|": true }, [7], null]) {
+    const pkg = { ...beforePkg(null), comment_before: raw };
+    assert.throws(
+      () => runOn(pkg, "a | b", beforeTree("a | b"), 80),
+      (e) => e instanceof Refusal && /`comment_before` must be an array/.test(e.message),
+    );
+  }
+});
+
 test("table refuses an ERROR where a cell goes rather than re-emitting it", () => {
   // What `` `||` `` in a cell produces: the grammar splits the code span and
   // leaves a bare `|` behind as an ERROR, which would come back as a column.

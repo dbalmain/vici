@@ -525,6 +525,14 @@ function blankOwnerField(pkg) {
   }
 }
 
+function commentBeforeField(pkg) {
+  const raw = pkg.comment_before;
+  if (raw === undefined) return;
+  if (!Array.isArray(raw) || raw.some((kind) => typeof kind !== "string")) {
+    throw new Refusal("`comment_before` must be an array of node types");
+  }
+}
+
 function buildPackage(pkg) {
   const version = parsePackageFormat(pkg.format);
   assertHeaderVersions(pkg, version);
@@ -537,6 +545,7 @@ function buildPackage(pkg) {
   const blank_cap = gapField(pkg, "blank_cap");
   gapOwnerField(pkg);
   blankOwnerField(pkg);
+  commentBeforeField(pkg);
   if (pkg.whitespace_nodes !== undefined) {
     nodeTypes(pkg.whitespace_nodes);
     if (pkg.whitespace_nodes.some((kind) => (pkg.comments ?? []).includes(kind))) {
@@ -1189,7 +1198,14 @@ function splitChildren(fmt, node) {
       const lastChildEnd = kids.length > 0 ? kids[kids.length - 1].end : last?.node.end;
       const shareLine = last && newlinesBetween(fmt.bytes, lastChildEnd, child.start) === 0;
       const text = commentText(fmt, child);
-      if (shareLine) last.suffix.push(text);
+      if (last && fmt.commentBefore.has(last.node.type)) {
+        const prev = items[items.length - 2];
+        if (shareLine && prev && !last.lineBreak) prev.suffix.push(text);
+        else {
+          last.lead.push({ text, blanks: Math.max(gap - 1, 0) });
+          last.gap = 0;
+        }
+      } else if (shareLine) last.suffix.push(text);
       else lead.push({ text, blanks: Math.max(gap - 1, 0) });
       // A rust doc comment's range includes its line ending. That
       // newline belongs to the following gap, not to the comment body.
@@ -2069,6 +2085,7 @@ class Formatter {
       Object.entries(this.pkg.gap_owner ?? {}).map(([parent, kinds]) => [parent, new Set(kinds)]),
     );
     this.blankOwner = new Set(this.pkg.blank_owner ?? []);
+    this.commentBefore = new Set(this.pkg.comment_before ?? []);
     this.whitespaceNodes = new Set(this.pkg.whitespace_nodes ?? []);
     this.sourcePartitions = new Set(this.pkg.source_partitions ?? []);
     this.optionalParens = new Set(this.pkg.optional_parens ?? []);

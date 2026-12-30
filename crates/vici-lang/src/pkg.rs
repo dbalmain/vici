@@ -172,6 +172,13 @@ pub struct Package {
     /// the node ate it.
     #[serde(default)]
     pub blank_owner: HashSet<String>,
+    /// Node types a comment moves in front of when it follows one, for an
+    /// operator the package puts at the start of a line. Left behind it, the
+    /// comment would part the operator from its operand, and the next run
+    /// would read it differently. `a | # note` keeps the note on `a`'s line;
+    /// any other comment leads the operator. FINDINGS 37.
+    #[serde(default)]
+    pub comment_before: HashSet<String>,
     /// Declared kinds whose whitespace-only leaves are consumed as source gaps
     /// before comment attachment. Non-leaves and non-whitespace remain items.
     pub whitespace_nodes: HashSet<String>,
@@ -225,6 +232,8 @@ struct RawPackage {
     gap_owner: HashMap<String, HashSet<String>>,
     #[serde(default)]
     blank_owner: HashSet<String>,
+    #[serde(default)]
+    comment_before: HashSet<String>,
     // Option distinguishes an absent declaration from an explicit empty one:
     // either spelling of the field requires v2, as in the JS loader.
     #[serde(default, deserialize_with = "present_set")]
@@ -328,6 +337,7 @@ impl TryFrom<RawPackage> for Package {
             descend: raw.descend,
             gap_owner: raw.gap_owner,
             blank_owner: raw.blank_owner,
+            comment_before: raw.comment_before,
             whitespace_nodes,
             source_partitions,
             optional_parens: raw.optional_parens,

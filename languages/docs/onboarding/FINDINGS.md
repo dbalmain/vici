@@ -3997,3 +3997,41 @@ and both of this one's separators would see the same answer.
 `blank_cap` does not reach it either, for the same reason `blank_cap` did not
 reach `indented_code_block`: the newlines are inside a node's text, where no
 gap measurement looks.
+
+## 37. A comment after a line-end operator has no stable place once the operator leads
+
+jq is usually written with `|` at the end of a line; the package prints it at
+the start of the next one. A comment after the operator is then on the wrong
+side of it:
+
+```text
+.a |              .a                 .a
+# why      ───▶   | # why     ───▶   | .b # why
+.b                .b
+```
+
+The first run leads `.b` with the comment, so it lands on the operator's line.
+The second run reads it there as trailing the `|`, and moves it again. With
+`| # note` in the source the comment drifts to the end of the *next* stage,
+which is usually not the one it describes.
+
+No rule can fix this. Rules do not see comments (FINDINGS 7), so a package
+cannot ask whether one is between the operator and its operand, and the item it
+attaches to is chosen before any rule runs. Laying the operator out with a
+`hard` break when it has a comment needs the same missing predicate. Leaving
+the operator at the end of the line is stable, but gives up the layout.
+
+**Fix: `comment_before`**, a header field naming the operators. Attachment
+moves the comment in front of a listed node: it trails the previous item when
+the operator ended that line, and otherwise leads the operator. Both are places
+where the next run reads it back unchanged. Only `jq` declares it, so no other
+package's output can change.
+
+It does not suit an operator printed inline: `.a |= .b` keeps `|=` on the line,
+so a comment moved in front of it still parts it from its operand. jq lists the
+binary operators that lead a line and leaves out the assignments and
+comparisons.
+
+It costs 105 B of gzipped JS bundle (21,928 to 22,033) and 4,096 B of the Rust
+`docfmt` binary. A package that does not set the field prints what it did
+before: 532 runs over 266 trees in other languages are byte-identical.

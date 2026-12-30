@@ -3473,6 +3473,88 @@ try {{
     }
 
     #[test]
+    fn comment_before_accepts_the_same_shapes_as_the_js_loader() {
+        for (kinds, ok) in [
+            (json!(["|"]), true),
+            (json!([]), true),
+            (json!("|"), false),
+            (json!({ "|": true }), false),
+            (json!([7]), false),
+            (json!(null), false),
+        ] {
+            let pkg = serde_json::from_value::<Package>(json!({
+                "format": "et-doc-rules/1",
+                "indent": 2,
+                "comment_before": kinds,
+                "rules": { "file": ["each", "named", ["hard"]] }
+            }));
+            assert_eq!(pkg.is_ok(), ok, "{kinds}");
+        }
+    }
+
+    /// Formats `source`, whose words, `|`s and `#` comments are the children
+    /// of one `file` node, one item to a line. Mirrors `beforeCases` in
+    /// lang-js/test/bundle.test.js.
+    fn comment_before_case(source: &str, kinds: serde_json::Value) -> String {
+        let mut children = Vec::new();
+        let mut at = 0;
+        while at < source.len() {
+            let rest = &source[at..];
+            let (kind, len) = match rest.as_bytes()[0] {
+                b'#' => ("comment", rest.find('\n').unwrap_or(rest.len())),
+                b'|' => ("|", 1),
+                b if b.is_ascii_alphabetic() => ("name", 1),
+                _ => {
+                    at += 1;
+                    continue;
+                }
+            };
+            let text = &rest[..len];
+            children.push(json!({
+                "type": kind, "start": at, "end": at + len, "text": text
+            }));
+            at += len;
+        }
+        let pkg = one(serde_json::from_value(json!({
+            "format": "et-doc-rules/1",
+            "indent": 2,
+            "comments": ["comment"],
+            "comment_before": kinds,
+            "rules": {
+                "file": ["each", "named", ["hard"]],
+                "name": ["verbatim"],
+                "|": ["verbatim"]
+            }
+        }))
+        .expect("comment_before package parses"));
+        let root = json!({
+            "type": "file", "start": 0, "end": source.len(), "children": children
+        });
+        run_on(&pkg, source, root, 80).expect("formats")
+    }
+
+    #[test]
+    fn comment_before_moves_a_comment_in_front_of_a_listed_node() {
+        // source, output with the field, output without it
+        for (source, before, after) in [
+            ("a | # c\nb", "a # c\n|\nb\n", "a\n| # c\nb\n"),
+            ("a\n| # c\nb", "a\n# c\n|\nb\n", "a\n| # c\nb\n"),
+            ("a |\n# c\nb", "a\n# c\n|\nb\n", "a\n|\n# c\nb\n"),
+            ("| # c\nb", "# c\n|\nb\n", "| # c\nb\n"),
+            (
+                "a | # c\n# d\nb",
+                "a # c\n# d\n|\nb\n",
+                "a\n| # c\n# d\nb\n",
+            ),
+            ("a # c\n| b", "a # c\n|\nb\n", "a # c\n|\nb\n"),
+        ] {
+            assert_eq!(comment_before_case(source, json!(["|"])), before);
+            assert_eq!(comment_before_case(before, json!(["|"])), before);
+            assert_eq!(comment_before_case(source, json!([])), after);
+        }
+    }
+
+    #[test]
     fn trailing_trivia_does_not_make_an_own_line_comment_a_suffix() {
         // tree-sitter-go's statement_list range includes the newline after
         // the last statement, so an own-line comment before `}` looks
