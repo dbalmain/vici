@@ -2472,6 +2472,38 @@ test("a control character in a source prefix is not an alignment marker", () => 
   }
 });
 
+// Mirrors `comment_to_lf_refuses_a_comment_at_a_bare_carriage_return`.
+test("comment_to_lf refuses a comment at a bare carriage return", () => {
+  const run = (source, end, flag) => {
+    const comment = { type: "comment", start: 0, end, text: source.slice(0, end) };
+    const name = { type: "name", start: source.length - 1, end: source.length, text: "b" };
+    const root = { type: "file", start: 0, end: source.length, children: [comment, name] };
+    return runOn({ ...beforePkg(null), comment_to_lf: flag }, source, root, 80);
+  };
+  // source, end of the comment, whether the field refuses it
+  for (const [source, end, refuses] of [
+    ["# c\rb", 3, true],
+    ["# c\\\r\r\nb", 5, true],
+    ["# c\r\nb", 3, false],
+    ["# c\r\nb", 4, false],
+    ["# c\nb", 3, false],
+  ]) {
+    run(source, end, false);
+    if (!refuses) run(source, end, true);
+    else {
+      assert.throws(
+        () => run(source, end, true),
+        (e) =>
+          e instanceof Refusal &&
+          e.message === "a carriage return without a line feed follows the comment at byte 0",
+      );
+    }
+  }
+  for (const raw of ["yes", null]) {
+    assert.throws(() => run("# c\nb", 3, raw), /`comment_to_lf` must be true or false/);
+  }
+});
+
 test("comment_before refuses anything but an array of node types", () => {
   for (const raw of ["|", { "|": true }, [7], null]) {
     const pkg = { ...beforePkg(null), comment_before: raw };

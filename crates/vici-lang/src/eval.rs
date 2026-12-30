@@ -292,6 +292,20 @@ impl<'a> Ctx<'a> {
         {
             check_source(node, f.src, "whitespace_nodes")?;
         }
+        if f.pkg.comment_to_lf {
+            // The CR can be the comment's last byte or the one after it.
+            let bare_cr =
+                |at: usize| f.src.get(at) == Some(&b'\r') && f.src.get(at + 1) != Some(&b'\n');
+            if let Some(comment) = node.children.iter().find(|child| {
+                f.pkg.comments.contains(&child.kind)
+                    && (child.end.checked_sub(1).is_some_and(bare_cr) || bare_cr(child.end))
+            }) {
+                return Err(Refusal(format!(
+                    "a carriage return without a line feed follows the comment at byte {}",
+                    comment.start
+                )));
+            }
+        }
         let parts = split(node, f.src, f.pkg);
         Ok(Ctx {
             node,
@@ -3519,6 +3533,54 @@ try {{
                 "rules": { "file": ["each", "named", ["hard"]] }
             }));
             assert_eq!(pkg.is_ok(), ok, "{kinds}");
+        }
+    }
+
+    /// Mirrors `comment_to_lf` in lang-js/test/bundle.test.js.
+    #[test]
+    fn comment_to_lf_refuses_a_comment_at_a_bare_carriage_return() {
+        let run = |source: &str, end: usize, flag: bool| {
+            let mut pkg = toy(json!({ "file": ["each", "named", ["hard"]] }));
+            for pkg in pkg.values_mut() {
+                pkg.comments = ["comment".to_owned()].into();
+                pkg.comment_to_lf = flag;
+            }
+            let root = json!({ "type": "file", "start": 0, "end": source.len(), "children": [
+                { "type": "comment", "start": 0, "end": end, "text": &source[..end] },
+                { "type": "name", "start": source.len() - 1, "end": source.len(), "text": "b" }
+            ]});
+            run_on(&pkg, source, root, 80)
+        };
+        // source, end of the comment, whether the field refuses it
+        for (source, end, refuses) in [
+            ("# c\rb", 3, true),
+            ("# c\\\r\r\nb", 5, true),
+            ("# c\r\nb", 3, false),
+            ("# c\r\nb", 4, false),
+            ("# c\nb", 3, false),
+        ] {
+            assert!(run(source, end, false).is_ok(), "{source:?}");
+            match run(source, end, true) {
+                Ok(_) => assert!(!refuses, "{source:?}"),
+                Err(e) => {
+                    assert!(refuses, "{source:?}");
+                    assert_eq!(
+                        e.0,
+                        "a carriage return without a line feed follows the comment at byte 0"
+                    );
+                }
+            }
+        }
+        for (raw, ok) in [
+            (json!(true), true),
+            (json!("yes"), false),
+            (json!(null), false),
+        ] {
+            let pkg = serde_json::from_value::<Package>(json!({
+                "format": "et-doc-rules/1", "indent": 2, "comment_to_lf": raw,
+                "rules": { "file": ["each", "named", ["hard"]] }
+            }));
+            assert_eq!(pkg.is_ok(), ok, "{raw}");
         }
     }
 

@@ -180,6 +180,11 @@ pub struct Package {
     /// left alone, as a unary `-` usually is. FINDINGS 37.
     #[serde(default)]
     pub comment_before: HashSet<String>,
+    /// A comment ends only at a line feed, though the grammar also ends it at a
+    /// carriage return. Refuses a comment that meets a CR with no LF after it:
+    /// the layout would put a line feed there and wake up what follows.
+    #[serde(default)]
+    pub comment_to_lf: bool,
     /// Declared kinds whose whitespace-only leaves are consumed as source gaps
     /// before comment attachment. Non-leaves and non-whitespace remain items.
     pub whitespace_nodes: HashSet<String>,
@@ -235,6 +240,8 @@ struct RawPackage {
     blank_owner: HashSet<String>,
     #[serde(default)]
     comment_before: HashSet<String>,
+    #[serde(default)]
+    comment_to_lf: bool,
     // Option distinguishes an absent declaration from an explicit empty one:
     // either spelling of the field requires v2, as in the JS loader.
     #[serde(default, deserialize_with = "present_set")]
@@ -339,6 +346,7 @@ impl TryFrom<RawPackage> for Package {
             gap_owner: raw.gap_owner,
             blank_owner: raw.blank_owner,
             comment_before: raw.comment_before,
+            comment_to_lf: raw.comment_to_lf,
             whitespace_nodes,
             source_partitions,
             optional_parens: raw.optional_parens,

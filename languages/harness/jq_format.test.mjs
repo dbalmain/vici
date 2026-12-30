@@ -165,6 +165,17 @@ test("a program the grammar recovers from is refused, not printed", async () => 
   }
 });
 
+// jq reads a comment past a lone carriage return and the grammar does not, so
+// the trees cannot show the difference.
+test("a comment at a lone carriage return is refused", async () => {
+  for (const source of ["1 # hi\r| 2", "1 | # hi\\\r\r\n2"]) {
+    await assert.rejects(jq(source), /a carriage return without a line feed/);
+  }
+  assert.equal(await jq("1 # hi\r\n| 2"), "1 # hi\n| 2\n");
+  // An escaped line ending carries the comment on to the next line.
+  assert.equal(await jq("1 | # hi\\\r\n\n2"), "1 # hi\\\r\n\n| 2\n");
+});
+
 test("a comment between a format and its string is refused, not lost", async () => {
   await assert.rejects(jq('@uri # why\n"a"'), /comments inside an opaque node/);
 });

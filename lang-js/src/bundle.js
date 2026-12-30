@@ -546,6 +546,9 @@ function buildPackage(pkg) {
   gapOwnerField(pkg);
   blankOwnerField(pkg);
   commentBeforeField(pkg);
+  if (pkg.comment_to_lf !== undefined && typeof pkg.comment_to_lf !== "boolean") {
+    throw new Refusal("`comment_to_lf` must be true or false");
+  }
   if (pkg.whitespace_nodes !== undefined) {
     nodeTypes(pkg.whitespace_nodes);
     if (pkg.whitespace_nodes.some((kind) => (pkg.comments ?? []).includes(kind))) {
@@ -1226,6 +1229,15 @@ function splitChildren(fmt, node) {
       // shadow the contentEnd() function above for the rest of this block.
       const lastChildEnd = kids.length > 0 ? kids[kids.length - 1].end : last?.node.end;
       const shareLine = last && newlinesBetween(fmt.bytes, lastChildEnd, child.start) === 0;
+      if (fmt.pkg.comment_to_lf) {
+        // The CR can be the comment's last byte or the one after it.
+        const bareCr = (at) => fmt.bytes[at] === 0x0d && fmt.bytes[at + 1] !== 0x0a;
+        if (bareCr(child.end - 1) || bareCr(child.end)) {
+          throw new Refusal(
+            `a carriage return without a line feed follows the comment at byte ${child.start}`,
+          );
+        }
+      }
       const text = commentText(fmt, child);
       const prev = items[items.length - 2];
       if (prev && fmt.commentBefore.has(last.node.type)) {

@@ -375,6 +375,14 @@ operator. Without it the comment stays between the operator and its operand,
 and the next run reads it differently. Do not list an operator the package
 prints at the end of a line or inline. FINDINGS 37.
 
+`comment_to_lf` says that a comment ends only at a line feed, for a grammar that
+also ends it at a carriage return. A comment that meets a carriage return with
+no line feed after it then refuses. In jq `1 # c\r| 2` is 1, because the pipe is
+part of the comment, and a line feed printed in front of the pipe would make it
+2. A node copied whole from the source, such as a string with a comment in its
+interpolation, keeps the carriage return and does not refuse. Leave the field
+off for a language where a lone carriage return ends a line.
+
 `comment_gap` chooses how many spaces precede a trailing comment, and
 `blank_cap` limits the source blank lines preserved next to a comment. Both
 default to 1 because prettier is the reference for most languages on the roster;
