@@ -367,7 +367,8 @@ The node's own **trailing** blank measure always keeps the shallow bound, which
 is what stops a node and its parent claiming the same newline. FINDINGS 30.
 
 `comment_before` lists node types that a comment moves in front of when it
-follows one directly. It is for an operator the package puts at the start of a
+follows one directly, unless the node is the first thing in its parent, as a
+unary `-` is. It is for an operator the package puts at the start of a
 line. A comment on that operator's line, where the operator ended the line in
 the source, trails the item before the operator; any other comment leads the
 operator. Without it the comment stays between the operator and its operand,
@@ -653,7 +654,8 @@ did not justify.
 ### 3. Comments belong to the runtime, not the package
 
 Getting comment attachment wrong loses code, so no package decides it. A
-pre-pass over each node's children applies one language-independent rule:
+pre-pass over each node's children applies one language-independent rule, with
+one exception a package can ask for (`comment_before`, above):
 
 - a comment sharing a line with preceding code becomes a **line suffix** of the
   sibling before it — deferred to just before the next newline, so it survives a

@@ -3508,6 +3508,14 @@ try {{
     /// of one `file` node, one item to a line. Mirrors `beforeCases` in
     /// lang-js/test/bundle.test.js.
     fn comment_before_case(source: &str, kinds: serde_json::Value) -> String {
+        comment_before_file(source, kinds, json!(["each", "named", ["hard"]]))
+    }
+
+    fn comment_before_file(
+        source: &str,
+        kinds: serde_json::Value,
+        file: serde_json::Value,
+    ) -> String {
         let mut children = Vec::new();
         let mut at = 0;
         while at < source.len() {
@@ -3533,7 +3541,7 @@ try {{
             "comments": ["comment"],
             "comment_before": kinds,
             "rules": {
-                "file": ["each", "named", ["hard"]],
+                "file": file,
                 "name": ["verbatim"],
                 "|": ["verbatim"]
             }
@@ -3552,7 +3560,7 @@ try {{
             ("a | # c\nb", "a # c\n|\nb\n", "a\n| # c\nb\n"),
             ("a\n| # c\nb", "a\n# c\n|\nb\n", "a\n| # c\nb\n"),
             ("a |\n# c\nb", "a\n# c\n|\nb\n", "a\n|\n# c\nb\n"),
-            ("| # c\nb", "# c\n|\nb\n", "| # c\nb\n"),
+            ("| # c\nb", "| # c\nb\n", "| # c\nb\n"),
             (
                 "a | # c\n# d\nb",
                 "a # c\n# d\n|\nb\n",
@@ -3563,6 +3571,33 @@ try {{
             assert_eq!(comment_before_case(source, json!(["|"])), before);
             assert_eq!(comment_before_case(before, json!(["|"])), before);
             assert_eq!(comment_before_case(source, json!([])), after);
+        }
+    }
+
+    /// A separator that reads the gap must see the moved comment as the thing
+    /// it separates. Mirrors `gapCases` in lang-js/test/bundle.test.js.
+    #[test]
+    fn comment_before_keeps_the_gap_for_the_separator() {
+        let blank = json!(["each", "named", ["seq", ["hard"], ["blank", 1]]]);
+        let srcline = json!([
+            "seq",
+            ["child", "t:name"],
+            ["srcline"],
+            ["child", "t:|"],
+            ["hard"],
+            ["child", "t:name"]
+        ]);
+        for (file, source, expected) in [
+            (&blank, "a | # c\n\n# d\nb", "a # c\n\n# d\n|\nb\n"),
+            (&blank, "a |\n\n# c\nb", "a\n\n# c\n|\nb\n"),
+            (&blank, "a\n\n|\n# c\nb", "a\n\n# c\n|\nb\n"),
+            (&blank, "a |\n# c\n\n# d\nb", "a\n# c\n\n# d\n|\nb\n"),
+            (&srcline, "a | # c\n# d\nb", "a # c\n# d\n|\nb\n"),
+            (&srcline, "a |\n# c\nb", "a\n# c\n|\nb\n"),
+        ] {
+            let run = |src| comment_before_file(src, json!(["|"]), file.clone());
+            assert_eq!(run(source), expected);
+            assert_eq!(run(expected), expected);
         }
     }
 

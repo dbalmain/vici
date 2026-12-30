@@ -5,7 +5,9 @@
 //! line becomes a leading item of the next sibling that is not punctuation,
 //! and a comment sharing a line with preceding code becomes a line suffix of
 //! the sibling before it. A comment with nothing left to lead trails the last
-//! non-punctuation sibling instead.
+//! non-punctuation sibling instead. The one exception is a package's own
+//! `comment_before` list: a comment directly after one of those items moves in
+//! front of it, unless the item is the node's first.
 //!
 //! They are consumed exactly once and in order, so the partition the linearity
 //! invariant asks for still holds; the package simply never sees them.
@@ -197,11 +199,15 @@ pub fn split<'a>(node: &'a Node, src: &[u8], pkg: &Package) -> Split<'a> {
                 {
                     prev.suffix.push(text);
                 }
-                [.., last] if pkg.comment_before.contains(&last.node.kind) => {
-                    last.lead.push(Comment {
-                        text,
-                        blanks: gap.saturating_sub(1),
-                    });
+                [.., _, last] if pkg.comment_before.contains(&last.node.kind) => {
+                    let blanks = gap.saturating_sub(1);
+                    // Now the first thing in front of the item, so its gap is
+                    // one of the breaks before it.
+                    if last.lead.is_empty() {
+                        last.blanks = last.blanks.max(blanks);
+                        last.line_break = true;
+                    }
+                    last.lead.push(Comment { text, blanks });
                     last.gap = 0;
                 }
                 [.., last] if share_line => last.suffix.push(text),

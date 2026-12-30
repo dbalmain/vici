@@ -2344,7 +2344,8 @@ test("blank_owner refuses anything but an array of node types", () => {
 // --- comment_before ---------------------------------------------------------
 
 // Each item goes on its own line, so the output shows which side of the `|`
-// a comment took. Mirrors `comment_before_case` in rust/src/eval.rs.
+// a comment took. Mirrors `comment_before_case` in
+// crates/vici-lang/src/eval.rs.
 const beforePkg = (kinds) => ({
   format: "et-doc-rules/1",
   indent: 2,
@@ -2372,7 +2373,7 @@ const beforeCases = [
   ["ends the previous item's line", "a | # c\nb", "a # c\n|\nb\n", "a\n| # c\nb\n"],
   ["leads an operator that starts its line", "a\n| # c\nb", "a\n# c\n|\nb\n", "a\n| # c\nb\n"],
   ["leads the operator from its own line", "a |\n# c\nb", "a\n# c\n|\nb\n", "a\n|\n# c\nb\n"],
-  ["leads an operator with nothing before it", "| # c\nb", "# c\n|\nb\n", "| # c\nb\n"],
+  ["stays after an operator with nothing before it", "| # c\nb", "| # c\nb\n", "| # c\nb\n"],
   ["keeps two comments in order", "a | # c\n# d\nb", "a # c\n# d\n|\nb\n", "a\n| # c\n# d\nb\n"],
   ["leaves an unlisted node's comment alone", "a # c\n| b", "a # c\n|\nb\n", "a # c\n|\nb\n"],
 ];
@@ -2383,6 +2384,30 @@ for (const [label, source, before, after] of beforeCases) {
     assert.strictEqual(run(["|"], source), before);
     assert.strictEqual(run(["|"], before), before, "stable on its own output");
     assert.strictEqual(run(null, source), after);
+  });
+}
+
+// A separator that reads the gap must see the moved comment as the thing it
+// separates. Mirrors `comment_before_keeps_the_gap_for_the_separator`.
+const gapCases = [
+  ["blank", "a | # c\n\n# d\nb", "a # c\n\n# d\n|\nb\n"],
+  ["blank", "a |\n\n# c\nb", "a\n\n# c\n|\nb\n"],
+  ["blank", "a\n\n|\n# c\nb", "a\n\n# c\n|\nb\n"],
+  ["blank", "a |\n# c\n\n# d\nb", "a\n# c\n\n# d\n|\nb\n"],
+  ["srcline", "a | # c\n# d\nb", "a # c\n# d\n|\nb\n"],
+  ["srcline", "a |\n# c\nb", "a\n# c\n|\nb\n"],
+];
+
+for (const [sep, source, expected] of gapCases) {
+  test(`comment_before: ${sep} separator, ${JSON.stringify(source)}`, () => {
+    const pkg = beforePkg(["|"]);
+    // `srcline` alone would join `|` and `b`, so only it is under test there.
+    pkg.rules.file = sep === "blank"
+      ? ["each", "named", ["seq", ["hard"], ["blank", 1]]]
+      : ["seq", ["child", "t:name"], ["srcline"], ["child", "t:|"], ["hard"], ["child", "t:name"]];
+    const run = (src) => runOn(pkg, src, beforeTree(src), 80);
+    assert.strictEqual(run(source), expected);
+    assert.strictEqual(run(expected), expected, "stable");
   });
 }
 

@@ -4015,7 +4015,7 @@ The second run reads it there as trailing the `|`, and moves it again. With
 `| # note` in the source the comment drifts to the end of the *next* stage,
 which is usually not the one it describes.
 
-No rule can fix this. Rules do not see comments (FINDINGS 7), so a package
+No rule can fix this. Rules do not see comments (FINDINGS 9), so a package
 cannot ask whether one is between the operator and its operand, and the item it
 attaches to is chosen before any rule runs. Laying the operator out with a
 `hard` break when it has a comment needs the same missing predicate. Leaving
@@ -4024,14 +4024,19 @@ the operator at the end of the line is stable, but gives up the layout.
 **Fix: `comment_before`**, a header field naming the operators. Attachment
 moves the comment in front of a listed node: it trails the previous item when
 the operator ended that line, and otherwise leads the operator. Both are places
-where the next run reads it back unchanged. Only `jq` declares it, so no other
-package's output can change.
+where the next run reads it back unchanged. A listed node that is its parent's
+first child is left alone, because a unary `-` has nothing before it to trail.
+The first comment moved this way also carries its source gap and its line break
+onto the operator, so a `blank` or `srcline` separator measures the comment it
+now prints before. Only `jq` declares the field, so no other package's output
+can change.
 
 It does not suit an operator printed inline: `.a |= .b` keeps `|=` on the line,
 so a comment moved in front of it still parts it from its operand. jq lists the
 binary operators that lead a line and leaves out the assignments and
 comparisons.
 
-It costs 105 B of gzipped JS bundle (21,928 to 22,033) and 4,096 B of the Rust
-`docfmt` binary. A package that does not set the field prints what it did
-before: 532 runs over 266 trees in other languages are byte-identical.
+It costs 243 B of gzipped JS bundle (105 for the field, 138 for the gap and
+first-child rules) and 4,096 B of the Rust `docfmt` binary. A package that does
+not set the field prints what it did before: 532 runs over 266 trees in other
+languages are byte-identical.

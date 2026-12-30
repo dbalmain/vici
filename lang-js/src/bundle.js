@@ -1116,6 +1116,9 @@ function alignCells(input, blockOnly, gap, cols) {
 // leads the next sibling that is not punctuation; a comment sharing a line
 // with preceding code becomes a line suffix of the sibling before it; a
 // comment with nothing left to lead trails the last non-punctuation sibling.
+// The one exception is a package's own `comment_before` list: a comment
+// directly after one of those items moves in front of it, unless the item is
+// the node's first.
 // Each is consumed exactly once and in order, so the partition the linearity
 // invariant asks for still holds.
 
@@ -1220,11 +1223,18 @@ function splitChildren(fmt, node) {
       const lastChildEnd = kids.length > 0 ? kids[kids.length - 1].end : last?.node.end;
       const shareLine = last && newlinesBetween(fmt.bytes, lastChildEnd, child.start) === 0;
       const text = commentText(fmt, child);
-      if (last && fmt.commentBefore.has(last.node.type)) {
-        const prev = items[items.length - 2];
-        if (shareLine && prev && !last.lineBreak) prev.suffix.push(text);
+      const prev = items[items.length - 2];
+      if (prev && fmt.commentBefore.has(last.node.type)) {
+        if (shareLine && !last.lineBreak) prev.suffix.push(text);
         else {
-          last.lead.push({ text, blanks: Math.max(gap - 1, 0) });
+          const blanks = Math.max(gap - 1, 0);
+          // Now the first thing in front of the item, so its gap is one of
+          // the breaks before it.
+          if (last.lead.length === 0) {
+            last.blanks = Math.max(last.blanks, blanks);
+            last.lineBreak = true;
+          }
+          last.lead.push({ text, blanks });
           last.gap = 0;
         }
       } else if (shareLine) last.suffix.push(text);
