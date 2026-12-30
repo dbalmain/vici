@@ -34,7 +34,7 @@ The highlighter runs in both runtimes too, and has rules for 40 languages.
 Install the Markdown renderers used by the definition-list regression tests
 with `npm ci --prefix harness`, then run `./test.sh`.
 
-Two probes and `harness/lang_format.test.mjs`
+Two probes, `harness/lang_format.test.mjs` and `harness/jq_format.test.mjs`
 read gitignored parse tables under `web/data/blobs/` and the injection configs
 beside them, written by `./web/gen.py` (42 grammars, about 130 MB raw, so they
 are not committed). The script fails at the start if they are missing rather

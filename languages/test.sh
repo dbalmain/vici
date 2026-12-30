@@ -53,8 +53,9 @@ done
 if [ "$missing" -eq 1 ]; then
     echo "run ./web/gen.py to write them (one blob per grammar, over 40 MB raw," >&2
     echo "so they are gitignored)." >&2
-    echo "Required by harness/probe_injection_parity.py, harness/probe_secondary_grammar.py" >&2
-    echo "and harness/lang_format.test.mjs (which also reads the go, json and python tables and both configs)." >&2
+    echo "Required by harness/probe_injection_parity.py, harness/probe_secondary_grammar.py," >&2
+    echo "harness/lang_format.test.mjs (which also reads the go, json and python tables and both configs)" >&2
+    echo "and harness/jq_format.test.mjs." >&2
     exit 1
 fi
 if [ ! -d ../editor-js/node_modules/@dbalmain/vici ]; then

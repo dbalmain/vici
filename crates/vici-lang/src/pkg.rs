@@ -713,7 +713,7 @@ pub enum Pred {
     SourceMultiline,
 }
 
-/// One expression of the package language. Twenty-nine opcodes; see DESIGN.md.
+/// One expression of the package language. Thirty opcodes; see DESIGN.md.
 #[derive(Debug, Deserialize)]
 #[serde(try_from = "Value")]
 pub enum Expr {
@@ -733,6 +733,8 @@ pub enum Expr {
     Tok(String),
     Verbatim,
     Opt(Sel, Box<Expr>),
+    /// The body again and again, until a pass takes no child.
+    Repeat(Box<Expr>),
     /// The bool is the pin. True, the default, is black's magic trailing
     /// comma: consuming a separator forces the enclosing group open.
     /// False consumes it and still emits it only when that group breaks.
@@ -971,6 +973,10 @@ impl TryFrom<Value> for Expr {
                     "fill" => Expr::Fill(sel, body),
                     _ => Expr::Opt(sel, body),
                 })
+            }
+            "repeat" => {
+                arity(1)?;
+                Ok(Expr::Repeat(Box::new(Expr::try_from(parts.remove(0))?)))
             }
             "flatten" => {
                 arity(2)?;

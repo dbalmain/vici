@@ -2472,6 +2472,43 @@ test("a control character in a source prefix is not an alignment marker", () => 
   }
 });
 
+// Mirrors `repeat_runs_its_body_until_a_pass_takes_no_child` in eval.rs.
+test("repeat runs its body until a pass takes no child", () => {
+  const run = (source, file) => {
+    const children = [...source].map((text, start) => ({
+      type: /\d/.test(text) ? "digit" : text,
+      start,
+      end: start + 1,
+      text,
+    }));
+    const root = { type: "file", start: 0, end: source.length, children };
+    const pkg = { format: "et-doc-rules/1", indent: 2, tokens: ["+"], rules: { file } };
+    return runOn(pkg, source, root, 80);
+  };
+  const item = (kind) => ["opt", kind, ["child", kind]];
+  const signs = ["repeat", item("t:-")];
+  const plus = ["opt", "t:+", ["seq", ["sp"], ["child", "t:+"]]];
+  const set = ["repeat", ["seq", item("t:-"), plus]];
+  const one = ["child", "t:digit"];
+  for (const [source, file, want] of [
+    // It stops at the first child it cannot take, unlike `each`.
+    ["--1-2", ["seq", signs, one, signs, one], "--1-2\n"],
+    ["1", ["seq", signs, one], "1\n"],
+    // Any order and any number of a set of kinds.
+    ["+-++1", ["seq", set, one], " +- + +1\n"],
+    // A body that takes nothing ends, and prints once.
+    ["1", ["seq", one, ["repeat", ["sp"]], ["repeat", ["seq"]], ["tok", ";"]], null],
+    ["1;", ["seq", one, ["repeat", ["sp"]], ["tok", ";"]], "1 ;\n"],
+    ["1-2", ["seq", signs, one, ["repeat", one]], null],
+  ]) {
+    if (want === null) assert.throws(() => run(source, file), Refusal);
+    else assert.strictEqual(run(source, file), want);
+  }
+  for (const raw of [["repeat"], ["repeat", ["sp"], ["sp"]], ["repeat", "sp"]]) {
+    assert.throws(() => run("1", raw), Refusal);
+  }
+});
+
 // Mirrors `comment_to_lf_refuses_a_comment_at_a_bare_carriage_return`.
 test("comment_to_lf refuses a comment at a bare carriage return", () => {
   const run = (source, end, flag) => {

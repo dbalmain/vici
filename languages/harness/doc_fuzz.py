@@ -625,10 +625,14 @@ class Gen:
         else_arm: list[Any] = ["seq", ["child", "named"] if not self.autoparen else ["autoparen", "named"]]
         if self.theme == "forced":
             then_arm = ["seq", then_arm, ["hard"]]
+        note: list[Any] = ["opt", "t:note", ["child", "t:note"]]
+        # Its own stream, so adding the opcode left every seed's other draws alone.
+        if random.Random(str(self.rng.getstate())).random() < 0.5:
+            note = ["repeat", note]
         return [
             "seq",
             ["when", self._predicate(), then_arm, else_arm],
-            ["opt", "t:note", ["child", "t:note"]],
+            note,
             ["drop", ";"],
         ]
 
@@ -925,6 +929,7 @@ OPCODES = {
     "fill",
     "tok",
     "opt",
+    "repeat",
     "verbatim",
     "flatten",
     "drop",
@@ -1129,6 +1134,8 @@ def _local_alts(expr: Any) -> Iterator[Any]:
             yield ["group", *body]
     elif op == "fill":
         yield ["each", *expr[1:]]
+    elif op == "repeat":
+        yield expr[1]
     elif op == "when" and len(expr) == 4:
         yield expr[2]
         yield expr[3]

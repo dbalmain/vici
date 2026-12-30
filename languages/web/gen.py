@@ -290,8 +290,8 @@ def main() -> int:
           f"{sum(len(v) for v in secondaries['sites'].values())} grammar(s)")
 
     print("divergences")
-    # Highlight-only languages have trees and no reference output. Scoring
-    # them here would ask the formatter for a package that does not exist.
+    # Highlight-only languages have trees and no reference output, so there is
+    # nothing to diverge from, even for one that ships a formatter (jq).
     by_language = cases(ROOT, mf.formattable(selected))
     divergences = DATA / "divergences"
     divergences.mkdir(exist_ok=True)

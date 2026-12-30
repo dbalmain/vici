@@ -119,7 +119,13 @@ const CASES = [
   ["recursion stays joined to its index", "..[0]?", "..[0]?\n"],
   ["one dot stays joined to a quoted field", '."a".b', '."a".b\n'],
   ["one dot stays joined to its index", ".[0].a", ".[0].a\n"],
+  ["a minus in two stages of an object value", "{a: -1 | - -.b | -2}", "{a: -1 | --.b | -2}\n"],
   // Lists with no limit on their length.
+  [
+    "many suffixes in an object value",
+    `{a: .b${".b?".repeat(40)}}`,
+    `{\n  a: .b${".b?".repeat(40)}\n}\n`,
+  ],
   [
     "a long pipe in an object value",
     "{a: .b|.c|.d|.e|.f|.g|.h}",

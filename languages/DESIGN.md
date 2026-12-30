@@ -32,7 +32,7 @@ if they are missing.
 ## The rule language
 
 An expression is a JSON array whose first element is the opcode. The set is
-small and closed — **twenty-nine opcodes**, listed in the tables below — and an
+small and closed — **thirty opcodes**, listed in the tables below — and an
 unknown opcode is a load-time refusal in both runtimes. `crates/vici-lang/src/pkg.rs`'s
 `Expr` loader and `lang-js/src/bundle.js`'s `validateExpr` are the contract; this
 document explains it and has drifted behind it before.
@@ -115,11 +115,18 @@ Every opcode that emits a child **consumes** it. See _linearity_ below.
 | `["fill", sel, sep]`     | `each`, but each `sep` independently stays flat or breaks according to whether the next content fits               |
 | `["tok", "s"]`           | the child under the cursor is the token `s`; emit it                                                               |
 | `["opt", sel, e]`        | evaluate `e` only if the child under the cursor matches `sel`                                                      |
+| `["repeat", e]`          | evaluate `e` again and again until a pass takes no child                                                           |
 | `["verbatim"]`           | take every child and emit the node's original source text, exactly — after the subtree's offsets check out         |
 | `["flatten", type, sep]` | collect a left-nested operator chain and join it — see below                                                       |
 | `["drop", "s"]`          | consume the token `s` without emitting it, if it is there — the only sanctioned deletion                           |
 | `["srctrail", "s"]`      | adopt a source separator and emit it only when what follows starts a fresh line                                    |
 | `["table"]`              | take every child and lay the node out as an aligned pipe table — the third sanctioned mutation, see below          |
+
+`repeat` is for a run of children that ends where something else begins, such as
+the suffixes in jq's `.a[0]?.b`, where one pass takes any of several kinds.
+`each` is the wrong tool there: it walks to the last `sel` child of the node, so
+in `-1 | -2` a run of signs would reach over the pipe. The pass that takes
+nothing still prints, so put any fixed text inside an `opt`.
 
 `fill` has the same cursor and separator-consumption contract as `each`, but
 builds an alternating content/separator Doc. At each separator the printer asks
@@ -150,8 +157,7 @@ grammar adds `emphasis`, `inline_link` and `code_span`, but still hides words;
 an included-range second pass alone is insufficient. Emphasis can itself wrap,
 so treating every markup subtree as an indivisible atom is insufficient too.
 
-No new opcode is added here: the count stays 29 and the three sanctioned
-mutations stay unchanged. The source-range projection that exposes words and
+No new opcode is added here, and the three sanctioned mutations stay unchanged. The source-range projection that exposes words and
 protected spans while keeping `fill`'s contract is **no longer hypothetical** --
 it is built, in the harness, and described below and in
 [`docs/prose-projection.md`](docs/prose-projection.md). Slicing validated source
@@ -322,7 +328,7 @@ because a deeper nested element is block.
 `format` is required. Both runtimes accept `et-doc-rules/1`, `et-doc-rules/2`,
 `et-doc-rules/3` and `et-doc-rules/4`, refusing other values by name. Version 2
 adds the `whitespace_nodes` declaration below; version 3 adds
-`source_partitions`; version 4 adds `trail_min`. The 29 opcodes are the same in
+`source_partitions`; version 4 adds `trail_min`. The 30 opcodes are the same in
 all four. Packages using `whitespace_nodes` must say version 2 or later,
 including an empty list; packages using `source_partitions` must say version 3,
 including an empty list; a package that sets `trail_min` must say version 4,

@@ -397,6 +397,18 @@ impl<'a> Ctx<'a> {
                     Ok(Doc::nil())
                 }
             }
+            Expr::Repeat(body) => {
+                // The last pass, which takes nothing, prints like any other, so
+                // a comment it flushed is kept.
+                let mut parts = Vec::new();
+                loop {
+                    let before = self.cursor;
+                    parts.push(self.eval(body, f)?);
+                    if self.cursor == before {
+                        return Ok(Doc::Concat(parts));
+                    }
+                }
+            }
             Expr::Trail(sep, sel, pin) => self.trail(sep, sel, *pin, f),
             Expr::Paren(always, es) => self.paren(*always, es, f),
             Expr::AutoParen(sel) => self.autoparen(sel, f),
@@ -3533,6 +3545,87 @@ try {{
                 "rules": { "file": ["each", "named", ["hard"]] }
             }));
             assert_eq!(pkg.is_ok(), ok, "{kinds}");
+        }
+    }
+
+    /// Mirrors `repeat` in lang-js/test/bundle.test.js.
+    #[test]
+    fn repeat_runs_its_body_until_a_pass_takes_no_child() {
+        let run = |source: &str, file: serde_json::Value| {
+            let children: Vec<_> = source
+                .char_indices()
+                .map(|(at, c)| {
+                    let kind = if c.is_ascii_digit() {
+                        "digit".to_owned()
+                    } else {
+                        c.to_string()
+                    };
+                    json!({ "type": kind, "start": at, "end": at + 1, "text": c.to_string() })
+                })
+                .collect();
+            let root =
+                json!({ "type": "file", "start": 0, "end": source.len(), "children": children });
+            run_on(&toy(json!({ "file": file })), source, root, 80)
+        };
+        let item = |kind: &str| json!(["opt", kind, ["child", kind]]);
+        let signs = json!(["repeat", item("t:-")]);
+        let set = json!([
+            "repeat",
+            [
+                "seq",
+                item("t:-"),
+                ["opt", "t:+", ["seq", ["sp"], ["child", "t:+"]]]
+            ]
+        ]);
+        let one = json!(["child", "t:digit"]);
+        for (source, file, want) in [
+            // It stops at the first child it cannot take, unlike `each`.
+            (
+                "--1-2",
+                json!(["seq", signs, one, signs, one]),
+                Some("--1-2\n"),
+            ),
+            ("1", json!(["seq", signs, one]), Some("1\n")),
+            // Any order and any number of a set of kinds.
+            ("+-++1", json!(["seq", set, one]), Some(" +- + +1\n")),
+            // A body that takes nothing ends, and prints once.
+            (
+                "1",
+                json!([
+                    "seq",
+                    one,
+                    ["repeat", ["sp"]],
+                    ["repeat", ["seq"]],
+                    ["tok", ";"]
+                ]),
+                None,
+            ),
+            (
+                "1;",
+                json!(["seq", one, ["repeat", ["sp"]], ["tok", ";"]]),
+                Some("1 ;\n"),
+            ),
+            (
+                "1-2",
+                json!(["seq", ["repeat", item("t:-")], one, ["repeat", one]]),
+                None,
+            ),
+        ] {
+            assert_eq!(
+                run(source, file.clone()).ok().as_deref(),
+                want,
+                "{source} {file}"
+            );
+        }
+        for raw in [
+            json!(["repeat"]),
+            json!(["repeat", ["sp"], ["sp"]]),
+            json!(["repeat", "sp"]),
+        ] {
+            assert!(
+                serde_json::from_value::<crate::pkg::Expr>(raw.clone()).is_err(),
+                "{raw}"
+            );
         }
     }
 

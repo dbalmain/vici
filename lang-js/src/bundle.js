@@ -364,6 +364,10 @@ function validateExpr(value) {
       parseSelector(rest[0]);
       validateExpr(rest[1]);
       return;
+    case "repeat":
+      arity(1);
+      validateExpr(rest[0]);
+      return;
     case "flatten":
       arity(2);
       literal(rest[0]);
@@ -1589,6 +1593,17 @@ class Ctx {
         return this.table();
       case "opt":
         return this.matches(this.cursor, parseSelector(rest[0])) ? this.eval(rest[1]) : nil;
+      case "repeat": {
+        // The last pass, which takes nothing, prints like any other, so a
+        // comment it flushed is kept.
+        const parts = [];
+        let before;
+        do {
+          before = this.cursor;
+          parts.push(this.eval(rest[0]));
+        } while (this.cursor !== before);
+        return concat(parts);
+      }
       case "trail":
         return this.trail(rest[0], parseSelector(rest[1]), rest[2] !== false);
       case "paren":
