@@ -625,6 +625,7 @@ mod tests {
             kind: "tok".to_owned(),
             language: None,
             opaque: false,
+            missing: false,
             start: 0,
             end: 0,
             field: None,

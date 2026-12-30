@@ -33,6 +33,9 @@ pub struct Node {
     /// Leaves carry `text`, interior nodes carry `children`; never both.
     #[serde(default)]
     pub text: Option<String>,
+    /// A leaf the parser made up to recover from a syntax error. It is empty.
+    #[serde(default)]
+    pub missing: bool,
     #[serde(default)]
     pub children: Vec<Node>,
 }

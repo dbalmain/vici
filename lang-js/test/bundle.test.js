@@ -2429,6 +2429,26 @@ test("a control character in the source is not an alignment marker", () => {
   assert.throws(() => run(cell), (e) => e instanceof Refusal && /alignment marker/.test(e.message));
 });
 
+// Mirrors `a_leaf_from_error_recovery_refuses`.
+test("a leaf from error recovery refuses", () => {
+  const run = (leaf) => {
+    const a = { type: "word", start: 0, end: 1, text: "a" };
+    const root = { type: "file", start: 0, end: 3, children: [a, leaf] };
+    const rules = { file: ["each", "*", ["sp"]] };
+    return runOn({ format: "et-doc-rules/1", indent: 2, rules }, "a b", root, 80);
+  };
+  assert.strictEqual(run({ type: "word", start: 2, end: 3, text: "b" }), "a b\n");
+  for (const [leaf, message] of [
+    [
+      { type: "word", start: 1, end: 1, text: "", missing: true },
+      "syntax error at byte 1: `word` is missing",
+    ],
+    [{ type: "ERROR", start: 2, end: 3, text: "b" }, "syntax error at byte 2: unparsed text"],
+  ]) {
+    assert.throws(() => run(leaf), (e) => e instanceof Refusal && e.message === message);
+  }
+});
+
 // A `prefix` puts source text in the indent unit, not in a text node.
 test("a control character in a source prefix is not an alignment marker", () => {
   for (const ctrl of ["\v", "\f"]) {

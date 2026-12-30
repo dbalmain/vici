@@ -97,6 +97,18 @@ impl<'a> Fmt<'a> {
             check_source_partition(node, self.src)?;
         }
         if let Some(text) = &node.text {
+            // A rule that takes any child would print these like a real leaf.
+            if node.missing || node.kind == "ERROR" {
+                return Err(Refusal(format!(
+                    "syntax error at byte {}: {}",
+                    node.start,
+                    if node.missing {
+                        format!("`{}` is missing", node.kind)
+                    } else {
+                        "unparsed text".to_owned()
+                    }
+                )));
+            }
             return Ok(Doc::text(text.as_str()));
         }
         let rule =
@@ -742,11 +754,17 @@ impl<'a> Ctx<'a> {
                 // be re-emitted as a cell: for `` `||` `` the grammar splits the
                 // code span and leaves a bare `|` behind, which comes back as
                 // another column and never settles.
-                if child.kind == "ERROR" {
+                if child.kind == "ERROR" || child.missing {
                     return Err(Refusal(format!(
-                        "`{}` has an unparsed cell at byte {}, so its columns \
+                        "`{}` has an {} cell at byte {}, so its columns \
                          cannot be measured",
-                        self.node.kind, child.start
+                        self.node.kind,
+                        if child.missing {
+                            "incomplete"
+                        } else {
+                            "unparsed"
+                        },
+                        child.start
                     )));
                 }
                 cells.push(f.text(child)?.trim().to_owned());
@@ -3623,6 +3641,32 @@ try {{
         );
         let refusal = run(json!(["cell"])).expect_err("refuses");
         assert!(refusal.0.contains("alignment marker"), "{}", refusal.0);
+    }
+
+    /// `each "*"` would print both as leaves: one as nothing, one as itself.
+    #[test]
+    fn a_leaf_from_error_recovery_refuses() {
+        let run = |leaf: serde_json::Value| {
+            let pkg = toy(json!({ "file": ["each", "*", ["sp"]] }));
+            let root = json!({ "type": "file", "start": 0, "end": 3, "children": [
+                { "type": "word", "start": 0, "end": 1, "text": "a" }, leaf
+            ]});
+            run_on(&pkg, "a b", root, 80)
+        };
+        let clean = json!({ "type": "word", "start": 2, "end": 3, "text": "b" });
+        assert_eq!(run(clean).expect("formats"), "a b\n");
+        for (leaf, message) in [
+            (
+                json!({ "type": "word", "start": 1, "end": 1, "text": "", "missing": true }),
+                "syntax error at byte 1: `word` is missing",
+            ),
+            (
+                json!({ "type": "ERROR", "start": 2, "end": 3, "text": "b" }),
+                "syntax error at byte 2: unparsed text",
+            ),
+        ] {
+            assert_eq!(run(leaf).expect_err("refuses").0, message);
+        }
     }
 
     /// A `prefix` puts source text in the indent unit, not in a text node.

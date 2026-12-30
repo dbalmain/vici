@@ -1718,8 +1718,8 @@ class Ctx {
         // A cell is emitted as its own source, so an `ERROR` here would be
         // re-emitted as a cell: for `` `||` `` the grammar splits the code
         // span and leaves a bare `|` behind, which comes back as another
-        // column and never settles. Every other opcode refuses an `ERROR` by
-        // having no rule for it; this one has to say so itself.
+        // column and never settles. Every other opcode reaches the refusal
+        // in `nodeCurrent`; this one has to say so itself.
         if (child.type === "ERROR" || child.missing) {
           throw new Refusal(
             `\`${this.node.type}\` has an ${child.missing ? "incomplete" : "unparsed"} ` +
@@ -2167,7 +2167,16 @@ class Formatter {
 
   nodeCurrent(node) {
     if (this.sourcePartitions.has(node.type)) checkSourcePartition(this, node);
-    if (node.text !== undefined) return text(node.text);
+    if (node.text !== undefined) {
+      // A rule that takes any child would print these like a real leaf.
+      if (node.missing || node.type === "ERROR") {
+        throw new Refusal(
+          `syntax error at byte ${node.start}: ` +
+            (node.missing ? `\`${node.type}\` is missing` : "unparsed text"),
+        );
+      }
+      return text(node.text);
+    }
     const rule = this.pkg.rules[node.type];
     if (!rule) throw new Refusal(`package has no rule for node type \`${node.type}\``);
     const ctx = new Ctx(this, node);
