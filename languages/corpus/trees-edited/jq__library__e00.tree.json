@@ -1,0 +1,136 @@
+{
+ "language": "jq",
+ "source_file": "corpus/src/jq/library.jq",
+ "source": "modulee: \"stock\", version: 2, tags: [\"demo\", null, true]};\n\nimport \"lib/dates\" as dates;\nimport \"lib/units\" as units {search: \"./vendor\"};\nimport \"data/rates\" as $rates;\ninclude \"helpers\" {\"search\": \"~/.jq\"};\n\n# Values above the reorder level.\ndef in_stock($level): map(select(.count > $level));\n\ndef priced(f):\n  def convert: . * $rates::rates[0].usd;\n  map(.price |= (f | convert));\n\ndef due: dates::add_days(.ordered; units::week * 2) | dates::format(\"%Y-%m-%d\");\n\ndef fac: if . <= 1 then 1 else . * (. - 1 | fac) end;\n",
+ "base_source": "module {name: \"stock\", version: 2, tags: [\"demo\", null, true]};\n\nimport \"lib/dates\" as dates;\nimport \"lib/units\" as units {search: \"./vendor\"};\nimport \"data/rates\" as $rates;\ninclude \"helpers\" {\"search\": \"~/.jq\"};\n\n# Values above the reorder level.\ndef in_stock($level): map(select(.count > $level));\n\ndef priced(f):\n  def convert: . * $rates::rates[0].usd;\n  map(.price |= (f | convert));\n\ndef due: dates::add_days(.ordered; units::week * 2) | dates::format(\"%Y-%m-%d\");\n\ndef fac: if . <= 1 then 1 else . * (. - 1 | fac) end;\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 6, "old_end": 11, "new_end": 6, "removed": " {nam", "inserted": ""},
+ "problems": {"error": 10, "missing": 1},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.70-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-jq @ git+https://github.com/grammar-grove/tree-sitter-jq@badda3183b3b5eef56996bbf0c317c7d73fd3792",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 522, "children": [
+  {"type": "ERROR", "start": 0, "end": 68, "children": [
+   {"type": "query", "start": 0, "end": 7, "children": [
+    {"type": "funcname", "start": 0, "end": 7, "field": "function", "text": "modulee"}
+   ]},
+   {"type": ":", "start": 7, "end": 8, "text": ":"},
+   {"type": "\"", "start": 9, "end": 10, "text": "\""},
+   {"type": "string", "start": 15, "end": 38, "children": [
+    {"type": "\"", "start": 15, "end": 16, "text": "\""},
+    {"type": "\"", "start": 37, "end": 38, "text": "\""}
+   ]},
+   {"type": "string", "start": 42, "end": 68, "children": [
+    {"type": "\"", "start": 42, "end": 43, "text": "\""},
+    {"type": "\"", "start": 67, "end": 68, "text": "\""}
+   ]}
+  ]},
+  {"type": "programbody", "start": 68, "end": 522, "children": [
+   {"type": "query", "start": 68, "end": 522, "children": [
+    {"type": "query", "start": 68, "end": 460, "field": "math", "children": [
+     {"type": "query", "start": 68, "end": 457, "field": "math", "children": [
+      {"type": "query", "start": 68, "end": 455, "field": "math", "children": [
+       {"type": "query", "start": 68, "end": 200, "field": "math", "children": [
+        {"type": "query", "start": 68, "end": 151, "field": "math", "children": [
+         {"type": "query", "start": 68, "end": 100, "field": "math", "children": [
+          {"type": "query", "start": 68, "end": 71, "field": "math", "children": [
+           {"type": "funcname", "start": 68, "end": 71, "field": "function", "text": "lib"}
+          ]},
+          {"type": "/", "start": 71, "end": 72, "field": "math", "text": "/"},
+          {"type": "ERROR", "start": 72, "end": 97, "children": [
+           {"type": "funcname", "start": 72, "end": 77, "text": "dates"},
+           {"type": "string", "start": 77, "end": 97, "children": [
+            {"type": "\"", "start": 77, "end": 78, "text": "\""},
+            {"type": "\"", "start": 96, "end": 97, "text": "\""}
+           ]}
+          ]},
+          {"type": "query", "start": 97, "end": 100, "field": "math", "children": [
+           {"type": "funcname", "start": 97, "end": 100, "field": "function", "text": "lib"}
+          ]}
+         ]},
+         {"type": "/", "start": 100, "end": 101, "field": "math", "text": "/"},
+         {"type": "ERROR", "start": 101, "end": 147, "children": [
+          {"type": "funcname", "start": 101, "end": 106, "text": "units"},
+          {"type": "string", "start": 106, "end": 127, "children": [
+           {"type": "\"", "start": 106, "end": 107, "text": "\""},
+           {"type": "\"", "start": 126, "end": 127, "text": "\""}
+          ]},
+          {"type": ".", "start": 127, "end": 128, "text": "."},
+          {"type": "/", "start": 128, "end": 129, "text": "/"},
+          {"type": "funcname", "start": 129, "end": 135, "text": "vendor"},
+          {"type": "string", "start": 135, "end": 147, "children": [
+           {"type": "\"", "start": 135, "end": 136, "text": "\""},
+           {"type": "\"", "start": 146, "end": 147, "text": "\""}
+          ]}
+         ]},
+         {"type": "query", "start": 147, "end": 151, "field": "math", "children": [
+          {"type": "funcname", "start": 147, "end": 151, "field": "function", "text": "data"}
+         ]}
+        ]},
+        {"type": "/", "start": 151, "end": 152, "field": "math", "text": "/"},
+        {"type": "ERROR", "start": 152, "end": 196, "children": [
+         {"type": "funcname", "start": 152, "end": 157, "text": "rates"},
+         {"type": "string", "start": 157, "end": 179, "children": [
+          {"type": "\"", "start": 157, "end": 158, "text": "\""},
+          {"type": "\"", "start": 178, "end": 179, "text": "\""}
+         ]},
+         {"type": "string", "start": 186, "end": 190, "children": [
+          {"type": "\"", "start": 186, "end": 187, "text": "\""},
+          {"type": "\"", "start": 189, "end": 190, "text": "\""}
+         ]}
+        ]},
+        {"type": "query", "start": 196, "end": 200, "field": "math", "children": [
+         {"type": "string", "start": 196, "end": 200, "field": "term", "children": [
+          {"type": "\"", "start": 196, "end": 197, "text": "\""},
+          {"type": "\"", "start": 199, "end": 200, "text": "\""}
+         ]}
+        ]}
+       ]},
+       {"type": "ERROR", "start": 200, "end": 201, "children": [
+        {"type": "ERROR", "start": 200, "end": 201, "text": "~"}
+       ]},
+       {"type": "/", "start": 201, "end": 202, "field": "math", "text": "/"},
+       {"type": "ERROR", "start": 202, "end": 205, "children": [
+        {"type": "index", "start": 202, "end": 205, "children": [
+         {"type": ".", "start": 202, "end": 203, "text": "."},
+         {"type": "identifier", "start": 203, "end": 205, "text": "jq"}
+        ]}
+       ]},
+       {"type": "query", "start": 205, "end": 455, "field": "math", "children": [
+        {"type": "string", "start": 205, "end": 455, "field": "term", "children": [
+         {"type": "\"", "start": 205, "end": 206, "text": "\""},
+         {"type": "\"", "start": 454, "end": 455, "text": "\""}
+        ]}
+       ]}
+      ]},
+      {"type": "%", "start": 455, "end": 456, "field": "math", "text": "%"},
+      {"type": "query", "start": 456, "end": 457, "field": "math", "children": [
+       {"type": "funcname", "start": 456, "end": 457, "field": "function", "text": "Y"}
+      ]}
+     ]},
+     {"type": "ERROR", "start": 457, "end": 458, "children": [
+      {"type": "-", "start": 457, "end": 458, "text": "-"}
+     ]},
+     {"type": "%", "start": 458, "end": 459, "field": "math", "text": "%"},
+     {"type": "query", "start": 459, "end": 460, "field": "math", "children": [
+      {"type": "funcname", "start": 459, "end": 460, "field": "function", "text": "m"}
+     ]}
+    ]},
+    {"type": "ERROR", "start": 460, "end": 461, "children": [
+     {"type": "-", "start": 460, "end": 461, "text": "-"}
+    ]},
+    {"type": "%", "start": 461, "end": 462, "field": "math", "text": "%"},
+    {"type": "ERROR", "start": 462, "end": 463, "children": [
+     {"type": "funcname", "start": 462, "end": 463, "text": "d"}
+    ]},
+    {"type": "query", "start": 463, "end": 522, "field": "math", "children": [
+     {"type": "string", "start": 463, "end": 522, "field": "term", "children": [
+      {"type": "\"", "start": 463, "end": 464, "text": "\""},
+      {"type": "\"", "start": 522, "end": 522, "text": "", "missing": true}
+     ]}
+    ]}
+   ]}
+  ]}
+ ]}
+}

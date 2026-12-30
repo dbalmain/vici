@@ -1,0 +1,142 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-jq"
+  },
+  "scopes": [
+    "comment",
+    "string",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "punctuation",
+    "function",
+    "variable",
+    "parameter",
+    "property",
+    "type",
+    "decorator"
+  ],
+  "keyword": [
+    "module",
+    "import",
+    "include",
+    "def",
+    "as",
+    "if",
+    "then",
+    "elif",
+    "else",
+    "end",
+    "and",
+    "or",
+    "reduce",
+    "foreach",
+    "try",
+    "catch",
+    "label",
+    "break"
+  ],
+  "operator": [
+    "|",
+    "//",
+    "?//",
+    "?",
+    "+",
+    "-",
+    "*",
+    "/",
+    "%",
+    "=",
+    "|=",
+    "+=",
+    "-=",
+    "*=",
+    "/=",
+    "//=",
+    "%=",
+    "==",
+    "!=",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "recurse"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ".",
+    ",",
+    ":",
+    ";",
+    "\\("
+  ],
+  "leaf": {
+    "comment": "comment",
+    "\"": "string",
+    "number": "number",
+    "true": "constant",
+    "false": "constant",
+    "null": "constant",
+    "format": "decorator",
+    "funcname": "function",
+    "variable": "variable"
+  },
+  "background": {
+    "string": "string"
+  },
+  "context": [
+    {
+      "parent": "keyword",
+      "scope": "property"
+    },
+    {
+      "parent": "index",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "objectkey",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "constobjectkeyval",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "funcdef",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "funcdefargs",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "funcdefargs",
+      "type": "variable",
+      "scope": "parameter"
+    },
+    {
+      "parent": "import_",
+      "type": "identifier",
+      "scope": "type"
+    }
+  ],
+  "notes": [
+    "Field names (`.name`, `{name: 1}`) paint property, including a keyword used as an object key (`{if: 1}`), which the grammar wraps in a `keyword` node. A quoted key paints string: a string's text is the `string` node's background, and context rows match leaves only.",
+    "Every call paints function, whether jq's own (`map`), the program's (`line_total`) or a module's (`dates::format`): the tree does not distinguish them. `empty`, `not` and `error` are ordinary functions in jq and paint as such.",
+    "The name an `import` binds paints type. `@csv` and the other formats paint decorator, alone or in front of a string.",
+    "The grammar hides escapes inside a string, so `\\n` paints string like the text around it. `\\(` and its `)` paint punctuation, and the program between them paints as jq.",
+    "The formatter in jq.json is a separate package."
+  ]
+}

@@ -128,6 +128,27 @@ class WantedTests(unittest.TestCase):
         self.assertEqual(tg.wanted("language_ocaml_interface", names), None)
 
 
+class CompiledLanguageTests(unittest.TestCase):
+    """A manifest with no `grammar_module` gets its language from `parser.c`."""
+
+    def compiled(self, src: Path):
+        with mock.patch.object(tg, "src_of", return_value=src):
+            return tg.compiled_language("x", None)
+
+    def test_the_capsule_holds_the_compiled_language(self):
+        self.assertTrue(tg.capsule_pointer(self.compiled(FIXTURE)))
+
+    def test_an_external_scanner_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            text = (FIXTURE / "parser.c").read_text(encoding="utf-8")
+            old = "#define EXTERNAL_TOKEN_COUNT 0"
+            self.assertIn(old, text)
+            (Path(tmp) / "parser.c").write_text(
+                text.replace(old, "#define EXTERNAL_TOKEN_COUNT 1"), encoding="utf-8")
+            with self.assertRaisesRegex(tg.GrammarError, "external scanner"):
+                self.compiled(Path(tmp))
+
+
 class AgreementTests(unittest.TestCase):
     """The fixture compiled once stands in for the wheel; each test compiles a
     copy of its parser.c, mutated or not, as the tag."""

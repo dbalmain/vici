@@ -11,7 +11,8 @@
 # script, and their output is committed. That part is hermetic. Two probes
 # are not: probe_injection_parity.py and probe_secondary_grammar.py read
 # gitignored parse tables under web/data/blobs/, written by ./web/gen.py,
-# and harness/lang_format.test.mjs reads the go, json and python tables there plus
+# harness/jq_format.test.mjs reads the jq table, and
+# harness/lang_format.test.mjs reads the go, json and python tables there plus
 # web/data/injections.json and secondaries.json, written by the same script.
 # One blob per grammar, over 40 MB raw in all -- not committed on purpose.
 # Fail here, before the rest of the suite, if those tables are missing.
@@ -31,6 +32,7 @@ for path in \
     web/data/blobs/go.blob.json \
     web/data/blobs/json.blob.json \
     web/data/blobs/java.blob.json \
+    web/data/blobs/jq.blob.json \
     web/data/blobs/csharp.blob.json \
     web/data/blobs/c.blob.json \
     web/data/blobs/cpp.blob.json \

@@ -60,6 +60,11 @@ _KNOWN = set(_REQUIRED) | set(_FORMATTER_FIELDS) | {
     "secondary_grammars"}
 
 
+# A grammar nobody has packaged for Python is compiled here from its pinned
+# source instead. A tag can move, so only a full commit is accepted.
+COMPILED_PIN = re.compile(r"[A-Za-z0-9._-]+\s*@\s*git\+\S+@[0-9a-f]{40}")
+
+
 class ManifestError(Exception):
     """A manifest is malformed. Always names the file and the field."""
 
@@ -107,7 +112,7 @@ class Manifest:
     name: str
     extensions: tuple[str, ...]
     grammar: str            # PEP 508 requirement, pin included
-    grammar_module: str     # importable module name
+    grammar_module: str     # importable module name; "" compiles the pinned source
     grammar_symbol: str     # callable on that module returning the Language
     injection_aliases: tuple[str, ...]  # info-string names for this language
     injections: tuple[Injection, ...]   # host node shapes containing regions
@@ -469,6 +474,22 @@ def parse(path: Path) -> Manifest:
             f"(`tree-sitter-x==1.2.3`, or `name @ git+https://...`), got {grammar!r}"
         )
 
+    if "grammar_module" in raw:
+        grammar_module = _need(raw, "grammar_module", str, path)
+    elif COMPILED_PIN.fullmatch(grammar):
+        grammar_module = ""
+    else:
+        raise ManifestError(
+            f"{path.name}: `grammar_module` may be left out only for a grammar pinned "
+            f"to a full commit (`name @ git+https://...@<40 hex digits>`), which is "
+            f"compiled from its `parser.c`; got {grammar!r}"
+        )
+    if not grammar_module and "grammar_symbol" in raw:
+        raise ManifestError(
+            f"{path.name}: `grammar_symbol` names a function on a Python module, "
+            f"and this manifest has no `grammar_module`"
+        )
+
     unported = raw.get("scanner_unported_reason", "")
     if not isinstance(unported, str) or ("scanner_unported_reason" in raw and not unported.strip()):
         raise ManifestError(
@@ -610,7 +631,7 @@ def parse(path: Path) -> Manifest:
         name=name,
         extensions=extensions,
         grammar=grammar,
-        grammar_module=_need(raw, "grammar_module", str, path),
+        grammar_module=grammar_module,
         grammar_symbol=raw.get("grammar_symbol", "language"),
         injection_aliases=_injection_aliases(raw, path),
         injections=_injections(raw, path),
@@ -746,7 +767,8 @@ TREE_SITTER = "tree-sitter==0.26.0"
 def _requirements(manifests: dict[str, Manifest]) -> list[str]:
     reqs: list[str] = [TREE_SITTER]
     for m in manifests.values():
-        reqs.append(m.grammar)
+        if m.grammar_module:
+            reqs.append(m.grammar)
         reqs.extend(m.gate3_requires)
     return sorted(set(reqs))
 
@@ -754,7 +776,7 @@ def _requirements(manifests: dict[str, Manifest]) -> list[str]:
 def _missing(manifests: dict[str, Manifest]) -> list[str]:
     out = []
     for m in manifests.values():
-        if importlib.util.find_spec(m.grammar_module) is None:
+        if m.grammar_module and importlib.util.find_spec(m.grammar_module) is None:
             out.append(m.name)
     return out
 
@@ -809,6 +831,14 @@ def parser_for(m: Manifest, grammar_symbol: str | None = None):
     """tree_sitter.Parser for a manifest. Grammars must already be importable."""
     from tree_sitter import Language, Parser
 
+    if not m.grammar_module:
+        import ts_grammars  # it imports this module, so not at the top
+
+        try:
+            capsule = ts_grammars.compiled_language(m.name, m)
+        except ts_grammars.GrammarError as exc:
+            raise ManifestError(f"{m.path.name}: {exc}") from exc
+        return Parser(Language(capsule))
     try:
         mod = importlib.import_module(m.grammar_module)
     except ImportError as exc:  # pragma: no cover -- bootstrap should prevent

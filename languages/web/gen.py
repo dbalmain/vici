@@ -76,6 +76,7 @@ LINE_COMMENT = {
     "html": None,         # <!-- --> only
     "java": "//",
     "javascript": "//",
+    "jq": "#",
     "json": None,         # no comments
     "julia": "#",
     "kotlin": "//",

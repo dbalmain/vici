@@ -145,7 +145,9 @@ extensions = [".toml"]
 
 # A pinned PEP 508 requirement, not a bare name: the committed trees are ground
 # truth and a silent grammar bump rewrites them. An unpinned `grammar` is a load
-# error. Non-PyPI grammars go here too: `tree-sitter-x @ git+https://…`.
+# error. Non-PyPI grammars go here too: `tree-sitter-x @ git+https://…`. One with
+# no Python binding, pinned to a full commit, leaves out `grammar_module`, and the
+# harness compiles its `parser.c` (jq.toml). It must have no external scanner.
 grammar = "tree-sitter-toml==0.7.0"
 grammar_module = "tree_sitter_toml"   # importable module — NOT derived from the above
 grammar_symbol = "language"           # optional, defaults to "language"

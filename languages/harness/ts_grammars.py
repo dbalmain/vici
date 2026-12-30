@@ -127,6 +127,7 @@ need today is still a grammar someone will ask about.
 
 import argparse
 import ctypes
+import functools
 import http.client
 import importlib.util
 import io
@@ -846,6 +847,42 @@ def _compile_language(parser: Path, work: Path) -> ctypes.CDLL:
     if done.returncode != 0:
         raise GrammarError(f"compile failed:\n{done.stderr[-2000:]}")
     return ctypes.CDLL(str(binary))
+
+
+@functools.lru_cache(maxsize=None)
+def _compiled(parser: Path):
+    match = _LANGUAGE_FN.search(parser.read_text(encoding="utf-8", errors="replace"))
+    if match is None:
+        raise GrammarError(f"{parser}: no tree_sitter_* language function")
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = _compile_language(parser, Path(tmp))
+    fn = getattr(lib, f"tree_sitter_{match.group(1)}")
+    fn.restype = ctypes.c_void_p
+    new = ctypes.pythonapi.PyCapsule_New
+    new.restype = ctypes.py_object
+    new.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
+    # The capsule keeps the name's pointer, so the name must outlive it.
+    return new(fn(), _CAPSULE_NAME, None), lib
+
+
+_CAPSULE_NAME = b"tree_sitter.Language"
+
+
+def compiled_language(name: str, m):
+    """A language capsule for a grammar with no Python binding.
+
+    Built from the same fetched `parser.c` the blob is transcoded from, so the
+    oracle and the parse table cannot be two versions. `_compile_language` stubs
+    out an external scanner, which is right for comparing tables and wrong for
+    parsing, so a grammar that has one is refused.
+    """
+    parser = src_of(name, m) / "parser.c"
+    if external_token_count(parser):
+        raise GrammarError(
+            f"{name}: compiling a grammar with an external scanner is not supported; "
+            f"give the manifest a `grammar_module`"
+        )
+    return _compiled(parser)[0]
 
 
 def agree_parser(parser: Path, wheel_ptr: int, corpus: list[Path]) -> None:

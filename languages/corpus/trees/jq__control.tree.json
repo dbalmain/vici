@@ -1,0 +1,3312 @@
+{
+ "language": "jq",
+ "source_file": "corpus/src/jq/control.jq",
+ "source": "# Branches, errors and loops.\ndef grade:\n  if . >= 90 then \"high\"\n  elif . >= 50 then \"middle\"\n  else \"low\"\n  end;\n\ndef positive: if . < 0 then error(\"negative: \\(.)\") end;\n\n(.score | grade) as $grade\n| (try (.score | positive) catch \"failed: \\(.)\") as $checked\n| (.when | try fromdate catch null) as $when\n| [\n    foreach .readings[] as $r (0; . + $r),\n    foreach .readings[] as {value: $v, at: $t} (\n      {sum: 0, count: 0};\n      .sum += $v | .count += 1;\n      {at: $t, mean: (.sum / .count)}\n    )\n  ] as $means\n| first(label $out | .readings[] | if . > 100 then ., break $out else empty end) as $spike\n| [limit(5; repeat(1))] as $ones\n| [range(0; 10; 2)] as $evens\n| [.score | while(. > 1; . / 2)] as $halves\n| {$grade, $checked, $when, $means, $spike, $ones, $evens, $halves}\n| if type == \"object\" and (has(\"grade\") | not) or .grade == null\n  then error\n  else .\n  end\n",
+ "root": {
+  "type": "program",
+  "start": 0,
+  "end": 878,
+  "children": [
+   {
+    "type": "comment",
+    "start": 0,
+    "end": 29,
+    "text": "# Branches, errors and loops."
+   },
+   {
+    "type": "programbody",
+    "start": 30,
+    "end": 877,
+    "children": [
+     {
+      "type": "query",
+      "start": 30,
+      "end": 877,
+      "children": [
+       {
+        "type": "funcdef",
+        "start": 30,
+        "end": 114,
+        "children": [
+         {
+          "type": "def",
+          "start": 30,
+          "end": 33,
+          "text": "def"
+         },
+         {
+          "type": "identifier",
+          "start": 34,
+          "end": 39,
+          "text": "grade"
+         },
+         {
+          "type": ":",
+          "start": 39,
+          "end": 40,
+          "text": ":"
+         },
+         {
+          "type": "query",
+          "start": 43,
+          "end": 113,
+          "children": [
+           {
+            "type": "if",
+            "start": 43,
+            "end": 45,
+            "field": "if_statement",
+            "text": "if"
+           },
+           {
+            "type": "query",
+            "start": 46,
+            "end": 53,
+            "field": "if_statement",
+            "children": [
+             {
+              "type": "query",
+              "start": 46,
+              "end": 47,
+              "field": "compare",
+              "children": [
+               {
+                "type": ".",
+                "start": 46,
+                "end": 47,
+                "field": "term",
+                "text": "."
+               }
+              ]
+             },
+             {
+              "type": ">=",
+              "start": 48,
+              "end": 50,
+              "field": "compare",
+              "text": ">="
+             },
+             {
+              "type": "query",
+              "start": 51,
+              "end": 53,
+              "field": "compare",
+              "children": [
+               {
+                "type": "number",
+                "start": 51,
+                "end": 53,
+                "field": "term",
+                "text": "90"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "then",
+            "start": 54,
+            "end": 58,
+            "field": "if_statement",
+            "text": "then"
+           },
+           {
+            "type": "query",
+            "start": 59,
+            "end": 65,
+            "field": "if_statement",
+            "children": [
+             {
+              "type": "string",
+              "start": 59,
+              "end": 65,
+              "field": "term",
+              "children": [
+               {
+                "type": "\"",
+                "start": 59,
+                "end": 60,
+                "text": "\""
+               },
+               {
+                "type": "\"",
+                "start": 64,
+                "end": 65,
+                "text": "\""
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "elif",
+            "start": 68,
+            "end": 94,
+            "field": "if_statement",
+            "children": [
+             {
+              "type": "elif",
+              "start": 68,
+              "end": 72,
+              "text": "elif"
+             },
+             {
+              "type": "query",
+              "start": 73,
+              "end": 80,
+              "children": [
+               {
+                "type": "query",
+                "start": 73,
+                "end": 74,
+                "field": "compare",
+                "children": [
+                 {
+                  "type": ".",
+                  "start": 73,
+                  "end": 74,
+                  "field": "term",
+                  "text": "."
+                 }
+                ]
+               },
+               {
+                "type": ">=",
+                "start": 75,
+                "end": 77,
+                "field": "compare",
+                "text": ">="
+               },
+               {
+                "type": "query",
+                "start": 78,
+                "end": 80,
+                "field": "compare",
+                "children": [
+                 {
+                  "type": "number",
+                  "start": 78,
+                  "end": 80,
+                  "field": "term",
+                  "text": "50"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "then",
+              "start": 81,
+              "end": 85,
+              "text": "then"
+             },
+             {
+              "type": "query",
+              "start": 86,
+              "end": 94,
+              "children": [
+               {
+                "type": "string",
+                "start": 86,
+                "end": 94,
+                "field": "term",
+                "children": [
+                 {
+                  "type": "\"",
+                  "start": 86,
+                  "end": 87,
+                  "text": "\""
+                 },
+                 {
+                  "type": "\"",
+                  "start": 93,
+                  "end": 94,
+                  "text": "\""
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "else",
+            "start": 97,
+            "end": 107,
+            "field": "if_statement",
+            "children": [
+             {
+              "type": "else",
+              "start": 97,
+              "end": 101,
+              "text": "else"
+             },
+             {
+              "type": "query",
+              "start": 102,
+              "end": 107,
+              "children": [
+               {
+                "type": "string",
+                "start": 102,
+                "end": 107,
+                "field": "term",
+                "children": [
+                 {
+                  "type": "\"",
+                  "start": 102,
+                  "end": 103,
+                  "text": "\""
+                 },
+                 {
+                  "type": "\"",
+                  "start": 106,
+                  "end": 107,
+                  "text": "\""
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "end",
+            "start": 110,
+            "end": 113,
+            "field": "if_statement",
+            "text": "end"
+           }
+          ]
+         },
+         {
+          "type": ";",
+          "start": 113,
+          "end": 114,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "query",
+        "start": 116,
+        "end": 877,
+        "children": [
+         {
+          "type": "funcdef",
+          "start": 116,
+          "end": 172,
+          "children": [
+           {
+            "type": "def",
+            "start": 116,
+            "end": 119,
+            "text": "def"
+           },
+           {
+            "type": "identifier",
+            "start": 120,
+            "end": 128,
+            "text": "positive"
+           },
+           {
+            "type": ":",
+            "start": 128,
+            "end": 129,
+            "text": ":"
+           },
+           {
+            "type": "query",
+            "start": 130,
+            "end": 171,
+            "children": [
+             {
+              "type": "if",
+              "start": 130,
+              "end": 132,
+              "field": "if_statement",
+              "text": "if"
+             },
+             {
+              "type": "query",
+              "start": 133,
+              "end": 138,
+              "field": "if_statement",
+              "children": [
+               {
+                "type": "query",
+                "start": 133,
+                "end": 134,
+                "field": "compare",
+                "children": [
+                 {
+                  "type": ".",
+                  "start": 133,
+                  "end": 134,
+                  "field": "term",
+                  "text": "."
+                 }
+                ]
+               },
+               {
+                "type": "<",
+                "start": 135,
+                "end": 136,
+                "field": "compare",
+                "text": "<"
+               },
+               {
+                "type": "query",
+                "start": 137,
+                "end": 138,
+                "field": "compare",
+                "children": [
+                 {
+                  "type": "number",
+                  "start": 137,
+                  "end": 138,
+                  "field": "term",
+                  "text": "0"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "then",
+              "start": 139,
+              "end": 143,
+              "field": "if_statement",
+              "text": "then"
+             },
+             {
+              "type": "query",
+              "start": 144,
+              "end": 167,
+              "field": "if_statement",
+              "children": [
+               {
+                "type": "funcname",
+                "start": 144,
+                "end": 149,
+                "field": "function",
+                "text": "error"
+               },
+               {
+                "type": "(",
+                "start": 149,
+                "end": 150,
+                "field": "function",
+                "text": "("
+               },
+               {
+                "type": "args",
+                "start": 150,
+                "end": 166,
+                "field": "function",
+                "children": [
+                 {
+                  "type": "query",
+                  "start": 150,
+                  "end": 166,
+                  "children": [
+                   {
+                    "type": "string",
+                    "start": 150,
+                    "end": 166,
+                    "field": "term",
+                    "children": [
+                     {
+                      "type": "\"",
+                      "start": 150,
+                      "end": 151,
+                      "text": "\""
+                     },
+                     {
+                      "type": "string_interp",
+                      "start": 161,
+                      "end": 165,
+                      "children": [
+                       {
+                        "type": "\\(",
+                        "start": 161,
+                        "end": 163,
+                        "text": "\\("
+                       },
+                       {
+                        "type": "query",
+                        "start": 163,
+                        "end": 164,
+                        "children": [
+                         {
+                          "type": ".",
+                          "start": 163,
+                          "end": 164,
+                          "field": "term",
+                          "text": "."
+                         }
+                        ]
+                       },
+                       {
+                        "type": ")",
+                        "start": 164,
+                        "end": 165,
+                        "text": ")"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "\"",
+                      "start": 165,
+                      "end": 166,
+                      "text": "\""
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 166,
+                "end": 167,
+                "field": "function",
+                "text": ")"
+               }
+              ]
+             },
+             {
+              "type": "end",
+              "start": 168,
+              "end": 171,
+              "field": "if_statement",
+              "text": "end"
+             }
+            ]
+           },
+           {
+            "type": ";",
+            "start": 171,
+            "end": 172,
+            "text": ";"
+           }
+          ]
+         },
+         {
+          "type": "query",
+          "start": 174,
+          "end": 877,
+          "children": [
+           {
+            "type": "binding",
+            "start": 174,
+            "end": 200,
+            "field": "chained_binding",
+            "children": [
+             {
+              "type": "(",
+              "start": 174,
+              "end": 175,
+              "field": "query_within_parens",
+              "text": "("
+             },
+             {
+              "type": "query",
+              "start": 175,
+              "end": 189,
+              "field": "query_within_parens",
+              "children": [
+               {
+                "type": "query",
+                "start": 175,
+                "end": 181,
+                "field": "chained_query",
+                "children": [
+                 {
+                  "type": "index",
+                  "start": 175,
+                  "end": 181,
+                  "field": "term",
+                  "children": [
+                   {
+                    "type": ".",
+                    "start": 175,
+                    "end": 176,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 176,
+                    "end": 181,
+                    "text": "score"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "|",
+                "start": 182,
+                "end": 183,
+                "field": "chained_query",
+                "text": "|"
+               },
+               {
+                "type": "query",
+                "start": 184,
+                "end": 189,
+                "field": "chained_query",
+                "children": [
+                 {
+                  "type": "funcname",
+                  "start": 184,
+                  "end": 189,
+                  "field": "function",
+                  "text": "grade"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 189,
+              "end": 190,
+              "field": "query_within_parens",
+              "text": ")"
+             },
+             {
+              "type": "as",
+              "start": 191,
+              "end": 193,
+              "text": "as"
+             },
+             {
+              "type": "variable",
+              "start": 194,
+              "end": 200,
+              "text": "$grade"
+             }
+            ]
+           },
+           {
+            "type": "|",
+            "start": 201,
+            "end": 202,
+            "field": "chained_binding",
+            "text": "|"
+           },
+           {
+            "type": "query",
+            "start": 203,
+            "end": 877,
+            "field": "chained_binding",
+            "children": [
+             {
+              "type": "binding",
+              "start": 203,
+              "end": 261,
+              "field": "chained_binding",
+              "children": [
+               {
+                "type": "(",
+                "start": 203,
+                "end": 204,
+                "field": "query_within_parens",
+                "text": "("
+               },
+               {
+                "type": "query",
+                "start": 204,
+                "end": 248,
+                "field": "query_within_parens",
+                "children": [
+                 {
+                  "type": "try",
+                  "start": 204,
+                  "end": 207,
+                  "field": "try_catch",
+                  "text": "try"
+                 },
+                 {
+                  "type": "query",
+                  "start": 208,
+                  "end": 227,
+                  "field": "try_catch",
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 208,
+                    "end": 209,
+                    "field": "query_within_parens",
+                    "text": "("
+                   },
+                   {
+                    "type": "query",
+                    "start": 209,
+                    "end": 226,
+                    "field": "query_within_parens",
+                    "children": [
+                     {
+                      "type": "query",
+                      "start": 209,
+                      "end": 215,
+                      "field": "chained_query",
+                      "children": [
+                       {
+                        "type": "index",
+                        "start": 209,
+                        "end": 215,
+                        "field": "term",
+                        "children": [
+                         {
+                          "type": ".",
+                          "start": 209,
+                          "end": 210,
+                          "text": "."
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 210,
+                          "end": 215,
+                          "text": "score"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": "|",
+                      "start": 216,
+                      "end": 217,
+                      "field": "chained_query",
+                      "text": "|"
+                     },
+                     {
+                      "type": "query",
+                      "start": 218,
+                      "end": 226,
+                      "field": "chained_query",
+                      "children": [
+                       {
+                        "type": "funcname",
+                        "start": 218,
+                        "end": 226,
+                        "field": "function",
+                        "text": "positive"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ")",
+                    "start": 226,
+                    "end": 227,
+                    "field": "query_within_parens",
+                    "text": ")"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "catch",
+                  "start": 228,
+                  "end": 248,
+                  "field": "try_catch",
+                  "children": [
+                   {
+                    "type": "catch",
+                    "start": 228,
+                    "end": 233,
+                    "text": "catch"
+                   },
+                   {
+                    "type": "query",
+                    "start": 234,
+                    "end": 248,
+                    "children": [
+                     {
+                      "type": "string",
+                      "start": 234,
+                      "end": 248,
+                      "field": "term",
+                      "children": [
+                       {
+                        "type": "\"",
+                        "start": 234,
+                        "end": 235,
+                        "text": "\""
+                       },
+                       {
+                        "type": "string_interp",
+                        "start": 243,
+                        "end": 247,
+                        "children": [
+                         {
+                          "type": "\\(",
+                          "start": 243,
+                          "end": 245,
+                          "text": "\\("
+                         },
+                         {
+                          "type": "query",
+                          "start": 245,
+                          "end": 246,
+                          "children": [
+                           {
+                            "type": ".",
+                            "start": 245,
+                            "end": 246,
+                            "field": "term",
+                            "text": "."
+                           }
+                          ]
+                         },
+                         {
+                          "type": ")",
+                          "start": 246,
+                          "end": 247,
+                          "text": ")"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "\"",
+                        "start": 247,
+                        "end": 248,
+                        "text": "\""
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": ")",
+                "start": 248,
+                "end": 249,
+                "field": "query_within_parens",
+                "text": ")"
+               },
+               {
+                "type": "as",
+                "start": 250,
+                "end": 252,
+                "text": "as"
+               },
+               {
+                "type": "variable",
+                "start": 253,
+                "end": 261,
+                "text": "$checked"
+               }
+              ]
+             },
+             {
+              "type": "|",
+              "start": 262,
+              "end": 263,
+              "field": "chained_binding",
+              "text": "|"
+             },
+             {
+              "type": "query",
+              "start": 264,
+              "end": 877,
+              "field": "chained_binding",
+              "children": [
+               {
+                "type": "binding",
+                "start": 264,
+                "end": 306,
+                "field": "chained_binding",
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 264,
+                  "end": 265,
+                  "field": "query_within_parens",
+                  "text": "("
+                 },
+                 {
+                  "type": "query",
+                  "start": 265,
+                  "end": 296,
+                  "field": "query_within_parens",
+                  "children": [
+                   {
+                    "type": "query",
+                    "start": 265,
+                    "end": 270,
+                    "field": "chained_query",
+                    "children": [
+                     {
+                      "type": "index",
+                      "start": 265,
+                      "end": 270,
+                      "field": "term",
+                      "children": [
+                       {
+                        "type": ".",
+                        "start": 265,
+                        "end": 266,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 266,
+                        "end": 270,
+                        "text": "when"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "|",
+                    "start": 271,
+                    "end": 272,
+                    "field": "chained_query",
+                    "text": "|"
+                   },
+                   {
+                    "type": "query",
+                    "start": 273,
+                    "end": 296,
+                    "field": "chained_query",
+                    "children": [
+                     {
+                      "type": "try",
+                      "start": 273,
+                      "end": 276,
+                      "field": "try_catch",
+                      "text": "try"
+                     },
+                     {
+                      "type": "query",
+                      "start": 277,
+                      "end": 285,
+                      "field": "try_catch",
+                      "children": [
+                       {
+                        "type": "funcname",
+                        "start": 277,
+                        "end": 285,
+                        "field": "function",
+                        "text": "fromdate"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "catch",
+                      "start": 286,
+                      "end": 296,
+                      "field": "try_catch",
+                      "children": [
+                       {
+                        "type": "catch",
+                        "start": 286,
+                        "end": 291,
+                        "text": "catch"
+                       },
+                       {
+                        "type": "query",
+                        "start": 292,
+                        "end": 296,
+                        "children": [
+                         {
+                          "type": "null",
+                          "start": 292,
+                          "end": 296,
+                          "field": "term",
+                          "text": "null"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 296,
+                  "end": 297,
+                  "field": "query_within_parens",
+                  "text": ")"
+                 },
+                 {
+                  "type": "as",
+                  "start": 298,
+                  "end": 300,
+                  "text": "as"
+                 },
+                 {
+                  "type": "variable",
+                  "start": 301,
+                  "end": 306,
+                  "text": "$when"
+                 }
+                ]
+               },
+               {
+                "type": "|",
+                "start": 307,
+                "end": 308,
+                "field": "chained_binding",
+                "text": "|"
+               },
+               {
+                "type": "query",
+                "start": 309,
+                "end": 877,
+                "field": "chained_binding",
+                "children": [
+                 {
+                  "type": "binding",
+                  "start": 309,
+                  "end": 518,
+                  "field": "chained_binding",
+                  "children": [
+                   {
+                    "type": "[",
+                    "start": 309,
+                    "end": 310,
+                    "field": "array",
+                    "text": "["
+                   },
+                   {
+                    "type": "query",
+                    "start": 315,
+                    "end": 504,
+                    "field": "array",
+                    "children": [
+                     {
+                      "type": "query",
+                      "start": 315,
+                      "end": 352,
+                      "field": "comma_sep_query",
+                      "children": [
+                       {
+                        "type": "foreach",
+                        "start": 315,
+                        "end": 322,
+                        "field": "foreach_1",
+                        "text": "foreach"
+                       },
+                       {
+                        "type": "index",
+                        "start": 323,
+                        "end": 332,
+                        "field": "foreach_1",
+                        "children": [
+                         {
+                          "type": ".",
+                          "start": 323,
+                          "end": 324,
+                          "text": "."
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 324,
+                          "end": 332,
+                          "text": "readings"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "suffix",
+                        "start": 332,
+                        "end": 334,
+                        "field": "foreach_1",
+                        "children": [
+                         {
+                          "type": "[",
+                          "start": 332,
+                          "end": 333,
+                          "text": "["
+                         },
+                         {
+                          "type": "]",
+                          "start": 333,
+                          "end": 334,
+                          "text": "]"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "as",
+                        "start": 335,
+                        "end": 337,
+                        "field": "foreach_1",
+                        "text": "as"
+                       },
+                       {
+                        "type": "variable",
+                        "start": 338,
+                        "end": 340,
+                        "field": "foreach_1",
+                        "text": "$r"
+                       },
+                       {
+                        "type": "(",
+                        "start": 341,
+                        "end": 342,
+                        "field": "foreach_1",
+                        "text": "("
+                       },
+                       {
+                        "type": "query",
+                        "start": 342,
+                        "end": 343,
+                        "field": "foreach_1",
+                        "children": [
+                         {
+                          "type": "number",
+                          "start": 342,
+                          "end": 343,
+                          "field": "term",
+                          "text": "0"
+                         }
+                        ]
+                       },
+                       {
+                        "type": ";",
+                        "start": 343,
+                        "end": 344,
+                        "field": "foreach_1",
+                        "text": ";"
+                       },
+                       {
+                        "type": "query",
+                        "start": 345,
+                        "end": 351,
+                        "field": "foreach_1",
+                        "children": [
+                         {
+                          "type": "query",
+                          "start": 345,
+                          "end": 346,
+                          "field": "math",
+                          "children": [
+                           {
+                            "type": ".",
+                            "start": 345,
+                            "end": 346,
+                            "field": "term",
+                            "text": "."
+                           }
+                          ]
+                         },
+                         {
+                          "type": "+",
+                          "start": 347,
+                          "end": 348,
+                          "field": "math",
+                          "text": "+"
+                         },
+                         {
+                          "type": "query",
+                          "start": 349,
+                          "end": 351,
+                          "field": "math",
+                          "children": [
+                           {
+                            "type": "variable",
+                            "start": 349,
+                            "end": 351,
+                            "field": "term",
+                            "text": "$r"
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "type": ")",
+                        "start": 351,
+                        "end": 352,
+                        "field": "foreach_1",
+                        "text": ")"
+                       }
+                      ]
+                     },
+                     {
+                      "type": ",",
+                      "start": 352,
+                      "end": 353,
+                      "field": "comma_sep_query",
+                      "text": ","
+                     },
+                     {
+                      "type": "query",
+                      "start": 358,
+                      "end": 504,
+                      "field": "comma_sep_query",
+                      "children": [
+                       {
+                        "type": "foreach",
+                        "start": 358,
+                        "end": 365,
+                        "field": "foreach_2",
+                        "text": "foreach"
+                       },
+                       {
+                        "type": "index",
+                        "start": 366,
+                        "end": 375,
+                        "field": "foreach_2",
+                        "children": [
+                         {
+                          "type": ".",
+                          "start": 366,
+                          "end": 367,
+                          "text": "."
+                         },
+                         {
+                          "type": "identifier",
+                          "start": 367,
+                          "end": 375,
+                          "text": "readings"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "suffix",
+                        "start": 375,
+                        "end": 377,
+                        "field": "foreach_2",
+                        "children": [
+                         {
+                          "type": "[",
+                          "start": 375,
+                          "end": 376,
+                          "text": "["
+                         },
+                         {
+                          "type": "]",
+                          "start": 376,
+                          "end": 377,
+                          "text": "]"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "as",
+                        "start": 378,
+                        "end": 380,
+                        "field": "foreach_2",
+                        "text": "as"
+                       },
+                       {
+                        "type": "{",
+                        "start": 381,
+                        "end": 382,
+                        "field": "foreach_2",
+                        "text": "{"
+                       },
+                       {
+                        "type": "objectpatterns",
+                        "start": 382,
+                        "end": 399,
+                        "field": "foreach_2",
+                        "children": [
+                         {
+                          "type": "objectpattern",
+                          "start": 382,
+                          "end": 391,
+                          "children": [
+                           {
+                            "type": "objectkey",
+                            "start": 382,
+                            "end": 387,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 382,
+                              "end": 387,
+                              "text": "value"
+                             }
+                            ]
+                           },
+                           {
+                            "type": ":",
+                            "start": 387,
+                            "end": 388,
+                            "text": ":"
+                           },
+                           {
+                            "type": "variable",
+                            "start": 389,
+                            "end": 391,
+                            "text": "$v"
+                           }
+                          ]
+                         },
+                         {
+                          "type": ",",
+                          "start": 391,
+                          "end": 392,
+                          "text": ","
+                         },
+                         {
+                          "type": "objectpattern",
+                          "start": 393,
+                          "end": 399,
+                          "children": [
+                           {
+                            "type": "objectkey",
+                            "start": 393,
+                            "end": 395,
+                            "children": [
+                             {
+                              "type": "identifier",
+                              "start": 393,
+                              "end": 395,
+                              "text": "at"
+                             }
+                            ]
+                           },
+                           {
+                            "type": ":",
+                            "start": 395,
+                            "end": 396,
+                            "text": ":"
+                           },
+                           {
+                            "type": "variable",
+                            "start": 397,
+                            "end": 399,
+                            "text": "$t"
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "type": "}",
+                        "start": 399,
+                        "end": 400,
+                        "field": "foreach_2",
+                        "text": "}"
+                       },
+                       {
+                        "type": "(",
+                        "start": 401,
+                        "end": 402,
+                        "field": "foreach_2",
+                        "text": "("
+                       },
+                       {
+                        "type": "query",
+                        "start": 409,
+                        "end": 427,
+                        "field": "foreach_2",
+                        "children": [
+                         {
+                          "type": "{",
+                          "start": 409,
+                          "end": 410,
+                          "field": "object",
+                          "text": "{"
+                         },
+                         {
+                          "type": "objectkeyvals",
+                          "start": 410,
+                          "end": 426,
+                          "field": "object",
+                          "children": [
+                           {
+                            "type": "objectkeyvals",
+                            "start": 410,
+                            "end": 416,
+                            "children": [
+                             {
+                              "type": "objectkeyval",
+                              "start": 410,
+                              "end": 416,
+                              "children": [
+                               {
+                                "type": "objectkey",
+                                "start": 410,
+                                "end": 413,
+                                "children": [
+                                 {
+                                  "type": "identifier",
+                                  "start": 410,
+                                  "end": 413,
+                                  "text": "sum"
+                                 }
+                                ]
+                               },
+                               {
+                                "type": ":",
+                                "start": 413,
+                                "end": 414,
+                                "text": ":"
+                               },
+                               {
+                                "type": "objectval",
+                                "start": 415,
+                                "end": 416,
+                                "children": [
+                                 {
+                                  "type": "number",
+                                  "start": 415,
+                                  "end": 416,
+                                  "text": "0"
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": ",",
+                            "start": 416,
+                            "end": 417,
+                            "text": ","
+                           },
+                           {
+                            "type": "objectkeyval",
+                            "start": 418,
+                            "end": 426,
+                            "children": [
+                             {
+                              "type": "objectkey",
+                              "start": 418,
+                              "end": 423,
+                              "children": [
+                               {
+                                "type": "identifier",
+                                "start": 418,
+                                "end": 423,
+                                "text": "count"
+                               }
+                              ]
+                             },
+                             {
+                              "type": ":",
+                              "start": 423,
+                              "end": 424,
+                              "text": ":"
+                             },
+                             {
+                              "type": "objectval",
+                              "start": 425,
+                              "end": 426,
+                              "children": [
+                               {
+                                "type": "number",
+                                "start": 425,
+                                "end": 426,
+                                "text": "0"
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": "}",
+                          "start": 426,
+                          "end": 427,
+                          "field": "object",
+                          "text": "}"
+                         }
+                        ]
+                       },
+                       {
+                        "type": ";",
+                        "start": 427,
+                        "end": 428,
+                        "field": "foreach_2",
+                        "text": ";"
+                       },
+                       {
+                        "type": "query",
+                        "start": 435,
+                        "end": 459,
+                        "field": "foreach_2",
+                        "children": [
+                         {
+                          "type": "query",
+                          "start": 435,
+                          "end": 445,
+                          "field": "chained_query",
+                          "children": [
+                           {
+                            "type": "query",
+                            "start": 435,
+                            "end": 439,
+                            "field": "update",
+                            "children": [
+                             {
+                              "type": "index",
+                              "start": 435,
+                              "end": 439,
+                              "field": "term",
+                              "children": [
+                               {
+                                "type": ".",
+                                "start": 435,
+                                "end": 436,
+                                "text": "."
+                               },
+                               {
+                                "type": "identifier",
+                                "start": 436,
+                                "end": 439,
+                                "text": "sum"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": "+=",
+                            "start": 440,
+                            "end": 442,
+                            "field": "update",
+                            "text": "+="
+                           },
+                           {
+                            "type": "query",
+                            "start": 443,
+                            "end": 445,
+                            "field": "update",
+                            "children": [
+                             {
+                              "type": "variable",
+                              "start": 443,
+                              "end": 445,
+                              "field": "term",
+                              "text": "$v"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": "|",
+                          "start": 446,
+                          "end": 447,
+                          "field": "chained_query",
+                          "text": "|"
+                         },
+                         {
+                          "type": "query",
+                          "start": 448,
+                          "end": 459,
+                          "field": "chained_query",
+                          "children": [
+                           {
+                            "type": "query",
+                            "start": 448,
+                            "end": 454,
+                            "field": "update",
+                            "children": [
+                             {
+                              "type": "index",
+                              "start": 448,
+                              "end": 454,
+                              "field": "term",
+                              "children": [
+                               {
+                                "type": ".",
+                                "start": 448,
+                                "end": 449,
+                                "text": "."
+                               },
+                               {
+                                "type": "identifier",
+                                "start": 449,
+                                "end": 454,
+                                "text": "count"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": "+=",
+                            "start": 455,
+                            "end": 457,
+                            "field": "update",
+                            "text": "+="
+                           },
+                           {
+                            "type": "query",
+                            "start": 458,
+                            "end": 459,
+                            "field": "update",
+                            "children": [
+                             {
+                              "type": "number",
+                              "start": 458,
+                              "end": 459,
+                              "field": "term",
+                              "text": "1"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "type": ";",
+                        "start": 459,
+                        "end": 460,
+                        "field": "foreach_2",
+                        "text": ";"
+                       },
+                       {
+                        "type": "query",
+                        "start": 467,
+                        "end": 498,
+                        "field": "foreach_2",
+                        "children": [
+                         {
+                          "type": "{",
+                          "start": 467,
+                          "end": 468,
+                          "field": "object",
+                          "text": "{"
+                         },
+                         {
+                          "type": "objectkeyvals",
+                          "start": 468,
+                          "end": 497,
+                          "field": "object",
+                          "children": [
+                           {
+                            "type": "objectkeyvals",
+                            "start": 468,
+                            "end": 474,
+                            "children": [
+                             {
+                              "type": "objectkeyval",
+                              "start": 468,
+                              "end": 474,
+                              "children": [
+                               {
+                                "type": "objectkey",
+                                "start": 468,
+                                "end": 470,
+                                "children": [
+                                 {
+                                  "type": "identifier",
+                                  "start": 468,
+                                  "end": 470,
+                                  "text": "at"
+                                 }
+                                ]
+                               },
+                               {
+                                "type": ":",
+                                "start": 470,
+                                "end": 471,
+                                "text": ":"
+                               },
+                               {
+                                "type": "objectval",
+                                "start": 472,
+                                "end": 474,
+                                "children": [
+                                 {
+                                  "type": "variable",
+                                  "start": 472,
+                                  "end": 474,
+                                  "text": "$t"
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": ",",
+                            "start": 474,
+                            "end": 475,
+                            "text": ","
+                           },
+                           {
+                            "type": "objectkeyval",
+                            "start": 476,
+                            "end": 497,
+                            "children": [
+                             {
+                              "type": "objectkey",
+                              "start": 476,
+                              "end": 480,
+                              "children": [
+                               {
+                                "type": "identifier",
+                                "start": 476,
+                                "end": 480,
+                                "text": "mean"
+                               }
+                              ]
+                             },
+                             {
+                              "type": ":",
+                              "start": 480,
+                              "end": 481,
+                              "text": ":"
+                             },
+                             {
+                              "type": "objectval",
+                              "start": 482,
+                              "end": 497,
+                              "children": [
+                               {
+                                "type": "(",
+                                "start": 482,
+                                "end": 483,
+                                "field": "query_within_parens",
+                                "text": "("
+                               },
+                               {
+                                "type": "query",
+                                "start": 483,
+                                "end": 496,
+                                "field": "query_within_parens",
+                                "children": [
+                                 {
+                                  "type": "query",
+                                  "start": 483,
+                                  "end": 487,
+                                  "field": "math",
+                                  "children": [
+                                   {
+                                    "type": "index",
+                                    "start": 483,
+                                    "end": 487,
+                                    "field": "term",
+                                    "children": [
+                                     {
+                                      "type": ".",
+                                      "start": 483,
+                                      "end": 484,
+                                      "text": "."
+                                     },
+                                     {
+                                      "type": "identifier",
+                                      "start": 484,
+                                      "end": 487,
+                                      "text": "sum"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 },
+                                 {
+                                  "type": "/",
+                                  "start": 488,
+                                  "end": 489,
+                                  "field": "math",
+                                  "text": "/"
+                                 },
+                                 {
+                                  "type": "query",
+                                  "start": 490,
+                                  "end": 496,
+                                  "field": "math",
+                                  "children": [
+                                   {
+                                    "type": "index",
+                                    "start": 490,
+                                    "end": 496,
+                                    "field": "term",
+                                    "children": [
+                                     {
+                                      "type": ".",
+                                      "start": 490,
+                                      "end": 491,
+                                      "text": "."
+                                     },
+                                     {
+                                      "type": "identifier",
+                                      "start": 491,
+                                      "end": 496,
+                                      "text": "count"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               },
+                               {
+                                "type": ")",
+                                "start": 496,
+                                "end": 497,
+                                "field": "query_within_parens",
+                                "text": ")"
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": "}",
+                          "start": 497,
+                          "end": 498,
+                          "field": "object",
+                          "text": "}"
+                         }
+                        ]
+                       },
+                       {
+                        "type": ")",
+                        "start": 503,
+                        "end": 504,
+                        "field": "foreach_2",
+                        "text": ")"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "]",
+                    "start": 507,
+                    "end": 508,
+                    "field": "array",
+                    "text": "]"
+                   },
+                   {
+                    "type": "as",
+                    "start": 509,
+                    "end": 511,
+                    "text": "as"
+                   },
+                   {
+                    "type": "variable",
+                    "start": 512,
+                    "end": 518,
+                    "text": "$means"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "|",
+                  "start": 519,
+                  "end": 520,
+                  "field": "chained_binding",
+                  "text": "|"
+                 },
+                 {
+                  "type": "query",
+                  "start": 521,
+                  "end": 877,
+                  "field": "chained_binding",
+                  "children": [
+                   {
+                    "type": "binding",
+                    "start": 521,
+                    "end": 609,
+                    "field": "chained_binding",
+                    "children": [
+                     {
+                      "type": "funcname",
+                      "start": 521,
+                      "end": 526,
+                      "field": "function",
+                      "text": "first"
+                     },
+                     {
+                      "type": "(",
+                      "start": 526,
+                      "end": 527,
+                      "field": "function",
+                      "text": "("
+                     },
+                     {
+                      "type": "args",
+                      "start": 527,
+                      "end": 598,
+                      "field": "function",
+                      "children": [
+                       {
+                        "type": "query",
+                        "start": 527,
+                        "end": 598,
+                        "children": [
+                         {
+                          "type": "label",
+                          "start": 527,
+                          "end": 532,
+                          "field": "label",
+                          "text": "label"
+                         },
+                         {
+                          "type": "variable",
+                          "start": 533,
+                          "end": 537,
+                          "field": "label",
+                          "text": "$out"
+                         },
+                         {
+                          "type": "|",
+                          "start": 538,
+                          "end": 539,
+                          "field": "label",
+                          "text": "|"
+                         },
+                         {
+                          "type": "query",
+                          "start": 540,
+                          "end": 598,
+                          "field": "label",
+                          "children": [
+                           {
+                            "type": "query",
+                            "start": 540,
+                            "end": 551,
+                            "field": "chained_query",
+                            "children": [
+                             {
+                              "type": "index",
+                              "start": 540,
+                              "end": 549,
+                              "field": "term",
+                              "children": [
+                               {
+                                "type": ".",
+                                "start": 540,
+                                "end": 541,
+                                "text": "."
+                               },
+                               {
+                                "type": "identifier",
+                                "start": 541,
+                                "end": 549,
+                                "text": "readings"
+                               }
+                              ]
+                             },
+                             {
+                              "type": "suffix",
+                              "start": 549,
+                              "end": 551,
+                              "field": "term",
+                              "children": [
+                               {
+                                "type": "[",
+                                "start": 549,
+                                "end": 550,
+                                "text": "["
+                               },
+                               {
+                                "type": "]",
+                                "start": 550,
+                                "end": 551,
+                                "text": "]"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": "|",
+                            "start": 552,
+                            "end": 553,
+                            "field": "chained_query",
+                            "text": "|"
+                           },
+                           {
+                            "type": "query",
+                            "start": 554,
+                            "end": 598,
+                            "field": "chained_query",
+                            "children": [
+                             {
+                              "type": "if",
+                              "start": 554,
+                              "end": 556,
+                              "field": "if_statement",
+                              "text": "if"
+                             },
+                             {
+                              "type": "query",
+                              "start": 557,
+                              "end": 564,
+                              "field": "if_statement",
+                              "children": [
+                               {
+                                "type": "query",
+                                "start": 557,
+                                "end": 558,
+                                "field": "compare",
+                                "children": [
+                                 {
+                                  "type": ".",
+                                  "start": 557,
+                                  "end": 558,
+                                  "field": "term",
+                                  "text": "."
+                                 }
+                                ]
+                               },
+                               {
+                                "type": ">",
+                                "start": 559,
+                                "end": 560,
+                                "field": "compare",
+                                "text": ">"
+                               },
+                               {
+                                "type": "query",
+                                "start": 561,
+                                "end": 564,
+                                "field": "compare",
+                                "children": [
+                                 {
+                                  "type": "number",
+                                  "start": 561,
+                                  "end": 564,
+                                  "field": "term",
+                                  "text": "100"
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "type": "then",
+                              "start": 565,
+                              "end": 569,
+                              "field": "if_statement",
+                              "text": "then"
+                             },
+                             {
+                              "type": "query",
+                              "start": 570,
+                              "end": 583,
+                              "field": "if_statement",
+                              "children": [
+                               {
+                                "type": "query",
+                                "start": 570,
+                                "end": 571,
+                                "field": "comma_sep_query",
+                                "children": [
+                                 {
+                                  "type": ".",
+                                  "start": 570,
+                                  "end": 571,
+                                  "field": "term",
+                                  "text": "."
+                                 }
+                                ]
+                               },
+                               {
+                                "type": ",",
+                                "start": 571,
+                                "end": 572,
+                                "field": "comma_sep_query",
+                                "text": ","
+                               },
+                               {
+                                "type": "query",
+                                "start": 573,
+                                "end": 583,
+                                "field": "comma_sep_query",
+                                "children": [
+                                 {
+                                  "type": "break",
+                                  "start": 573,
+                                  "end": 578,
+                                  "field": "break_statement",
+                                  "text": "break"
+                                 },
+                                 {
+                                  "type": "variable",
+                                  "start": 579,
+                                  "end": 583,
+                                  "field": "break_statement",
+                                  "text": "$out"
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "type": "else",
+                              "start": 584,
+                              "end": 594,
+                              "field": "if_statement",
+                              "children": [
+                               {
+                                "type": "else",
+                                "start": 584,
+                                "end": 588,
+                                "text": "else"
+                               },
+                               {
+                                "type": "query",
+                                "start": 589,
+                                "end": 594,
+                                "children": [
+                                 {
+                                  "type": "funcname",
+                                  "start": 589,
+                                  "end": 594,
+                                  "field": "function",
+                                  "text": "empty"
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "type": "end",
+                              "start": 595,
+                              "end": 598,
+                              "field": "if_statement",
+                              "text": "end"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "type": ")",
+                      "start": 598,
+                      "end": 599,
+                      "field": "function",
+                      "text": ")"
+                     },
+                     {
+                      "type": "as",
+                      "start": 600,
+                      "end": 602,
+                      "text": "as"
+                     },
+                     {
+                      "type": "variable",
+                      "start": 603,
+                      "end": 609,
+                      "text": "$spike"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "|",
+                    "start": 610,
+                    "end": 611,
+                    "field": "chained_binding",
+                    "text": "|"
+                   },
+                   {
+                    "type": "query",
+                    "start": 612,
+                    "end": 877,
+                    "field": "chained_binding",
+                    "children": [
+                     {
+                      "type": "binding",
+                      "start": 612,
+                      "end": 642,
+                      "field": "chained_binding",
+                      "children": [
+                       {
+                        "type": "[",
+                        "start": 612,
+                        "end": 613,
+                        "field": "array",
+                        "text": "["
+                       },
+                       {
+                        "type": "query",
+                        "start": 613,
+                        "end": 632,
+                        "field": "array",
+                        "children": [
+                         {
+                          "type": "funcname",
+                          "start": 613,
+                          "end": 618,
+                          "field": "function",
+                          "text": "limit"
+                         },
+                         {
+                          "type": "(",
+                          "start": 618,
+                          "end": 619,
+                          "field": "function",
+                          "text": "("
+                         },
+                         {
+                          "type": "args",
+                          "start": 619,
+                          "end": 631,
+                          "field": "function",
+                          "children": [
+                           {
+                            "type": "args",
+                            "start": 619,
+                            "end": 620,
+                            "children": [
+                             {
+                              "type": "query",
+                              "start": 619,
+                              "end": 620,
+                              "children": [
+                               {
+                                "type": "number",
+                                "start": 619,
+                                "end": 620,
+                                "field": "term",
+                                "text": "5"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": ";",
+                            "start": 620,
+                            "end": 621,
+                            "text": ";"
+                           },
+                           {
+                            "type": "query",
+                            "start": 622,
+                            "end": 631,
+                            "children": [
+                             {
+                              "type": "funcname",
+                              "start": 622,
+                              "end": 628,
+                              "field": "function",
+                              "text": "repeat"
+                             },
+                             {
+                              "type": "(",
+                              "start": 628,
+                              "end": 629,
+                              "field": "function",
+                              "text": "("
+                             },
+                             {
+                              "type": "args",
+                              "start": 629,
+                              "end": 630,
+                              "field": "function",
+                              "children": [
+                               {
+                                "type": "query",
+                                "start": 629,
+                                "end": 630,
+                                "children": [
+                                 {
+                                  "type": "number",
+                                  "start": 629,
+                                  "end": 630,
+                                  "field": "term",
+                                  "text": "1"
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "type": ")",
+                              "start": 630,
+                              "end": 631,
+                              "field": "function",
+                              "text": ")"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": ")",
+                          "start": 631,
+                          "end": 632,
+                          "field": "function",
+                          "text": ")"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "]",
+                        "start": 632,
+                        "end": 633,
+                        "field": "array",
+                        "text": "]"
+                       },
+                       {
+                        "type": "as",
+                        "start": 634,
+                        "end": 636,
+                        "text": "as"
+                       },
+                       {
+                        "type": "variable",
+                        "start": 637,
+                        "end": 642,
+                        "text": "$ones"
+                       }
+                      ]
+                     },
+                     {
+                      "type": "|",
+                      "start": 643,
+                      "end": 644,
+                      "field": "chained_binding",
+                      "text": "|"
+                     },
+                     {
+                      "type": "query",
+                      "start": 645,
+                      "end": 877,
+                      "field": "chained_binding",
+                      "children": [
+                       {
+                        "type": "binding",
+                        "start": 645,
+                        "end": 672,
+                        "field": "chained_binding",
+                        "children": [
+                         {
+                          "type": "[",
+                          "start": 645,
+                          "end": 646,
+                          "field": "array",
+                          "text": "["
+                         },
+                         {
+                          "type": "query",
+                          "start": 646,
+                          "end": 661,
+                          "field": "array",
+                          "children": [
+                           {
+                            "type": "funcname",
+                            "start": 646,
+                            "end": 651,
+                            "field": "function",
+                            "text": "range"
+                           },
+                           {
+                            "type": "(",
+                            "start": 651,
+                            "end": 652,
+                            "field": "function",
+                            "text": "("
+                           },
+                           {
+                            "type": "args",
+                            "start": 652,
+                            "end": 660,
+                            "field": "function",
+                            "children": [
+                             {
+                              "type": "args",
+                              "start": 652,
+                              "end": 657,
+                              "children": [
+                               {
+                                "type": "args",
+                                "start": 652,
+                                "end": 653,
+                                "children": [
+                                 {
+                                  "type": "query",
+                                  "start": 652,
+                                  "end": 653,
+                                  "children": [
+                                   {
+                                    "type": "number",
+                                    "start": 652,
+                                    "end": 653,
+                                    "field": "term",
+                                    "text": "0"
+                                   }
+                                  ]
+                                 }
+                                ]
+                               },
+                               {
+                                "type": ";",
+                                "start": 653,
+                                "end": 654,
+                                "text": ";"
+                               },
+                               {
+                                "type": "query",
+                                "start": 655,
+                                "end": 657,
+                                "children": [
+                                 {
+                                  "type": "number",
+                                  "start": 655,
+                                  "end": 657,
+                                  "field": "term",
+                                  "text": "10"
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "type": ";",
+                              "start": 657,
+                              "end": 658,
+                              "text": ";"
+                             },
+                             {
+                              "type": "query",
+                              "start": 659,
+                              "end": 660,
+                              "children": [
+                               {
+                                "type": "number",
+                                "start": 659,
+                                "end": 660,
+                                "field": "term",
+                                "text": "2"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": ")",
+                            "start": 660,
+                            "end": 661,
+                            "field": "function",
+                            "text": ")"
+                           }
+                          ]
+                         },
+                         {
+                          "type": "]",
+                          "start": 661,
+                          "end": 662,
+                          "field": "array",
+                          "text": "]"
+                         },
+                         {
+                          "type": "as",
+                          "start": 663,
+                          "end": 665,
+                          "text": "as"
+                         },
+                         {
+                          "type": "variable",
+                          "start": 666,
+                          "end": 672,
+                          "text": "$evens"
+                         }
+                        ]
+                       },
+                       {
+                        "type": "|",
+                        "start": 673,
+                        "end": 674,
+                        "field": "chained_binding",
+                        "text": "|"
+                       },
+                       {
+                        "type": "query",
+                        "start": 675,
+                        "end": 877,
+                        "field": "chained_binding",
+                        "children": [
+                         {
+                          "type": "binding",
+                          "start": 675,
+                          "end": 716,
+                          "field": "chained_binding",
+                          "children": [
+                           {
+                            "type": "[",
+                            "start": 675,
+                            "end": 676,
+                            "field": "array",
+                            "text": "["
+                           },
+                           {
+                            "type": "query",
+                            "start": 676,
+                            "end": 704,
+                            "field": "array",
+                            "children": [
+                             {
+                              "type": "query",
+                              "start": 676,
+                              "end": 682,
+                              "field": "chained_query",
+                              "children": [
+                               {
+                                "type": "index",
+                                "start": 676,
+                                "end": 682,
+                                "field": "term",
+                                "children": [
+                                 {
+                                  "type": ".",
+                                  "start": 676,
+                                  "end": 677,
+                                  "text": "."
+                                 },
+                                 {
+                                  "type": "identifier",
+                                  "start": 677,
+                                  "end": 682,
+                                  "text": "score"
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "type": "|",
+                              "start": 683,
+                              "end": 684,
+                              "field": "chained_query",
+                              "text": "|"
+                             },
+                             {
+                              "type": "query",
+                              "start": 685,
+                              "end": 704,
+                              "field": "chained_query",
+                              "children": [
+                               {
+                                "type": "funcname",
+                                "start": 685,
+                                "end": 690,
+                                "field": "function",
+                                "text": "while"
+                               },
+                               {
+                                "type": "(",
+                                "start": 690,
+                                "end": 691,
+                                "field": "function",
+                                "text": "("
+                               },
+                               {
+                                "type": "args",
+                                "start": 691,
+                                "end": 703,
+                                "field": "function",
+                                "children": [
+                                 {
+                                  "type": "args",
+                                  "start": 691,
+                                  "end": 696,
+                                  "children": [
+                                   {
+                                    "type": "query",
+                                    "start": 691,
+                                    "end": 696,
+                                    "children": [
+                                     {
+                                      "type": "query",
+                                      "start": 691,
+                                      "end": 692,
+                                      "field": "compare",
+                                      "children": [
+                                       {
+                                        "type": ".",
+                                        "start": 691,
+                                        "end": 692,
+                                        "field": "term",
+                                        "text": "."
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "type": ">",
+                                      "start": 693,
+                                      "end": 694,
+                                      "field": "compare",
+                                      "text": ">"
+                                     },
+                                     {
+                                      "type": "query",
+                                      "start": 695,
+                                      "end": 696,
+                                      "field": "compare",
+                                      "children": [
+                                       {
+                                        "type": "number",
+                                        "start": 695,
+                                        "end": 696,
+                                        "field": "term",
+                                        "text": "1"
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 },
+                                 {
+                                  "type": ";",
+                                  "start": 696,
+                                  "end": 697,
+                                  "text": ";"
+                                 },
+                                 {
+                                  "type": "query",
+                                  "start": 698,
+                                  "end": 703,
+                                  "children": [
+                                   {
+                                    "type": "query",
+                                    "start": 698,
+                                    "end": 699,
+                                    "field": "math",
+                                    "children": [
+                                     {
+                                      "type": ".",
+                                      "start": 698,
+                                      "end": 699,
+                                      "field": "term",
+                                      "text": "."
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "type": "/",
+                                    "start": 700,
+                                    "end": 701,
+                                    "field": "math",
+                                    "text": "/"
+                                   },
+                                   {
+                                    "type": "query",
+                                    "start": 702,
+                                    "end": 703,
+                                    "field": "math",
+                                    "children": [
+                                     {
+                                      "type": "number",
+                                      "start": 702,
+                                      "end": 703,
+                                      "field": "term",
+                                      "text": "2"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               },
+                               {
+                                "type": ")",
+                                "start": 703,
+                                "end": 704,
+                                "field": "function",
+                                "text": ")"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "type": "]",
+                            "start": 704,
+                            "end": 705,
+                            "field": "array",
+                            "text": "]"
+                           },
+                           {
+                            "type": "as",
+                            "start": 706,
+                            "end": 708,
+                            "text": "as"
+                           },
+                           {
+                            "type": "variable",
+                            "start": 709,
+                            "end": 716,
+                            "text": "$halves"
+                           }
+                          ]
+                         },
+                         {
+                          "type": "|",
+                          "start": 717,
+                          "end": 718,
+                          "field": "chained_binding",
+                          "text": "|"
+                         },
+                         {
+                          "type": "query",
+                          "start": 719,
+                          "end": 877,
+                          "field": "chained_binding",
+                          "children": [
+                           {
+                            "type": "query",
+                            "start": 719,
+                            "end": 784,
+                            "field": "chained_query",
+                            "children": [
+                             {
+                              "type": "{",
+                              "start": 719,
+                              "end": 720,
+                              "field": "object",
+                              "text": "{"
+                             },
+                             {
+                              "type": "objectkeyvals",
+                              "start": 720,
+                              "end": 783,
+                              "field": "object",
+                              "children": [
+                               {
+                                "type": "objectkeyvals",
+                                "start": 720,
+                                "end": 774,
+                                "children": [
+                                 {
+                                  "type": "objectkeyvals",
+                                  "start": 720,
+                                  "end": 766,
+                                  "children": [
+                                   {
+                                    "type": "objectkeyvals",
+                                    "start": 720,
+                                    "end": 759,
+                                    "children": [
+                                     {
+                                      "type": "objectkeyvals",
+                                      "start": 720,
+                                      "end": 751,
+                                      "children": [
+                                       {
+                                        "type": "objectkeyvals",
+                                        "start": 720,
+                                        "end": 743,
+                                        "children": [
+                                         {
+                                          "type": "objectkeyvals",
+                                          "start": 720,
+                                          "end": 736,
+                                          "children": [
+                                           {
+                                            "type": "objectkeyvals",
+                                            "start": 720,
+                                            "end": 726,
+                                            "children": [
+                                             {
+                                              "type": "objectkeyval",
+                                              "start": 720,
+                                              "end": 726,
+                                              "children": [
+                                               {
+                                                "type": "objectkey",
+                                                "start": 720,
+                                                "end": 726,
+                                                "children": [
+                                                 {
+                                                  "type": "variable",
+                                                  "start": 720,
+                                                  "end": 726,
+                                                  "text": "$grade"
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           },
+                                           {
+                                            "type": ",",
+                                            "start": 726,
+                                            "end": 727,
+                                            "text": ","
+                                           },
+                                           {
+                                            "type": "objectkeyval",
+                                            "start": 728,
+                                            "end": 736,
+                                            "children": [
+                                             {
+                                              "type": "objectkey",
+                                              "start": 728,
+                                              "end": 736,
+                                              "children": [
+                                               {
+                                                "type": "variable",
+                                                "start": 728,
+                                                "end": 736,
+                                                "text": "$checked"
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         },
+                                         {
+                                          "type": ",",
+                                          "start": 736,
+                                          "end": 737,
+                                          "text": ","
+                                         },
+                                         {
+                                          "type": "objectkeyval",
+                                          "start": 738,
+                                          "end": 743,
+                                          "children": [
+                                           {
+                                            "type": "objectkey",
+                                            "start": 738,
+                                            "end": 743,
+                                            "children": [
+                                             {
+                                              "type": "variable",
+                                              "start": 738,
+                                              "end": 743,
+                                              "text": "$when"
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       },
+                                       {
+                                        "type": ",",
+                                        "start": 743,
+                                        "end": 744,
+                                        "text": ","
+                                       },
+                                       {
+                                        "type": "objectkeyval",
+                                        "start": 745,
+                                        "end": 751,
+                                        "children": [
+                                         {
+                                          "type": "objectkey",
+                                          "start": 745,
+                                          "end": 751,
+                                          "children": [
+                                           {
+                                            "type": "variable",
+                                            "start": 745,
+                                            "end": 751,
+                                            "text": "$means"
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "type": ",",
+                                      "start": 751,
+                                      "end": 752,
+                                      "text": ","
+                                     },
+                                     {
+                                      "type": "objectkeyval",
+                                      "start": 753,
+                                      "end": 759,
+                                      "children": [
+                                       {
+                                        "type": "objectkey",
+                                        "start": 753,
+                                        "end": 759,
+                                        "children": [
+                                         {
+                                          "type": "variable",
+                                          "start": 753,
+                                          "end": 759,
+                                          "text": "$spike"
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "type": ",",
+                                    "start": 759,
+                                    "end": 760,
+                                    "text": ","
+                                   },
+                                   {
+                                    "type": "objectkeyval",
+                                    "start": 761,
+                                    "end": 766,
+                                    "children": [
+                                     {
+                                      "type": "objectkey",
+                                      "start": 761,
+                                      "end": 766,
+                                      "children": [
+                                       {
+                                        "type": "variable",
+                                        "start": 761,
+                                        "end": 766,
+                                        "text": "$ones"
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 },
+                                 {
+                                  "type": ",",
+                                  "start": 766,
+                                  "end": 767,
+                                  "text": ","
+                                 },
+                                 {
+                                  "type": "objectkeyval",
+                                  "start": 768,
+                                  "end": 774,
+                                  "children": [
+                                   {
+                                    "type": "objectkey",
+                                    "start": 768,
+                                    "end": 774,
+                                    "children": [
+                                     {
+                                      "type": "variable",
+                                      "start": 768,
+                                      "end": 774,
+                                      "text": "$evens"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               },
+                               {
+                                "type": ",",
+                                "start": 774,
+                                "end": 775,
+                                "text": ","
+                               },
+                               {
+                                "type": "objectkeyval",
+                                "start": 776,
+                                "end": 783,
+                                "children": [
+                                 {
+                                  "type": "objectkey",
+                                  "start": 776,
+                                  "end": 783,
+                                  "children": [
+                                   {
+                                    "type": "variable",
+                                    "start": 776,
+                                    "end": 783,
+                                    "text": "$halves"
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "type": "}",
+                              "start": 783,
+                              "end": 784,
+                              "field": "object",
+                              "text": "}"
+                             }
+                            ]
+                           },
+                           {
+                            "type": "|",
+                            "start": 785,
+                            "end": 786,
+                            "field": "chained_query",
+                            "text": "|"
+                           },
+                           {
+                            "type": "query",
+                            "start": 787,
+                            "end": 877,
+                            "field": "chained_query",
+                            "children": [
+                             {
+                              "type": "if",
+                              "start": 787,
+                              "end": 789,
+                              "field": "if_statement",
+                              "text": "if"
+                             },
+                             {
+                              "type": "query",
+                              "start": 790,
+                              "end": 849,
+                              "field": "if_statement",
+                              "children": [
+                               {
+                                "type": "query",
+                                "start": 790,
+                                "end": 831,
+                                "field": "boolean_or",
+                                "children": [
+                                 {
+                                  "type": "query",
+                                  "start": 790,
+                                  "end": 806,
+                                  "field": "boolean_and",
+                                  "children": [
+                                   {
+                                    "type": "query",
+                                    "start": 790,
+                                    "end": 794,
+                                    "field": "compare",
+                                    "children": [
+                                     {
+                                      "type": "funcname",
+                                      "start": 790,
+                                      "end": 794,
+                                      "field": "function",
+                                      "text": "type"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "type": "==",
+                                    "start": 795,
+                                    "end": 797,
+                                    "field": "compare",
+                                    "text": "=="
+                                   },
+                                   {
+                                    "type": "query",
+                                    "start": 798,
+                                    "end": 806,
+                                    "field": "compare",
+                                    "children": [
+                                     {
+                                      "type": "string",
+                                      "start": 798,
+                                      "end": 806,
+                                      "field": "term",
+                                      "children": [
+                                       {
+                                        "type": "\"",
+                                        "start": 798,
+                                        "end": 799,
+                                        "text": "\""
+                                       },
+                                       {
+                                        "type": "\"",
+                                        "start": 805,
+                                        "end": 806,
+                                        "text": "\""
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 },
+                                 {
+                                  "type": "and",
+                                  "start": 807,
+                                  "end": 810,
+                                  "field": "boolean_and",
+                                  "text": "and"
+                                 },
+                                 {
+                                  "type": "query",
+                                  "start": 811,
+                                  "end": 831,
+                                  "field": "boolean_and",
+                                  "children": [
+                                   {
+                                    "type": "(",
+                                    "start": 811,
+                                    "end": 812,
+                                    "field": "query_within_parens",
+                                    "text": "("
+                                   },
+                                   {
+                                    "type": "query",
+                                    "start": 812,
+                                    "end": 830,
+                                    "field": "query_within_parens",
+                                    "children": [
+                                     {
+                                      "type": "query",
+                                      "start": 812,
+                                      "end": 824,
+                                      "field": "chained_query",
+                                      "children": [
+                                       {
+                                        "type": "funcname",
+                                        "start": 812,
+                                        "end": 815,
+                                        "field": "function",
+                                        "text": "has"
+                                       },
+                                       {
+                                        "type": "(",
+                                        "start": 815,
+                                        "end": 816,
+                                        "field": "function",
+                                        "text": "("
+                                       },
+                                       {
+                                        "type": "args",
+                                        "start": 816,
+                                        "end": 823,
+                                        "field": "function",
+                                        "children": [
+                                         {
+                                          "type": "query",
+                                          "start": 816,
+                                          "end": 823,
+                                          "children": [
+                                           {
+                                            "type": "string",
+                                            "start": 816,
+                                            "end": 823,
+                                            "field": "term",
+                                            "children": [
+                                             {
+                                              "type": "\"",
+                                              "start": 816,
+                                              "end": 817,
+                                              "text": "\""
+                                             },
+                                             {
+                                              "type": "\"",
+                                              "start": 822,
+                                              "end": 823,
+                                              "text": "\""
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       },
+                                       {
+                                        "type": ")",
+                                        "start": 823,
+                                        "end": 824,
+                                        "field": "function",
+                                        "text": ")"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "type": "|",
+                                      "start": 825,
+                                      "end": 826,
+                                      "field": "chained_query",
+                                      "text": "|"
+                                     },
+                                     {
+                                      "type": "query",
+                                      "start": 827,
+                                      "end": 830,
+                                      "field": "chained_query",
+                                      "children": [
+                                       {
+                                        "type": "funcname",
+                                        "start": 827,
+                                        "end": 830,
+                                        "field": "function",
+                                        "text": "not"
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "type": ")",
+                                    "start": 830,
+                                    "end": 831,
+                                    "field": "query_within_parens",
+                                    "text": ")"
+                                   }
+                                  ]
+                                 }
+                                ]
+                               },
+                               {
+                                "type": "or",
+                                "start": 832,
+                                "end": 834,
+                                "field": "boolean_or",
+                                "text": "or"
+                               },
+                               {
+                                "type": "query",
+                                "start": 835,
+                                "end": 849,
+                                "field": "boolean_or",
+                                "children": [
+                                 {
+                                  "type": "query",
+                                  "start": 835,
+                                  "end": 841,
+                                  "field": "compare",
+                                  "children": [
+                                   {
+                                    "type": "index",
+                                    "start": 835,
+                                    "end": 841,
+                                    "field": "term",
+                                    "children": [
+                                     {
+                                      "type": ".",
+                                      "start": 835,
+                                      "end": 836,
+                                      "text": "."
+                                     },
+                                     {
+                                      "type": "identifier",
+                                      "start": 836,
+                                      "end": 841,
+                                      "text": "grade"
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 },
+                                 {
+                                  "type": "==",
+                                  "start": 842,
+                                  "end": 844,
+                                  "field": "compare",
+                                  "text": "=="
+                                 },
+                                 {
+                                  "type": "query",
+                                  "start": 845,
+                                  "end": 849,
+                                  "field": "compare",
+                                  "children": [
+                                   {
+                                    "type": "null",
+                                    "start": 845,
+                                    "end": 849,
+                                    "field": "term",
+                                    "text": "null"
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "type": "then",
+                              "start": 852,
+                              "end": 856,
+                              "field": "if_statement",
+                              "text": "then"
+                             },
+                             {
+                              "type": "query",
+                              "start": 857,
+                              "end": 862,
+                              "field": "if_statement",
+                              "children": [
+                               {
+                                "type": "funcname",
+                                "start": 857,
+                                "end": 862,
+                                "field": "function",
+                                "text": "error"
+                               }
+                              ]
+                             },
+                             {
+                              "type": "else",
+                              "start": 865,
+                              "end": 871,
+                              "field": "if_statement",
+                              "children": [
+                               {
+                                "type": "else",
+                                "start": 865,
+                                "end": 869,
+                                "text": "else"
+                               },
+                               {
+                                "type": "query",
+                                "start": 870,
+                                "end": 871,
+                                "children": [
+                                 {
+                                  "type": ".",
+                                  "start": 870,
+                                  "end": 871,
+                                  "field": "term",
+                                  "text": "."
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "type": "end",
+                              "start": 874,
+                              "end": 877,
+                              "field": "if_statement",
+                              "text": "end"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

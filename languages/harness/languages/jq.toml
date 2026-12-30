@@ -1,0 +1,30 @@
+# jq. Highlight only in the harness: packages/jq.json is a formatter whose
+# style is ours, because jq ships no formatter to use as a reference.
+#
+# Known limits of that formatter, all about comments and none losing one:
+# - a comment between two parts of a construct (after `if`, `elif`, `try`,
+#   `catch`, `reduce`, `foreach` or `def`, around `as` or an object key's `:`,
+#   beside an inline `|=`, or before a definition's `;` on the same line) moves
+#   to a nearby line end, can swap order with another comment there, and can
+#   move again on the next run;
+# - a comment inside an empty `[]` or `{}` ends up after it.
+# FINDINGS 7 is the cause.
+#
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "jq"
+extensions = [".jq"]
+
+# Not on PyPI, and no jq grammar repository ships a Python binding (checked
+# 2026-12-30), so there is no `grammar_module`: the harness compiles this
+# commit's `parser.c`. BSD-3-Clause and MIT, no external scanner.
+#
+# grammar-grove's grammar is flurie/tree-sitter-jq, corrected. The original
+# reads only whole numbers, has no `$module::name`, and its `@format` pattern
+# contains literal quotes, so `@csv` cannot match.
+grammar = "tree-sitter-jq @ git+https://github.com/grammar-grove/tree-sitter-jq@badda3183b3b5eef56996bbf0c317c7d73fd3792"
+
+# Markdown info strings that select this grammar for a fenced region.
+injection_aliases = ["jq"]
+
+highlight_only = true
+highlight_only_reason = "jq ships no reference formatter, so packages/jq.json has nothing to be scored against; harness/jq_format.test.mjs checks it instead"

@@ -1,0 +1,17 @@
+# Strings, escapes, interpolation and formats.
+"plain",
+"",
+"a \"quoted\" word, a tab\t, a newline\n and a \\ backslash",
+"caf\u00e9 and \ud83d\ude00",
+"naïve — ünïcödé",
+"Hello \(.name)!",
+"nested \("inner \(.a + 1) text" | ascii_upcase) done",
+"# not a comment",
+@base64,
+@text "id=\(.id)",
+@uri "https://example.com/search?q=\(.query)&page=\(.page // 1)",
+(.rows[] | [.id, .name] | @csv),
+(.rows[] | @tsv "\([.id, .name])"),
+@json "value: \({a: 1, b: [true, null]})",
+(.name | test("^[a-z]+\\d*$"; "i")),
+(.text | gsub("(?<first>\\w)(?<rest>\\w*)"; "\(.first | ascii_upcase)\(.rest)"))

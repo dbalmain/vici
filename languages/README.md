@@ -18,8 +18,9 @@ at the root too, and the pages in `web/` use it.
 
 **The formatter works** for 17 languages. Both runtimes produce byte-identical
 output across the scored corpus, and a language's layout rules are one JSON file rather
-than code in either runtime. The highlighter runs in both runtimes too, and has
-rules for 39 languages.
+than code in either runtime. jq has a formatter as well, in a style of our own: it
+ships none to score against, so `harness/jq_format.test.mjs` checks it instead.
+The highlighter runs in both runtimes too, and has rules for 40 languages.
 
 ```sh
 ./build.sh          # compiles the Rust runtime; the JS runtime needs no build
@@ -35,7 +36,7 @@ with `npm ci --prefix harness`, then run `./test.sh`.
 
 Two probes and `harness/lang_format.test.mjs`
 read gitignored parse tables under `web/data/blobs/` and the injection configs
-beside them, written by `./web/gen.py` (41 grammars, about 130 MB raw, so they
+beside them, written by `./web/gen.py` (42 grammars, about 130 MB raw, so they
 are not committed). The script fails at the start if they are missing rather
 than ten minutes later inside a probe. It also needs the editor package's
 dependencies: run `pnpm install` once at the repo root.

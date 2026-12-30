@@ -1,0 +1,542 @@
+{
+  "format": "et-doc-rules/1",
+  "indent": 2,
+  "comment_gap": 1,
+  "blank_cap": 1,
+  "tokens": [
+    "(", ")", "[", "]", "{", "}", ",", ":", ";",
+    "as", "def", "end", "if", "then", "module", "import", "include",
+    "reduce", "foreach", "label"
+  ],
+  "comments": ["comment"],
+  "comment_before": ["|", "and", "or", "//", "+", "-", "*", "/", "%"],
+  "descend": [],
+  "optional_parens": [],
+  "precedence": {},
+
+  "defs": {
+    "brackets": [
+      "group",
+      ["tok", ["$", 0]],
+      ["indent", ["soft"], ["$", 1]],
+      ["soft"],
+      ["tok", ["$", 2]]
+    ],
+
+    "maybe_empty": [
+      "group",
+      ["tok", ["$", 0]],
+      [
+        "opt",
+        ["$", 1],
+        ["seq", ["indent", ["soft"], ["child", ["$", 1]], ["$", 2]], ["soft"]]
+      ],
+      ["tok", ["$", 3]]
+    ],
+
+    "item": ["opt", ["$", 0], ["child", ["$", 0]]],
+
+    "primary": [
+      "seq",
+      ["use", "item", "t:-"],
+      ["use", "item", "t:+"],
+      ["opt", "t:break", ["seq", ["child", "t:break"], ["sp"]]],
+      ["use", "item", "t:query"],
+      ["use", "item", "t:funcname"],
+      ["use", "item", "t:variable"],
+      [
+        "opt",
+        "t:number",
+        [
+          "seq",
+          ["child", "t:number"],
+          ["opt", "t:index", ["sp"]],
+          ["opt", "t:.", ["sp"]]
+        ]
+      ],
+      ["use", "item", "t:format"],
+      ["use", "item", "t:null"],
+      ["use", "item", "t:true"],
+      ["use", "item", "t:false"],
+      ["use", "item", "t:recurse"],
+      ["opt", "t:(", ["use", "call_or_parens"]],
+      ["opt", "t:[", ["use", "maybe_empty", "[", "t:query", ["seq"], "]"]],
+      [
+        "opt",
+        "t:{",
+        [
+          "use",
+          "maybe_empty",
+          "{",
+          "t:objectkeyvals",
+          ["opt", "t:,", ["trail", ",", "t:objectkeyvals", false]],
+          "}"
+        ]
+      ]
+    ],
+
+    "call_or_parens": [
+      "when",
+      ["child-count", "t:args", "t:args", 0],
+      [
+        "when",
+        ["text", ["t:args", "t:query", "*"], ["{", "["]],
+        ["seq", ["tok", "("], ["child", "t:args"], ["tok", ")"]],
+        ["use", "arguments"]
+      ],
+      ["use", "arguments"]
+    ],
+    "arguments": [
+      "use",
+      "brackets",
+      "(",
+      ["seq", ["use", "item", "t:args"], ["use", "item", "t:query"]],
+      ")"
+    ],
+
+    "postfix": [
+      "seq",
+      ["use", "item", "t:."],
+      ["use", "item", "t:suffix"],
+      ["use", "item", "t:string"],
+      ["use", "item", "t:index"],
+      ["use", "item", "t:?"]
+    ],
+    "postfix_4": [
+      "seq",
+      ["use", "postfix"],
+      ["use", "postfix"],
+      ["use", "postfix"],
+      ["use", "postfix"]
+    ],
+    "value": [
+      "seq",
+      ["use", "primary"],
+      ["use", "postfix_4"],
+      ["use", "postfix_4"],
+      ["use", "postfix_4"],
+      ["use", "postfix_4"],
+      ["use", "postfix_4"],
+      ["use", "postfix_4"]
+    ],
+
+    "pattern": [
+      "seq",
+      ["use", "item", "t:variable"],
+      ["opt", "t:[", ["use", "brackets", "[", ["child", "t:arraypatterns"], "]"]],
+      ["opt", "t:{", ["use", "brackets", "{", ["child", "t:objectpatterns"], "}"]]
+    ],
+    "alternative_pattern": [
+      "opt",
+      "t:?//",
+      ["seq", ["sp"], ["child", "t:?//"], ["sp"], ["use", "pattern"]]
+    ],
+    "patterns": [
+      "seq",
+      ["use", "pattern"],
+      ["use", "alternative_pattern"],
+      ["use", "alternative_pattern"],
+      ["use", "alternative_pattern"]
+    ],
+    "next_pattern": [
+      "opt",
+      "t:,",
+      ["seq", ["tok", ","], ["line"], ["use", "pattern"]]
+    ],
+    "next_pattern_4": [
+      "seq",
+      ["use", "next_pattern"],
+      ["use", "next_pattern"],
+      ["use", "next_pattern"],
+      ["use", "next_pattern"]
+    ],
+
+    "query": ["group", ["child", "t:query"]],
+    "operand": [
+      "when",
+      ["child-count", "t:query", ["$", 0], 0],
+      ["use", "query"],
+      ["child", "t:query"]
+    ],
+    "chain": [
+      "seq",
+      ["use", "operand", ["$", 0]],
+      ["indent", ["line"], ["child", "*"], ["sp"], ["use", "query"]]
+    ],
+    "right_chain": [
+      "when",
+      ["child-count", "t:query", ["$", 0], 0],
+      ["use", "chain", ["$", 0]],
+      [
+        "seq",
+        ["use", "query"],
+        ["indent", ["line"], ["child", "*"], ["sp"]],
+        ["child", "t:query"]
+      ]
+    ],
+    "tight": [
+      "seq",
+      ["use", "query"],
+      ["sp"],
+      ["child", "*"],
+      ["sp"],
+      ["use", "query"]
+    ],
+
+    "pipe": [
+      "seq",
+      [
+        "opt",
+        "t:label",
+        ["seq", ["tok", "label"], ["sp"], ["child", "t:variable"]]
+      ],
+      ["use", "item", "t:binding"],
+      ["opt", "t:query", ["use", "stage"]],
+      ["line"],
+      ["child", "t:|"],
+      ["sp"],
+      [
+        "when",
+        ["child-count", "t:query", "t:|", 0],
+        ["use", "stage"],
+        ["child", "t:query"]
+      ]
+    ],
+    "stage": [
+      "when",
+      ["child-count", "t:query", "t:,", 0],
+      ["use", "query"],
+      ["group", ["indent", ["child", "t:query"]]]
+    ],
+
+    "fold": [
+      "group",
+      ["tok", ["$", 0]],
+      ["sp"],
+      ["use", "value"],
+      ["sp"],
+      ["tok", "as"],
+      ["sp"],
+      ["use", "patterns"],
+      ["sp"],
+      [
+        "use",
+        "brackets",
+        "(",
+        [
+          "seq",
+          ["use", "query"],
+          ["tok", ";"],
+          ["line"],
+          ["use", "query"],
+          ["opt", "t:;", ["seq", ["tok", ";"], ["line"], ["use", "query"]]]
+        ],
+        ")"
+      ]
+    ],
+
+    "branch": [
+      "seq",
+      ["sp"],
+      ["group", ["indent", ["child", "t:query"]]],
+      ["sp"],
+      ["tok", "then"],
+      ["indent", ["line"], ["use", "query"]]
+    ],
+
+    "control": [
+      "when",
+      ["count", "t:if", 1],
+      [
+        "group",
+        ["tok", "if"],
+        ["use", "branch"],
+        ["opt", "t:elif", ["seq", ["line"], ["each", "t:elif", ["line"]]]],
+        ["opt", "t:else", ["seq", ["line"], ["child", "t:else"]]],
+        ["indent"],
+        ["line"],
+        ["tok", "end"]
+      ],
+      [
+        "when",
+        ["count", "t:try", 1],
+        [
+          "group",
+          ["child", "t:try"],
+          ["sp"],
+          ["child", "t:query"],
+          ["opt", "t:catch", ["indent", ["line"], ["child", "t:catch"]]]
+        ],
+        [
+          "when",
+          ["count", "t:reduce", 1],
+          ["use", "fold", "reduce"],
+          [
+            "when",
+            ["count", "t:foreach", 1],
+            ["use", "fold", "foreach"],
+            ["group", ["use", "primary"], ["each", "*", ["seq"]]]
+          ]
+        ]
+      ]
+    ],
+
+    "binary": [
+      "when",
+      ["all", "*", ["query", "and"]],
+      ["use", "chain", "t:and"],
+      [
+        "when",
+        ["all", "*", ["query", "or"]],
+        ["use", "chain", "t:or"],
+        [
+          "when",
+          ["all", "*", ["query", "//"]],
+          ["use", "right_chain", "t://"],
+          [
+            "when",
+            ["all", "*", ["query", "+"]],
+            ["use", "chain", "t:+"],
+            [
+              "when",
+              ["all", "*", ["query", "-"]],
+              ["use", "chain", "t:-"],
+              [
+                "when",
+                ["all", "*", ["query", "*", "/", "%"]],
+                ["use", "chain", "t:query"],
+                [
+                  "when",
+                  [
+                    "all",
+                    "*",
+                    [
+                      "query", "==", "!=", ">=", "<=", ">", "<",
+                      "=", "|=", "+=", "-=", "*=", "/=", "//=", "%="
+                    ]
+                  ],
+                  ["use", "tight"],
+                  ["use", "control"]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ]
+    ],
+
+    "colon_pair": [
+      "seq",
+      ["child", "*"],
+      ["tok", ":"],
+      ["sp"],
+      ["child", "t:constterm"]
+    ]
+  },
+
+  "rules": {
+    "program": [
+      "seq",
+      ["use", "item", "t:moduleheader"],
+      [
+        "opt",
+        "t:programbody",
+        [
+          "when",
+          ["count", "t:moduleheader", 0],
+          ["child", "t:programbody"],
+          ["seq", ["hard"], ["blank", 1], ["child", "t:programbody"]]
+        ]
+      ]
+    ],
+    "moduleheader": [
+      "seq",
+      ["tok", "module"],
+      ["sp"],
+      ["child", "t:constobject"],
+      ["tok", ";"]
+    ],
+    "programbody": [
+      "seq",
+      ["each", "t:import_", ["seq", ["hard"], ["blank", 1]]],
+      [
+        "when",
+        ["count", "t:import_", 0],
+        ["seq"],
+        [
+          "seq",
+          ["opt", "t:funcdef", ["seq", ["hard"], ["blank", 1]]],
+          ["opt", "t:query", ["seq", ["hard"], ["blank", 1]]]
+        ]
+      ],
+      ["each", "t:funcdef", ["seq", ["hard"], ["blank", 1]]],
+      ["opt", "t:query", ["use", "query"]]
+    ],
+    "import_": [
+      "seq",
+      ["use", "item", "t:import"],
+      ["use", "item", "t:include"],
+      ["sp"],
+      ["child", "t:string"],
+      ["opt", "t:as", ["seq", ["sp"], ["tok", "as"], ["sp"], ["child", "*"]]],
+      ["opt", "t:constobject", ["seq", ["sp"], ["child", "t:constobject"]]],
+      ["tok", ";"]
+    ],
+
+    "funcdef": [
+      "group",
+      ["tok", "def"],
+      ["sp"],
+      ["child", "t:identifier"],
+      ["use", "item", "t:funcdefargs"],
+      ["tok", ":"],
+      ["indent", ["line"], ["use", "query"], ["tok", ";"]]
+    ],
+    "funcdefargs": [
+      "use",
+      "brackets",
+      "(",
+      ["each", "named", ["seq", ["tok", ";"], ["line"]]],
+      ")"
+    ],
+    "args": [
+      "seq",
+      ["opt", "t:args", ["seq", ["child", "t:args"], ["tok", ";"], ["line"]]],
+      ["use", "query"]
+    ],
+
+    "query": [
+      "when",
+      ["count", "t:funcdef", 1],
+      ["seq", ["child", "t:funcdef"], ["hard"], ["blank", 1], ["use", "query"]],
+      [
+        "when",
+        ["count", "t:|", 1],
+        ["use", "pipe"],
+        [
+          "when",
+          ["count", "t:query", 2],
+          [
+            "when",
+            ["all", "*", ["query", ","]],
+            [
+              "seq",
+              ["use", "operand", "t:,"],
+              ["tok", ","],
+              ["line"],
+              ["use", "query"]
+            ],
+            ["use", "binary"]
+          ],
+          ["use", "control"]
+        ]
+      ]
+    ],
+    "elif": ["seq", ["child", "*"], ["use", "branch"]],
+    "else": ["seq", ["child", "*"], ["indent", ["line"], ["use", "query"]]],
+    "catch": ["seq", ["child", "*"], ["sp"], ["child", "t:query"]],
+
+    "binding": [
+      "group",
+      ["use", "value"],
+      ["sp"],
+      ["tok", "as"],
+      ["sp"],
+      ["use", "patterns"]
+    ],
+    "arraypatterns": [
+      "seq",
+      ["use", "pattern"],
+      ["use", "next_pattern_4"],
+      ["use", "next_pattern_4"],
+      ["use", "next_pattern_4"]
+    ],
+    "objectpatterns": [
+      "each",
+      "t:objectpattern",
+      ["seq", ["tok", ","], ["line"]]
+    ],
+    "objectpattern": [
+      "when",
+      ["count", "t::", 0],
+      ["child", "t:variable"],
+      [
+        "seq",
+        ["use", "item", "t:objectkey"],
+        ["use", "item", "t:string"],
+        ["opt", "t:(", ["use", "brackets", "(", ["use", "query"], ")"]],
+        ["tok", ":"],
+        ["sp"],
+        ["use", "pattern"]
+      ]
+    ],
+
+    "index": ["each", "*", ["seq"]],
+    "suffix": [
+      "when",
+      ["all", "*", ["[", "]"]],
+      ["seq", ["tok", "["], ["tok", "]"]],
+      [
+        "use",
+        "brackets",
+        "[",
+        [
+          "seq",
+          ["opt", "t:query", ["use", "query"]],
+          ["opt", "t::", ["tok", ":"]],
+          ["opt", "t:query", ["use", "query"]]
+        ],
+        "]"
+      ]
+    ],
+
+    "objectkeyvals": [
+      "seq",
+      [
+        "opt",
+        "t:objectkeyvals",
+        ["seq", ["child", "t:objectkeyvals"], ["tok", ","], ["line"]]
+      ],
+      ["child", "t:objectkeyval"]
+    ],
+    "objectkeyval": [
+      "seq",
+      ["use", "item", "t:objectkey"],
+      ["use", "item", "t:string"],
+      ["opt", "t:(", ["use", "brackets", "(", ["use", "query"], ")"]],
+      ["opt", "t::", ["seq", ["tok", ":"], ["sp"], ["child", "t:objectval"]]]
+    ],
+    "objectkey": ["child", "*"],
+    "objectval": [
+      "group",
+      ["use", "value"],
+      [
+        "indent",
+        ["opt", "t:|", ["seq", ["line"], ["child", "t:|"], ["sp"], ["use", "value"]]],
+        ["opt", "t:|", ["seq", ["line"], ["child", "t:|"], ["sp"], ["use", "value"]]],
+        ["opt", "t:|", ["seq", ["line"], ["child", "t:|"], ["sp"], ["use", "value"]]],
+        ["opt", "t:|", ["seq", ["line"], ["child", "t:|"], ["sp"], ["use", "value"]]]
+      ]
+    ],
+    "keyword": ["child", "*"],
+
+    "constterm": ["child", "*"],
+    "constobject": [
+      "use",
+      "brackets",
+      "{",
+      ["each", "t:constobjectkeyval", ["seq", ["tok", ","], ["line"]]],
+      "}"
+    ],
+    "constobjectkeyval": ["use", "colon_pair"],
+    "constarray": [
+      "use",
+      "brackets",
+      "[",
+      ["each", "t:constterm", ["seq", ["tok", ","], ["line"]]],
+      "]"
+    ],
+
+    "string": ["verbatim"]
+  }
+}

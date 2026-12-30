@@ -1,0 +1,334 @@
+{
+ "language": "jq",
+ "source_file": "corpus/src/jq/library.jq",
+ "source": "module {name: \"stock\", version: 2, tags: [\"demo\", null, true]};\n\nimport \"lib/dates\" as dates;\nimport \"lib/units\" as units {search: \"./vendor\"};\nimport \"data/ratess $rates;\ninclude \"helpers\" {\"search\": \"~/.jq\"};\n\n# Values above the reorder level.\ndef in_stock($level): map(select(.count > $level));\n\ndef priced(f):\n  def convert: . * $rates::rates[0].usd;\n  map(.price |= (f | convert));\n\ndef due: dates::add_days(.ordered; units::week * 2) | dates::format(\"%Y-%m-%d\");\n\ndef fac: if . <= 1 then 1 else . * (. - 1 | fac) end;\n",
+ "base_source": "module {name: \"stock\", version: 2, tags: [\"demo\", null, true]};\n\nimport \"lib/dates\" as dates;\nimport \"lib/units\" as units {search: \"./vendor\"};\nimport \"data/rates\" as $rates;\ninclude \"helpers\" {\"search\": \"~/.jq\"};\n\n# Values above the reorder level.\ndef in_stock($level): map(select(.count > $level));\n\ndef priced(f):\n  def convert: . * $rates::rates[0].usd;\n  map(.price |= (f | convert));\n\ndef due: dates::add_days(.ordered; units::week * 2) | dates::format(\"%Y-%m-%d\");\n\ndef fac: if . <= 1 then 1 else . * (. - 1 | fac) end;\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 162, "old_end": 165, "new_end": 162, "removed": "\" a", "inserted": ""},
+ "problems": {"error": 1, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.70-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-jq @ git+https://github.com/grammar-grove/tree-sitter-jq@badda3183b3b5eef56996bbf0c317c7d73fd3792",
+ "seed": 0,
+ "root":
+ {"type": "program", "start": 0, "end": 524, "children": [
+  {"type": "moduleheader", "start": 0, "end": 63, "children": [
+   {"type": "module", "start": 0, "end": 6, "text": "module"},
+   {"type": "constobject", "start": 7, "end": 62, "children": [
+    {"type": "{", "start": 7, "end": 8, "text": "{"},
+    {"type": "constobjectkeyval", "start": 8, "end": 21, "children": [
+     {"type": "identifier", "start": 8, "end": 12, "text": "name"},
+     {"type": ":", "start": 12, "end": 13, "text": ":"},
+     {"type": "constterm", "start": 14, "end": 21, "children": [
+      {"type": "string", "start": 14, "end": 21, "children": [
+       {"type": "\"", "start": 14, "end": 15, "text": "\""},
+       {"type": "\"", "start": 20, "end": 21, "text": "\""}
+      ]}
+     ]}
+    ]},
+    {"type": ",", "start": 21, "end": 22, "text": ","},
+    {"type": "constobjectkeyval", "start": 23, "end": 33, "children": [
+     {"type": "identifier", "start": 23, "end": 30, "text": "version"},
+     {"type": ":", "start": 30, "end": 31, "text": ":"},
+     {"type": "constterm", "start": 32, "end": 33, "children": [
+      {"type": "number", "start": 32, "end": 33, "text": "2"}
+     ]}
+    ]},
+    {"type": ",", "start": 33, "end": 34, "text": ","},
+    {"type": "constobjectkeyval", "start": 35, "end": 61, "children": [
+     {"type": "identifier", "start": 35, "end": 39, "text": "tags"},
+     {"type": ":", "start": 39, "end": 40, "text": ":"},
+     {"type": "constterm", "start": 41, "end": 61, "children": [
+      {"type": "constarray", "start": 41, "end": 61, "children": [
+       {"type": "[", "start": 41, "end": 42, "text": "["},
+       {"type": "constterm", "start": 42, "end": 48, "children": [
+        {"type": "string", "start": 42, "end": 48, "children": [
+         {"type": "\"", "start": 42, "end": 43, "text": "\""},
+         {"type": "\"", "start": 47, "end": 48, "text": "\""}
+        ]}
+       ]},
+       {"type": ",", "start": 48, "end": 49, "text": ","},
+       {"type": "constterm", "start": 50, "end": 54, "children": [
+        {"type": "null", "start": 50, "end": 54, "text": "null"}
+       ]},
+       {"type": ",", "start": 54, "end": 55, "text": ","},
+       {"type": "constterm", "start": 56, "end": 60, "children": [
+        {"type": "true", "start": 56, "end": 60, "text": "true"}
+       ]},
+       {"type": "]", "start": 60, "end": 61, "text": "]"}
+      ]}
+     ]}
+    ]},
+    {"type": "}", "start": 61, "end": 62, "text": "}"}
+   ]},
+   {"type": ";", "start": 62, "end": 63, "text": ";"}
+  ]},
+  {"type": "programbody", "start": 65, "end": 523, "children": [
+   {"type": "import_", "start": 65, "end": 93, "children": [
+    {"type": "import", "start": 65, "end": 71, "text": "import"},
+    {"type": "string", "start": 72, "end": 83, "children": [
+     {"type": "\"", "start": 72, "end": 73, "text": "\""},
+     {"type": "\"", "start": 82, "end": 83, "text": "\""}
+    ]},
+    {"type": "as", "start": 84, "end": 86, "text": "as"},
+    {"type": "identifier", "start": 87, "end": 92, "text": "dates"},
+    {"type": ";", "start": 92, "end": 93, "text": ";"}
+   ]},
+   {"type": "import_", "start": 94, "end": 143, "children": [
+    {"type": "import", "start": 94, "end": 100, "text": "import"},
+    {"type": "string", "start": 101, "end": 112, "children": [
+     {"type": "\"", "start": 101, "end": 102, "text": "\""},
+     {"type": "\"", "start": 111, "end": 112, "text": "\""}
+    ]},
+    {"type": "as", "start": 113, "end": 115, "text": "as"},
+    {"type": "identifier", "start": 116, "end": 121, "text": "units"},
+    {"type": "constobject", "start": 122, "end": 142, "children": [
+     {"type": "{", "start": 122, "end": 123, "text": "{"},
+     {"type": "constobjectkeyval", "start": 123, "end": 141, "children": [
+      {"type": "identifier", "start": 123, "end": 129, "text": "search"},
+      {"type": ":", "start": 129, "end": 130, "text": ":"},
+      {"type": "constterm", "start": 131, "end": 141, "children": [
+       {"type": "string", "start": 131, "end": 141, "children": [
+        {"type": "\"", "start": 131, "end": 132, "text": "\""},
+        {"type": "\"", "start": 140, "end": 141, "text": "\""}
+       ]}
+      ]}
+     ]},
+     {"type": "}", "start": 141, "end": 142, "text": "}"}
+    ]},
+    {"type": ";", "start": 142, "end": 143, "text": ";"}
+   ]},
+   {"type": "ERROR", "start": 144, "end": 210, "children": [
+    {"type": "import", "start": 144, "end": 150, "text": "import"},
+    {"type": "string", "start": 151, "end": 181, "children": [
+     {"type": "\"", "start": 151, "end": 152, "text": "\""},
+     {"type": "\"", "start": 180, "end": 181, "text": "\""}
+    ]},
+    {"type": "\"", "start": 188, "end": 189, "text": "\""},
+    {"type": "query", "start": 190, "end": 209, "children": [
+     {"type": "{", "start": 190, "end": 191, "field": "object", "text": "{"},
+     {"type": "objectkeyvals", "start": 191, "end": 208, "field": "object", "children": [
+      {"type": "objectkeyval", "start": 191, "end": 208, "children": [
+       {"type": "string", "start": 191, "end": 199, "children": [
+        {"type": "\"", "start": 191, "end": 192, "text": "\""},
+        {"type": "\"", "start": 198, "end": 199, "text": "\""}
+       ]},
+       {"type": ":", "start": 199, "end": 200, "text": ":"},
+       {"type": "objectval", "start": 201, "end": 208, "children": [
+        {"type": "string", "start": 201, "end": 208, "children": [
+         {"type": "\"", "start": 201, "end": 202, "text": "\""},
+         {"type": "\"", "start": 207, "end": 208, "text": "\""}
+        ]}
+       ]}
+      ]}
+     ]},
+     {"type": "}", "start": 208, "end": 209, "field": "object", "text": "}"}
+    ]},
+    {"type": ";", "start": 209, "end": 210, "text": ";"}
+   ]},
+   {"type": "comment", "start": 212, "end": 245, "text": "# Values above the reorder level."},
+   {"type": "funcdef", "start": 246, "end": 297, "children": [
+    {"type": "def", "start": 246, "end": 249, "text": "def"},
+    {"type": "identifier", "start": 250, "end": 258, "text": "in_stock"},
+    {"type": "funcdefargs", "start": 258, "end": 266, "children": [
+     {"type": "(", "start": 258, "end": 259, "text": "("},
+     {"type": "variable", "start": 259, "end": 265, "text": "$level"},
+     {"type": ")", "start": 265, "end": 266, "text": ")"}
+    ]},
+    {"type": ":", "start": 266, "end": 267, "text": ":"},
+    {"type": "query", "start": 268, "end": 296, "children": [
+     {"type": "funcname", "start": 268, "end": 271, "field": "function", "text": "map"},
+     {"type": "(", "start": 271, "end": 272, "field": "function", "text": "("},
+     {"type": "args", "start": 272, "end": 295, "field": "function", "children": [
+      {"type": "query", "start": 272, "end": 295, "children": [
+       {"type": "funcname", "start": 272, "end": 278, "field": "function", "text": "select"},
+       {"type": "(", "start": 278, "end": 279, "field": "function", "text": "("},
+       {"type": "args", "start": 279, "end": 294, "field": "function", "children": [
+        {"type": "query", "start": 279, "end": 294, "children": [
+         {"type": "query", "start": 279, "end": 285, "field": "compare", "children": [
+          {"type": "index", "start": 279, "end": 285, "field": "term", "children": [
+           {"type": ".", "start": 279, "end": 280, "text": "."},
+           {"type": "identifier", "start": 280, "end": 285, "text": "count"}
+          ]}
+         ]},
+         {"type": ">", "start": 286, "end": 287, "field": "compare", "text": ">"},
+         {"type": "query", "start": 288, "end": 294, "field": "compare", "children": [
+          {"type": "variable", "start": 288, "end": 294, "field": "term", "text": "$level"}
+         ]}
+        ]}
+       ]},
+       {"type": ")", "start": 294, "end": 295, "field": "function", "text": ")"}
+      ]}
+     ]},
+     {"type": ")", "start": 295, "end": 296, "field": "function", "text": ")"}
+    ]},
+    {"type": ";", "start": 296, "end": 297, "text": ";"}
+   ]},
+   {"type": "funcdef", "start": 299, "end": 386, "children": [
+    {"type": "def", "start": 299, "end": 302, "text": "def"},
+    {"type": "identifier", "start": 303, "end": 309, "text": "priced"},
+    {"type": "funcdefargs", "start": 309, "end": 312, "children": [
+     {"type": "(", "start": 309, "end": 310, "text": "("},
+     {"type": "identifier", "start": 310, "end": 311, "text": "f"},
+     {"type": ")", "start": 311, "end": 312, "text": ")"}
+    ]},
+    {"type": ":", "start": 312, "end": 313, "text": ":"},
+    {"type": "query", "start": 316, "end": 385, "children": [
+     {"type": "funcdef", "start": 316, "end": 354, "children": [
+      {"type": "def", "start": 316, "end": 319, "text": "def"},
+      {"type": "identifier", "start": 320, "end": 327, "text": "convert"},
+      {"type": ":", "start": 327, "end": 328, "text": ":"},
+      {"type": "query", "start": 329, "end": 353, "children": [
+       {"type": "query", "start": 329, "end": 330, "field": "math", "children": [
+        {"type": ".", "start": 329, "end": 330, "field": "term", "text": "."}
+       ]},
+       {"type": "*", "start": 331, "end": 332, "field": "math", "text": "*"},
+       {"type": "query", "start": 333, "end": 353, "field": "math", "children": [
+        {"type": "variable", "start": 333, "end": 346, "field": "term_with_object_access", "text": "$rates::rates"},
+        {"type": "suffix", "start": 346, "end": 349, "field": "term_with_object_access", "children": [
+         {"type": "[", "start": 346, "end": 347, "text": "["},
+         {"type": "query", "start": 347, "end": 348, "children": [
+          {"type": "number", "start": 347, "end": 348, "field": "term", "text": "0"}
+         ]},
+         {"type": "]", "start": 348, "end": 349, "text": "]"}
+        ]},
+        {"type": "index", "start": 349, "end": 353, "field": "term_with_object_access", "children": [
+         {"type": ".", "start": 349, "end": 350, "text": "."},
+         {"type": "identifier", "start": 350, "end": 353, "text": "usd"}
+        ]}
+       ]}
+      ]},
+      {"type": ";", "start": 353, "end": 354, "text": ";"}
+     ]},
+     {"type": "query", "start": 357, "end": 385, "children": [
+      {"type": "funcname", "start": 357, "end": 360, "field": "function", "text": "map"},
+      {"type": "(", "start": 360, "end": 361, "field": "function", "text": "("},
+      {"type": "args", "start": 361, "end": 384, "field": "function", "children": [
+       {"type": "query", "start": 361, "end": 384, "children": [
+        {"type": "query", "start": 361, "end": 367, "field": "update", "children": [
+         {"type": "index", "start": 361, "end": 367, "field": "term", "children": [
+          {"type": ".", "start": 361, "end": 362, "text": "."},
+          {"type": "identifier", "start": 362, "end": 367, "text": "price"}
+         ]}
+        ]},
+        {"type": "|=", "start": 368, "end": 370, "field": "update", "text": "|="},
+        {"type": "query", "start": 371, "end": 384, "field": "update", "children": [
+         {"type": "(", "start": 371, "end": 372, "field": "query_within_parens", "text": "("},
+         {"type": "query", "start": 372, "end": 383, "field": "query_within_parens", "children": [
+          {"type": "query", "start": 372, "end": 373, "field": "chained_query", "children": [
+           {"type": "funcname", "start": 372, "end": 373, "field": "function", "text": "f"}
+          ]},
+          {"type": "|", "start": 374, "end": 375, "field": "chained_query", "text": "|"},
+          {"type": "query", "start": 376, "end": 383, "field": "chained_query", "children": [
+           {"type": "funcname", "start": 376, "end": 383, "field": "function", "text": "convert"}
+          ]}
+         ]},
+         {"type": ")", "start": 383, "end": 384, "field": "query_within_parens", "text": ")"}
+        ]}
+       ]}
+      ]},
+      {"type": ")", "start": 384, "end": 385, "field": "function", "text": ")"}
+     ]}
+    ]},
+    {"type": ";", "start": 385, "end": 386, "text": ";"}
+   ]},
+   {"type": "funcdef", "start": 388, "end": 468, "children": [
+    {"type": "def", "start": 388, "end": 391, "text": "def"},
+    {"type": "identifier", "start": 392, "end": 395, "text": "due"},
+    {"type": ":", "start": 395, "end": 396, "text": ":"},
+    {"type": "query", "start": 397, "end": 467, "children": [
+     {"type": "query", "start": 397, "end": 439, "field": "chained_query", "children": [
+      {"type": "funcname", "start": 397, "end": 412, "field": "function", "text": "dates::add_days"},
+      {"type": "(", "start": 412, "end": 413, "field": "function", "text": "("},
+      {"type": "args", "start": 413, "end": 438, "field": "function", "children": [
+       {"type": "args", "start": 413, "end": 421, "children": [
+        {"type": "query", "start": 413, "end": 421, "children": [
+         {"type": "index", "start": 413, "end": 421, "field": "term", "children": [
+          {"type": ".", "start": 413, "end": 414, "text": "."},
+          {"type": "identifier", "start": 414, "end": 421, "text": "ordered"}
+         ]}
+        ]}
+       ]},
+       {"type": ";", "start": 421, "end": 422, "text": ";"},
+       {"type": "query", "start": 423, "end": 438, "children": [
+        {"type": "query", "start": 423, "end": 434, "field": "math", "children": [
+         {"type": "funcname", "start": 423, "end": 434, "field": "function", "text": "units::week"}
+        ]},
+        {"type": "*", "start": 435, "end": 436, "field": "math", "text": "*"},
+        {"type": "query", "start": 437, "end": 438, "field": "math", "children": [
+         {"type": "number", "start": 437, "end": 438, "field": "term", "text": "2"}
+        ]}
+       ]}
+      ]},
+      {"type": ")", "start": 438, "end": 439, "field": "function", "text": ")"}
+     ]},
+     {"type": "|", "start": 440, "end": 441, "field": "chained_query", "text": "|"},
+     {"type": "query", "start": 442, "end": 467, "field": "chained_query", "children": [
+      {"type": "funcname", "start": 442, "end": 455, "field": "function", "text": "dates::format"},
+      {"type": "(", "start": 455, "end": 456, "field": "function", "text": "("},
+      {"type": "args", "start": 456, "end": 466, "field": "function", "children": [
+       {"type": "query", "start": 456, "end": 466, "children": [
+        {"type": "string", "start": 456, "end": 466, "field": "term", "children": [
+         {"type": "\"", "start": 456, "end": 457, "text": "\""},
+         {"type": "\"", "start": 465, "end": 466, "text": "\""}
+        ]}
+       ]}
+      ]},
+      {"type": ")", "start": 466, "end": 467, "field": "function", "text": ")"}
+     ]}
+    ]},
+    {"type": ";", "start": 467, "end": 468, "text": ";"}
+   ]},
+   {"type": "funcdef", "start": 470, "end": 523, "children": [
+    {"type": "def", "start": 470, "end": 473, "text": "def"},
+    {"type": "identifier", "start": 474, "end": 477, "text": "fac"},
+    {"type": ":", "start": 477, "end": 478, "text": ":"},
+    {"type": "query", "start": 479, "end": 522, "children": [
+     {"type": "if", "start": 479, "end": 481, "field": "if_statement", "text": "if"},
+     {"type": "query", "start": 482, "end": 488, "field": "if_statement", "children": [
+      {"type": "query", "start": 482, "end": 483, "field": "compare", "children": [
+       {"type": ".", "start": 482, "end": 483, "field": "term", "text": "."}
+      ]},
+      {"type": "<=", "start": 484, "end": 486, "field": "compare", "text": "<="},
+      {"type": "query", "start": 487, "end": 488, "field": "compare", "children": [
+       {"type": "number", "start": 487, "end": 488, "field": "term", "text": "1"}
+      ]}
+     ]},
+     {"type": "then", "start": 489, "end": 493, "field": "if_statement", "text": "then"},
+     {"type": "query", "start": 494, "end": 495, "field": "if_statement", "children": [
+      {"type": "number", "start": 494, "end": 495, "field": "term", "text": "1"}
+     ]},
+     {"type": "else", "start": 496, "end": 518, "field": "if_statement", "children": [
+      {"type": "else", "start": 496, "end": 500, "text": "else"},
+      {"type": "query", "start": 501, "end": 518, "children": [
+       {"type": "query", "start": 501, "end": 502, "field": "math", "children": [
+        {"type": ".", "start": 501, "end": 502, "field": "term", "text": "."}
+       ]},
+       {"type": "*", "start": 503, "end": 504, "field": "math", "text": "*"},
+       {"type": "query", "start": 505, "end": 518, "field": "math", "children": [
+        {"type": "(", "start": 505, "end": 506, "field": "query_within_parens", "text": "("},
+        {"type": "query", "start": 506, "end": 517, "field": "query_within_parens", "children": [
+         {"type": "query", "start": 506, "end": 511, "field": "chained_query", "children": [
+          {"type": "query", "start": 506, "end": 507, "field": "math", "children": [
+           {"type": ".", "start": 506, "end": 507, "field": "term", "text": "."}
+          ]},
+          {"type": "-", "start": 508, "end": 509, "field": "math", "text": "-"},
+          {"type": "query", "start": 510, "end": 511, "field": "math", "children": [
+           {"type": "number", "start": 510, "end": 511, "field": "term", "text": "1"}
+          ]}
+         ]},
+         {"type": "|", "start": 512, "end": 513, "field": "chained_query", "text": "|"},
+         {"type": "query", "start": 514, "end": 517, "field": "chained_query", "children": [
+          {"type": "funcname", "start": 514, "end": 517, "field": "function", "text": "fac"}
+         ]}
+        ]},
+        {"type": ")", "start": 517, "end": 518, "field": "query_within_parens", "text": ")"}
+       ]}
+      ]}
+     ]},
+     {"type": "end", "start": 519, "end": 522, "field": "if_statement", "text": "end"}
+    ]},
+    {"type": ";", "start": 522, "end": 523, "text": ";"}
+   ]}
+  ]}
+ ]}
+}

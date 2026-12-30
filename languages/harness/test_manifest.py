@@ -580,6 +580,50 @@ class HighlightOnlyManifestTests(unittest.TestCase):
         )
 
 
+class CompiledGrammarManifestTests(unittest.TestCase):
+    """A grammar with no Python package is compiled from a pinned commit."""
+
+    COMMIT = "0123456789abcdef0123456789abcdef01234567"
+
+    def parse(self, grammar: str, extra: str = "") -> manifest.Manifest:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "x.toml"
+        path.write_text(
+            'name = "x"\n'
+            'extensions = [".x"]\n'
+            f'grammar = "{grammar}"\n'
+            'injection_aliases = ["x"]\n'
+            "highlight_only = true\n"
+            'highlight_only_reason = "formatting is deferred"\n' + extra
+        )
+        return manifest.parse(path)
+
+    def test_a_commit_pin_needs_no_module_and_is_not_installed(self):
+        parsed = self.parse(f"tree-sitter-x @ git+https://example.com/x@{self.COMMIT}")
+
+        self.assertEqual(parsed.grammar_module, "")
+        self.assertEqual(manifest._requirements({"x": parsed}), [manifest.TREE_SITTER])
+        self.assertEqual(manifest._missing({"x": parsed}), [])
+
+    def test_a_pin_that_can_move_or_install_still_needs_a_module(self):
+        for grammar in (
+            "tree-sitter-x==1.0.0",
+            "tree-sitter-x @ git+https://example.com/x@v1.0.0",
+            f"tree-sitter-x @ git+https://example.com/x@{self.COMMIT[:12]}",
+        ):
+            with self.subTest(grammar=grammar):
+                with self.assertRaisesRegex(manifest.ManifestError, "grammar_module"):
+                    self.parse(grammar)
+
+    def test_a_symbol_without_a_module_is_refused(self):
+        with self.assertRaisesRegex(manifest.ManifestError, "grammar_symbol"):
+            self.parse(
+                f"tree-sitter-x @ git+https://example.com/x@{self.COMMIT}",
+                'grammar_symbol = "language_x"\n',
+            )
+
+
 class LineCommentTests(unittest.TestCase):
     """web/gen.py indexes LINE_COMMENT by manifest name, so a language without
     an entry stops the page build; ./test.sh never runs gen.py, so check here."""
