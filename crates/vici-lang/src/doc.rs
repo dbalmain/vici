@@ -317,6 +317,32 @@ fn respell(ind: String, stop: u64) -> String {
     out
 }
 
+/// Whether `doc` holds an alignment marker, and whether any of its text holds
+/// one of the two control characters `print` spells those markers with.
+pub fn markers(doc: &Doc) -> (bool, bool) {
+    let (mut cells, mut text) = (false, false);
+    let mut stack = vec![doc];
+    while let Some(doc) = stack.pop() {
+        match doc {
+            Doc::Cell | Doc::CellBreak => cells = true,
+            Doc::Text(s) => text |= s.contains(['\u{000B}', '\u{000C}']),
+            Doc::Concat(ds) => stack.extend(ds),
+            Doc::Group(d, _) | Doc::GroupMax(_, d, _) | Doc::Indent(_, _, d) | Doc::Suffix(d) => {
+                stack.push(d);
+            }
+            Doc::Fill(content, tail) => {
+                stack.push(content);
+                if let Some((whitespace, next)) = tail {
+                    stack.extend([&**whitespace, &**next]);
+                }
+            }
+            Doc::IfBreak(broken, flat) => stack.extend([&**broken, &**flat]),
+            Doc::Line | Doc::Soft | Doc::Hard | Doc::BreakParent | Doc::ResetIndent => {}
+        }
+    }
+    (cells, text)
+}
+
 pub fn print(doc: &Doc, width: usize, tab_stop: u64) -> String {
     let mut forced = Forced::new();
     collect_forced(doc, &mut forced);

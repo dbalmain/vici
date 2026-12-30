@@ -254,6 +254,9 @@ node, and refuses if the token carries a comment. Ruby uses it to turn
 `["cell"]` and `["cellblock", e…]` mark column positions for the alignment pass
 in `crates/vici-lang/src/align.rs`, which the `comment_cells` header field scopes. They are
 not layout in the Wadler sense and a package that does not align uses neither.
+The markers are printed as a vertical tab and a form feed. Text may hold those
+characters too: the pass runs only when the document has a marker, and a file
+with both is refused, because the pass could not tell them apart.
 
 `["group", 0.18, e…]` takes an optional leading fraction: the group must fit
 within that fraction of the width, not the whole of it. rustfmt's nine widths

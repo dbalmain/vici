@@ -1077,6 +1077,28 @@ function alignChunk(chunk, commentOnly, blockOnly, gap, cols) {
   return lines.join("\n");
 }
 
+const MARKERS = /[\v\f]/;
+
+/** Whether `doc` holds an alignment marker, and whether any of its text holds
+ *  one of the two control characters `print` spells those markers with. */
+function markers(doc) {
+  let cells = false;
+  let inText = false;
+  const stack = [doc];
+  while (stack.length > 0) {
+    const d = stack.pop();
+    if (d.k === "cell" || d.k === "cellBreak") cells = true;
+    else if (d.k === "text") inText ||= MARKERS.test(d.s);
+    else if (d.k === "concat") for (const part of d.parts) stack.push(part);
+    else if (d.k === "ifBreak") stack.push(d.b, d.f);
+    else if (d.k === "fill") {
+      stack.push(d.content);
+      if (d.tail !== undefined) stack.push(d.tail.whitespace, d.tail.next);
+    } else if (d.d !== undefined) stack.push(d.d);
+  }
+  return { cells, inText };
+}
+
 function alignCells(input, blockOnly, gap, cols) {
   if (!input.includes(CELL_MARK) && !input.includes("\f")) return input;
   // Only the "block" scope models a reference that has a width at all.
@@ -2164,8 +2186,22 @@ function format(tree, packages, cols) {
     bytes,
     new TextDecoder("utf-8", { ignoreBOM: true }),
   );
-  let out = print(fmt.node(tree.root), cols, fmt.pkg.tab_stop);
-  out = alignCells(out, fmt.pkg.comment_cells === CELLS_BLOCK, " ".repeat(fmt.commentGap), cols);
+  const doc = fmt.node(tree.root);
+  let out = print(doc, cols, fmt.pkg.tab_stop);
+  if (MARKERS.test(out)) {
+    // The same characters are legal in source text, where they are content.
+    const { cells, inText } = markers(doc);
+    if (cells && inText) {
+      throw new Refusal(
+        "a vertical tab or form feed in the source cannot be told from an alignment marker",
+      );
+    }
+    if (cells) {
+      out = alignCells(
+        out, fmt.pkg.comment_cells === CELLS_BLOCK, " ".repeat(fmt.commentGap), cols,
+      );
+    }
+  }
   if (fmt.semanticEof) {
     const suffix = (tree.source ?? "").match(/(?:\r\n|\r|\n)+$/)?.[0] ?? "";
     return `${out.replace(/[\r\n]+$/, "")}${suffix}`;

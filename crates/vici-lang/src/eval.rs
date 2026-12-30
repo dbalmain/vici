@@ -20,12 +20,24 @@ pub fn format(tree: &TreeDoc, packages: &PackageMap, width: usize) -> Result<Str
     let fmt = Fmt::for_language(&tree.language, packages, tree.source.as_bytes())?;
     let doc = fmt.node(&tree.root)?;
     let mut out = crate::doc::print(&doc, width, fmt.pkg.tab_stop);
-    out = crate::align::cells(
-        &out,
-        fmt.pkg.comment_cells == crate::pkg::CommentCells::Block,
-        &" ".repeat(fmt.pkg.comment_gap),
-        width,
-    );
+    if out.contains(['\u{000B}', '\u{000C}']) {
+        // The same characters are legal in source text, where they are content.
+        let (cells, text) = crate::doc::markers(&doc);
+        if cells && text {
+            return Err(Refusal(
+                "a vertical tab or form feed in the source cannot be told from an alignment marker"
+                    .to_owned(),
+            ));
+        }
+        if cells {
+            out = crate::align::cells(
+                &out,
+                fmt.pkg.comment_cells == crate::pkg::CommentCells::Block,
+                &" ".repeat(fmt.pkg.comment_gap),
+                width,
+            );
+        }
+    }
     if fmt.semantic_eof.get() {
         while out.ends_with(['\r', '\n']) {
             out.pop();
@@ -3552,6 +3564,29 @@ try {{
             assert_eq!(comment_before_case(before, json!(["|"])), before);
             assert_eq!(comment_before_case(source, json!([])), after);
         }
+    }
+
+    #[test]
+    fn a_control_character_in_the_source_is_not_an_alignment_marker() {
+        let source = "x\u{000C}y\u{000B}z w";
+        let run = |sep: serde_json::Value| {
+            let pkg = toy(json!({
+                "file": ["seq", ["child", "t:a"], sep, ["child", "t:b"]],
+                "a": ["verbatim"],
+                "b": ["verbatim"]
+            }));
+            let root = json!({ "type": "file", "start": 0, "end": 7, "children": [
+                { "type": "a", "start": 0, "end": 5, "text": "x\u{000C}y\u{000B}z" },
+                { "type": "b", "start": 6, "end": 7, "text": "w" }
+            ]});
+            run_on(&pkg, source, root, 80)
+        };
+        assert_eq!(
+            run(json!(["sp"])).expect("formats"),
+            "x\u{000C}y\u{000B}z w\n"
+        );
+        let refusal = run(json!(["cell"])).expect_err("refuses");
+        assert!(refusal.0.contains("alignment marker"), "{}", refusal.0);
     }
 
     #[test]

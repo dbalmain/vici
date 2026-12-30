@@ -14,6 +14,9 @@
 //! comment cell collapses to the plain gap instead, so alignment happens
 //! only inside a `cellblock` — rustfmt's scope rather than gofmt's.
 //!
+//! The markers are ordinary characters, so a source may hold them. `format`
+//! calls this only for a document with a marker, and refuses one that has both.
+//!
 //! This mirrors `runtime-js/bundle.js` line for line on purpose; gate 1 checks
 //! the two byte for byte.
 

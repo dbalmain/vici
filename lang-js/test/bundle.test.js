@@ -2386,6 +2386,23 @@ for (const [label, source, before, after] of beforeCases) {
   });
 }
 
+test("a control character in the source is not an alignment marker", () => {
+  const leaf = (type, text, start) => ({ type, start, end: start + text.length, text });
+  const run = (body) => {
+    const source = "x\fy\vz w";
+    const root = {
+      type: "file", start: 0, end: source.length,
+      children: [leaf("a", "x\fy\vz", 0), leaf("b", "w", 6)],
+    };
+    const rules = { file: body, a: ["verbatim"], b: ["verbatim"] };
+    return runOn({ format: "et-doc-rules/1", indent: 2, rules }, source, root, 80);
+  };
+  const plain = ["seq", ["child", "t:a"], ["sp"], ["child", "t:b"]];
+  assert.strictEqual(run(plain), "x\fy\vz w\n");
+  const cell = ["seq", ["child", "t:a"], ["cell"], ["child", "t:b"]];
+  assert.throws(() => run(cell), (e) => e instanceof Refusal && /alignment marker/.test(e.message));
+});
+
 test("comment_before refuses anything but an array of node types", () => {
   for (const raw of ["|", { "|": true }, [7], null]) {
     const pkg = { ...beforePkg(null), comment_before: raw };
