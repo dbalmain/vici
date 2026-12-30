@@ -1718,8 +1718,8 @@ class Ctx {
         // A cell is emitted as its own source, so an `ERROR` here would be
         // re-emitted as a cell: for `` `||` `` the grammar splits the code
         // span and leaves a bare `|` behind, which comes back as another
-        // column and never settles. Every other opcode reaches the refusal
-        // in `nodeCurrent`; this one has to say so itself.
+        // column and never settles. Cells do not pass through `nodeCurrent`,
+        // which refuses these elsewhere.
         if (child.type === "ERROR" || child.missing) {
           throw new Refusal(
             `\`${this.node.type}\` has an ${child.missing ? "incomplete" : "unparsed"} ` +

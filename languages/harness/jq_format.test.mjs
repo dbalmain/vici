@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { LanguageService } from "../../lang-js/src/lang.js";
+import { parseRootWithStatus } from "../../lang-js/src/ts_doc.mjs";
 
 const ROOT = new URL("../", import.meta.url);
 const service = new LanguageService(new URL("web/data/", ROOT));
@@ -40,9 +41,15 @@ const rust = (file, width) => {
   return run.stdout;
 };
 
+// The parser's own flag, because it can invent a token that no visible node
+// shows: the tree of `1 +` looks clean.
+const isClean = async (source) =>
+  !parseRootWithStatus(await service.blobFor("jq"), new TextEncoder().encode(source)).dirty;
+
 // What a layout may not change: `. .a` printed as `..a` still parses, as
 // something else.
 const meaning = async (source) => {
+  assert.ok(await isClean(source), `does not parse: ${source}`);
   const comments = [];
   const shape = (node) => {
     if (node.type === "comment") comments.push(node.text);
@@ -142,11 +149,19 @@ for (const [label, source, expected] of CASES) {
   });
 }
 
-// The grammar takes one minus before `try`. After two it recovers by reading
-// `try` as a function and inventing a name after the dot.
+test("the clean-parse check sees a token no visible node shows", async () => {
+  assert.equal(await isClean("1 +"), false);
+  assert.equal(await isClean("1 + ."), true);
+});
+
+// The grammar takes one minus before `try`. After two it reads `try` as a
+// function, and in these it then has to recover: it invents a name after the
+// dot, or skips the dot.
 test("a program the grammar recovers from is refused, not printed", async () => {
   for (const source of ["- - try . .a", "- - try try ."]) {
     await assert.rejects(jq(source), /syntax error at byte/);
+    // A string is copied whole, so what the parser made of its inside is moot.
+    assert.equal(await jq(`"\\(${source})"`), `"\\(${source})"\n`);
   }
 });
 

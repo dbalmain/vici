@@ -11,7 +11,7 @@ import node_suite
 
 class JqFormatTest(unittest.TestCase):
     def test_jq_format(self):
-        node_suite.assert_passed(self, "jq_format.test.mjs", 49)
+        node_suite.assert_passed(self, "jq_format.test.mjs", 50)
 
 
 if __name__ == "__main__":

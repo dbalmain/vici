@@ -2486,7 +2486,7 @@ test("table refuses an ERROR where a cell goes rather than re-emitting it", () =
   // What `` `||` `` in a cell produces: the grammar splits the code span and
   // leaves a bare `|` behind as an ERROR, which would come back as a column.
   const source = "| a |\n| - |\n| ` | | ` |\n";
-  const root = {
+  const table = (bad) => ({
     type: "table",
     start: 0,
     end: 24,
@@ -2501,18 +2501,30 @@ test("table refuses an ERROR where a cell goes rather than re-emitting it", () =
           bar(12),
           cell("cell", 14, 16),
           bar(16),
-          { type: "ERROR", start: 17, end: 18, children: [] },
+          bad,
           bar(18),
           cell("cell", 20, 22),
           bar(22),
         ],
       },
     ],
-  };
-  assert.throws(
-    () => runOn(tablePkg(), source, root, 80),
-    (e) => e instanceof Refusal && /has an unparsed cell at byte 17, so its columns cannot be measured/.test(e.message),
-  );
+  });
+  // The other cell is one the parser made up.
+  for (const [bad, message] of [
+    [
+      { type: "ERROR", start: 17, end: 18, children: [] },
+      /has an unparsed cell at byte 17, so its columns cannot be measured/,
+    ],
+    [
+      { type: "cell", start: 17, end: 17, text: "", missing: true },
+      /has an incomplete cell at byte 17, so its columns cannot be measured/,
+    ],
+  ]) {
+    assert.throws(
+      () => runOn(tablePkg(), source, table(bad), 80),
+      (e) => e instanceof Refusal && message.test(e.message),
+    );
+  }
 });
 
 // Whitespace trivia is declared by kind, checked against source, and consumed

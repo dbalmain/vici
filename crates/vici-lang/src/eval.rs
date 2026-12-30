@@ -4167,24 +4167,36 @@ try {{
         // and leaves a bare `|` behind as an ERROR, which would come back as a
         // column and never settle.
         let source = "| a |\n| - |\n| ` | | ` |\n";
-        let root = json!({
-            "type": "table", "start": 0, "end": 24,
-            "children": [
-                trow("head", 0, 5, vec![tcell("cell", 2, 4)]),
-                trow("ruler", 6, 11, vec![tcell("rule", 8, 9)]),
-                {"type": "body", "start": 12, "end": 23, "children": [
-                    span("|", 12, 13, "|"),
-                    tcell("cell", 14, 16),
-                    span("|", 16, 17, "|"),
-                    {"type": "ERROR", "start": 17, "end": 18, "children": []},
-                    span("|", 18, 19, "|"),
-                    tcell("cell", 20, 22),
-                    span("|", 22, 23, "|"),
-                ]},
-            ],
-        });
-        let err = run_on(&table_pkg(), source, root, 80).expect_err("must refuse");
-        assert!(err.0.contains("unparsed cell at byte 17"), "{}", err.0);
+        // The other cell is one the parser made up.
+        for (bad, message) in [
+            (
+                json!({"type": "ERROR", "start": 17, "end": 18, "children": []}),
+                "an unparsed cell at byte 17",
+            ),
+            (
+                json!({"type": "cell", "start": 17, "end": 17, "text": "", "missing": true}),
+                "an incomplete cell at byte 17",
+            ),
+        ] {
+            let root = json!({
+                "type": "table", "start": 0, "end": 24,
+                "children": [
+                    trow("head", 0, 5, vec![tcell("cell", 2, 4)]),
+                    trow("ruler", 6, 11, vec![tcell("rule", 8, 9)]),
+                    {"type": "body", "start": 12, "end": 23, "children": [
+                        span("|", 12, 13, "|"),
+                        tcell("cell", 14, 16),
+                        span("|", 16, 17, "|"),
+                        bad,
+                        span("|", 18, 19, "|"),
+                        tcell("cell", 20, 22),
+                        span("|", 22, 23, "|"),
+                    ]},
+                ],
+            });
+            let err = run_on(&table_pkg(), source, root, 80).expect_err("must refuse");
+            assert!(err.0.contains(message), "{}", err.0);
+        }
     }
 
     // Toy kinds exercise whitespace attachment independently of Markdown.
