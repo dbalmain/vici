@@ -4,13 +4,16 @@
 //
 // jq ships no formatter, so `score.py` has no reference to score this package
 // against and skips it. This checks what needs no reference: both runtimes
-// print the same bytes, a second run changes nothing, and the layouts below
-// stay as they were chosen. `harness/test_jq_format.py` shells out to it.
+// print the same bytes, the output parses to the same tree with the same
+// comments, a second run changes nothing, and the layouts below stay as they
+// were chosen. `harness/test_jq_format.py` shells out to it.
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { LanguageService } from "../../lang-js/src/lang.js";
@@ -29,6 +32,26 @@ const jq = async (source, width = 80) => {
   return typeof out === "string" ? out : out.text;
 };
 
+const rust = (file, width) => {
+  const run = spawnSync(fileURLToPath(new URL("fmt-rust", ROOT)), [file, String(width)], {
+    encoding: "utf8",
+  });
+  assert.equal(run.status, 0, run.stderr);
+  return run.stdout;
+};
+
+// What a layout may not change: `. .a` printed as `..a` still parses, as
+// something else.
+const meaning = async (source) => {
+  const comments = [];
+  const shape = (node) => {
+    if (node.type === "comment") comments.push(node.text.trimEnd());
+    else if (node.children?.length) return [node.type, node.children.map(shape).filter(Boolean)];
+    else return [node.type, node.text];
+  };
+  return { shape: shape((await service.parse(source, "jq")).root), comments };
+};
+
 const TREES = new URL("corpus/trees/", ROOT);
 const trees = readdirSync(TREES).filter((name) => name.startsWith("jq__"));
 
@@ -40,11 +63,8 @@ for (const name of trees) {
   for (const width of [20, 40, 80]) {
     test(`${name} at ${width}: same bytes from both runtimes, and stable`, async () => {
       const once = await jq(source, width);
-      const rust = spawnSync(fileURLToPath(new URL("fmt-rust", ROOT)), [file, String(width)], {
-        encoding: "utf8",
-      });
-      assert.equal(rust.status, 0, rust.stderr);
-      assert.equal(rust.stdout, once);
+      assert.equal(rust(file, width), once);
+      assert.deepEqual(await meaning(once), await meaning(source));
       assert.equal(await jq(once, width), once);
     });
   }
@@ -70,11 +90,52 @@ const CASES = [
     "if .a then\n  .b\nelse\n  .c\n  # why\nend\n",
   ],
   ["a number is kept apart from a field after it", "1 .a", "1 .a\n"],
+  // An identity before a suffix that starts with a dot. `..a` does not compile
+  // and `..[0]?` recurses: `[. .[0]?]` on [[1],[2]] is [[1]], not [[1],1,2].
+  ["an identity is kept apart from a field", ". .a", ". .a\n"],
+  ["an identity is kept apart from a quoted field", '. ."a"', '. ."a"\n'],
+  ["an identity is kept apart from a dotted index", "[. .[0]?]", "[. .[0]?]\n"],
+  ["an identity in an object value", "{a: . .b}", "{a: . .b}\n"],
+  ["an identity as a bound source", ". .a as $x | $x", ". .a as $x | $x\n"],
+  ["an identity parted from its field by a comment", ". # why\n.a", ". .a # why\n"],
+  ["recursion stays joined to its index", "..[0]?", "..[0]?\n"],
+  ["one dot stays joined to a quoted field", '."a".b', '."a".b\n'],
+  ["one dot stays joined to its index", ".[0].a", ".[0].a\n"],
+  // Lists with no limit on their length.
+  [
+    "a long pipe in an object value",
+    "{a: .b|.c|.d|.e|.f|.g|.h}",
+    "{a: .b | .c | .d | .e | .f | .g | .h}\n",
+  ],
+  [
+    "many alternative patterns",
+    ".[] as [$a] ?// $a ?// {a: $a} ?// [[$a]] ?// {b: $a} | $a",
+    ".[] as [$a] ?// $a ?// {a: $a} ?// [[$a]] ?// {b: $a} | $a\n",
+  ],
+  [
+    "a long array pattern",
+    ". as [$a,$b,$c,$d,$e,$f,$g,$h,$i,$j,$k,$l,$m,$n,$o] | $a",
+    ". as [$a, $b, $c, $d, $e, $f, $g, $h, $i, $j, $k, $l, $m, $n, $o] | $a\n",
+  ],
+  ["a form feed in a comment is kept", '"a" # b\fc', '"a" # b\fc\n'],
 ];
 
 for (const [label, source, expected] of CASES) {
   test(label, async () => {
     assert.equal(await jq(source), expected);
     assert.equal(await jq(expected), expected, "stable");
+    assert.deepEqual(await meaning(expected), await meaning(source));
+    const dir = mkdtempSync(join(tmpdir(), "jq-format-"));
+    try {
+      const file = join(dir, "case.json");
+      writeFileSync(file, JSON.stringify(await service.parse(source, "jq")));
+      assert.equal(rust(file, 80), expected);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 }
+
+test("a comment between a format and its string is refused, not lost", async () => {
+  await assert.rejects(jq('@uri # why\n"a"'), /comments inside an opaque node/);
+});

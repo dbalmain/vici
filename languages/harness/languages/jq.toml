@@ -1,14 +1,24 @@
 # jq. Highlight only in the harness: packages/jq.json is a formatter whose
 # style is ours, because jq ships no formatter to use as a reference.
 #
-# Known limits of that formatter, all about comments and none losing one:
+# Known limits of that formatter. The first four are about comments, and none
+# loses one:
 # - a comment between two parts of a construct (after `if`, `elif`, `try`,
 #   `catch`, `reduce`, `foreach` or `def`, around `as` or an object key's `:`,
 #   beside an inline `|=`, or before a definition's `;` on the same line) moves
 #   to a nearby line end, can swap order with another comment there, and can
-#   move again on the next run;
-# - a comment inside an empty `[]` or `{}` ends up after it.
-# FINDINGS 7 is the cause.
+#   move again on the next run. The same goes for one beside an inline
+#   comparison, on its own line inside a chain of suffixes (between `.a` and
+#   `.b`) or after `break`;
+# - two comments can end up on one line, where the second becomes part of the
+#   first: `[1 #a`, `, #b`, `2]` prints `1, #a #b`;
+# - a comment inside an empty `[]` or `{}` ends up after it, or before it if it
+#   was on its own line;
+# - a comment between `@format` and its string refuses the file;
+# - an object value, a bound source (`E as $x`) or a fold's source takes at most
+#   24 suffixes, and a longer one refuses the file;
+# - `$__loc__` holds a line number, so its value follows the layout.
+# FINDINGS 9 is the cause of the first two.
 #
 # Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
 name = "jq"

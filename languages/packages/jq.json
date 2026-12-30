@@ -36,6 +36,14 @@
 
     "item": ["opt", ["$", 0], ["child", ["$", 0]]],
 
+    "run": [
+      "seq",
+      ["$", 1],
+      ["each", ["$", 0], ["seq", ["$", 2], ["$", 3], ["$", 1]]],
+      ["$", 2],
+      ["$", 3]
+    ],
+
     "primary": [
       "seq",
       ["use", "item", "t:-"],
@@ -55,6 +63,16 @@
         ]
       ],
       ["use", "item", "t:format"],
+      [
+        "opt",
+        "t:.",
+        [
+          "seq",
+          ["child", "t:."],
+          ["opt", "t:index", ["sp"]],
+          ["opt", "t:.", ["sp"]]
+        ]
+      ],
       ["use", "item", "t:null"],
       ["use", "item", "t:true"],
       ["use", "item", "t:false"],
@@ -126,29 +144,10 @@
       ["opt", "t:[", ["use", "brackets", "[", ["child", "t:arraypatterns"], "]"]],
       ["opt", "t:{", ["use", "brackets", "{", ["child", "t:objectpatterns"], "}"]]
     ],
-    "alternative_pattern": [
-      "opt",
-      "t:?//",
-      ["seq", ["sp"], ["child", "t:?//"], ["sp"], ["use", "pattern"]]
-    ],
     "patterns": [
       "seq",
       ["use", "pattern"],
-      ["use", "alternative_pattern"],
-      ["use", "alternative_pattern"],
-      ["use", "alternative_pattern"]
-    ],
-    "next_pattern": [
-      "opt",
-      "t:,",
-      ["seq", ["tok", ","], ["line"], ["use", "pattern"]]
-    ],
-    "next_pattern_4": [
-      "seq",
-      ["use", "next_pattern"],
-      ["use", "next_pattern"],
-      ["use", "next_pattern"],
-      ["use", "next_pattern"]
+      ["opt", "t:?//", ["use", "run", "t:?//", ["sp"], ["sp"], ["use", "pattern"]]]
     ],
 
     "query": ["group", ["child", "t:query"]],
@@ -447,9 +446,7 @@
     "arraypatterns": [
       "seq",
       ["use", "pattern"],
-      ["use", "next_pattern_4"],
-      ["use", "next_pattern_4"],
-      ["use", "next_pattern_4"]
+      ["opt", "t:,", ["use", "run", "t:,", ["seq"], ["line"], ["use", "pattern"]]]
     ],
     "objectpatterns": [
       "each",
@@ -512,10 +509,7 @@
       ["use", "value"],
       [
         "indent",
-        ["opt", "t:|", ["seq", ["line"], ["child", "t:|"], ["sp"], ["use", "value"]]],
-        ["opt", "t:|", ["seq", ["line"], ["child", "t:|"], ["sp"], ["use", "value"]]],
-        ["opt", "t:|", ["seq", ["line"], ["child", "t:|"], ["sp"], ["use", "value"]]],
-        ["opt", "t:|", ["seq", ["line"], ["child", "t:|"], ["sp"], ["use", "value"]]]
+        ["opt", "t:|", ["use", "run", "t:|", ["line"], ["sp"], ["use", "value"]]]
       ]
     ],
     "keyword": ["child", "*"],
