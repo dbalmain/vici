@@ -1303,9 +1303,21 @@ impl<'a> Cx<'a> {
 
     fn set_visual_marks(&mut self, visual: VisualMarks) {
         let (anchor, cursor, kind) = self.visual_offsets(visual);
-        let selection = visual_range(self.surface, anchor, cursor, kind);
-        self.set_mark('<', selection.start);
-        self.set_mark('>', self.previous_grapheme(selection.end));
+        let (lo, hi) = (anchor.min(cursor), anchor.max(cursor));
+        let (start, end) = match kind {
+            VisualKind::Char => (lo, hi),
+            VisualKind::Line => {
+                let buf = self.buffer();
+                let first = buf.byte_to_point(lo).row;
+                let last = buf.byte_to_point(hi).row;
+                let start = buf.row_range(first).start;
+                let last_row = buf.row_range(last);
+                let end = self.previous_grapheme(last_row.end).max(last_row.start);
+                (start, end)
+            }
+        };
+        self.set_mark('<', start);
+        self.set_mark('>', end);
     }
 
     /// The operator semantics `;` or `,` inherits from the remembered find.
@@ -1521,12 +1533,9 @@ impl<'a> Cx<'a> {
 
     fn address_row(&self, address: Address) -> Result<usize, String> {
         let last = self.buffer().len_rows() - 1;
-        // The remembered selection, not the marks: a linewise selection of the
-        // final row has `'<` on the line break before it.
-        let visual = || {
-            let visual = self.vi.last_visual.ok_or("nothing has been selected")?;
-            let (one, two) = (visual.anchor.row.min(last), visual.cursor.row.min(last));
-            Ok::<_, String>((one.min(two), one.max(two)))
+        let visual = |name| {
+            let offset = self.vi.mark(name).ok_or("nothing has been selected")?;
+            Ok::<_, String>(self.buffer().byte_to_point(offset).row)
         };
         match address {
             Address::Row(row) => row
@@ -1535,8 +1544,8 @@ impl<'a> Cx<'a> {
                 .ok_or_else(|| "the range is outside the text".to_owned()),
             Address::Current => Ok(self.cursor_point().row),
             Address::Last => Ok(last),
-            Address::VisualFirst => Ok(visual()?.0),
-            Address::VisualLast => Ok(visual()?.1),
+            Address::VisualFirst => visual('<'),
+            Address::VisualLast => visual('>'),
         }
     }
 

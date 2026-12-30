@@ -1297,9 +1297,21 @@ export class Vi {
   /** @param {VisualMarks} visual */
   #setVisualMarks(visual) {
     const [anchor, cursor, kind] = this.#visualOffsets(visual);
-    const selection = this.#visualRange(anchor, cursor, kind);
-    this.#setMark('<', selection[0]);
-    this.#setMark('>', this.#previousGrapheme(selection[1]));
+    const lo = Math.min(anchor, cursor);
+    const hi = Math.max(anchor, cursor);
+    if (kind === C.VISUAL) {
+      this.#setMark('<', lo);
+      this.#setMark('>', hi);
+      return;
+    }
+    const buf = this.#buffer;
+    const first = buf.rowOf(lo);
+    const last = buf.rowOf(hi);
+    const start = buf.rowStart(first);
+    const lastStart = buf.rowStart(last);
+    const end = Math.max(this.#previousGrapheme(buf.rowEnd(last)), lastStart);
+    this.#setMark('<', start);
+    this.#setMark('>', end);
   }
 
   /**
@@ -1583,12 +1595,9 @@ export class Vi {
       if (address < 1 || address > last + 1) throw new ExError('the range is outside the text');
       return address - 1;
     }
-    // The remembered selection, not the marks: a linewise selection of the
-    // final row has `'<` on the line break before it.
-    if (this.#lastVisual === null) throw new ExError('nothing has been selected');
-    const { anchor, cursor } = this.#lastVisual;
-    const pick = address === "'<" ? Math.min : Math.max;
-    return Math.min(pick(anchor.row, cursor.row), last);
+    const offset = this.#markAt(address === "'<" ? '<' : '>');
+    if (offset === null) throw new ExError('nothing has been selected');
+    return this.#buffer.rowOf(offset);
   }
 
   /**
