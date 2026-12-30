@@ -128,6 +128,7 @@ need today is still a grammar someone will ask about.
 import argparse
 import ctypes
 import functools
+import hashlib
 import http.client
 import importlib.util
 import io
@@ -849,20 +850,35 @@ def _compile_language(parser: Path, work: Path) -> ctypes.CDLL:
     return ctypes.CDLL(str(binary))
 
 
+def _source_digest(src: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(p for p in src.rglob("*") if p.suffix in (".c", ".h")):
+        digest.update(f"{path.relative_to(src)}\0{path.stat().st_size}\0".encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+# Keyed on the sources too: a changed pin is fetched to the same path.
 @functools.lru_cache(maxsize=None)
-def _compiled(parser: Path):
+def _compiled(parser: Path, _digest: str):
     match = _LANGUAGE_FN.search(parser.read_text(encoding="utf-8", errors="replace"))
     if match is None:
         raise GrammarError(f"{parser}: no tree_sitter_* language function")
     with tempfile.TemporaryDirectory() as tmp:
-        lib = _compile_language(parser, Path(tmp))
-    fn = getattr(lib, f"tree_sitter_{match.group(1)}")
+        try:
+            lib = _compile_language(parser, Path(tmp))
+            fn = getattr(lib, f"tree_sitter_{match.group(1)}")
+        except (OSError, AttributeError) as exc:
+            raise GrammarError(f"{parser}: cannot load the compiled grammar ({exc})") from exc
     fn.restype = ctypes.c_void_p
+    language = fn()
+    if not language:
+        raise GrammarError(f"{parser}: tree_sitter_{match.group(1)} returned null")
     new = ctypes.pythonapi.PyCapsule_New
     new.restype = ctypes.py_object
     new.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
     # The capsule keeps the name's pointer, so the name must outlive it.
-    return new(fn(), _CAPSULE_NAME, None), lib
+    return new(language, _CAPSULE_NAME, None), lib
 
 
 _CAPSULE_NAME = b"tree_sitter.Language"
@@ -882,7 +898,7 @@ def compiled_language(name: str, m):
             f"{name}: compiling a grammar with an external scanner is not supported; "
             f"give the manifest a `grammar_module`"
         )
-    return _compiled(parser)[0]
+    return _compiled(parser, _source_digest(parser.parent))[0]
 
 
 def agree_parser(parser: Path, wheel_ptr: int, corpus: list[Path]) -> None:

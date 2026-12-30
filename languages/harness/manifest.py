@@ -12,7 +12,10 @@ call `bootstrap()`, which reads the manifests, notices a grammar module it canno
 import, and re-execs itself under `uv run --with <pinned requirement>`. Adding a
 grammar is then a line in the new language's own manifest.
 
-A language that is highlighted and not formatted sets `highlight_only` and
+A grammar no Python package ships leaves out `grammar_module` and pins a full
+commit, and `ts_grammars.compiled_language` builds its `parser.c`.
+
+A language with no reference formatter to score against sets `highlight_only` and
 `highlight_only_reason`, and omits the reference-formatter fields. The
 formatter scorer, gate 3, and the reference corpus skip it. Filling those
 fields with a command nobody ran is the failure that flag exists to prevent.
@@ -62,7 +65,7 @@ _KNOWN = set(_REQUIRED) | set(_FORMATTER_FIELDS) | {
 
 # A grammar nobody has packaged for Python is compiled here from its pinned
 # source instead. A tag can move, so only a full commit is accepted.
-COMPILED_PIN = re.compile(r"[A-Za-z0-9._-]+\s*@\s*git\+\S+@[0-9a-f]{40}")
+COMPILED_PIN = re.compile(r"[A-Za-z0-9._-]+\s*@\s*git\+[^\s@]+@[0-9a-f]{40}")
 
 
 class ManifestError(Exception):
@@ -476,6 +479,8 @@ def parse(path: Path) -> Manifest:
 
     if "grammar_module" in raw:
         grammar_module = _need(raw, "grammar_module", str, path)
+        if not grammar_module:
+            raise ManifestError(f"{path.name}: `grammar_module` must not be empty")
     elif COMPILED_PIN.fullmatch(grammar):
         grammar_module = ""
     else:
@@ -723,8 +728,8 @@ def formatted_guests(
     the alias map, and an `info` site can resolve to any alias. Opaque sites
     (`format = false`) splice a parse for readers but emit the host's bytes,
     so their package is never loaded. A highlight-only alias is still a parse
-    guest and is not a formatted one: there is no format package to load, and
-    counting it would pend every info-site host on a package that will not exist.
+    guest and is not a formatted one: it has no package, or one like jq's with no
+    reference to score against, and counting it would pend every info-site host.
     """
     names: set[str] = set()
     for site in host.injections:
@@ -828,7 +833,11 @@ def bootstrap(manifests: dict[str, Manifest] | None = None) -> dict[str, Manifes
 
 
 def parser_for(m: Manifest, grammar_symbol: str | None = None):
-    """tree_sitter.Parser for a manifest. Grammars must already be importable."""
+    """tree_sitter.Parser for a manifest.
+
+    A `grammar_module` must already be importable. Without one the pinned
+    `parser.c` is fetched and compiled.
+    """
     from tree_sitter import Language, Parser
 
     if not m.grammar_module:

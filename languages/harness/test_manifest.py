@@ -611,10 +611,21 @@ class CompiledGrammarManifestTests(unittest.TestCase):
             "tree-sitter-x==1.0.0",
             "tree-sitter-x @ git+https://example.com/x@v1.0.0",
             f"tree-sitter-x @ git+https://example.com/x@{self.COMMIT[:12]}",
+            f"tree-sitter-x @ git+https://example.com/x@main@{self.COMMIT}",
         ):
             with self.subTest(grammar=grammar):
                 with self.assertRaisesRegex(manifest.ManifestError, "grammar_module"):
                     self.parse(grammar)
+
+    def test_an_empty_module_is_not_a_way_round_the_pin(self):
+        for grammar in (
+            "tree-sitter-x==1.0.0",
+            "tree-sitter-x @ git+https://example.com/x@main",
+            f"tree-sitter-x @ git+https://example.com/x@{self.COMMIT}",
+        ):
+            with self.subTest(grammar=grammar):
+                with self.assertRaisesRegex(manifest.ManifestError, "must not be empty"):
+                    self.parse(grammar, 'grammar_module = ""\n')
 
     def test_a_symbol_without_a_module_is_refused(self):
         with self.assertRaisesRegex(manifest.ManifestError, "grammar_symbol"):

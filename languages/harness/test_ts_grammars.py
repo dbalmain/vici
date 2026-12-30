@@ -148,6 +148,38 @@ class CompiledLanguageTests(unittest.TestCase):
             with self.assertRaisesRegex(tg.GrammarError, "external scanner"):
                 self.compiled(Path(tmp))
 
+    @staticmethod
+    def copy_fixture(src: Path) -> None:
+        # Not shutil: check_test_writes.py refuses it for a path in the checkout.
+        for path in FIXTURE.rglob("*"):
+            if path.is_file():
+                target = src / path.relative_to(FIXTURE)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(path.read_bytes())
+
+    def test_new_sources_at_the_same_path_are_compiled_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            self.copy_fixture(src)
+            first = self.compiled(src)
+            self.assertIs(self.compiled(src), first)
+            parser = src / "parser.c"
+            parser.write_text(parser.read_text(encoding="utf-8") + "\n/* v2 */\n", encoding="utf-8")
+            self.assertIsNot(self.compiled(src), first)
+
+    def test_a_grammar_that_does_not_load_is_a_grammar_error(self):
+        text = (FIXTURE / "parser.c").read_text(encoding="utf-8")
+        decoy = "/* TS_PUBLIC const TSLanguage *tree_sitter_decoy(void) */\n" + text
+        null = text.replace("return &language;", "return NULL;")
+        self.assertNotEqual(null, text)
+        for source, message in ((decoy, "tree_sitter_decoy"), (null, "returned null")):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
+                src = Path(tmp) / "src"
+                self.copy_fixture(src)
+                (src / "parser.c").write_text(source, encoding="utf-8")
+                with self.assertRaisesRegex(tg.GrammarError, message):
+                    self.compiled(src)
+
 
 class AgreementTests(unittest.TestCase):
     """The fixture compiled once stands in for the wheel; each test compiles a
