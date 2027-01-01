@@ -1079,7 +1079,7 @@ mod tests {
             assert_eq!(now.is_visual(), visual, "{before} {start} {end}");
             let reported = (now != mode).then_some(Effect::ModeChanged(now));
             assert_eq!(effects, Vec::from_iter(reported), "{before} {start} {end}");
-            assert!(editor.pending_keys().is_empty());
+            assert_eq!(editor.pending_keys(), []);
         }
         // An empty range inside a character, a grapheme or a CRLF selects nothing.
         for (text, at, caret) in [
@@ -1132,7 +1132,7 @@ mod tests {
             assert_eq!(rows.selection(), want, "{text:?} {start} {end}");
         }
         let mut empty = Editor::from_text("");
-        assert!(empty.select(0, 5).is_empty());
+        assert_eq!(empty.select(0, 5), vec![]);
         assert_eq!(empty.mode(), Mode::Normal);
     }
 
