@@ -1,13 +1,18 @@
-// The completion list on screen: its rows, and its place beside the caret.
+// The completion list on screen: its rows, its place beside the caret, and the
+// documentation box for the selected item.
 //
-// It lives outside `.vici-view`, so `contenteditable`, native copy and IME
-// preedit stay untouched.
+// Both elements live outside `.vici-view`, so `contenteditable`, native copy
+// and IME preedit stay untouched.
+
+import { chooseDocHorizontal, parseDocumentation, placeDocBox } from "./completion-doc.js";
 
 /** What to call each LSP `CompletionItemKind`, which counts from 1. */
 const KINDS = [
   "text", "method", "fn", "ctor", "field", "var", "class", "iface", "mod", "prop", "unit", "val", "enum",
   "kw", "snip", "color", "file", "ref", "dir", "member", "const", "struct", "event", "op", "tparam",
 ];
+
+let nextDocId = 0;
 
 function part(name, text) {
   const span = document.createElement("span");
@@ -28,7 +33,49 @@ function rowFor(item, selected) {
   return row;
 }
 
+/**
+ * Draw parsed documentation into `box` using text nodes only (never HTML).
+ * @param {HTMLElement} box
+ * @param {import('./completion-doc.js').ParsedDoc} parsed
+ */
+function renderDoc(box, parsed) {
+  if (parsed.kind === "plaintext") {
+    const plain = document.createElement("div");
+    plain.className = "vici-completion-doc-plain";
+    plain.textContent = parsed.value;
+    box.replaceChildren(plain);
+    return;
+  }
+  const nodes = parsed.blocks.map((block) => {
+    if (block.type === "code") {
+      const pre = document.createElement("pre");
+      pre.className = "vici-completion-doc-code";
+      const code = document.createElement("code");
+      code.textContent = block.text;
+      pre.append(code);
+      return pre;
+    }
+    const p = document.createElement("p");
+    p.className = "vici-completion-doc-p";
+    for (const run of block.runs) {
+      if (run.type === "break") p.append(document.createElement("br"));
+      else if (run.type === "code") {
+        const code = document.createElement("code");
+        code.textContent = run.text;
+        p.append(code);
+      } else {
+        p.append(document.createTextNode(run.text));
+      }
+    }
+    return p;
+  });
+  box.replaceChildren(...nodes);
+}
+
 export class CompletionPopup {
+  /** @type {readonly any[]|null} */
+  #drawnItems = null;
+
   /** `onPress` is told the index of an item pressed, or null for the space around them. */
   constructor(host, onPress) {
     const element = document.createElement("div");
@@ -41,35 +88,91 @@ export class CompletionPopup {
       if (row !== null) event.preventDefault();
       onPress(row === null ? null : [...element.children].indexOf(row));
     });
-    host.append(element);
+
+    const docElement = document.createElement("div");
+    docElement.className = "vici-completion-doc";
+    docElement.id = `vici-completion-doc-${++nextDocId}`;
+    docElement.hidden = true;
+    // Pressing the box never blurs the editor, closes the menu or accepts an item.
+    docElement.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
+
+    host.append(element, docElement);
     this.element = element;
+    this.docElement = docElement;
   }
 
   hide() {
-    if (this.element.hidden) return;
-    this.element.hidden = true;
-    this.element.textContent = "";
-    delete this.element.dataset.stale;
+    this.#drawnItems = null;
+    if (!this.element.hidden) {
+      this.element.hidden = true;
+      this.element.textContent = "";
+      delete this.element.dataset.stale;
+    }
+    this.#hideDoc();
+  }
+
+  #hideDoc() {
+    if (this.docElement.hidden) return;
+    this.docElement.hidden = true;
+    this.docElement.textContent = "";
+    delete this.docElement.dataset.stale;
   }
 
   /** Draw `list`, which is open, at the caret. */
   draw(list, caret) {
-    const { element } = this;
-    element.replaceChildren(...list.items.map((item, index) => rowFor(item, index === list.selected)));
+    const { element, docElement } = this;
+    const sameItems = !element.hidden && this.#drawnItems === list.items;
     delete element.dataset.stale;
-    element.hidden = false;
-    this.place(caret);
-    element.children[list.selected]?.scrollIntoView({ block: "nearest" });
+    if (sameItems) {
+      for (let i = 0; i < element.children.length; i++) {
+        const row = element.children[i];
+        row.setAttribute("aria-selected", String(i === list.selected));
+        row.removeAttribute("aria-describedby");
+      }
+    } else {
+      element.replaceChildren(...list.items.map((item, index) => rowFor(item, index === list.selected)));
+      this.#drawnItems = list.items;
+      element.hidden = false;
+      this.#placeMenu(caret);
+    }
+    const selectedRow = element.children[list.selected];
+    selectedRow?.scrollIntoView({ block: "nearest" });
+
+    const item = list.selected >= 0 ? list.items[list.selected] : null;
+    const parsed = parseDocumentation(item?.documentation);
+    if (parsed === null) {
+      this.#hideDoc();
+    } else {
+      renderDoc(docElement, parsed);
+      delete docElement.dataset.stale;
+      docElement.hidden = false;
+      docElement.scrollTop = 0;
+      selectedRow?.setAttribute("aria-describedby", docElement.id);
+      this.#placeDoc(caret);
+    }
   }
 
-  /** Fade the rows as they are, so that the list doesn't lose its scroll position. */
+  /** Fade the rows and box as they are, so that the list doesn't lose its scroll position. */
   markStale() {
     this.element.dataset.stale = "true";
-    this.element.querySelector("[aria-selected=true]")?.setAttribute("aria-selected", "false");
+    const selected = this.element.querySelector("[aria-selected=true]");
+    if (selected) {
+      selected.setAttribute("aria-selected", "false");
+      selected.removeAttribute("aria-describedby");
+    }
+    if (!this.docElement.hidden) this.docElement.dataset.stale = "true";
+  }
+
+  /** Place the menu at the caret, and the documentation box beside it. */
+  place(caret) {
+    this.#placeMenu(caret);
+    if (!this.docElement.hidden) this.#placeDoc(caret);
   }
 
   /** Go below the caret, or above where there's no room. */
-  place(caret) {
+  #placeMenu(caret) {
     if (!caret) return;
     const { element } = this;
     const at = caret.getBoundingClientRect();
@@ -87,7 +190,43 @@ export class CompletionPopup {
     element.style.top = `${below + offsetHeight > height - 8 && above > 4 ? above : below}px`;
   }
 
+  /** Place the documentation box beside the menu, or stacked on narrow screens. */
+  #placeDoc(caret) {
+    if (!caret || this.docElement.hidden) return;
+    const { element, docElement } = this;
+    const menu = element.getBoundingClientRect();
+    const at = caret.getBoundingClientRect();
+    const { clientWidth, clientHeight } = document.documentElement;
+    const viewport = {
+      width: clientWidth || window.innerWidth,
+      height: window.innerHeight || clientHeight,
+    };
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const { side, maxWidth } = chooseDocHorizontal({
+      menu,
+      viewport,
+      minSideWidth: 12.5 * rem,
+      maxSideWidth: 22 * rem,
+      maxStackWidth: 28 * rem,
+    });
+    docElement.style.maxWidth = `${maxWidth}px`;
+    docElement.style.maxHeight = "";
+    const doc = { width: docElement.offsetWidth, height: docElement.offsetHeight };
+    const placed = placeDocBox({
+      side,
+      menu,
+      caret: at,
+      doc,
+      viewport,
+      maxHeight: 18 * rem,
+    });
+    docElement.style.left = `${placed.left}px`;
+    docElement.style.top = `${placed.top}px`;
+    docElement.style.maxHeight = `${placed.maxHeight}px`;
+  }
+
   remove() {
     this.element.remove();
+    this.docElement.remove();
   }
 }

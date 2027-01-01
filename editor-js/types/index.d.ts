@@ -366,11 +366,18 @@ export interface TextEdit {
   newText: string;
 }
 
+/** LSP `MarkupContent`: plain text or the small markdown subset the doc box renders. */
+export interface MarkupContent {
+  kind: "plaintext" | "markdown";
+  value: string;
+}
+
 /** The fields of an LSP `CompletionItem` the popup reads. */
 export interface CompletionItem {
   label: string;
   kind?: number;
   detail?: string;
+  documentation?: string | MarkupContent;
   filterText?: string;
   insertText?: string;
   textEdit?: TextEdit;
@@ -418,6 +425,8 @@ export interface CompletionHandle {
   /** -1 when nothing is selected. */
   readonly selectedIndex: number;
   readonly popupEl: HTMLElement;
+  /** The documentation box shown beside the menu for the selected item. */
+  readonly docEl: HTMLElement;
   /** Request completions now, selecting the first item. */
   open(options?: { triggerKind?: number; triggerCharacter?: string | null }): void;
   /** Close the list and cancel any request for one. */

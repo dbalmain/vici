@@ -157,7 +157,14 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
   const applied: Edit[] = editor.applyEdits(byteEdits, { joinInsert: false, cursorAfter: 0 });
   void applied;
 
-  const completion: CompletionHandle = attachCompletion(editor, { complete: ({ prefix }) => [{ label: `${prefix}login` }] });
+  const completion: CompletionHandle = attachCompletion(editor, {
+    complete: ({ prefix }) => [
+      { label: `${prefix}login`, documentation: "plain doc" },
+      { label: `${prefix}logout`, documentation: { kind: "markdown", value: "Signs out.\n\n```\nlogout\n```" } },
+    ],
+  });
+  const docEl: HTMLElement = completion.docEl;
+  void docEl;
   const diagnostics: DiagnosticsHandle = attachDiagnostics(editor);
   diagnostics.setDiagnostics([{ start: 0, end: 1, severity: 2, message: "slow query" }]);
   const position: Position = byteOffsetToPosition(editor.text(), editor.cursor);

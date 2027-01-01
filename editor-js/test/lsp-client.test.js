@@ -192,6 +192,7 @@ test("initialize merges capabilities, omits absent params, and is concurrent-saf
     const caps = inits[0].params.capabilities;
     assert.equal(caps.workspace.configuration, true);
     assert.ok(caps.textDocument.completion, "default completion capabilities survive a partial override");
+    assert.deepEqual(caps.textDocument.completion.completionItem.documentationFormat, ["markdown", "plaintext"]);
     assert.ok(caps.textDocument.synchronization, "default synchronization capabilities survive");
     assert.equal(caps.textDocument.semanticTokens.requests.full, true, "the caller's textDocument override applies");
 

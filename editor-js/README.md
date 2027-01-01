@@ -443,6 +443,17 @@ Accepting an item whose text ends in a trigger character (`stream:`) asks again,
 as if that character had been typed. A space works as a trigger character when
 the server or the `triggerCharacters` option declares it.
 
+When the selected item has LSP `documentation` (a plain string, or
+`{ kind, value }` with `"plaintext"` or `"markdown"`), a documentation box
+appears beside the menu (to the right, to the left when there is no room, or
+below/above on narrow screens) and follows the selection. An auto-opened menu
+selects nothing, so the box stays hidden until you step to an item, and stays
+hidden for items without documentation. Plain text keeps its line breaks and
+indentation; markdown renders paragraphs, inline `` `code` `` and fenced code
+blocks as plain text nodes, never HTML. Pressing or scrolling the box keeps
+focus in the editor, and `aria-describedby` links the selected option to it.
+`LspClient` advertises `documentationFormat: ["markdown", "plaintext"]`.
+
 `.` repeats an accepted completion, with or without a `textEdit`, when its range
 is on the cursor's line and ends at the cursor. A `<BS>` goes into that repeat
 only for a character this insert session typed and still has. The rest of the

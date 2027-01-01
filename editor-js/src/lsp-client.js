@@ -200,7 +200,7 @@ export class LspClient {
         completionItem: {
           snippetSupport: false,
           insertReplaceSupport: false,
-          documentationFormat: ["plaintext"],
+          documentationFormat: ["markdown", "plaintext"],
         },
       },
       publishDiagnostics: {},

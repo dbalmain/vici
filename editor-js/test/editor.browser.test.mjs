@@ -6296,3 +6296,183 @@ test("label names the view, and showsKeys says whether the list of keys is open"
   await panel("dialog.close()");
   assert.equal(await page("editor.showsKeys"), false);
 });
+
+test("completion documentation box follows selection, stays hidden on noselect and empty items, and never steals focus or moves the menu", async () => {
+  await loadSheet();
+  await mountAsks();
+  await key("f", "KeyF", 70, "f");
+  await waitFor("asks.length === 1");
+  const items = [
+    { label: "first", detail: "plain doc", documentation: "Line one\n  indented  spaces\n<b>literal</b>" },
+    { label: "second", detail: "no doc" },
+    {
+      label: "third",
+      detail: "markdown doc",
+      documentation: {
+        kind: "markdown",
+        value: "Uses `alpha` and <img src=x>.\n\n```\nline 1\n  line 2\n```\n\n" + "Scrollable paragraph.\n\n".repeat(16),
+      },
+    },
+  ];
+  await page(`asks[0].resolve(${JSON.stringify(items)})`);
+  await waitFor("comp.isOpen");
+
+  // Auto-opened menu selects nothing: no doc box yet.
+  assert.deepEqual(await page("({ selected: comp.selectedIndex, docHidden: comp.docEl.hidden })"), {
+    selected: -1,
+    docHidden: true,
+  });
+  const menuBefore = await page("comp.popupEl.getBoundingClientRect().toJSON()");
+
+  // First Down selects item 0 (plaintext): box appears, preserves whitespace, and ties aria-describedby.
+  await key("ArrowDown", "ArrowDown", 40);
+  const onFirst = await page(`(() => {
+    const selected = comp.popupEl.querySelector("[aria-selected=true]");
+    return {
+      hidden: comp.docEl.hidden,
+      text: comp.docEl.textContent,
+      htmlTags: comp.docEl.querySelectorAll("b, img, script").length,
+      describedBy: selected?.getAttribute("aria-describedby"),
+      docId: comp.docEl.id,
+      menu: comp.popupEl.getBoundingClientRect().toJSON(),
+    };
+  })()`);
+  assert.equal(onFirst.hidden, false);
+  assert.equal(onFirst.text, "Line one\n  indented  spaces\n<b>literal</b>");
+  assert.equal(onFirst.htmlTags, 0);
+  assert.equal(onFirst.describedBy, onFirst.docId);
+  assert.deepEqual(onFirst.menu, menuBefore, "menu never moved when the doc box opened");
+
+  // Second Down selects item 1 (no documentation): box hides cleanly, aria-describedby removed.
+  await key("ArrowDown", "ArrowDown", 40);
+  const onSecond = await page(`({
+    hidden: comp.docEl.hidden,
+    describedBy: comp.popupEl.querySelector("[aria-selected=true]")?.getAttribute("aria-describedby"),
+    menu: comp.popupEl.getBoundingClientRect().toJSON(),
+  })`);
+  assert.equal(onSecond.hidden, true);
+  assert.equal(onSecond.describedBy, null);
+  assert.deepEqual(onSecond.menu, menuBefore, "menu never moved when the doc box hid");
+
+  // Third Down selects item 2 (markdown + long scrollable text).
+  await key("ArrowDown", "ArrowDown", 40);
+  const onThird = await page(`({
+    hidden: comp.docEl.hidden,
+    inlineCode: comp.docEl.querySelector(".vici-completion-doc-p code")?.textContent,
+    blockCode: comp.docEl.querySelector(".vici-completion-doc-code code")?.textContent,
+    htmlTags: comp.docEl.querySelectorAll("img, script").length,
+    scrollable: comp.docEl.scrollHeight > comp.docEl.clientHeight,
+    menu: comp.popupEl.getBoundingClientRect().toJSON(),
+  })`);
+  assert.equal(onThird.hidden, false);
+  assert.equal(onThird.inlineCode, "alpha");
+  assert.equal(onThird.blockCode, "line 1\n  line 2");
+  assert.equal(onThird.htmlTags, 0);
+  assert.equal(onThird.scrollable, true, "long documentation scrolls in the box");
+  assert.deepEqual(onThird.menu, menuBefore, "menu never moved when selection changed");
+
+  // Clicking and scrolling the doc box keeps focus in the editor, keeps the menu open, and accepts nothing.
+  await click(".vici-completion-doc");
+  await page("comp.docEl.scrollTop = 40");
+  assert.deepEqual(await page("({ focus: state().focus, open: comp.isOpen, text: editor.text(), scrollTop: comp.docEl.scrollTop })"), {
+    focus: "editor",
+    open: true,
+    text: "f",
+    scrollTop: 40,
+  });
+
+  // Typing with filter:false marks both menu and doc box stale together.
+  await key("o", "KeyO", 79, "o");
+  assert.deepEqual(await page("({ menuStale: comp.popupEl.dataset.stale, docStale: comp.docEl.dataset.stale, docHidden: comp.docEl.hidden })"), {
+    menuStale: "true",
+    docStale: "true",
+    docHidden: false,
+  });
+
+  // Closing hides both.
+  await key("Escape", "Escape", 27);
+  assert.deepEqual(await page("({ open: comp.isOpen, menuHidden: comp.popupEl.hidden, docHidden: comp.docEl.hidden })"), {
+    open: false,
+    menuHidden: true,
+    docHidden: true,
+  });
+});
+
+for (const [label, width, height, columns, expectedSide] of [
+  ["wide right", 1280, 720, 0, "right"],
+  ["wide left near right edge", 1280, 720, 120, "left"],
+  ["narrow 390 stacked", 390, 700, 0, "below"],
+]) {
+  test(`completion documentation box placement (${label}) never covers menu or caret line`, async () => {
+    await command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    try {
+      await loadSheet();
+      await mountAsks();
+      await page(`editor.setText("x".repeat(${columns})); editor.handle("A")`);
+      await key("n", "KeyN", 78, undefined, 2);
+      await waitFor("asks.length > 0");
+      const doc = {
+        kind: "markdown",
+        value: "Keeps only the rows where the condition holds.\n\n```\n| where .total > 20\n```",
+      };
+      await page(`asks.at(-1).resolve([{ label: "where", detail: "keep rows that match", documentation: ${JSON.stringify(doc)} }, { label: "sort", detail: "put rows in order" }])`);
+      await waitFor("comp.isOpen && !comp.docEl.hidden");
+      const boxes = await page(`({
+        menu: comp.popupEl.getBoundingClientRect().toJSON(),
+        doc: comp.docEl.getBoundingClientRect().toJSON(),
+        caret: editor.cursorEl.getBoundingClientRect().toJSON(),
+        vw: document.documentElement.clientWidth,
+        vh: window.innerHeight,
+      })`);
+      const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const caretLine = { left: 0, right: boxes.vw, top: boxes.caret.top, bottom: boxes.caret.bottom };
+      assert.equal(overlaps(boxes.doc, boxes.menu), false, `doc covers menu: ${JSON.stringify(boxes)}`);
+      assert.equal(overlaps(boxes.doc, caretLine), false, `doc covers caret line: ${JSON.stringify(boxes)}`);
+      assert.ok(boxes.doc.left >= 0 && boxes.doc.right <= boxes.vw + 0.5, `doc leaves x viewport: ${JSON.stringify(boxes)}`);
+      assert.ok(boxes.doc.top >= 0 && boxes.doc.bottom <= boxes.vh + 0.5, `doc leaves y viewport: ${JSON.stringify(boxes)}`);
+      if (expectedSide === "right") assert.ok(boxes.doc.left >= boxes.menu.right, "placed to the right");
+      else if (expectedSide === "left") assert.ok(boxes.doc.right <= boxes.menu.left, "placed to the left");
+      else assert.ok(boxes.doc.top >= boxes.menu.bottom, "stacked below menu on 390px");
+    } finally {
+      await command("Emulation.clearDeviceMetricsOverride");
+    }
+  });
+}
+
+test("completion documentation box avoids caret line near bottom of viewport and follows scroll", async () => {
+  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 420, deviceScaleFactor: 1, mobile: false });
+  try {
+    await loadSheet();
+    await page(`(() => {
+      const spacer = document.createElement("div");
+      spacer.style.height = "340px";
+      document.body.insertBefore(spacer, document.getElementById("host"));
+    })()`);
+    await mountAsks();
+    await page(`editor.handle("a")`);
+    await waitFor("asks.length > 0");
+    await page(`asks.at(-1).resolve([
+      { label: "alpha", documentation: { kind: "markdown", value: "Explains alpha.\\n\\n\`\`\`\\nalpha 1\\n\`\`\`" } },
+      { label: "beta", documentation: "Explains beta." },
+      { label: "gamma", documentation: "Explains gamma." },
+      { label: "delta", documentation: "Explains delta." },
+    ])`);
+    await waitFor("comp.isOpen");
+    await key("ArrowDown", "ArrowDown", 40);
+    await waitFor("!comp.docEl.hidden");
+    const boxes = await page(`({
+      menu: comp.popupEl.getBoundingClientRect().toJSON(),
+      doc: comp.docEl.getBoundingClientRect().toJSON(),
+      caret: editor.cursorEl.getBoundingClientRect().toJSON(),
+      vw: document.documentElement.clientWidth,
+      vh: window.innerHeight,
+    })`);
+    const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const caretLine = { left: 0, right: boxes.vw, top: boxes.caret.top, bottom: boxes.caret.bottom };
+    assert.equal(overlaps(boxes.doc, boxes.menu), false, `doc covers menu: ${JSON.stringify(boxes)}`);
+    assert.equal(overlaps(boxes.doc, caretLine), false, `doc covers caret line: ${JSON.stringify(boxes)}`);
+    assert.ok(boxes.doc.top >= 0 && boxes.doc.bottom <= boxes.vh + 0.5, `doc leaves y viewport: ${JSON.stringify(boxes)}`);
+  } finally {
+    await command("Emulation.clearDeviceMetricsOverride");
+  }
+});

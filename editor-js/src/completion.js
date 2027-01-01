@@ -189,6 +189,10 @@ class Completion {
     return this.#popup.element;
   }
 
+  get docEl() {
+    return this.#popup.docElement;
+  }
+
   setTriggerCharacters(chars) {
     this.#triggers = new Set(chars ?? []);
   }
