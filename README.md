@@ -102,8 +102,9 @@ deserialised from config without redesigning anything.
 A host adds its own keys as data too: `Binding::Host` holds an id, what the key
 does and a group to list it under. Typing the keys gives `Effect::Host` with the
 id and any count, and the host does the rest. `Keymap::entries` lists what every
-key in a layer does, for a help screen, and `Editor::pending_path` says which
-keys are half typed.
+key in a layer does, for a help screen, `plain_help` and `PlainOp::help` do the
+same for `Plain`'s bindings, and `Editor::pending_path` says which keys are half
+typed.
 
 ## What's implemented
 

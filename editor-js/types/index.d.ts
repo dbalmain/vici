@@ -290,8 +290,9 @@ export class VimEditor {
   readonly showsKeys: boolean;
   /**
    * Open the list of the mode's keys, as `g?` does, or draw it again. `extra`
-   * adds rows for keys the page answers outside the editor. With Plain input
-   * those are the only rows.
+   * adds rows for keys the page answers outside the editor. With Plain input,
+   * lists Plain's editing keys, completion popup keys when completions are
+   * attached, and `extra`.
    */
   showKeys(extra?: readonly KeyRow[]): void;
   /** Register an extension hook. Returns an unsubscribe function. */

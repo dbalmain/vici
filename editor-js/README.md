@@ -327,7 +327,8 @@ directly is lost.
 to add keys your page answers outside the editor, call
 `editor.showKeys([{ keys: "<C-CR>", does: "run the query", group: "Page" }])`.
 To add them to `g?` itself, bind `g?` to that call, with
-`modes: ["normal", "visual"]`. With Plain input only your own rows are shown.
+`modes: ["normal", "visual"]`. With Plain input, Plain's editing keys are shown
+too, along with the completion popup's keys when completions are attached.
 
 Keys that should work across the whole page, and not only while the editor has
 the keyboard, go in a `PageKeys`:
@@ -346,9 +347,10 @@ keys.attach(editor); // and again for each new editor
 ```
 
 Inside the editor these are bound as above. Outside they are read from the
-window, but not in a text box or a picker. `active` can turn them off, `rows`
-lists keys the page answers itself, and `attach(editor, own)` adds keys for one
-editor. `onNext` hears what can follow a half-typed `g`, wherever it was typed.
+window, but not in a text box or a picker. `active` can turn them off (and
+leaves them out of `list()` too), `rows` lists keys the page answers itself, and
+`attach(editor, own)` adds keys for one editor. `onNext` hears what can follow a
+half-typed `g`, wherever it was typed.
 
 `editor.keysAfter()` says what can follow a half-typed `g`, so that a page can
 label its buttons; read it in an `onRender` hook. A page that closes something

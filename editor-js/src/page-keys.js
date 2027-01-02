@@ -92,15 +92,17 @@ export class PageKeys {
 
   /**
    * Open the editor's list of keys, with those that it doesn't know of: the
-   * `rows`, and outside the editor the ones that work only there.
+   * `rows`, and when `active()`, the page's bindings that work outside it.
    */
   list() {
     const editor = this.#editor;
     if (editor === null) return;
-    const { group, rows = [] } = this.#options;
+    const { active = () => true, group, rows = [] } = this.#options;
     const inside = editor.focused;
-    const unbound = this.#bindings.filter((binding) =>
-      editor.mode === "plain" || (!inside && (binding.where === "page" || !worksIn(binding, editor.mode))));
+    const unbound = active()
+      ? this.#bindings.filter((binding) =>
+          editor.mode === "plain" || (!inside && (binding.where === "page" || !worksIn(binding, editor.mode))))
+      : [];
     editor.showKeys([...unbound, ...rows].map((row) => ({ keys: row.keys, does: row.does, group: row.group ?? group })));
   }
 

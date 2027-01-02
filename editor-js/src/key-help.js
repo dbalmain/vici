@@ -4,16 +4,28 @@
 // without anyone writing it down twice. Only what the grammar makes of keys
 // (counts, `dd`, text objects, `:w`) is added here by hand.
 
-import { B_AWAIT, B_HOST, COMMENT, bindingHelp, keys, objectDoes, render } from "@dbalmain/vici";
+import { B_AWAIT, B_HOST, COMMENT, bindingHelp, keys, objectDoes, plainHelp, render } from "@dbalmain/vici";
 
 /** The built-in headings, in the order they are read. A host's come first. */
-const GROUPS = ["Move", "Search", "Select", "Text objects", "Change", "Insert", "Repeat", "Commands", "Modes"];
+const GROUPS = [
+  "Move", "Search", "Select", "Text objects", "Change", "Insert", "Repeat", "Suggestions", "Commands", "Modes",
+];
 
 const NAMES = {
   "<lt>": "<", "<gt>": ">", "<CR>": "Enter", "<BS>": "Backspace", "<Del>": "Delete",
   "<Left>": "←", "<Right>": "→", "<Up>": "↑", "<Down>": "↓",
 };
+const PLAIN_NAMES = { Left: "←", Right: "→", Up: "↑", Down: "↓" };
 const MODIFIERS = { C: "Ctrl-", M: "Alt-", S: "Shift-" };
+
+/** One `InputKey` as it is printed on a keyboard: `{ key: "z", meta: true }` is `Cmd-z`. */
+export function inputKeyLabel({ key, ctrl, alt, shift, meta }) {
+  return (ctrl ? "Ctrl-" : "")
+    + (meta ? "Cmd-" : "")
+    + (alt ? "Alt-" : "")
+    + (shift ? "Shift-" : "")
+    + (PLAIN_NAMES[key] ?? key);
+}
 
 /** One key of a sequence as it is printed on a keyboard: `<C-d>` is `Ctrl-d`. */
 function keyName(key) {
@@ -132,6 +144,37 @@ export function keyGroups({ keymap, layer, kind, recording, comments, formats, f
   const builtIn = GROUPS.map((name) => (name === "Text objects" ? objectHeading(kind) : name));
   const theirs = all.map(({ group }) => group).filter((group) => !builtIn.includes(group));
   return gather(all, [...theirs, ...builtIn]);
+}
+
+/** The keys a completion popup answers in Plain mode. */
+const PLAIN_COMPLETION_ROWS = [
+  { label: "↑", does: "choose a suggestion", group: "Suggestions" },
+  { label: "↓", does: "choose a suggestion", group: "Suggestions" },
+  { label: "Tab", does: "accept the suggestion", group: "Suggestions" },
+  { label: "Enter", does: "accept the suggestion", group: "Suggestions" },
+  { label: "Esc", does: "close suggestions", group: "Suggestions" },
+];
+
+/**
+ * The rows for Plain mode, gathered under their headings.
+ * @param {object} from
+ * @param {boolean} from.completions whether a completion popup is attached
+ * @param {readonly any[]} from.extra
+ * @returns {{ name: string, rows: { labels: string[], does: string }[] }[]}
+ */
+export function plainGroups({ completions, extra }) {
+  const entries = plainHelp();
+  const rows = entries.map(({ key, does, group }) => ({ label: inputKeyLabel(key), does, group }));
+  if (entries.some((entry) => entry.extends)) {
+    rows.push({ label: "Shift", does: "with any of these: select", group: "Move" });
+  }
+  const all = [
+    ...rows,
+    ...(completions ? PLAIN_COMPLETION_ROWS : []),
+    ...extraRows(extra),
+  ];
+  const theirs = all.map(({ group }) => group).filter((group) => !GROUPS.includes(group));
+  return gather(all, [...theirs, ...GROUPS]);
 }
 
 /** A host's rows for keys that the editor doesn't hold. */

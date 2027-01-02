@@ -5175,6 +5175,51 @@ test("the key list follows the mode, takes a host's rows, and redraws while open
   assert.deepEqual([await page("asked"), await panel("dialog.open")], [1, false]);
 });
 
+test("Plain mode's key list shows Plain's keys, completion keys when attached, and host rows first", async () => {
+  await loadSheet();
+  await mountPlain("one two\nthree four");
+  await page("editor.showKeys()");
+  const readGroups = () => panel(`[...dialog.querySelectorAll("section")].map((section) => ({
+    name: section.querySelector("h3").textContent,
+    rows: [...section.querySelectorAll("dl > div")].map((row) => ({
+      labels: [...row.querySelectorAll("kbd")].map((kbd) => kbd.textContent),
+      does: row.lastChild.textContent,
+    })),
+  }))`);
+  assert.deepEqual(
+    await panel("[dialog.open, dialog.querySelector('h2').textContent, dialog.ariaLabel]"),
+    [true, "Keys", "Keys"],
+  );
+  const plainOnly = await readGroups();
+  assert.deepEqual(plainOnly.map(({ name }) => name), ["Move", "Select", "Change", "Insert", "Repeat"]);
+  const findRow = (groups, group, does) =>
+    groups.find(({ name }) => name === group)?.rows.find((row) => row.does === does);
+  assert.deepEqual(findRow(plainOnly, "Move", "with any of these: select"), { labels: ["Shift"], does: "with any of these: select" });
+  assert.deepEqual(findRow(plainOnly, "Select", "select all"), { labels: ["Ctrl-a", "Cmd-a"], does: "select all" });
+  assert.deepEqual(findRow(plainOnly, "Change", "indent the selected lines"), { labels: ["Tab"], does: "indent the selected lines" });
+  assert.deepEqual(findRow(plainOnly, "Change", "unindent the selected lines"), { labels: ["Shift-Tab"], does: "unindent the selected lines" });
+  assert.deepEqual(findRow(plainOnly, "Repeat", "undo"), { labels: ["Ctrl-z", "Cmd-z"], does: "undo" });
+  assert.deepEqual(findRow(plainOnly, "Repeat", "redo"), { labels: ["Ctrl-Shift-z", "Cmd-Shift-z", "Ctrl-y"], does: "redo" });
+
+  // Attaching completion adds the Suggestions section when redrawn.
+  await page(`window.plainComp = window.modules.index.attachCompletion(editor, { complete: () => [] }); editor.showKeys()`);
+  const withComp = await readGroups();
+  assert.deepEqual(withComp.map(({ name }) => name), ["Move", "Select", "Change", "Insert", "Repeat", "Suggestions"]);
+  assert.deepEqual(withComp.at(-1).rows, [
+    { labels: ["↑", "↓"], does: "choose a suggestion" },
+    { labels: ["Tab", "Enter"], does: "accept the suggestion" },
+    { labels: ["Esc"], does: "close suggestions" },
+  ]);
+
+  // Removing completion drops Suggestions; host rows go first.
+  await page(`plainComp.destroy(); editor.showKeys([{ keys: "<C-CR>", does: "run the query", group: "Page" }])`);
+  const withExtra = await readGroups();
+  assert.deepEqual(withExtra.map(({ name }) => name), ["Page", "Move", "Select", "Change", "Insert", "Repeat"]);
+  assert.deepEqual(withExtra[0].rows, [{ labels: ["Ctrl-Enter"], does: "run the query" }]);
+  await panel("dialog.close()");
+  assert.equal(await panel("dialog.open"), false);
+});
+
 test("Space is a key like any other: a motion, a leader, and the start of a binding", async () => {
   await page(`window.ran = []; mount({ text: "a  b", leader: " ", format: (text) => text.replace("  ", " ") }); editor.focus();
     editor.bind("<Space>a", { does: "a", group: "Code", run: () => ran.push("a") })`);
@@ -5577,6 +5622,54 @@ test("PageKeys answers a page's keys outside the editor and in it, and says what
     assert.deepEqual((await after("g", "n"))[0], []);
   } finally {
     await page("pageKeys.destroy(); document.querySelector('#box').remove()");
+  }
+});
+
+test("PageKeys#list omits bindings that active() turns off in every mode", async () => {
+  await page(`window.on = true;
+    const noop = (name) => ({ does: name, run() {} });
+    window.pageKeys = new window.modules.index.PageKeys({
+      group: "Shop",
+      keys: {
+        gn: noop("next"),
+        ge: { ...noop("editor"), where: "page" },
+        "g?": { does: "list", run: () => pageKeys.list() },
+      },
+      rows: [{ keys: "<C-CR>", does: "check out" }],
+      active: () => on,
+    });`);
+  const shopText = () => panel(`[...dialog.querySelectorAll("section")].find((el) => el.querySelector("h3").textContent === "Shop")?.textContent ?? ""`);
+  try {
+    // Plain mode: active() on lists page bindings + rows + Plain's keys; active() off omits page bindings.
+    await page(`mount({ text: "two", input: new window.modules.vici.Plain() }); pageKeys.attach(editor); document.activeElement.blur(); pageKeys.list()`);
+    assert.match(await shopText(), /gn\s*next.*ge\s*editor.*check out/);
+    assert.equal(await panel("dialog.textContent.includes('undo')"), true);
+    await page("on = false; pageKeys.list()");
+    assert.doesNotMatch(await shopText(), /gn\s*next/);
+    assert.doesNotMatch(await shopText(), /ge\s*editor/);
+    assert.match(await shopText(), /check out/);
+    assert.equal(await panel("dialog.textContent.includes('undo')"), true);
+    await panel("dialog.close()");
+
+    // vi normal mode (unfocused): active() off omits outside-only `ge` while keeping normal's bound `gn` and `rows`.
+    await page(`on = true; mount({ text: "two" }); pageKeys.attach(editor); document.activeElement.blur(); pageKeys.list()`);
+    assert.match(await shopText(), /ge\s*editor/);
+    await page("on = false; pageKeys.list()");
+    assert.doesNotMatch(await shopText(), /ge\s*editor/);
+    assert.match(await shopText(), /gn\s*next/);
+    assert.match(await shopText(), /check out/);
+    await panel("dialog.close()");
+
+    // vi insert mode (unfocused): active() off omits all page bindings (`gn`, `ge`, `g?`) while keeping `rows`.
+    await page(`editor.handle("i"); on = true; pageKeys.list()`);
+    assert.match(await shopText(), /gn\s*next.*ge\s*editor/);
+    await page("on = false; pageKeys.list()");
+    assert.doesNotMatch(await shopText(), /gn\s*next/);
+    assert.doesNotMatch(await shopText(), /ge\s*editor/);
+    assert.match(await shopText(), /check out/);
+    await panel("dialog.close()");
+  } finally {
+    await page("pageKeys.destroy()");
   }
 });
 

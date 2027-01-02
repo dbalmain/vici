@@ -8,7 +8,7 @@ import { PAGE_DOWN, PAGE_UP } from "@dbalmain/vici";
 import { byteAtDomPoint, byteAtPoint, clientRect, isFocused, nativeSelection } from "./dom-text.js";
 import { insertionCaret } from "./draw.js";
 import { plainInputKeyOf, unixLines } from "./host.js";
-import { extraRows, gather } from "./key-help.js";
+import { plainGroups } from "./key-help.js";
 
 const IDLE_MS = 500;
 
@@ -99,7 +99,7 @@ export class PlainView {
 
   /** @type {Input["keyList"]} */
   keyList(extra) {
-    return ["Keys", gather(extraRows(extra), [])];
+    return ["Keys", plainGroups({ completions: this.#completions.size > 0, extra })];
   }
 
   status() {

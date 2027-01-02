@@ -196,7 +196,8 @@ in.
 A host's own keys are bindings of kind `B_HOST`, holding an id, what the key
 does and a group. Typing the keys gives a `{ type: 'host', id, count }` effect.
 `keymap.entries(layer)` lists every binding a layer reaches, `bindingHelp` says
-what one does, and `editor.pendingPath()` gives the keys half typed.
+what one does, `plainHelp()` lists `Plain`'s bindings and what each does, and
+`editor.pendingPath()` gives the keys half typed.
 `editor.setKeymap(keymap)` replaces the keymap whole, dropping a half-typed
 binding the new one lacks; `keymap.bindObject(key, object)` gives a text object
 a key, as in `{ o: OBJ_DELIMITED, open: "«", close: "»" }`, and `keymap.objects()`
