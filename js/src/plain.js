@@ -805,6 +805,78 @@ export class Plain {
 }
 
 // ---------------------------------------------------------------------------
+// key bindings
+// ---------------------------------------------------------------------------
+
+/**
+ * @typedef {'exact' | 'extend' | 'any'} ShiftRule
+ * @typedef {{
+ *   readonly key: InputKey,
+ *   readonly shift: ShiftRule,
+ *   readonly selectedOnly: boolean,
+ *   readonly op: (extend: boolean) => PlainOp,
+ * }} PlainBindingSpec
+ */
+
+/**
+ * @param {string} key
+ * @param {{ ctrl?: boolean, alt?: boolean, shift?: boolean, meta?: boolean }} mods
+ * @param {ShiftRule} shift
+ * @param {boolean} selectedOnly
+ * @param {(extend: boolean) => PlainOp} op
+ * @returns {PlainBindingSpec}
+ */
+const plainSpec = (key, { ctrl = false, alt = false, shift: shifted = false, meta = false }, shift, selectedOnly, op) =>
+  Object.freeze({
+    key: Object.freeze({ key, ctrl, alt, shift: shifted, meta }),
+    shift,
+    selectedOnly,
+    op,
+  });
+
+/**
+ * Plain's key bindings in display order. Both key dispatch and `plainHelp`
+ * read this table so they cannot disagree.
+ * @type {readonly PlainBindingSpec[]}
+ */
+const PLAIN_BINDINGS = Object.freeze([
+  plainSpec('Left', {}, 'extend', false, (extend) => ({ op: 'moveLeft', extend })),
+  plainSpec('Right', {}, 'extend', false, (extend) => ({ op: 'moveRight', extend })),
+  plainSpec('Up', {}, 'extend', false, (extend) => ({ op: 'moveUp', extend })),
+  plainSpec('Down', {}, 'extend', false, (extend) => ({ op: 'moveDown', extend })),
+  plainSpec('Left', { ctrl: true }, 'extend', false, (extend) => ({ op: 'moveWordLeft', extend })),
+  plainSpec('Right', { ctrl: true }, 'extend', false, (extend) => ({ op: 'moveWordRight', extend })),
+  plainSpec('Home', {}, 'extend', false, (extend) => ({ op: 'moveRowStart', extend })),
+  plainSpec('End', {}, 'extend', false, (extend) => ({ op: 'moveRowEnd', extend })),
+  plainSpec('Home', { ctrl: true }, 'extend', false, (extend) => ({ op: 'moveDocStart', extend })),
+  plainSpec('End', { ctrl: true }, 'extend', false, (extend) => ({ op: 'moveDocEnd', extend })),
+  plainSpec('PageUp', {}, 'extend', false, (extend) => ({ op: 'pageUp', extend })),
+  plainSpec('PageDown', {}, 'extend', false, (extend) => ({ op: 'pageDown', extend })),
+  plainSpec('a', { ctrl: true }, 'exact', false, () => ({ op: 'selectAll' })),
+  plainSpec('a', { meta: true }, 'exact', false, () => ({ op: 'selectAll' })),
+  plainSpec('Backspace', {}, 'exact', false, () => ({ op: 'deleteBack' })),
+  plainSpec('Delete', {}, 'exact', false, () => ({ op: 'deleteForward' })),
+  plainSpec('Backspace', { ctrl: true }, 'exact', false, () => ({ op: 'deleteWordBack' })),
+  plainSpec('Delete', { ctrl: true }, 'exact', false, () => ({ op: 'deleteWordForward' })),
+  plainSpec('Tab', {}, 'exact', true, () => ({ op: 'indent' })),
+  plainSpec('Tab', { shift: true }, 'exact', true, () => ({ op: 'dedent' })),
+  plainSpec('Enter', {}, 'any', false, () => ({ op: 'insertNewline' })),
+  plainSpec('z', { ctrl: true }, 'exact', false, () => ({ op: 'undo' })),
+  plainSpec('z', { meta: true }, 'exact', false, () => ({ op: 'undo' })),
+  plainSpec('z', { ctrl: true, shift: true }, 'exact', false, () => ({ op: 'redo' })),
+  plainSpec('z', { meta: true, shift: true }, 'exact', false, () => ({ op: 'redo' })),
+  plainSpec('y', { ctrl: true }, 'exact', false, () => ({ op: 'redo' })),
+]);
+
+/**
+ * Package-private access to Plain's binding table for `plainHelp`.
+ * @returns {readonly PlainBindingSpec[]}
+ */
+export function plainBindings() {
+  return PLAIN_BINDINGS;
+}
+
+// ---------------------------------------------------------------------------
 // pure helpers
 // ---------------------------------------------------------------------------
 
@@ -816,32 +888,19 @@ export class Plain {
 function binding({ key, ctrl, meta, alt, shift: extend }, selected) {
   checkedName(key);
   if (alt || (ctrl && meta)) return null;
-  if ((ctrl || meta) && /^[a-zA-Z]$/.test(key)) {
-    switch (key.toLowerCase()) {
-      case 'a': return extend ? null : { op: 'selectAll' };
-      case 'z': return { op: extend ? 'redo' : 'undo' };
-      case 'y': return ctrl && !extend ? { op: 'redo' } : null;
-      default: return null;
-    }
+  const asciiLetter = /^[a-zA-Z]$/.test(key);
+  if (!ctrl && !meta) {
+    // Match Rust char::is_control and reject lone UTF-16 surrogates.
+    if (/^[^\p{Cc}\p{Cs}]$/u.test(key)) return { op: 'insertText', text: key };
   }
-  if (meta) return null;
-  switch (key) {
-    case 'Left': return { op: ctrl ? 'moveWordLeft' : 'moveLeft', extend };
-    case 'Right': return { op: ctrl ? 'moveWordRight' : 'moveRight', extend };
-    case 'Up': return ctrl ? null : { op: 'moveUp', extend };
-    case 'Down': return ctrl ? null : { op: 'moveDown', extend };
-    case 'Home': return { op: ctrl ? 'moveDocStart' : 'moveRowStart', extend };
-    case 'End': return { op: ctrl ? 'moveDocEnd' : 'moveRowEnd', extend };
-    case 'PageUp': return ctrl ? null : { op: 'pageUp', extend };
-    case 'PageDown': return ctrl ? null : { op: 'pageDown', extend };
-    case 'Backspace': return extend ? null : { op: ctrl ? 'deleteWordBack' : 'deleteBack' };
-    case 'Delete': return extend ? null : { op: ctrl ? 'deleteWordForward' : 'deleteForward' };
-    case 'Enter': return ctrl ? null : { op: 'insertNewline' };
-    case 'Tab': return ctrl || !selected ? null : { op: extend ? 'dedent' : 'indent' };
-    default:
-      // Match Rust char::is_control and reject lone UTF-16 surrogates.
-      return !ctrl && /^[^\p{Cc}\p{Cs}]$/u.test(key) ? { op: 'insertText', text: key } : null;
+  const normalized = asciiLetter ? key.toLowerCase() : key;
+  for (const spec of PLAIN_BINDINGS) {
+    if (spec.selectedOnly && !selected) continue;
+    if (spec.key.key !== normalized || spec.key.ctrl !== ctrl || spec.key.meta !== meta) continue;
+    if (spec.shift === 'exact' && spec.key.shift !== extend) continue;
+    return spec.op(extend);
   }
+  return null;
 }
 
 /**

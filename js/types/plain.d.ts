@@ -58,6 +58,11 @@ export function plainAnchor(surface: Surface): number | null;
  */
 export function plainClaimsKey(surface: Surface, key: InputKey): boolean;
 /**
+ * Package-private access to Plain's binding table for `plainHelp`.
+ * @returns {readonly PlainBindingSpec[]}
+ */
+export function plainBindings(): readonly PlainBindingSpec[];
+/**
  * The editor's door into a Plain, package-private: the `Input` it drives,
  * and Plain's own operations on the editor's surface. Nothing else reaches
  * them, so a Plain is driven only by the editor it is installed in, as in
@@ -173,3 +178,10 @@ export type PlainOp = any | {
     op: "redo";
 };
 export type EditKind = "typing" | "backspace" | "delete" | "wordBackspace" | "wordDelete" | "atomic";
+export type ShiftRule = "exact" | "extend" | "any";
+export type PlainBindingSpec = {
+    readonly key: InputKey;
+    readonly shift: ShiftRule;
+    readonly selectedOnly: boolean;
+    readonly op: (extend: boolean) => PlainOp;
+};

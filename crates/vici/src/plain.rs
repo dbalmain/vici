@@ -779,56 +779,336 @@ impl Input for Plain {
 }
 
 // ---------------------------------------------------------------------------
+// key bindings
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShiftRule {
+    /// Shift must match `key.mods`.
+    Exact,
+    /// Without Shift moves; with Shift extends the selection.
+    Extend,
+    /// Shift is ignored (both unshifted and shifted run the action).
+    Any,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PlainAction {
+    MoveLeft,
+    MoveRight,
+    MoveUp,
+    MoveDown,
+    MoveWordLeft,
+    MoveWordRight,
+    MoveRowStart,
+    MoveRowEnd,
+    MoveDocStart,
+    MoveDocEnd,
+    PageUp,
+    PageDown,
+    SelectAll,
+    DeleteBack,
+    DeleteForward,
+    DeleteWordBack,
+    DeleteWordForward,
+    Indent,
+    Dedent,
+    InsertNewline,
+    Undo,
+    Redo,
+}
+
+impl PlainAction {
+    const fn to_op(self, extend: bool) -> PlainOp {
+        match self {
+            Self::MoveLeft => PlainOp::MoveLeft { extend },
+            Self::MoveRight => PlainOp::MoveRight { extend },
+            Self::MoveUp => PlainOp::MoveUp { extend },
+            Self::MoveDown => PlainOp::MoveDown { extend },
+            Self::MoveWordLeft => PlainOp::MoveWordLeft { extend },
+            Self::MoveWordRight => PlainOp::MoveWordRight { extend },
+            Self::MoveRowStart => PlainOp::MoveRowStart { extend },
+            Self::MoveRowEnd => PlainOp::MoveRowEnd { extend },
+            Self::MoveDocStart => PlainOp::MoveDocStart { extend },
+            Self::MoveDocEnd => PlainOp::MoveDocEnd { extend },
+            Self::PageUp => PlainOp::PageUp { extend },
+            Self::PageDown => PlainOp::PageDown { extend },
+            Self::SelectAll => PlainOp::SelectAll,
+            Self::DeleteBack => PlainOp::DeleteBack,
+            Self::DeleteForward => PlainOp::DeleteForward,
+            Self::DeleteWordBack => PlainOp::DeleteWordBack,
+            Self::DeleteWordForward => PlainOp::DeleteWordForward,
+            Self::Indent => PlainOp::Indent,
+            Self::Dedent => PlainOp::Dedent,
+            Self::InsertNewline => PlainOp::InsertNewline,
+            Self::Undo => PlainOp::Undo,
+            Self::Redo => PlainOp::Redo,
+        }
+    }
+}
+
+/// One row of [`Plain`]'s binding table, read by both `binding` and `plain_help`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PlainBindingSpec {
+    pub(crate) key: InputKey,
+    shift: ShiftRule,
+    selected_only: bool,
+    action: PlainAction,
+}
+
+impl PlainBindingSpec {
+    const fn new(
+        code: KeyCode,
+        mods: Mods,
+        shift: ShiftRule,
+        selected_only: bool,
+        action: PlainAction,
+    ) -> Self {
+        Self {
+            key: InputKey::new(code, mods),
+            shift,
+            selected_only,
+            action,
+        }
+    }
+
+    pub(crate) const fn op(self, extend: bool) -> PlainOp {
+        self.action.to_op(extend)
+    }
+
+    pub(crate) const fn extends(self) -> bool {
+        matches!(self.shift, ShiftRule::Extend)
+    }
+}
+
+/// Plain's key bindings in display order. Both key dispatch and [`crate::plain_help`]
+/// read this table so they cannot disagree.
+const PLAIN_BINDINGS: &[PlainBindingSpec] = &[
+    PlainBindingSpec::new(
+        KeyCode::Left,
+        Mods::NONE,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveLeft,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Right,
+        Mods::NONE,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveRight,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Up,
+        Mods::NONE,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveUp,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Down,
+        Mods::NONE,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveDown,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Left,
+        Mods::CTRL,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveWordLeft,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Right,
+        Mods::CTRL,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveWordRight,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Home,
+        Mods::NONE,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveRowStart,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::End,
+        Mods::NONE,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveRowEnd,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Home,
+        Mods::CTRL,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveDocStart,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::End,
+        Mods::CTRL,
+        ShiftRule::Extend,
+        false,
+        PlainAction::MoveDocEnd,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::PageUp,
+        Mods::NONE,
+        ShiftRule::Extend,
+        false,
+        PlainAction::PageUp,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::PageDown,
+        Mods::NONE,
+        ShiftRule::Extend,
+        false,
+        PlainAction::PageDown,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Char('a'),
+        Mods::CTRL,
+        ShiftRule::Exact,
+        false,
+        PlainAction::SelectAll,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Char('a'),
+        Mods::META,
+        ShiftRule::Exact,
+        false,
+        PlainAction::SelectAll,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Backspace,
+        Mods::NONE,
+        ShiftRule::Exact,
+        false,
+        PlainAction::DeleteBack,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Delete,
+        Mods::NONE,
+        ShiftRule::Exact,
+        false,
+        PlainAction::DeleteForward,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Backspace,
+        Mods::CTRL,
+        ShiftRule::Exact,
+        false,
+        PlainAction::DeleteWordBack,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Delete,
+        Mods::CTRL,
+        ShiftRule::Exact,
+        false,
+        PlainAction::DeleteWordForward,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Tab,
+        Mods::NONE,
+        ShiftRule::Exact,
+        true,
+        PlainAction::Indent,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Tab,
+        Mods::SHIFT,
+        ShiftRule::Exact,
+        true,
+        PlainAction::Dedent,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Enter,
+        Mods::NONE,
+        ShiftRule::Any,
+        false,
+        PlainAction::InsertNewline,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Char('z'),
+        Mods::CTRL,
+        ShiftRule::Exact,
+        false,
+        PlainAction::Undo,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Char('z'),
+        Mods::META,
+        ShiftRule::Exact,
+        false,
+        PlainAction::Undo,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Char('z'),
+        Mods::CTRL.union(Mods::SHIFT),
+        ShiftRule::Exact,
+        false,
+        PlainAction::Redo,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Char('z'),
+        Mods::META.union(Mods::SHIFT),
+        ShiftRule::Exact,
+        false,
+        PlainAction::Redo,
+    ),
+    PlainBindingSpec::new(
+        KeyCode::Char('y'),
+        Mods::CTRL,
+        ShiftRule::Exact,
+        false,
+        PlainAction::Redo,
+    ),
+];
+
+pub(crate) const fn bindings() -> &'static [PlainBindingSpec] {
+    PLAIN_BINDINGS
+}
+
+// ---------------------------------------------------------------------------
 // pure helpers
 // ---------------------------------------------------------------------------
 
 fn binding(key: InputKey, selected: bool) -> Option<PlainOp> {
-    use KeyCode::{
-        Backspace, Char, Delete, Down, End, Enter, Home, Left, PageDown, PageUp, Right, Tab, Up,
-    };
-    let ctrl = key.mods.contains(Mods::CTRL);
-    let meta = key.mods.contains(Mods::META);
-    let extend = key.mods.contains(Mods::SHIFT);
-    if key.mods.contains(Mods::ALT) || (ctrl && meta) {
+    let mods = key.mods;
+    if mods.contains(Mods::ALT) || (mods.contains(Mods::CTRL) && mods.contains(Mods::META)) {
         return None;
     }
-    if let Char(ch) = key.code
-        && (ctrl || meta)
+    if let KeyCode::Char(ch) = key.code
+        && !mods.contains(Mods::CTRL)
+        && !mods.contains(Mods::META)
     {
-        return match (ch.to_ascii_lowercase(), extend) {
-            ('a', false) => Some(PlainOp::SelectAll),
-            ('z', false) => Some(PlainOp::Undo),
-            ('z', true) => Some(PlainOp::Redo),
-            ('y', false) if ctrl => Some(PlainOp::Redo),
-            _ => None,
+        return (!ch.is_control()).then(|| PlainOp::InsertText(ch.to_string()));
+    }
+    let code = match key.code {
+        KeyCode::Char(ch) => KeyCode::Char(ch.to_ascii_lowercase()),
+        other => other,
+    };
+    let extend = mods.contains(Mods::SHIFT);
+    let base_mods = mods.without(Mods::SHIFT);
+    for spec in PLAIN_BINDINGS {
+        if spec.selected_only && !selected {
+            continue;
+        }
+        if spec.key.code != code || spec.key.mods.without(Mods::SHIFT) != base_mods {
+            continue;
+        }
+        let shift_ok = match spec.shift {
+            ShiftRule::Exact => spec.key.mods.contains(Mods::SHIFT) == extend,
+            ShiftRule::Extend | ShiftRule::Any => true,
         };
+        if shift_ok {
+            return Some(spec.op(extend));
+        }
     }
-    if meta {
-        return None;
-    }
-    Some(match (key.code, ctrl) {
-        (Left, false) => PlainOp::MoveLeft { extend },
-        (Right, false) => PlainOp::MoveRight { extend },
-        (Up, false) => PlainOp::MoveUp { extend },
-        (Down, false) => PlainOp::MoveDown { extend },
-        (Left, true) => PlainOp::MoveWordLeft { extend },
-        (Right, true) => PlainOp::MoveWordRight { extend },
-        (Home, false) => PlainOp::MoveRowStart { extend },
-        (End, false) => PlainOp::MoveRowEnd { extend },
-        (Home, true) => PlainOp::MoveDocStart { extend },
-        (End, true) => PlainOp::MoveDocEnd { extend },
-        (PageUp, false) => PlainOp::PageUp { extend },
-        (PageDown, false) => PlainOp::PageDown { extend },
-        (Backspace, false) if !extend => PlainOp::DeleteBack,
-        (Delete, false) if !extend => PlainOp::DeleteForward,
-        (Backspace, true) if !extend => PlainOp::DeleteWordBack,
-        (Delete, true) if !extend => PlainOp::DeleteWordForward,
-        (Enter, false) => PlainOp::InsertNewline,
-        (Tab, false) if selected && extend => PlainOp::Dedent,
-        (Tab, false) if selected => PlainOp::Indent,
-        (Char(ch), false) if !ch.is_control() => PlainOp::InsertText(ch.to_string()),
-        _ => return None,
-    })
+    None
 }
 
 fn plain_row_end(buf: &Buffer, row: usize) -> usize {

@@ -69,7 +69,7 @@ pub use document::{Document, GroupEdits};
 pub use edit::{Change, Edit, EditError, Point, TextEdit};
 pub use editor::{Editor, Effect};
 pub use ex::Substituted;
-pub use help::Help;
+pub use help::{Help, PlainKeyHelp, plain_help};
 pub use history::{GroupToken, LinearHistory, Step};
 pub use host::{Indent, IndentError, LineCommentError, MAX_INDENT_WIDTH, Viewport};
 pub use input::{HostEdit, HostView, Input, Status};

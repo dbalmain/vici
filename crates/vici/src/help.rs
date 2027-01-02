@@ -8,7 +8,9 @@ use crate::command::{
     AwaitChar, Command, InsertAt, Motion, ObjectScope, Operator, Scroll, Target, TextObject,
     VisualKind,
 };
+use crate::input_key::InputKey;
 use crate::keymap::Binding;
+use crate::plain::PlainOp;
 
 /// What a binding does, and the heading to list it under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +19,18 @@ pub struct Help<'a> {
     pub does: &'a str,
     /// The heading, such as `Move`.
     pub group: &'a str,
+}
+
+/// One of [`crate::Plain`]'s key bindings with what it does and the heading to
+/// list it under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlainKeyHelp {
+    /// The key press that runs this action.
+    pub key: InputKey,
+    /// What it does and the heading to list it under.
+    pub help: Help<'static>,
+    /// Whether holding Shift with this key extends the selection.
+    pub extends: bool,
 }
 
 const fn help<'a>(group: &'a str, does: &'a str) -> Help<'a> {
@@ -252,9 +266,103 @@ impl Command {
     }
 }
 
+impl PlainOp {
+    /// What this operation does, for a list of keys, or `None` for
+    /// host-driven operations that have no key binding of their own.
+    #[must_use]
+    pub const fn help(&self) -> Option<Help<'static>> {
+        let entry = match self {
+            Self::MoveLeft { .. } => help("Move", "left"),
+            Self::MoveRight { .. } => help("Move", "right"),
+            Self::MoveUp { .. } => help("Move", "up"),
+            Self::MoveDown { .. } => help("Move", "down"),
+            Self::MoveWordLeft { .. } => help("Move", "previous word"),
+            Self::MoveWordRight { .. } => help("Move", "next word"),
+            Self::MoveRowStart { .. } => help("Move", "start of the line"),
+            Self::MoveRowEnd { .. } => help("Move", "end of the line"),
+            Self::MoveDocStart { .. } => help("Move", "start of the text"),
+            Self::MoveDocEnd { .. } => help("Move", "end of the text"),
+            Self::PageUp { .. } => help("Move", "page up"),
+            Self::PageDown { .. } => help("Move", "page down"),
+            Self::SelectAll => help("Select", "select all"),
+            Self::DeleteBack => help("Change", "delete the character before"),
+            Self::DeleteForward => help("Change", "delete the character"),
+            Self::DeleteWordBack => help("Change", "delete the word before"),
+            Self::DeleteWordForward => help("Change", "delete the word after"),
+            Self::Indent => help("Change", "indent the selected lines"),
+            Self::Dedent => help("Change", "unindent the selected lines"),
+            Self::InsertNewline => help("Insert", "a new line"),
+            Self::Undo => help("Repeat", "undo"),
+            Self::Redo => help("Repeat", "redo"),
+            Self::Select { .. }
+            | Self::InsertText(_)
+            | Self::CommitText(_)
+            | Self::Cut
+            | Self::BreakGroup => return None,
+        };
+        Some(entry)
+    }
+}
+
+/// [`crate::Plain`]'s key bindings and what each does, in display order.
+#[must_use]
+pub fn plain_help() -> Vec<PlainKeyHelp> {
+    crate::plain::bindings()
+        .iter()
+        .map(|spec| PlainKeyHelp {
+            key: spec.key,
+            help: spec
+                .op(false)
+                .help()
+                .expect("every bound Plain op has help"),
+            extends: spec.extends(),
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::{Keymap, Layer, render};
+    use crate::{
+        Editor, InputKey, KeyCode, Keymap, Layer, Mods, PlainOp, Viewport, plain_help, render,
+    };
+
+    fn render_input_key(key: InputKey) -> String {
+        let mut out = String::new();
+        if key.mods.contains(Mods::CTRL) {
+            out.push_str("Ctrl-");
+        }
+        if key.mods.contains(Mods::META) {
+            out.push_str("Meta-");
+        }
+        if key.mods.contains(Mods::ALT) {
+            out.push_str("Alt-");
+        }
+        if key.mods.contains(Mods::SHIFT) {
+            out.push_str("Shift-");
+        }
+        match key.code {
+            KeyCode::Char(ch) => out.push(ch),
+            KeyCode::Esc => out.push_str("Esc"),
+            KeyCode::Enter => out.push_str("Enter"),
+            KeyCode::Tab => out.push_str("Tab"),
+            KeyCode::Backspace => out.push_str("Backspace"),
+            KeyCode::Delete => out.push_str("Delete"),
+            KeyCode::Insert => out.push_str("Insert"),
+            KeyCode::Left => out.push_str("Left"),
+            KeyCode::Right => out.push_str("Right"),
+            KeyCode::Up => out.push_str("Up"),
+            KeyCode::Down => out.push_str("Down"),
+            KeyCode::Home => out.push_str("Home"),
+            KeyCode::End => out.push_str("End"),
+            KeyCode::PageUp => out.push_str("PageUp"),
+            KeyCode::PageDown => out.push_str("PageDown"),
+            KeyCode::F(n) => {
+                use core::fmt::Write as _;
+                let _ = write!(out, "F{n}");
+            }
+        }
+        out
+    }
 
     /// Every default binding and its words, as `help.txt` pins them for JS.
     #[test]
@@ -280,6 +388,15 @@ mod tests {
         for (key, object) in map.objects() {
             lines.push(format!("object {key} | {}", object.does()));
         }
+        for entry in plain_help() {
+            let suffix = if entry.extends { " | extends" } else { "" };
+            lines.push(format!(
+                "plain {} | {} | {}{suffix}",
+                render_input_key(entry.key),
+                entry.help.group,
+                entry.help.does
+            ));
+        }
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/help.txt");
         let found = lines.join("\n") + "\n";
         if std::env::var_os("UPDATE_HELP").is_some() {
@@ -290,5 +407,201 @@ mod tests {
             found, expected,
             "UPDATE_HELP=1 cargo test -p vici help rewrites it"
         );
+    }
+
+    fn assert_plain_action(entry: crate::PlainKeyHelp) {
+        let mut ed = Editor::plain("  r0\n  r1\n  r2\n  three four\n  r4\n  r5");
+        ed.set_viewport(Viewport {
+            top_row: 0,
+            height: 4,
+        });
+        // Row 3: "  thr|ee four" (row starts at byte 15)
+        ed.jump_to(20);
+        let select_row3 = |ed: &mut Editor<crate::Plain>| {
+            ed.perform(PlainOp::Select {
+                anchor: 15,
+                cursor: 27,
+            });
+        };
+        match entry.help.does {
+            "indent the selected lines" => {
+                select_row3(&mut ed);
+                ed.handle_input(entry.key);
+                assert!(ed.buffer().to_string().contains("\n      three four\n"));
+                return;
+            }
+            "unindent the selected lines" => {
+                select_row3(&mut ed);
+                ed.handle_input(entry.key);
+                assert!(ed.buffer().to_string().contains("\nthree four\n"));
+                return;
+            }
+            "undo" => {
+                ed.perform(PlainOp::InsertText("X".into()));
+                ed.handle_input(entry.key);
+                assert!(!ed.buffer().to_string().contains('X'));
+                return;
+            }
+            "redo" => {
+                ed.perform(PlainOp::InsertText("X".into()));
+                ed.perform(PlainOp::Undo);
+                ed.handle_input(entry.key);
+                assert!(ed.buffer().to_string().contains('X'));
+                return;
+            }
+            _ => {}
+        }
+        ed.handle_input(entry.key);
+        match entry.help.does {
+            "left" => assert_eq!(ed.cursor(), 19),
+            "right" => assert_eq!(ed.cursor(), 21),
+            "up" => assert_eq!(ed.cursor_point().row, 2),
+            "down" => assert_eq!(ed.cursor_point().row, 4),
+            "previous word" => assert_eq!(ed.cursor(), 17),
+            "next word" => assert_eq!(ed.cursor(), 22),
+            "start of the line" => assert_eq!(ed.cursor(), 15),
+            "end of the line" => assert_eq!(ed.cursor(), 27),
+            "start of the text" => assert_eq!(ed.cursor(), 0),
+            "end of the text" => assert_eq!(ed.cursor(), ed.buffer().len_bytes()),
+            "page up" => assert_eq!(ed.cursor_point().row, 1),
+            "page down" => assert_eq!(ed.cursor_point().row, 5),
+            "select all" => assert_eq!(ed.selection(), Some(0..ed.buffer().len_bytes())),
+            "delete the character before" => {
+                assert!(ed.buffer().to_string().contains("\n  thee four\n"));
+            }
+            "delete the character" => {
+                assert!(ed.buffer().to_string().contains("\n  thre four\n"));
+            }
+            "delete the word before" => {
+                assert!(ed.buffer().to_string().contains("\n  ee four\n"));
+            }
+            "delete the word after" => {
+                assert!(ed.buffer().to_string().contains("\n  thr four\n"));
+            }
+            "a new line" => {
+                assert!(ed.buffer().to_string().contains("\n  thr\n  ee four\n"));
+            }
+            other => panic!("untested Plain help description: {other}"),
+        }
+    }
+
+    #[test]
+    fn plain_help_keys_are_claimed_and_match_their_words() {
+        let entries = plain_help();
+        assert!(!entries.is_empty());
+        for entry in entries {
+            let mut ed = Editor::plain("one two\nthree four\nfive six");
+            ed.set_viewport(Viewport {
+                top_row: 0,
+                height: 3,
+            });
+            ed.jump_to(11);
+            if entry.key.code == KeyCode::Tab {
+                assert!(
+                    !ed.claims_key(entry.key),
+                    "{:?} must not be claimed without selection",
+                    entry.key
+                );
+                ed.perform(PlainOp::Select {
+                    anchor: 8,
+                    cursor: 13,
+                });
+            }
+            assert!(ed.claims_key(entry.key), "{:?} must be claimed", entry.key);
+            if entry.extends {
+                let shifted = InputKey::new(entry.key.code, entry.key.mods | Mods::SHIFT);
+                assert!(
+                    ed.claims_key(shifted),
+                    "{:?} with Shift must be claimed",
+                    entry.key
+                );
+                ed.handle_input(shifted);
+                assert!(
+                    ed.selection().is_some(),
+                    "{:?} with Shift must select",
+                    entry.key
+                );
+            }
+            assert_plain_action(entry);
+        }
+    }
+
+    #[test]
+    fn every_claimed_plain_key_is_listed_in_plain_help() {
+        let entries = plain_help();
+        let mut codes = vec![
+            KeyCode::Esc,
+            KeyCode::Enter,
+            KeyCode::Tab,
+            KeyCode::Backspace,
+            KeyCode::Delete,
+            KeyCode::Insert,
+            KeyCode::Left,
+            KeyCode::Right,
+            KeyCode::Up,
+            KeyCode::Down,
+            KeyCode::Home,
+            KeyCode::End,
+            KeyCode::PageUp,
+            KeyCode::PageDown,
+            KeyCode::F(1),
+            KeyCode::F(12),
+            KeyCode::Char(' '),
+            KeyCode::Char('0'),
+            KeyCode::Char('\x01'),
+            KeyCode::Char('é'),
+        ];
+        for ch in 'a'..='z' {
+            codes.push(KeyCode::Char(ch));
+            codes.push(KeyCode::Char(ch.to_ascii_uppercase()));
+        }
+        let all_mods = [Mods::CTRL, Mods::ALT, Mods::SHIFT, Mods::META];
+        for selected in [false, true] {
+            let mut ed = Editor::plain("abc");
+            if selected {
+                ed.perform(PlainOp::SelectAll);
+            }
+            for &code in &codes {
+                for bits in 0u8..16 {
+                    let mut mods = Mods::NONE;
+                    for (i, &flag) in all_mods.iter().enumerate() {
+                        if bits & (1 << i) != 0 {
+                            mods = mods | flag;
+                        }
+                    }
+                    let key = InputKey::new(code, mods);
+                    if !ed.claims_key(key) {
+                        continue;
+                    }
+                    if let KeyCode::Char(ch) = code
+                        && !mods.contains(Mods::CTRL)
+                        && !mods.contains(Mods::META)
+                        && !mods.contains(Mods::ALT)
+                        && !ch.is_control()
+                    {
+                        continue;
+                    }
+                    let normalized = InputKey::new(
+                        match code {
+                            KeyCode::Char(ch) => KeyCode::Char(ch.to_ascii_lowercase()),
+                            other => other,
+                        },
+                        mods,
+                    );
+                    let listed = entries.iter().any(|entry| {
+                        entry.key == normalized
+                            || (entry.extends
+                                && entry.key.code == normalized.code
+                                && (entry.key.mods | Mods::SHIFT) == normalized.mods)
+                            || (entry.key.code == KeyCode::Enter
+                                && normalized == InputKey::new(KeyCode::Enter, Mods::SHIFT))
+                    });
+                    assert!(
+                        listed,
+                        "claimed Plain key {key:?} (selected={selected}) is missing from plain_help()"
+                    );
+                }
+            }
+        }
     }
 }

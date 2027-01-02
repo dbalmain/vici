@@ -21,10 +21,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CONSUMER = `
-import { Editor, Keymap, vim } from '@dbalmain/vici';
+import { Editor, Keymap, plainHelp, vim } from '@dbalmain/vici';
 
 const keymap: Keymap = vim();
 export const editor: Editor = new Editor('abc', keymap);
+export const plainKeys: readonly { key: { key: string; ctrl: boolean; alt: boolean; shift: boolean; meta: boolean }; does: string; group: string; extends: boolean }[] = plainHelp();
 `;
 
 // Astra round 4, #7: history inspection hands out the history's own live

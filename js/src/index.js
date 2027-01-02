@@ -15,7 +15,7 @@ export { Plain } from './plain.js';
 export { inputKey, viKey, coreKey } from './input-key.js';
 export { ON_CHAR, PAST_END, OBJ_WORD, OBJ_DELIMITED, OBJ_QUOTED, OBJ_PARAGRAPH } from './motion.js';
 export { editsBetween } from './diff.js';
-export { bindingHelp, objectDoes } from './help.js';
+export { bindingHelp, objectDoes, plainHelp } from './help.js';
 export { Keymap, vim, layerOf, L_NORMAL, L_OPERATOR, L_VISUAL, L_INSERT, PREFIX } from './keymap.js';
 export { keys, key, render, keyText, KeyError } from './keys.js';
 export {

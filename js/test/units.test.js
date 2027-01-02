@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 
-import { bindingHelp, objectDoes, B_HOST, L_VISUAL, Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, Keymap, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL, VISUAL_LINE } from '../src/index.js';
+import { bindingHelp, objectDoes, plainHelp, B_HOST, L_VISUAL, Editor, EditError, editsBetween, TextBuffer, Document, keys, key, render, vim, Keymap, L_NORMAL, Plain, MAX_INDENT_WIDTH, Surface, PAST_END, viKey, inputKey, shift, NORMAL, VISUAL, VISUAL_LINE } from '../src/index.js';
 import { noteCheckpoint, walkDocumentHistory } from '../src/document.js';
 import { KeyError } from '../src/keys.js';
 import * as C from '../src/command.js';
@@ -1647,8 +1647,125 @@ test('every default key says what it does, as Rust says it', () => {
   );
   const objects = keymap.objects().sort(([a], [b]) => (a < b ? -1 : 1));
   lines.push(...objects.map(([k, object]) => `object ${k} | ${objectDoes(object)}`));
+  /** @param {import('../src/input-key.js').InputKey} k */
+  const renderInputKey = (k) =>
+    `${k.ctrl ? 'Ctrl-' : ''}${k.meta ? 'Meta-' : ''}${k.alt ? 'Alt-' : ''}${k.shift ? 'Shift-' : ''}${k.key}`;
+  lines.push(
+    ...plainHelp().map(
+      (entry) => `plain ${renderInputKey(entry.key)} | ${entry.group} | ${entry.does}${entry.extends ? ' | extends' : ''}`,
+    ),
+  );
   const fixture = new URL('../../crates/vici/tests/fixtures/help.txt', import.meta.url);
   assert.equal(`${lines.join('\n')}\n`, readFileSync(fixture, 'utf8'));
+});
+
+test('plainHelp keys are claimed, match their words, and agree with binding both ways', () => {
+  const entries = plainHelp();
+  assert.ok(entries.length > 0);
+  // Mutating a returned entry must not affect future calls.
+  entries[0].key.key = 'X';
+  assert.equal(plainHelp()[0].key.key, 'Left');
+
+  const fresh = plainHelp();
+  for (const entry of fresh) {
+    const ed = Editor.plain('one two\nthree four\nfive six');
+    ed.setViewport({ topRow: 0, height: 3 });
+    ed.jumpTo(11);
+    if (entry.key.key === 'Tab') {
+      assert.equal(ed.claimsPlainKey(entry.key), false, 'Tab needs a selection');
+      ed.performPlain({ op: 'select', anchor: 8, cursor: 13 });
+    }
+    assert.equal(ed.claimsPlainKey(entry.key), true, JSON.stringify(entry.key));
+    if (entry.extends) {
+      const shifted = { ...entry.key, shift: true };
+      assert.equal(ed.claimsPlainKey(shifted), true, `${JSON.stringify(entry.key)} with Shift`);
+      ed.handleInput(shifted);
+      assert.notEqual(ed.plainSelection(), null, `${JSON.stringify(entry.key)} with Shift selects`);
+    }
+
+    const act = Editor.plain('  r0\n  r1\n  r2\n  three four\n  r4\n  r5');
+    act.setViewport({ topRow: 0, height: 4 });
+    act.jumpTo(20); // "  thr|ee four" on row 3
+    if (entry.does === 'indent the selected lines') {
+      act.performPlain({ op: 'select', anchor: 15, cursor: 27 });
+      act.handleInput(entry.key);
+      assert.ok(act.text().includes('\n      three four\n'));
+    } else if (entry.does === 'unindent the selected lines') {
+      act.performPlain({ op: 'select', anchor: 15, cursor: 27 });
+      act.handleInput(entry.key);
+      assert.ok(act.text().includes('\nthree four\n'));
+    } else if (entry.does === 'undo') {
+      act.performPlain({ op: 'insertText', text: 'X' });
+      act.handleInput(entry.key);
+      assert.equal(act.text().includes('X'), false);
+    } else if (entry.does === 'redo') {
+      act.performPlain({ op: 'insertText', text: 'X' });
+      act.performPlain({ op: 'undo' });
+      act.handleInput(entry.key);
+      assert.equal(act.text().includes('X'), true);
+    } else {
+      act.handleInput(entry.key);
+      switch (entry.does) {
+        case 'left': assert.equal(act.cursor, 19); break;
+        case 'right': assert.equal(act.cursor, 21); break;
+        case 'up': assert.equal(act.cursorPoint().row, 2); break;
+        case 'down': assert.equal(act.cursorPoint().row, 4); break;
+        case 'previous word': assert.equal(act.cursor, 17); break;
+        case 'next word': assert.equal(act.cursor, 22); break;
+        case 'start of the line': assert.equal(act.cursor, 15); break;
+        case 'end of the line': assert.equal(act.cursor, 27); break;
+        case 'start of the text': assert.equal(act.cursor, 0); break;
+        case 'end of the text': assert.equal(act.cursor, act.buffer.length); break;
+        case 'page up': assert.equal(act.cursorPoint().row, 1); break;
+        case 'page down': assert.equal(act.cursorPoint().row, 5); break;
+        case 'select all': assert.deepEqual(act.plainSelection(), [0, act.buffer.length]); break;
+        case 'delete the character before': assert.ok(act.text().includes('\n  thee four\n')); break;
+        case 'delete the character': assert.ok(act.text().includes('\n  thre four\n')); break;
+        case 'delete the word before': assert.ok(act.text().includes('\n  ee four\n')); break;
+        case 'delete the word after': assert.ok(act.text().includes('\n  thr four\n')); break;
+        case 'a new line': assert.ok(act.text().includes('\n  thr\n  ee four\n')); break;
+        default: assert.fail(`untested Plain help description: ${entry.does}`);
+      }
+    }
+  }
+
+  // Reverse: every claimed non-typing key across all codes, mods and selection states is listed.
+  const names = [
+    'Esc', 'Enter', 'Tab', 'Backspace', 'Delete', 'Insert',
+    'Left', 'Right', 'Up', 'Down', 'Home', 'End', 'PageUp', 'PageDown',
+    'F1', 'F12', ' ', '0', '\x01', 'é',
+  ];
+  for (let c = 97; c <= 122; c += 1) {
+    const ch = String.fromCharCode(c);
+    names.push(ch, ch.toUpperCase());
+  }
+  for (const selected of [false, true]) {
+    const ed = Editor.plain('abc');
+    if (selected) ed.performPlain({ op: 'selectAll' });
+    for (const name of names) {
+      for (let bits = 0; bits < 16; bits += 1) {
+        const k = inputKey(name, {
+          ctrl: (bits & 1) !== 0,
+          alt: (bits & 2) !== 0,
+          shift: (bits & 4) !== 0,
+          meta: (bits & 8) !== 0,
+        });
+        if (!ed.claimsPlainKey(k)) continue;
+        if (!k.ctrl && !k.meta && !k.alt && /^[^\p{Cc}\p{Cs}]$/u.test(k.key)) continue;
+        const normKey = /^[a-zA-Z]$/.test(k.key) ? k.key.toLowerCase() : k.key;
+        const listed = fresh.some((entry) =>
+          (entry.key.key === normKey
+            && entry.key.ctrl === k.ctrl
+            && entry.key.alt === k.alt
+            && entry.key.meta === k.meta
+            && (entry.key.shift === k.shift
+              || (entry.extends && k.shift)
+              || (entry.key.key === 'Enter' && k.shift))),
+        );
+        assert.ok(listed, `claimed Plain key ${JSON.stringify(k)} (selected=${selected}) is missing from plainHelp()`);
+      }
+    }
+  }
 });
 
 test('a host binding needs its words, and lists only in its own layer', () => {

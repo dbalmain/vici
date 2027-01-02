@@ -6,10 +6,14 @@
 
 import * as C from './command.js';
 import * as M from './motion.js';
+import { plainBindings } from './plain.js';
 
 /** @typedef {import('./keymap.js').Binding} Binding */
 /** @typedef {import('./motion.js').Motion} Motion */
+/** @typedef {import('./input-key.js').InputKey} InputKey */
+/** @typedef {import('./plain.js').PlainOp} PlainOp */
 /** @typedef {{ does: string, group: string }} Help */
+/** @typedef {{ key: InputKey, does: string, group: string, extends: boolean }} PlainKeyHelp */
 
 /** @param {string} group @param {string} does @returns {Help} */
 const help = (group, does) => ({ does, group });
@@ -216,4 +220,46 @@ export function objectDoes(object) {
     case M.OBJ_PARAGRAPH:
       return 'paragraph';
   }
+}
+
+/** @type {Record<string, Help>} */
+const PLAIN_OPS = {
+  moveLeft: help('Move', 'left'),
+  moveRight: help('Move', 'right'),
+  moveUp: help('Move', 'up'),
+  moveDown: help('Move', 'down'),
+  moveWordLeft: help('Move', 'previous word'),
+  moveWordRight: help('Move', 'next word'),
+  moveRowStart: help('Move', 'start of the line'),
+  moveRowEnd: help('Move', 'end of the line'),
+  moveDocStart: help('Move', 'start of the text'),
+  moveDocEnd: help('Move', 'end of the text'),
+  pageUp: help('Move', 'page up'),
+  pageDown: help('Move', 'page down'),
+  selectAll: help('Select', 'select all'),
+  deleteBack: help('Change', 'delete the character before'),
+  deleteForward: help('Change', 'delete the character'),
+  deleteWordBack: help('Change', 'delete the word before'),
+  deleteWordForward: help('Change', 'delete the word after'),
+  indent: help('Change', 'indent the selected lines'),
+  dedent: help('Change', 'unindent the selected lines'),
+  insertNewline: help('Insert', 'a new line'),
+  undo: help('Repeat', 'undo'),
+  redo: help('Repeat', 'redo'),
+};
+
+/**
+ * `Plain`'s key bindings and what each does, in display order.
+ * @returns {PlainKeyHelp[]}
+ */
+export function plainHelp() {
+  return plainBindings().map((spec) => {
+    const action = PLAIN_OPS[spec.op(false).op];
+    return {
+      key: { ...spec.key },
+      does: action.does,
+      group: action.group,
+      extends: spec.shift === 'extend',
+    };
+  });
 }
